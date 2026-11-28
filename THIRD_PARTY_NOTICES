@@ -42,6 +42,11 @@ libwebp 1.6.0 (WebP decoder), BSD 3-Clause License
 https://github.com/webmproject/libwebp
 ================================================================================
 
+Modified at build time. uidiff decodes only to RGBA, so the shipped
+decoder reads its output colourspace as RGBA and omits the YUV,
+premultiplied, RGBA4444 and RGB565 output paths. It is built without the
+rescaler (WEBP_REDUCE_SIZE). The pinned upstream sources are kept intact.
+
 Copyright (c) 2010, Google Inc. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without

@@ -50,6 +50,8 @@ fn load(allocator: Allocator, bytes: []const u8, size: Size, cap: usize) DecodeE
     // libwebp checks that the bitstream's dimensions fit the buffer and stride.
     memory.begin(allocator, cap - output_bytes);
     defer memory.end();
+    // The shipped decoder is built for RGBA output only (addWebpRgbaOutput
+    // in build/codecs.zig), so this must stay an RGBA entry point.
     if (c.WebPDecodeRGBAInto(bytes.ptr, bytes.len, out.ptr, out.len, stride) == null) return memory.failure();
     return pixels;
 }

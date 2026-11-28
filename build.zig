@@ -79,6 +79,7 @@ pub fn build(b: *Build) void {
     const cli_options = b.addOptions();
     cli_options.addOption([]const u8, "version", version);
     const cli_config = cli_options.createModule();
+    const stripped = optimize != .debug;
     const cli = b.addExecutable(.{
         .name = cli_name,
         .use_lld = if (codec_linkage == .lto) true else null,
@@ -86,10 +87,10 @@ pub fn build(b: *Build) void {
             .root_source_file = b.path(cli_source),
             .target = target,
             .optimize = optimize,
-            .strip = optimize != .debug,
+            .strip = stripped,
             // The stripped CLI emits message-only panics. Windows retains
             // the unwind metadata used by its exception machinery.
-            .unwind_tables = if (optimize != .debug and target.result.os.tag != .windows) .none else null,
+            .unwind_tables = if (stripped and target.result.os.tag != .windows) .none else null,
             .imports = &.{
                 .{ .name = "uidiff", .module = cli_library },
                 .{ .name = "cli_options", .module = cli_config },
@@ -98,6 +99,9 @@ pub fn build(b: *Build) void {
     });
     // Keep the Windows Zig and CRT objects native. LLD can still optimize the C archives.
     if (codec_linkage == .lto and linux_musl) cli.lto = .full;
+    // A stripped binary never reads its local symbol names; a debug build
+    // keeps them for stack traces.
+    cli.discard_local_symbols = stripped;
     const install_cli = b.addInstallArtifact(cli, .{});
     b.getInstallStep().dependOn(&install_cli.step);
     inline for (.{ "LICENSE", "THIRD_PARTY_NOTICES" }) |notice| b.installFile(notice, "bin/" ++ notice);
