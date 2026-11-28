@@ -13,6 +13,12 @@ pub const Rect = value.SheetRect;
 /// Sheet rectangles indexed by source side.
 pub const SideRects = std.EnumArray(value.Side, Rect);
 
+/// Maps a rectangle of source pixels to a rectangle on the sheet.
+pub const Crop = struct {
+    from: SourceRect,
+    to: Rect,
+};
+
 /// How a sheet arranges its panes and details.
 pub const Arrangement = enum {
     /// Panes side by side, each region's close-ups in a detail row.

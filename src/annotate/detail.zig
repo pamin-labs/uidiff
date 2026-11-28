@@ -1,0 +1,61 @@
+//! One numbered region's sheet detail: its overview marks and badges, and
+//! its close-ups or its marks on a shared focus window.
+const std = @import("std");
+const drawing = @import("drawing.zig");
+const value = @import("../value.zig");
+const geometry = @import("geometry.zig");
+const Rect = geometry.Rect;
+const Crop = geometry.Crop;
+const Text = drawing.text.Text;
+const Region = value.Region;
+
+/// A positioned badge, with a leader only when its route is clear.
+pub const Badge = union(enum) {
+    none,
+    plain: Rect,
+    linked: Rect,
+
+    /// Returns the badge rectangle when placement found room.
+    pub fn position(self: Badge) ?Rect {
+        return switch (self) {
+            .none => null,
+            .plain, .linked => |rect| rect,
+        };
+    }
+};
+
+/// A detail row's paired close-up crops and its vertical extent.
+pub const CloseUps = struct {
+    crops: std.EnumArray(value.Side, ?Crop),
+    top: usize,
+    height: usize,
+};
+
+/// A region's marks and badges on the focus window that shows it.
+pub const FocusMarks = struct {
+    /// The region's own index until layoutFocus merges windows, then the
+    /// index of the focus that shows it.
+    focus: usize,
+    marks: std.EnumArray(value.Side, ?Rect) = .initFill(null),
+    badges: std.EnumArray(value.Side, Badge) = .initFill(.none),
+};
+
+/// A detail's own row of close-ups, or its marks on a shared focus window,
+/// following the sheet's arrangement.
+pub const View = union(geometry.Arrangement) {
+    side_by_side: CloseUps,
+    panoramic: FocusMarks,
+};
+
+/// One numbered region's overview marks and badges, and how its detail is shown.
+pub const Detail = struct {
+    region: Region,
+    marks: std.EnumArray(value.Side, ?Rect),
+    badges: std.EnumArray(value.Side, Badge) = .initFill(.none),
+    number: Text,
+    view: View,
+};
+
+test {
+    std.testing.refAllDecls(@This());
+}

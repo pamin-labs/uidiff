@@ -21,7 +21,9 @@ const kindBit = palette.kindBit;
 const Text = text.Text;
 const textWidth = text.textWidth;
 const Focus = focus.Focus;
-const Detail = focus.Detail;
+const Detail = @import("../detail.zig").Detail;
+const DetailView = @import("../detail.zig").View;
+const CloseUps = @import("../detail.zig").CloseUps;
 const detail_gap = focus.detail_gap;
 const focusWindow = focus.focusWindow;
 const layoutFocus = focus.layoutFocus;
@@ -217,11 +219,11 @@ fn planDetails(allocator: Allocator, pair: value.Pair, regions: []const Region, 
         kinds |= kindBit(region.kind());
         const before_mark = offsetMark(old, panes.get(.before), pair.before.size());
         const after_mark = offsetMark(new, panes.get(.after), pair.after.size());
-        const view: focus.View = switch (pane_layout.arrangement) {
+        const view: DetailView = switch (pane_layout.arrangement) {
             .side_by_side => close_ups: {
                 const patches = cropPair(pair, .init(.{ .before = old, .after = new }), placement.x, top, slot, pane_layout);
-                const height = @max(pane_layout.px(min_slot_h), if (patches.get(.before)) |p| p.framedHeight(pane_layout) else 0, if (patches.get(.after)) |p| p.framedHeight(pane_layout) else 0);
-                const close_ups: focus.CloseUps = .{ .crops = patches, .top = top, .height = height };
+                const height = @max(pane_layout.px(min_slot_h), if (patches.get(.before)) |p| crops.framedHeight(p, pane_layout) else 0, if (patches.get(.after)) |p| crops.framedHeight(p, pane_layout) else 0);
+                const close_ups: CloseUps = .{ .crops = patches, .top = top, .height = height };
                 top = std.math.add(usize, top, height + pane_layout.px(detail_gap)) catch return error.SheetTooLarge;
                 if (top > value.max_extent) return error.SheetTooLarge;
                 break :close_ups .{ .side_by_side = close_ups };

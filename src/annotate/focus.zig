@@ -6,7 +6,6 @@ const value = @import("../value.zig");
 const geometry = @import("geometry.zig");
 const text = drawing.text;
 const crops = @import("crops.zig");
-const Rect = geometry.Rect;
 const SourceRect = geometry.SourceRect;
 const margin = geometry.margin;
 const overview_width = geometry.overview_width;
@@ -15,7 +14,7 @@ const mapMark = geometry.mapMark;
 const Text = text.Text;
 const Crop = crops.Crop;
 const Zoom = crops.Zoom;
-const Region = value.Region;
+const Detail = @import("detail.zig").Detail;
 const Size = value.Size;
 
 /// A grouped pair of source windows and their planned sheet crops.
@@ -25,53 +24,6 @@ pub const Focus = struct {
     captions: std.EnumArray(value.Side, Text) = .initFill(.{}),
     top: usize = 0,
     height: usize = 0,
-};
-
-/// A positioned badge, with a leader only when its route is clear.
-pub const Badge = union(enum) {
-    none,
-    plain: Rect,
-    linked: Rect,
-
-    /// Returns the badge rectangle when placement found room.
-    pub fn position(self: Badge) ?Rect {
-        return switch (self) {
-            .none => null,
-            .plain, .linked => |rect| rect,
-        };
-    }
-};
-
-/// A detail row's paired close-up crops and its vertical extent.
-pub const CloseUps = struct {
-    crops: std.EnumArray(value.Side, ?Crop),
-    top: usize,
-    height: usize,
-};
-
-/// A region's marks and badges on the focus window that shows it.
-pub const FocusMarks = struct {
-    /// The region's own index until layoutFocus merges windows, then the
-    /// index of the focus that shows it.
-    focus: usize,
-    marks: std.EnumArray(value.Side, ?Rect) = .initFill(null),
-    badges: std.EnumArray(value.Side, Badge) = .initFill(.none),
-};
-
-/// A detail's own row of close-ups, or its marks on a shared focus window,
-/// following the sheet's arrangement.
-pub const View = union(geometry.Arrangement) {
-    side_by_side: CloseUps,
-    panoramic: FocusMarks,
-};
-
-/// One numbered region's overview marks and badges, and how its detail is shown.
-pub const Detail = struct {
-    region: Region,
-    marks: std.EnumArray(value.Side, ?Rect),
-    badges: std.EnumArray(value.Side, Badge) = .initFill(.none),
-    number: Text,
-    view: View,
 };
 
 const focus_gap = 40;
