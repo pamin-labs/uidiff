@@ -15,17 +15,13 @@ const Profile = scanlines.Profile;
 pub const DecodeError = stb.DecodeError;
 
 /// Decodes the probed dimensions through the scanline or legacy decoder.
-pub fn decode(allocator: Allocator, bytes: []const u8, header: stb.Header, cap: usize) stb.DecodeError![]value.Pixel {
-    return load(allocator, bytes, header, cap);
+pub fn decode(allocator: Allocator, bytes: []const u8, header: stb.Header, cap: usize) DecodeError![]value.Pixel {
+    return stb.withDecodeBudget(loadPixels, allocator, bytes, header, cap);
 }
 
 /// Runs bounded scanline decoding. Null requests the legacy fallback.
 pub fn loadStreaming(allocator: Allocator, bytes: []const u8, header: stb.Header, cap: usize) DecodeError!?[]value.Pixel {
     return stb.withDecodeBudget(scanlines.decode, allocator, bytes, header, cap);
-}
-
-fn load(allocator: Allocator, bytes: []const u8, header: stb.Header, cap: usize) DecodeError![]value.Pixel {
-    return stb.withDecodeBudget(loadPixels, allocator, bytes, header, cap);
 }
 
 fn loadPixels(bytes: []const u8, size: value.Size) DecodeError![]value.Pixel {
@@ -56,10 +52,10 @@ test "PNG filters preserve RGB8 and RGBA8 across streaming and fallback" {
             const header = try stb.probe(output.written());
             for (filters) |filter_byte| if (filter_byte > @backingInt(png_format.Filter.paeth)) {
                 try std.testing.expectEqual(@as(?[]value.Pixel, null), try loadStreaming(allocator, output.written(), header, value.max_decode_bytes));
-                try std.testing.expectError(error.InvalidImage, load(allocator, output.written(), header, value.max_decode_bytes));
+                try std.testing.expectError(error.InvalidImage, decode(allocator, output.written(), header, value.max_decode_bytes));
                 return;
             };
-            const found = try load(allocator, output.written(), header, value.max_decode_bytes);
+            const found = try decode(allocator, output.written(), header, value.max_decode_bytes);
             defer memory.freeBlock(@constCast(found.ptr));
             const legacy = try stb.loadLegacy(allocator, output.written(), header, value.max_decode_bytes);
             defer memory.freeBlock(@constCast(legacy.ptr));
@@ -85,14 +81,14 @@ test "RGB8 accepts every legal IDAT split and refuses a truncated DEFLATE body" 
     for (0..payload.len + 1) |at| {
         rebuilt.clearRetainingCapacity();
         try streams.splitIdat(&rebuilt.writer, encoded.written()[0..streams.header_end], payload, at);
-        const found = try load(allocator, rebuilt.written(), streams.single_rgb_header, value.max_decode_bytes);
+        const found = try decode(allocator, rebuilt.written(), streams.single_rgb_header, value.max_decode_bytes);
         defer memory.freeBlock(@constCast(found.ptr));
         try std.testing.expectEqual(streams.single_rgb_pixel, found[0]);
     }
     rebuilt.clearRetainingCapacity();
     try streams.splitIdat(&rebuilt.writer, encoded.written()[0..streams.header_end], payload[0..3], 1);
-    try std.testing.expectError(error.InvalidImage, load(allocator, rebuilt.written(), streams.single_rgb_header, value.max_decode_bytes));
-    try std.testing.expectError(error.ImageTooLarge, load(allocator, encoded.written(), streams.single_rgb_header, @sizeOf(value.Pixel)));
+    try std.testing.expectError(error.InvalidImage, decode(allocator, rebuilt.written(), streams.single_rgb_header, value.max_decode_bytes));
+    try std.testing.expectError(error.ImageTooLarge, decode(allocator, encoded.written(), streams.single_rgb_header, @sizeOf(value.Pixel)));
 }
 
 test "RGB8 preserves legacy checksum tolerance" {
@@ -107,7 +103,7 @@ test "RGB8 preserves legacy checksum tolerance" {
     // Alter both the zlib checksum payload and the following PNG CRC.
     changed[idat + 8 + len - 1] ^= 1;
     changed[idat + 8 + len] ^= 1;
-    const found = try load(allocator, changed, streams.single_rgb_header, value.max_decode_bytes);
+    const found = try decode(allocator, changed, streams.single_rgb_header, value.max_decode_bytes);
     defer memory.freeBlock(@constCast(found.ptr));
     try std.testing.expectEqual(streams.single_rgb_pixel, found[0]);
 }
@@ -128,7 +124,7 @@ test "RGB8 transparent colour keys use the legacy decoder" {
 
     const header = try stb.probe(keyed.written());
     try std.testing.expectEqual(@as(?[]value.Pixel, null), try loadStreaming(allocator, keyed.written(), header, value.max_decode_bytes));
-    const pixels = try load(allocator, keyed.written(), header, value.max_decode_bytes);
+    const pixels = try decode(allocator, keyed.written(), header, value.max_decode_bytes);
     defer memory.freeBlock(@constCast(pixels.ptr));
     try std.testing.expectEqual(value.Pixel{ raw[1], raw[2], raw[3], 0 }, pixels[0]);
 }
@@ -169,7 +165,7 @@ test "Scanline decoding leaves gray-alpha, packed indices, wide samples and inte
 
         const metadata = try stb.probe(patched.written());
         try std.testing.expectEqual(@as(?[]value.Pixel, null), try loadStreaming(allocator, patched.written(), metadata, value.max_decode_bytes));
-        const pixels = try load(allocator, patched.written(), metadata, value.max_decode_bytes);
+        const pixels = try decode(allocator, patched.written(), metadata, value.max_decode_bytes);
         defer memory.freeBlock(@constCast(pixels.ptr));
         try std.testing.expectEqual(profile.expected, pixels[0]);
     }
@@ -253,12 +249,12 @@ test "Gray8 colour keys and invalid palette indices preserve fallback behaviour"
         try std.testing.expectEqual(@as(?[]value.Pixel, null), try loadStreaming(allocator, png.written(), header, value.max_decode_bytes));
         if (i == cases.len - 1) {
             try std.testing.expectError(error.InvalidImage, stb.loadLegacy(allocator, png.written(), header, value.max_decode_bytes));
-            try std.testing.expectError(error.InvalidImage, load(allocator, png.written(), header, value.max_decode_bytes));
+            try std.testing.expectError(error.InvalidImage, decode(allocator, png.written(), header, value.max_decode_bytes));
             continue;
         }
         const legacy = try stb.loadLegacy(allocator, png.written(), header, value.max_decode_bytes);
         defer memory.freeBlock(@constCast(legacy.ptr));
-        const decoded = try load(allocator, png.written(), header, value.max_decode_bytes);
+        const decoded = try decode(allocator, png.written(), header, value.max_decode_bytes);
         defer memory.freeBlock(@constCast(decoded.ptr));
         try std.testing.expectEqual(legacy.len, decoded.len);
         // stb leaves out-of-range palette entries undefined.

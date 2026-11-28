@@ -27,15 +27,12 @@ pub fn probe(bytes: []const u8) DecodeError!Header {
     return .{ .size = try dimensions(bytes) };
 }
 
-/// Decodes using the validated size in the header.
+/// Decodes RGBA8 pixels of the header's probed size. Assumes
+/// size.pixelCount() is not null and asserts the pixels fit cap, as the codec
+/// registry checked. The caller owns the returned codec block and frees it
+/// with memory.freeBlock.
 pub fn decode(allocator: Allocator, bytes: []const u8, header: Header, cap: usize) DecodeError![]Pixel {
-    return load(allocator, bytes, header.size, cap);
-}
-
-/// Decodes RGBA8 pixels of a probed size. Assumes size.pixelCount() is not
-/// null and asserts the pixels fit cap, as the codec registry checked. The
-/// caller owns the returned codec block and frees it with memory.freeBlock.
-fn load(allocator: Allocator, bytes: []const u8, size: Size, cap: usize) DecodeError![]Pixel {
+    const size = header.size;
     const count = size.width * size.height;
     const output_bytes = count * @sizeOf(Pixel);
     std.debug.assert(output_bytes <= cap);
