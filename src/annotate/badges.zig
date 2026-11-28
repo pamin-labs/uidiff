@@ -207,7 +207,7 @@ test "small panes enlarge by an integer and keep badges clear of their boxes" {
     try std.testing.expect(panes.get(.before).width >= min_preview_side and panes.get(.before).height >= min_preview_side);
     try std.testing.expectEqual(@as(usize, 0), panes.get(.before).height % source.height);
     const gap = panes.get(.after).x - panes.get(.before).right();
-    try std.testing.expect(gap >= 48 and gap <= panes.get(.before).width / 4);
+    try std.testing.expect(gap >= geometry.min_gutter and gap <= panes.get(.before).width / 4);
     for ([_][2]usize{ .{ 60, 50 }, .{ 60, 0 }, .{ 0, 0 } }) |at| {
         const mark = offsetMark(.{ .x = at[0], .y = at[1], .width = 2, .height = 2 }, panes.get(.after), source).?;
         const b = placement.place(mark, panes.get(.after), badgeDiameter(pane_layout), &.{}).?;

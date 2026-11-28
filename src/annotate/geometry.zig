@@ -42,13 +42,12 @@ pub const PaneLayout = struct {
         const shortest = @min(before.width, before.height, after.width, after.height);
         const source_height = @max(before.height, after.height);
         const limit = max_side_pane_width;
-        const height_limit = 1600;
-        const scale: [2]usize = if (source_height > height_limit and source_height * limit > source_width * height_limit)
-            .{ height_limit, source_height }
+        const scale: [2]usize = if (source_height > max_preview_height and source_height * limit > source_width * max_preview_height)
+            .{ max_preview_height, source_height }
         else if (source_width > limit)
             .{ limit, source_width }
         else
-            .{ @min((min_preview_side + shortest - 1) / shortest, limit / source_width, height_limit / source_height), 1 };
+            .{ @min((min_preview_side + shortest - 1) / shortest, limit / source_width, max_preview_height / source_height), 1 };
         const view_width = @max(1, source_width * scale[0] / scale[1]);
         return .{
             .percent = if (panoramic) 100 else @min(205, @max(100, (view_width * 100 + 390) / 780)),
@@ -100,7 +99,7 @@ pub const PaneLayout = struct {
     }
 
     fn gutterFor(self: PaneLayout, before: usize, after: usize) usize {
-        return @max(48, @min(self.px(gutter), @min(before, after) / 4));
+        return @max(min_gutter, @min(self.px(gutter), @min(before, after) / 4));
     }
     fn extent(self: PaneLayout, n: usize) usize {
         return @max(1, self.position(n));
@@ -153,6 +152,12 @@ pub const pane_top = 182;
 
 /// Preferred base width of the alignment gutter.
 pub const gutter = 160;
+
+/// Narrowest alignment gutter, in sheet pixels.
+pub const min_gutter = 48;
+
+/// Tallest preview a pane scales a source down to, in sheet pixels.
+pub const max_preview_height = 1600;
 
 /// Largest supported styled sheet width in pixels.
 pub const max_sheet_width = 3200;

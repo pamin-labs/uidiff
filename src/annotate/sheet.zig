@@ -310,7 +310,7 @@ test "short and tall strips have bounded previews" {
         try std.testing.expect(size.width <= max_sheet_width);
         try std.testing.expect(size.height < 2000);
         const pane_layout = PaneLayout.init(source, source);
-        try std.testing.expect(pane_layout.preview(source).height <= 1600);
+        try std.testing.expect(pane_layout.preview(source).height <= geometry.max_preview_height);
     }
 }
 
