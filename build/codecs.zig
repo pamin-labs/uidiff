@@ -172,9 +172,8 @@ const webp_encoder = [_][]const u8{
     "sharpyuv/sharpyuv_gamma.c",
 };
 
-/// Links the compact decoder archive into a shipped library module.
-/// Builds the shipped decoder archive, links it into module and returns it,
-/// so another module can link the same archive.
+/// Builds the compact decoder archive, links it into a shipped library
+/// module and returns it, so another module can link the same archive.
 pub fn linkShippedCodecs(b: *Build, module: *Build.Module, target: Build.ResolvedTarget, x86_simd: X86Simd, linkage: ShippedLinkage) *Build.Step.Compile {
     // Keep unwind metadata in checked builds where codec failures
     // are diagnosed. The shipped C archive uses error returns.

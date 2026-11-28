@@ -260,7 +260,9 @@ fn answerAll(io: Io, blocks: *reuse.LargeBlocks, source: anytype, output: *Io.Wr
         var loading: ?Io.Future(void) = null;
         if (source.ready()) {
             const taken = source.take(blocks, spare) catch |err| {
-                // The current request is answered before the failure ends the run.
+                // The current request is answered before the failure ends the
+                // run. Lines.ready answers true only when take needs no read
+                // that can fail, so this guards a future source.
                 defer current.deinit();
                 try answers.answer(current);
                 return err;
