@@ -53,7 +53,7 @@ test "PNG filters preserve RGB8 and RGBA8 across streaming and fallback" {
             var output: Writer.Allocating = .init(allocator);
             defer output.deinit();
             try streams.writePng(allocator, &output.writer, size, colour, filtered[0 .. filters.len * (1 + row_bytes)]);
-            const header = try stb.probe(allocator, output.written(), value.max_decode_bytes);
+            const header = try stb.probe(output.written());
             for (filters) |filter_byte| if (filter_byte > @backingInt(png_format.Filter.paeth)) {
                 try std.testing.expectEqual(@as(?[]value.Pixel, null), try loadStreaming(allocator, output.written(), header, value.max_decode_bytes));
                 try std.testing.expectError(error.InvalidImage, load(allocator, output.written(), header, value.max_decode_bytes));
@@ -126,7 +126,7 @@ test "RGB8 transparent colour keys use the legacy decoder" {
     try zlib.chunk(&keyed.writer, png_format.trns_type, &.{ 0, raw[1], 0, raw[2], 0, raw[3] });
     try keyed.writer.writeAll(png.written()[streams.header_end..]);
 
-    const header = try stb.probe(allocator, keyed.written(), value.max_decode_bytes);
+    const header = try stb.probe(keyed.written());
     try std.testing.expectEqual(@as(?[]value.Pixel, null), try loadStreaming(allocator, keyed.written(), header, value.max_decode_bytes));
     const pixels = try load(allocator, keyed.written(), header, value.max_decode_bytes);
     defer memory.freeBlock(@constCast(pixels.ptr));
@@ -167,7 +167,7 @@ test "Scanline decoding leaves gray-alpha, packed indices, wide samples and inte
         if (profile.palette) |palette| try zlib.chunk(&patched.writer, png_format.plte_type, palette);
         try patched.writer.writeAll(encoded.written()[streams.header_end..]);
 
-        const metadata = try stb.probe(allocator, patched.written(), value.max_decode_bytes);
+        const metadata = try stb.probe(patched.written());
         try std.testing.expectEqual(@as(?[]value.Pixel, null), try loadStreaming(allocator, patched.written(), metadata, value.max_decode_bytes));
         const pixels = try load(allocator, patched.written(), metadata, value.max_decode_bytes);
         defer memory.freeBlock(@constCast(pixels.ptr));
@@ -222,7 +222,7 @@ test "Gray8 and indexed PNG reconstruct every filter across split IDATs" {
                 split.clearRetainingCapacity();
                 try streams.splitIdat(&split.writer, png.written(), payload, payload.len / 2);
                 const bytes = split.written();
-                const header = try stb.probe(allocator, bytes, value.max_decode_bytes);
+                const header = try stb.probe(bytes);
                 const streamed = (try loadStreaming(allocator, bytes, header, value.max_decode_bytes)) orelse return error.TestUnexpectedResult;
                 defer memory.freeBlock(@constCast(streamed.ptr));
                 const legacy = try stb.loadLegacy(allocator, bytes, header, value.max_decode_bytes);
@@ -249,7 +249,7 @@ test "Gray8 colour keys and invalid palette indices preserve fallback behaviour"
         if (case.palette.len != 0) try zlib.chunk(&png.writer, png_format.plte_type, case.palette);
         try zlib.chunk(&png.writer, png_format.trns_type, case.alpha);
         try streams.writeData(allocator, &png.writer, &.{ 0, case.sample });
-        const header = try stb.probe(allocator, png.written(), value.max_decode_bytes);
+        const header = try stb.probe(png.written());
         try std.testing.expectEqual(@as(?[]value.Pixel, null), try loadStreaming(allocator, png.written(), header, value.max_decode_bytes));
         if (i == cases.len - 1) {
             try std.testing.expectError(error.InvalidImage, stb.loadLegacy(allocator, png.written(), header, value.max_decode_bytes));

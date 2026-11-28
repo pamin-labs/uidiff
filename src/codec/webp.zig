@@ -23,7 +23,7 @@ pub fn matches(prefix: []const u8) bool {
 }
 
 /// Probes the WebP image without allocating decoded pixels.
-pub fn probe(_: Allocator, bytes: []const u8, _: usize) DecodeError!Header {
+pub fn probe(bytes: []const u8) DecodeError!Header {
     return .{ .size = try dimensions(bytes) };
 }
 
@@ -71,7 +71,7 @@ test "a RIFF header without a WebP image is rejected" {
 test "the animated WebP flag is rejected as unsupported" {
     const animated = "RIFF\x16\x00\x00\x00WEBP" ++
         "VP8X\x0a\x00\x00\x00\x02\x00\x00\x00\x00\x00\x00\x00\x00\x00";
-    try std.testing.expectError(error.UnsupportedImageFormat, probe(std.testing.allocator, animated, value.max_decode_bytes));
+    try std.testing.expectError(error.UnsupportedImageFormat, probe(animated));
 }
 
 test {

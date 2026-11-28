@@ -413,7 +413,7 @@ test "staged PNG rows preserve the predictor across two strip boundaries and a t
         try writeRows(allocator, image.size(), Source{ .image = image }, &streamed.writer);
         try write(allocator, image, &borrowed.writer);
         try std.testing.expectEqualSlices(u8, borrowed.written(), streamed.written());
-        const header = try stb.probe(allocator, streamed.written(), value.max_decode_bytes);
+        const header = try stb.probe(streamed.written());
         const decoded = try decoder.decode(allocator, streamed.written(), header, value.max_decode_bytes);
         defer memory.freeBlock(@constCast(decoded.ptr));
         try std.testing.expectEqualSlices(value.Pixel, image.pixels, decoded);
@@ -496,7 +496,7 @@ test "overlapped strip compression reconstructs RGBA and RGB rows across worker 
         }
         output.clearRetainingCapacity();
         try writeRowsWithIo(std.testing.io, allocator, image.size(), BorrowedRows{ .image = image }, &output.writer);
-        const header = try stb.probe(allocator, output.written(), value.max_decode_bytes);
+        const header = try stb.probe(output.written());
         const decoded = try decoder.decode(allocator, output.written(), header, value.max_decode_bytes);
         defer memory.freeBlock(@constCast(decoded.ptr));
         try std.testing.expectEqualSlices(value.Pixel, pixels, decoded);
@@ -531,7 +531,7 @@ test "strips copy a staged row that its source reuses" {
     try png_format.writeHeader(zlib.chunk, &out.writer, width, height, .rgba);
     try writeStrips(null, allocator, image.size(), Source{ .image = image, .reused = &reused }, &out.writer, false, 1 + width * @sizeOf(value.Pixel), 1);
     try zlib.chunk(&out.writer, png_format.iend_type, "");
-    const header = try stb.probe(allocator, out.written(), value.max_decode_bytes);
+    const header = try stb.probe(out.written());
     const decoded = try decoder.decode(allocator, out.written(), header, value.max_decode_bytes);
     defer memory.freeBlock(@constCast(decoded.ptr));
     try std.testing.expectEqualSlices(value.Pixel, image.pixels, decoded);

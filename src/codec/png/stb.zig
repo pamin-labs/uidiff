@@ -28,20 +28,16 @@ const block_pixels = 32;
 /// Headroom for the decoder context and per-row scratch.
 const fixed_bytes = 1024 * 1024;
 
-/// Returns dimensions and sample depth without decoding the pixels.
-pub fn probe(allocator: Allocator, bytes: []const u8, cap: usize) DecodeError!Header {
+/// Returns dimensions and sample depth without decoding the pixels. stb's
+/// header scan stops at the first IDAT, before it allocates, so it runs
+/// outside any allocation scope.
+pub fn probe(bytes: []const u8) DecodeError!Header {
     const len = std.math.cast(c_int, bytes.len) orelse return error.ImageTooLarge;
-    var width: c_int = 0;
-    var height: c_int = 0;
-    var channels: c_int = 0;
-    memory.begin(allocator, @min(fixed_bytes, cap));
-    defer memory.end();
-    if (c.stbi_info_from_memory(bytes.ptr, len, &width, &height, &channels) == 0) {
-        if (oversizedPng(bytes)) return error.ImageTooLarge;
-        return memory.failure();
+    const info = c.stbi_info2_from_memory(bytes.ptr, len);
+    if (info.type == c.STBI_type_unsupported) {
+        return if (oversizedPng(bytes)) error.ImageTooLarge else error.InvalidImage;
     }
-    const sixteen = c.stbi_is_16_bit_from_memory(bytes.ptr, len) != 0;
-    return .{ .size = try types.fromC(width, height), .sample_bytes = if (sixteen) 2 else 1 };
+    return .{ .size = try types.fromC(info.x, info.y), .sample_bytes = if (info.is_16_bit != 0) 2 else 1 };
 }
 
 /// Decodes a fallback PNG under the caller's budget.
@@ -108,7 +104,7 @@ fn oversizedPng(bytes: []const u8) bool {
 }
 
 test "a truncated PNG header is rejected" {
-    try std.testing.expectError(error.InvalidImage, probe(std.testing.allocator, "\x89PNG\r\n\x1a\n", value.max_decode_bytes));
+    try std.testing.expectError(error.InvalidImage, probe("\x89PNG\r\n\x1a\n"));
 }
 
 test "PNG headers outside the image limits report ImageTooLarge" {
@@ -123,7 +119,7 @@ test "PNG headers outside the image limits report ImageTooLarge" {
         var header = (png_format.header_prefix ++ dimensions ++
             [_]u8{ png_format.sample_depth, @backingInt(png_format.Colour.rgba), 0, 0, 0 }).*;
         png_format.writeDimensions(header[png_format.dimensions_offset..][0..png_format.dimensions_bytes], case.width, case.height);
-        try std.testing.expectError(case.expected, probe(std.testing.allocator, &header, value.max_decode_bytes));
+        try std.testing.expectError(case.expected, probe(&header));
     }
 }
 
