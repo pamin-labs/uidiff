@@ -134,8 +134,14 @@ pub const chunk_bytes = 64 * 1024;
 const inflate_call: std.builtin.CallModifier = if (builtin.cpu.arch == .aarch64 and builtin.os.tag == .linux) .never_inline else .auto;
 
 const window_bits = 15;
+const window_bytes = 1 << window_bits;
+
 /// The uncompressed history carried into the next raw deflate strip.
-pub const history_bytes = 1 << window_bits;
+pub const strip_history_bytes = window_bytes;
+
+comptime {
+    std.debug.assert(strip_history_bytes <= window_bytes);
+}
 
 const memory_level = 8;
 
@@ -153,7 +159,7 @@ pub fn chunk(output: *Writer, comptime kind: *const [4]u8, data: []const u8) Wri
 /// complete() methods. The caller has entered a decode allocation scope.
 pub fn inflateRows(bytes: []const u8, comptime output_bytes: usize, output: *[output_bytes]u8, rows: anytype) memory.Error!bool {
     // Match the legacy checksum policy, leaving unusual header/trailer splits
-    // to that decoder. The zlib header bounds the raw dictionary to `history_bytes`.
+    // to that decoder. The zlib header bounds the raw dictionary to `window_bytes`.
     const Sink = @TypeOf(rows.*);
     if (!@hasDecl(Sink, "consume") or !@hasDecl(Sink, "complete"))
         @compileError("a PNG row sink must provide consume(bytes) and complete()");
@@ -284,9 +290,9 @@ test "a reused strip compresses as a fresh one does" {
     var prng: std.Random.DefaultPrng = .init(0x5715);
     const random = prng.random();
     const allocator = std.testing.allocator;
-    // Inputs longer than twice the history reach nothing new.
-    const window = 2 * history_bytes;
-    const history = try allocator.alloc(u8, window / 2);
+    // Inputs longer than twice the window reach nothing new.
+    const window = 2 * window_bytes;
+    const history = try allocator.alloc(u8, strip_history_bytes);
     defer allocator.free(history);
     const previous = try allocator.alloc(u8, window);
     defer allocator.free(previous);
