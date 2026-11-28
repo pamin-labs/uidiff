@@ -267,6 +267,28 @@ test "an empty sheet path is refused before any input is read" {
     try std.testing.expectEqual(@as(?[]const u8, null), diagnostics.path);
 }
 
+test "a sheet's preflight checks both headers before decoding either" {
+    const jpeg = @import("testing/jpeg.zig");
+    const io = std.testing.io;
+    const allocator = std.testing.allocator;
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    // The header probes, but decoding fails.
+    const truncated = jpeg.gray[0 .. jpeg.gray.len - jpeg.eoi.len];
+    try tmp.dir.writeFile(io, .{ .sub_path = "before.jpg", .data = truncated });
+    const before = try tmp.dir.realPathFileAlloc(io, "before.jpg", allocator);
+    defer allocator.free(before);
+    const after = try std.fs.path.join(allocator, &.{ std.fs.path.dirname(before).?, "missing.png" });
+    defer allocator.free(after);
+    const plain: Paths = .{ .before = before, .after = after };
+    var diagnostics: Diagnostics = .{};
+    try std.testing.expectError(error.InvalidImage, compareFiles(io, allocator, plain, .{}, &diagnostics));
+    try std.testing.expectEqualStrings(before, diagnostics.path.?);
+    const sheet: Paths = .{ .before = before, .after = after, .sheet = "never-written.png" };
+    try std.testing.expectError(error.FileNotFound, compareFiles(io, allocator, sheet, .{}, &diagnostics));
+    try std.testing.expectEqualStrings(after, diagnostics.path.?);
+}
+
 test "an invalid scale clears file diagnostics before loading" {
     var diagnostics: Diagnostics = .{ .path = "stale" };
     try std.testing.expectError(error.InvalidScale, compareFiles(std.testing.io, std.testing.allocator, .{ .before = "before", .after = "after" }, .{ .compare = .{ .scale = .{ .factor = 0 } } }, &diagnostics));
