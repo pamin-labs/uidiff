@@ -91,14 +91,11 @@ fn budget(header: Header, encoded_len: usize, cap: usize) ?usize {
 // stb replaces a failed format probe's reason with "unknown image type".
 // Read PNG dimensions on that error path.
 fn oversizedPng(bytes: []const u8) bool {
-    if (bytes.len < png_format.header_bytes or !std.mem.startsWith(u8, bytes, png_format.header_prefix)) return false;
-    const offset = png_format.dimensions_offset;
-    const width: u32 = png_format.readU32(bytes, offset);
-    const height: u32 = png_format.readU32(bytes, offset + @sizeOf(u32));
-    if (width == 0 or height == 0) return false;
+    const header = png_format.Ihdr.read(bytes) orelse return false;
+    if (header.width == 0 or header.height == 0) return false;
     const size: Size = .{
-        .width = std.math.cast(usize, width) orelse return true,
-        .height = std.math.cast(usize, height) orelse return true,
+        .width = std.math.cast(usize, header.width) orelse return true,
+        .height = std.math.cast(usize, header.height) orelse return true,
     };
     return size.pixelCount() == null;
 }

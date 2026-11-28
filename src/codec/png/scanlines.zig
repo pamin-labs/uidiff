@@ -119,17 +119,16 @@ const rgb_block_bytes = scanline_bytes / channels * rgb_channels;
 const inflate_bytes = if (builtin.os.tag == .macos and builtin.cpu.arch == .aarch64) 64 * 1024 else 32 * 1024;
 
 /// Recognizes a noninterlaced 8-bit profile from its IHDR fields.
-pub fn streamingProfile(bytes: []const u8) ?Profile {
-    if (bytes.len < format.header_bytes or !std.mem.startsWith(u8, bytes, format.header_prefix)) return null;
-    const depth, const colour, const compression, const filtering, const interlace = bytes[format.profile_offset..][0..5].*;
-    if (depth != format.sample_depth or compression != 0 or filtering != 0 or interlace != 0) return null;
-    return std.enums.fromInt(Profile, colour);
+pub fn streamingProfile(header: format.Ihdr) ?Profile {
+    if (header.depth != format.sample_depth or header.compression != 0 or header.filter != 0 or header.interlace != 0) return null;
+    return std.enums.fromInt(Profile, header.colour);
 }
 
 /// Decodes a validated size into codec-budget-owned pixels, or returns null
 /// if the legacy decoder should try.
 pub fn decode(bytes: []const u8, size: value.Size) memory.Error!?[]value.Pixel {
-    const profile = streamingProfile(bytes) orelse return null;
+    const header = format.Ihdr.read(bytes) orelse return null;
+    const profile = streamingProfile(header) orelse return null;
     var palette: [256]value.Pixel = undefined;
     // Outlining keeps the chunk walk out of the file decoder. On Zig 0.17.1
     // it measured smaller on aarch64-linux-musl and aarch64-windows than
@@ -137,7 +136,7 @@ pub fn decode(bytes: []const u8, size: value.Size) memory.Error!?[]value.Pixel {
     const chunks = @call(if (builtin.cpu.arch == .aarch64) .never_inline else .auto, collectChunks, .{ bytes, profile, &palette }) orelse return null;
     const width = size.width;
     const height = size.height;
-    if (width != format.readU32(bytes, format.dimensions_offset) or height != format.readU32(bytes, format.dimensions_offset + @sizeOf(u32))) return null;
+    if (width != header.width or height != header.height) return null;
     const count = width * height;
     const stride = width * channels;
     const input_bytes = width * profile.samplesPerPixel() + 1;

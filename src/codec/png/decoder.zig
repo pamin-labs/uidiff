@@ -159,7 +159,7 @@ test "Scanline decoding leaves gray-alpha, packed indices, wide samples and inte
         header[png_format.profile_offset] = profile.depth;
         header[png_format.header_bytes - 1] = profile.interlace;
         png_format.rewriteHeaderCrc(&header);
-        try std.testing.expectEqual(@as(?Profile, null), scanlines.streamingProfile(&header));
+        try std.testing.expectEqual(@as(?Profile, null), scanlines.streamingProfile(png_format.Ihdr.read(&header).?));
 
         var patched: Writer.Allocating = .init(allocator);
         defer patched.deinit();
@@ -267,6 +267,11 @@ test "Gray8 colour keys and invalid palette indices preserve fallback behaviour"
 }
 
 test "the streaming probe agrees with the PNG header layout" {
+    const read = struct {
+        fn profile(bytes: []const u8) ?Profile {
+            return scanlines.streamingProfile(png_format.Ihdr.read(bytes) orelse return null);
+        }
+    };
     var header: [png_format.header_bytes]u8 = @splat(0);
     @memcpy(header[0..png_format.header_prefix.len], png_format.header_prefix);
     const offset = png_format.dimensions_offset;
@@ -275,24 +280,24 @@ test "the streaming probe agrees with the PNG header layout" {
     const depth, const colour, const interlace = .{ 0, 1, 4 };
     profile[depth] = png_format.sample_depth;
     profile[colour] = @backingInt(png_format.Colour.rgba);
-    try std.testing.expectEqual(@as(?Profile, .rgba), scanlines.streamingProfile(&header));
-    try std.testing.expectEqual(@as(?Profile, null), scanlines.streamingProfile(header[0 .. header.len - 1]));
+    try std.testing.expectEqual(@as(?Profile, .rgba), read.profile(&header));
+    try std.testing.expectEqual(@as(?Profile, null), read.profile(header[0 .. header.len - 1]));
     profile[colour] = @backingInt(png_format.Colour.rgb);
-    try std.testing.expectEqual(@as(?Profile, .rgb), scanlines.streamingProfile(&header));
+    try std.testing.expectEqual(@as(?Profile, .rgb), read.profile(&header));
     profile[depth] = 16;
-    try std.testing.expectEqual(@as(?Profile, null), scanlines.streamingProfile(&header));
+    try std.testing.expectEqual(@as(?Profile, null), read.profile(&header));
     profile[depth] = png_format.sample_depth;
     profile[interlace] = 1;
-    try std.testing.expectEqual(@as(?Profile, null), scanlines.streamingProfile(&header));
+    try std.testing.expectEqual(@as(?Profile, null), read.profile(&header));
     profile[interlace] = 0;
     for ([_]Profile{ .indexed, .gray }) |kind| {
         profile[colour] = @backingInt(kind);
-        try std.testing.expectEqual(@as(?Profile, kind), scanlines.streamingProfile(&header));
+        try std.testing.expectEqual(@as(?Profile, kind), read.profile(&header));
     }
     profile[colour] = @backingInt(png_format.Colour.rgba);
     for (0..png_format.header_prefix.len) |i| {
         header[i] ^= 1;
-        try std.testing.expectEqual(@as(?Profile, null), scanlines.streamingProfile(&header));
+        try std.testing.expectEqual(@as(?Profile, null), read.profile(&header));
         header[i] ^= 1;
     }
 }

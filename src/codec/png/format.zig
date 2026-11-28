@@ -36,6 +36,42 @@ pub const Chunks = struct {
     }
 };
 
+/// The fields of IHDR, the mandatory first chunk.
+pub const Ihdr = struct {
+    width: u32,
+    height: u32,
+    depth: u8 = sample_depth,
+    /// The colour type byte, which may name a type outside Colour.
+    colour: u8,
+    compression: u8 = 0,
+    filter: u8 = 0,
+    interlace: u8 = 0,
+
+    /// Reads the IHDR that follows the signature, or returns null when bytes
+    /// do not start with the signature and a complete IHDR.
+    pub fn read(bytes: []const u8) ?Ihdr {
+        if (bytes.len < header_bytes or !std.mem.startsWith(u8, bytes, header_prefix)) return null;
+        const depth, const colour, const compression, const filter, const interlace = bytes[profile_offset..header_bytes].*;
+        return .{
+            .width = readU32(bytes, dimensions_offset),
+            .height = readU32(bytes, dimensions_offset + @sizeOf(u32)),
+            .depth = depth,
+            .colour = colour,
+            .compression = compression,
+            .filter = filter,
+            .interlace = interlace,
+        };
+    }
+
+    /// Returns the chunk's data bytes, without framing or CRC.
+    pub fn data(self: Ihdr) [header_data_bytes]u8 {
+        var bytes: [header_data_bytes]u8 = undefined;
+        writeDimensions(bytes[0..dimensions_bytes], self.width, self.height);
+        bytes[dimensions_bytes..].* = .{ self.depth, self.colour, self.compression, self.filter, self.interlace };
+        return bytes;
+    }
+};
+
 /// The colour types used by the PNG codec.
 pub const Colour = enum(u8) { gray = 0, rgb = 2, indexed = 3, gray_alpha = 4, rgba = 6 };
 
@@ -77,10 +113,8 @@ const chunk_overhead = chunk_prefix + @sizeOf(u32);
 /// chunk writer supplies framing and the CRC implementation.
 pub fn writeHeader(comptime writeChunk: anytype, out: *std.Io.Writer, width: u32, height: u32, colour: Colour) std.Io.Writer.Error!void {
     try out.writeAll(signature);
-    var header: [header_data_bytes]u8 = undefined;
-    writeDimensions(header[0..dimensions_bytes], width, height);
-    header[dimensions_bytes..].* = .{ sample_depth, @backingInt(colour), 0, 0, 0 };
-    try writeChunk(out, header_type, &header);
+    const header: Ihdr = .{ .width = width, .height = height, .colour = @backingInt(colour) };
+    try writeChunk(out, header_type, &header.data());
 }
 
 /// Writes the width and height fields of an IHDR.
