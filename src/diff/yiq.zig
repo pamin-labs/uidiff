@@ -225,6 +225,9 @@ noinline fn changedBlock(a: SampledRaster, b: SampledRaster, old: []const Pixel,
 }
 
 // Keep the sparse walk out of the hot mask and share it between classifiers.
+// The classifier stays a pointer: this cold walk runs only for lanes that
+// differ, and one shared copy measured smaller on Linux and Windows than a
+// comptime classifier, with no change in time. Re-measure on a Zig upgrade.
 noinline fn writeChangedLanes(a: SampledRaster, b: SampledRaster, x: usize, y: usize, policy: EdgePolicy, classify: *const @TypeOf(markChange), bits: LaneBits, output: *[lanes]mask.Cell) bool {
     @branchHint(.cold);
     output.* = @splat(.clear);
