@@ -117,6 +117,8 @@ pub const Pane = struct {
     pub fn init(allocator: Allocator, image: Image, pane_layout: PaneLayout) Allocator.Error!Pane {
         const size = pane_layout.preview(image.size());
         if (size.width == image.width) return .{ .image = image, .dimensions = size, .samples = &.{} };
+        // Every sample is a column below image.width <= max_extent.
+        comptime std.debug.assert(value.max_extent - 1 <= std.math.maxInt(u16));
         const samples = try allocator.alloc(u16, size.width);
         for (samples, 0..) |*x, i| x.* = @intCast(i * image.width / size.width);
         return .{ .image = image, .dimensions = size, .samples = samples };
