@@ -132,7 +132,7 @@ fn writeStrips(io: ?Io, allocator: Allocator, size: value.Size, source: anytype,
     const rows_per_strip = @max(1, target_strip_bytes / encoded_row_bytes);
     const strip_bytes = rows_per_strip * encoded_row_bytes;
     const compressed_bytes = zlib.Strip.outputBound(strip_bytes);
-    const slot_bytes = zlib.history_bytes + strip_bytes + compressed_bytes;
+    const slot_bytes = zlib.strip_history_bytes + strip_bytes + compressed_bytes;
     const row_bytes = size.width * @sizeOf(value.Pixel);
     // Each slot's output area is written only up to its compressed size, so
     // filled storage would touch pages the strip never reads.
@@ -174,14 +174,14 @@ fn writeStrips(io: ?Io, allocator: Allocator, size: value.Size, source: anytype,
             pending[slot] = null;
         }
         const workspace = slots[slot * slot_bytes ..][0..slot_bytes];
-        const history = workspace[0..@min(zlib.history_bytes, previous.len)];
+        const history = workspace[0..@min(zlib.strip_history_bytes, previous.len)];
         // With several slots, consecutive strips live in different slots, so
         // the previous input stays intact while its worker compresses it.
         // With one slot, that strip is already compressed, and its tail lies
         // past the history region it is copied into.
         @memcpy(history, previous[previous.len - history.len ..]);
         const end = @min(size.height, first + rows_per_strip);
-        const input = workspace[zlib.history_bytes..][0 .. (end - first) * encoded_row_bytes];
+        const input = workspace[zlib.strip_history_bytes..][0 .. (end - first) * encoded_row_bytes];
         for (first..end) |y| {
             const scratch = rows[(y % 2) * size.width ..][0..size.width];
             const produced = source.row(y, scratch);
@@ -193,7 +193,7 @@ fn writeStrips(io: ?Io, allocator: Allocator, size: value.Size, source: anytype,
             encoded_row[0] = @backingInt(filterRow(row, above, encoded_row[1..], paeth_scratch, rgb_only));
             above = row;
         }
-        const out = workspace[zlib.history_bytes + strip_bytes ..];
+        const out = workspace[zlib.strip_history_bytes + strip_bytes ..];
         const flush: zlib.Strip.Flush = if (end == size.height) .finish else .sync;
         if (io) |threads| {
             pending[slot] = threads.async(zlib.Strip.compress, .{ &streams[slot], history, input, out, flush });

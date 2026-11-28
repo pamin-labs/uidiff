@@ -39,6 +39,7 @@ const paintCrop = crops.paintCrop;
 const badgeDiameter = badges.badgeDiameter;
 const badge = badges.badge;
 const drawMark = badges.drawMark;
+const mark_overhang = badges.mark_overhang;
 const overviewDiameter = badges.overviewDiameter;
 const Allocator = std.mem.Allocator;
 const Image = value.Image;
@@ -169,15 +170,16 @@ pub const Rows = struct {
         const badge_reach = badgeDiameter(sheet_plan.pane_layout) -| focus_caption_height;
         for (sheet_plan.focuses, 0..) |*window, index| {
             // A badge placed above a short crop can extend into the gap
-            // before the caption. Unused merge entries have zero height.
-            if (window.height == 0 or line.y + badge_reach < window.top or line.y >= window.top + window.height) continue;
+            // before the caption, and the crop outline and mark frames extend
+            // past the crop's bottom. Unused merge entries have zero height.
+            if (window.height == 0 or line.y + badge_reach < window.top or line.y >= window.top + window.height + focus_reach_below) continue;
             for (std.enums.values(value.Side)) |side| {
                 const x = focusColumn(side);
                 const caption = window.captions.getPtrConst(side);
                 line.text(x, window.top, caption.bytes(), .regular, text.caption_size, secondary);
                 if (window.crops.get(side)) |patch| {
                     paintCrop(line, patch, sheet_plan.sources.getPtrConst(side).image);
-                    line.stroke(patch.to.outset(1), 2, 1, outline_gray);
+                    line.stroke(patch.to.outset(crop_outline_outset), 2, crop_outline_outset, outline_gray);
                 } else {
                     line.text(x, window.top + focus_caption_height, copy.not_on_side, .regular, text.caption_size, muted);
                 }
@@ -193,6 +195,12 @@ pub const Rows = struct {
         }
     }
 };
+
+/// Rows a focus crop's outline paints beyond the crop on each side.
+const crop_outline_outset = 1;
+
+/// Rows below a focus window's crops that its outline and mark frames reach.
+const focus_reach_below = @max(crop_outline_outset, mark_overhang);
 
 /// Renders the same rows as the streaming sheet for in-memory consumers.
 pub fn render(allocator: Allocator, pair: value.Pair, regions: []const Region, moves: []const Move) RenderError!Sheet {
@@ -296,4 +304,25 @@ test "short and tall strips have bounded previews" {
         const pane_layout = PaneLayout.init(source, source);
         try std.testing.expect(pane_layout.preview(source).height <= 1600);
     }
+}
+
+test "panoramic focus rows close the crop outline and mark frames below the crop" {
+    const allocator = std.testing.allocator;
+    const pixels: [360 * 120]Pixel = @splat(white);
+    const image: Image = .{ .width = 360, .height = 120, .pixels = &pixels };
+    const changed: Region = .{ .number = 1, .before = value.Box.fromPixels(300, 100, 40, 20), .after = value.Box.fromPixels(300, 100, 40, 20) };
+    const rows = try Rows.init(allocator, image, image, &.{changed}, &.{});
+    defer rows.deinit(allocator);
+    const storage = try allocator.alloc(Pixel, rows.plan.size.width);
+    defer allocator.free(storage);
+    const crop = rows.plan.focuses[0].crops.get(.after).?.to;
+    const mark = rows.plan.details[0].view.panoramic.marks.get(.after).?;
+    try std.testing.expectEqual(crop.bottom(), mark.bottom());
+    try std.testing.expectEqual(outline_gray, rows.row(crop.bottom(), storage)[crop.x + 10]);
+    const middle = mark.x + mark.width / 2;
+    try std.testing.expectEqual(white, rows.row(mark.bottom() + mark_overhang - 1, storage)[middle]);
+    try std.testing.expectEqual(page, rows.row(crop.bottom() + focus_reach_below, storage)[middle]);
+    // drawFocus paints only the first window a row falls in, so the reach
+    // below one window must not meet the next window's badges above it.
+    try std.testing.expect(badgeDiameter(rows.plan.pane_layout) -| focus_caption_height + focus_reach_below <= focus.detail_gap);
 }

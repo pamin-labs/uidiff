@@ -20,8 +20,10 @@ const StartError = std.process.Args.ToSliceError || Allocator.Error || Io.Cancel
 /// error returned from main would exit with 1, the status for changed images.
 pub const MainError = error{};
 
-/// The CLI uses filesystem I/O only.
-pub const std_options: std.Options = .{ .networking = false };
+/// The CLI uses filesystem I/O only. It gives threads no alternate signal
+/// stack in any build mode, so a stack overflow ends the process without
+/// the crash message the segfault handler would print from that stack.
+pub const std_options: std.Options = .{ .networking = false, .signal_stack_size = null };
 
 /// What the command names when standard output fails.
 const stdout_name = "stdout";

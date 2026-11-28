@@ -21,13 +21,21 @@ const Pixel = value.Pixel;
 /// Width of the badge border at the base sheet scale.
 pub const badge_ring = 3;
 
+/// Gap between a mark's rectangle and its tinted frame.
+const frame_outset = 3;
+
+/// Width of the white halo outside a mark's frame.
+const halo = 2;
+
+/// Rows a mark's frame and halo paint beyond its rectangle on each side.
+pub const mark_overhang = frame_outset + halo;
+
 /// Draws the outward halo and assigned badge on one sheet row.
 pub noinline fn drawMark(line: Line, box: ?Rect, route: Badge, kind: value.Kind, number: *const text.Text, pane_layout: PaneLayout) void {
     const rect = box orelse return;
     if (route == .linked) drawLeader(line, rect, route.linked, tint(kind));
     const width = 2;
-    const halo = 2;
-    const frame = rect.outset(3);
+    const frame = rect.outset(frame_outset);
     if (line.y >= frame.y -| halo and line.y < frame.y + frame.height + halo) {
         const r = pane_layout.px(6);
         strokeOutside(line, frame.outset(halo), r + halo, halo, white, rect);
