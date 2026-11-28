@@ -149,6 +149,9 @@ test "an annotated sheet is written atomically beside a normal report" {
     const directory = try run(.{ .dir = tmp.dir }, 4, .{ before, after, "--annotate", "." });
     defer free(directory);
     try failure(directory, "IsDir", ".");
+    const empty = try run(.{ .dir = tmp.dir }, 4, .{ before, after, "--annotate", "" });
+    defer free(empty);
+    try failure(empty, "EmptySheetPath", null);
 }
 
 test "annotation refuses input paths and preserves both captures" {

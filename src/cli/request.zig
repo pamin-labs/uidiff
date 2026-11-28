@@ -36,12 +36,7 @@ pub fn parseLine(arena: Allocator, line: []const u8) ParseError!Request {
         error.OutOfMemory => return error.OutOfMemory,
         else => return error.InvalidInput,
     };
-    var request: Request = .{ .paths = .{ .before = fields.before, .after = fields.after } };
-    if (fields.annotate) |path| {
-        // The command line refuses an empty --annotate value too.
-        if (path.len == 0) return error.InvalidInput;
-        request.paths.sheet = path;
-    }
+    var request: Request = .{ .paths = .{ .before = fields.before, .after = fields.after, .sheet = fields.annotate } };
     if (fields.scale) |text| request.options.compare.scale = uidiff.Scale.parse(text) orelse return error.InvalidScale;
     return request;
 }
@@ -113,6 +108,9 @@ test "a request line names the files and scale of one comparison" {
     const defaults: Request = .{ .paths = .{ .before = "a", .after = "b" } };
     try std.testing.expectEqual(defaults.options.compare.scale.factor, plain.options.compare.scale.factor);
     try std.testing.expectEqual(@as(?[]const u8, null), plain.paths.sheet);
+    // The pipeline, not the line, refuses an empty sheet path.
+    const empty = try parseLine(arena.allocator(), "{\"before\":\"a\",\"after\":\"b\",\"annotate\":\"\"}");
+    try std.testing.expectEqualStrings("", empty.paths.sheet.?);
 }
 
 test "malformed lines are refused with a code" {
@@ -126,7 +124,6 @@ test "malformed lines are refused with a code" {
         "{\"before\":\"a\",\"after\":null}",
         "{\"before\":\"a\",\"after\":\"b\",\"scale\":null,\"scale\":\"2\"}",
         "{\"before\":\"a\",\"after\":\"b\",\"after\":\"c\"}",
-        "{\"before\":\"a\",\"after\":\"b\",\"annotate\":\"\"}",
         "{\"before\":\"a\",\"after\":\"b\"} {}",
     }) |line| try std.testing.expectError(error.InvalidInput, parseLine(arena.allocator(), line));
     for ([_][]const u8{ "", "0", "1e2", "2x" }) |scale| {

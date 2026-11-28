@@ -38,7 +38,7 @@ pub const EncodeSheetError = annotate.RenderError || codec.EncodeError;
 
 /// Failures rendering, encoding or writing the annotated sheet.
 const WriteError = EncodeSheetError || Io.Dir.CreateFileAtomicError ||
-    Io.File.Atomic.ReplaceError || Io.File.Writer.Error || Io.Dir.StatFileError || error{ IsDir, SheetIsInput };
+    Io.File.Atomic.ReplaceError || Io.File.Writer.Error || Io.Dir.StatFileError || error{ IsDir, SheetIsInput, EmptySheetPath };
 
 /// File, codec, comparison and sheet failures.
 pub const FileCompareError = codec.ReadError || codec.DecodeError || diff.CompareError || WriteError;
@@ -148,6 +148,8 @@ pub fn encodeSheet(io: Io, allocator: Allocator, pair: value.Pair, regions: []co
 /// sheet, checks its destination and both headers before any pixels are read.
 fn openInputs(io: Io, allocator: Allocator, paths: Paths, cap: usize, diagnostics: *Diagnostics) FileCompareError!Inputs {
     if (paths.sheet) |path| {
+        // An empty path names no file, so diagnostics stays null.
+        if (path.len == 0) return error.EmptySheetPath;
         diagnostics.path = path;
         try checkSheetDestination(io, .cwd(), paths, path);
     }
@@ -256,6 +258,12 @@ test "sheet destination refuses both inputs and their hard links" {
         try std.testing.expectError(error.SheetIsInput, checkSheetDestination(io, tmp.dir, paths, "hard-link"));
     }
     try checkSheetDestination(io, tmp.dir, paths, "new-sheet");
+}
+
+test "an empty sheet path is refused before any input is read" {
+    var diagnostics: Diagnostics = .{ .path = "stale" };
+    try std.testing.expectError(error.EmptySheetPath, compareFiles(std.testing.io, std.testing.allocator, .{ .before = "missing-before", .after = "missing-after", .sheet = "" }, .{}, &diagnostics));
+    try std.testing.expectEqual(@as(?[]const u8, null), diagnostics.path);
 }
 
 test "an invalid scale clears file diagnostics before loading" {
