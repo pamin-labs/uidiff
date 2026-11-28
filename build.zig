@@ -64,7 +64,7 @@ pub fn build(b: *Build) void {
     const test_mode = override orelse release orelse .debug;
     const decoders = codecs.addDecoders(b, target);
     const uidiff = b.addModule("uidiff", libraryOptions(b, target, optimize, decoders, .published));
-    codecs.linkShippedCodecs(b, uidiff, target, x86_simd, .objects);
+    const shipped_codecs = codecs.linkShippedCodecs(b, uidiff, target, x86_simd, .objects);
     // Enable LTO for the Linux musl and Windows release targets.
     const os = target.result.os.tag;
     const arch = target.result.cpu.arch;
@@ -76,7 +76,11 @@ pub fn build(b: *Build) void {
     // Keep bitcode archives out of the public module consumed by other builds.
     const codec_linkage: ShippedLinkage = if (requested_lto orelse can_lto) .lto else .objects;
     const cli_library = b.createModule(libraryOptions(b, target, optimize, decoders, .command));
-    codecs.linkShippedCodecs(b, cli_library, target, x86_simd, codec_linkage);
+    // Without LTO the CLI links the published module's archive, built once.
+    switch (codec_linkage) {
+        .objects => cli_library.linkLibrary(shipped_codecs),
+        .lto => _ = codecs.linkShippedCodecs(b, cli_library, target, x86_simd, .lto),
+    }
 
     const version = packageVersion(b);
     const cli_options = b.addOptions();
