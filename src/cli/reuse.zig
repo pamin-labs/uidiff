@@ -1,6 +1,7 @@
 //! The allocator a run of several requests compares through: keeps freed
-//! large blocks for the next comparison, so the process stays near the
-//! memory of one comparison instead of growing as each pair's images and
+//! large blocks for the next comparisons, so the process stays near the
+//! memory of the comparisons in flight (two while the next request loads
+//! beside the current one) instead of growing as each pair's images and
 //! scratch land in fresh pages.
 const std = @import("std");
 const Io = std.Io;

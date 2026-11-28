@@ -172,8 +172,9 @@ const webp_encoder = [_][]const u8{
     "sharpyuv/sharpyuv_gamma.c",
 };
 
-/// Links the compact decoder archive into a shipped library module.
-pub fn linkShippedCodecs(b: *Build, module: *Build.Module, target: Build.ResolvedTarget, x86_simd: X86Simd, linkage: ShippedLinkage) void {
+/// Builds the compact decoder archive, links it into a shipped library
+/// module and returns it, so another module can link the same archive.
+pub fn linkShippedCodecs(b: *Build, module: *Build.Module, target: Build.ResolvedTarget, x86_simd: X86Simd, linkage: ShippedLinkage) *Build.Step.Compile {
     // Keep unwind metadata in checked builds where codec failures
     // are diagnosed. The shipped C archive uses error returns.
     const codecs = b.createModule(.{ .target = target, .optimize = codec_mode, .link_libc = true, .unwind_tables = .none });
@@ -185,6 +186,7 @@ pub fn linkShippedCodecs(b: *Build, module: *Build.Module, target: Build.Resolve
     const archive = b.addLibrary(.{ .name = "uidiff-codecs", .root_module = codecs, .use_lld = if (linkage == .lto) true else null });
     if (linkage == .lto) archive.lto = .full;
     module.linkLibrary(archive);
+    return archive;
 }
 
 /// Translates the decoder headers only; the encoders' headers are the fixture generator's.

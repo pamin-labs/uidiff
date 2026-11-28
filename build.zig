@@ -15,6 +15,10 @@ const CheckedBuild = struct {
     decoders: Decoders,
     x86_simd: X86Simd,
 };
+/// Whom a library module serves. The published module keeps the file
+/// pipeline's steps private; the CLI's module, and the test runners that
+/// test the CLI, show them to the CLI.
+const LibraryScope = enum { published, command };
 /// A checked test runner: its root, mode, imports beyond the shared test
 /// modules, and whether it holds a fuzz target.
 const Runner = struct {
@@ -59,9 +63,8 @@ pub fn build(b: *Build) void {
         std.process.fatal("uidiff requires Debug or ReleaseSafe for Zig code", .{});
     const test_mode = override orelse release orelse .debug;
     const decoders = codecs.addDecoders(b, target);
-    const lib = libraryOptions(b, target, optimize, decoders);
-    const uidiff = b.addModule("uidiff", lib);
-    codecs.linkShippedCodecs(b, uidiff, target, x86_simd, .objects);
+    const uidiff = b.addModule("uidiff", libraryOptions(b, target, optimize, decoders, .published));
+    const shipped_codecs = codecs.linkShippedCodecs(b, uidiff, target, x86_simd, .objects);
     // Enable LTO for the Linux musl and Windows release targets.
     const os = target.result.os.tag;
     const arch = target.result.cpu.arch;
@@ -72,8 +75,12 @@ pub fn build(b: *Build) void {
     if (requested_lto == true and !can_lto) @panic("-Dcli-lto=true requires an arm64 or x86-64 Linux musl or Windows ReleaseSafe target");
     // Keep bitcode archives out of the public module consumed by other builds.
     const codec_linkage: ShippedLinkage = if (requested_lto orelse can_lto) .lto else .objects;
-    const cli_library = if (codec_linkage == .lto) b.createModule(lib) else uidiff;
-    if (codec_linkage == .lto) codecs.linkShippedCodecs(b, cli_library, target, x86_simd, codec_linkage);
+    const cli_library = b.createModule(libraryOptions(b, target, optimize, decoders, .command));
+    // Without LTO the CLI links the published module's archive, built once.
+    switch (codec_linkage) {
+        .objects => cli_library.linkLibrary(shipped_codecs),
+        .lto => _ = codecs.linkShippedCodecs(b, cli_library, target, x86_simd, .lto),
+    }
 
     const version = packageVersion(b);
     const cli_options = b.addOptions();
@@ -129,7 +136,9 @@ fn packageVersion(b: *Build) []const u8 {
 }
 
 /// The library module's options, without its C decoders.
-fn libraryOptions(b: *Build, target: Build.ResolvedTarget, optimize: Optimize, decoders: Decoders) Build.Module.CreateOptions {
+fn libraryOptions(b: *Build, target: Build.ResolvedTarget, optimize: Optimize, decoders: Decoders, scope: LibraryScope) Build.Module.CreateOptions {
+    const options = b.addOptions();
+    options.addOption(bool, "command", scope == .command);
     return .{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
@@ -142,12 +151,13 @@ fn libraryOptions(b: *Build, target: Build.ResolvedTarget, optimize: Optimize, d
             .{ .name = "zlib_c", .module = decoders.zlib },
             .{ .name = "codec_memory", .module = decoders.memory },
             .{ .name = "png_format", .module = decoders.png_format },
+            .{ .name = "library_options", .module = options.createModule() },
         }) catch @panic("OOM"),
     };
 }
 
 fn addCheckedLibrary(b: *Build, target: Build.ResolvedTarget, optimize: Optimize, decoders: Decoders, x86_simd: X86Simd) *Build.Module {
-    const module = b.createModule(libraryOptions(b, target, optimize, decoders));
+    const module = b.createModule(libraryOptions(b, target, optimize, decoders, .command));
     codecs.addCheckedDecoders(b, module, target, x86_simd);
     // Only the library's test runners read this; addRequiredTest sets the filter.
     const defaults = b.addOptions();
@@ -415,7 +425,7 @@ fn addBenchmark(b: *Build, target: Build.ResolvedTarget, optimize: Optimize, uid
 }
 
 fn fixtureGenerator(b: *Build, target: Build.ResolvedTarget, decoders: Decoders) *Build.Step.Compile {
-    const library = b.createModule(libraryOptions(b, target, codecs.fixture_mode, decoders));
+    const library = b.createModule(libraryOptions(b, target, codecs.fixture_mode, decoders, .published));
     const module = b.createModule(.{
         .root_source_file = b.path("tools/fixtures/generate.zig"),
         .target = target,

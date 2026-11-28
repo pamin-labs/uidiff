@@ -105,15 +105,17 @@ const SharedAllocator = struct {
 
 /// One comparison between loading and finishing: its checked options, its
 /// paths and its decoded pair. It must not move once loaded, because the
-/// decoded images free their blocks through its shared allocator.
-const Loaded = struct {
+/// decoded images free their blocks through its shared allocator. The
+/// library's root shows it only to the uidiff command, which loads one
+/// request while it finishes the one before.
+pub const Loaded = struct {
     checked: diff.Checked,
     paths: Paths,
     shared: SharedAllocator,
     decoded: DecodedPair,
 
     /// Releases the decoded pair.
-    fn deinit(self: *Loaded) void {
+    pub fn deinit(self: *Loaded) void {
         self.decoded.after.deinit();
         self.decoded.before.deinit();
         self.* = undefined;
@@ -124,7 +126,7 @@ const Loaded = struct {
     /// concerned, or null when no file is, and self holds nothing to release.
     /// It fills self in place rather than returning a value, since a loaded
     /// pair must not move.
-    fn load(self: *Loaded, io: Io, allocator: Allocator, paths: Paths, options: FileCompareOptions, diagnostics: *Diagnostics) FileCompareError!void {
+    pub fn load(self: *Loaded, io: Io, allocator: Allocator, paths: Paths, options: FileCompareOptions, diagnostics: *Diagnostics) FileCompareError!void {
         diagnostics.path = null;
         self.checked = try diff.checkOptions(options.compare);
         self.paths = paths;
@@ -137,7 +139,7 @@ const Loaded = struct {
     /// Compares the loaded pair and writes the sheet when paths.sheet is set.
     /// On failure, diagnostics names the file concerned, or null when no file
     /// is. The caller owns the comparison, allocated from load's allocator.
-    fn finish(self: *const Loaded, diagnostics: *Diagnostics) FileCompareError!diff.Comparison {
+    pub fn finish(self: *const Loaded, diagnostics: *Diagnostics) FileCompareError!diff.Comparison {
         const io = self.shared.io;
         const allocator = self.shared.backing;
         const pair: value.Pair = .{ .before = self.decoded.before.image, .after = self.decoded.after.image };
@@ -168,6 +170,15 @@ pub fn compareFiles(io: Io, allocator: Allocator, paths: Paths, options: FileCom
     try loaded.load(io, allocator, paths, options, diagnostics);
     defer loaded.deinit();
     return loaded.finish(diagnostics);
+}
+
+/// Reports whether loading paths may read the file that writing a sheet to
+/// sheet replaces or creates: an input is that file under any spelling or
+/// link, or the sheet cannot be found and neither can an input, which the
+/// sheet may then become. The library's root shows it only to the uidiff
+/// command.
+pub fn readsSheet(io: Io, paths: Paths, sheet: []const u8) bool {
+    return readsSheetIn(io, .cwd(), paths, sheet);
 }
 
 /// Streams a comparison sheet as PNG into a caller-supplied writer,
@@ -262,11 +273,29 @@ fn checkSheetDestination(io: Io, dir: Io.Dir, paths: Paths, path: []const u8) Wr
     };
     if (sheet.kind == .directory) return error.IsDir;
     if (sheet.kind != .file) return;
+    // Loading reports an input it cannot find under the input's own path.
+    if (isInput(io, dir, paths, sheet)) return error.SheetIsInput;
+}
+
+fn readsSheetIn(io: Io, dir: Io.Dir, paths: Paths, sheet: []const u8) bool {
+    const file = dir.statFile(io, sheet, .{}) catch |err| {
+        // A missing sheet is created; an input not found may name it.
+        if (err != error.FileNotFound) return true;
+        for ([_][]const u8{ paths.before, paths.after }) |input_path| {
+            _ = dir.statFile(io, input_path, .{}) catch return true;
+        }
+        return false;
+    };
+    return isInput(io, dir, paths, file);
+}
+
+/// Whether either input, as found now, is file; an input not found is not.
+fn isInput(io: Io, dir: Io.Dir, paths: Paths, file: Io.File.Stat) bool {
     for ([_][]const u8{ paths.before, paths.after }) |input_path| {
-        // An input that cannot be read cannot be the sheet; loading reports it under its own path.
         const input = dir.statFile(io, input_path, .{}) catch continue;
-        if (sameFile(input, sheet)) return error.SheetIsInput;
+        if (sameFile(input, file)) return true;
     }
+    return false;
 }
 
 // Every spelling, symlink or hard link of one file shares all four fields.
@@ -293,6 +322,27 @@ test "sheet destination refuses both inputs and their hard links" {
         try std.testing.expectError(error.SheetIsInput, checkSheetDestination(io, tmp.dir, paths, "hard-link"));
     }
     try checkSheetDestination(io, tmp.dir, paths, "new-sheet");
+}
+
+test "a later load reads a sheet under any spelling or link, and maybe one not yet written" {
+    const io = std.testing.io;
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(io, .{ .sub_path = "sheet", .data = "" });
+    try tmp.dir.writeFile(io, .{ .sub_path = "other", .data = "x" });
+    for ([_][]const u8{ "sheet", "./sheet" }) |spelling| {
+        try std.testing.expect(readsSheetIn(io, tmp.dir, .{ .before = "other", .after = spelling }, "sheet"));
+        try std.testing.expect(readsSheetIn(io, tmp.dir, .{ .before = spelling, .after = "other" }, "./sheet"));
+    }
+    // Zig's Windows I/O backend does not implement hard-link creation yet.
+    if (builtin.os.tag != .windows) {
+        try tmp.dir.hardLink("sheet", tmp.dir, "hard-link", io, .{});
+        try std.testing.expect(readsSheetIn(io, tmp.dir, .{ .before = "other", .after = "hard-link" }, "sheet"));
+    }
+    try std.testing.expect(!readsSheetIn(io, tmp.dir, .{ .before = "other", .after = "other" }, "sheet"));
+    // A sheet not yet written may become an input that is not found yet.
+    try std.testing.expect(readsSheetIn(io, tmp.dir, .{ .before = "other", .after = "./new" }, "new"));
+    try std.testing.expect(!readsSheetIn(io, tmp.dir, .{ .before = "other", .after = "sheet" }, "new"));
 }
 
 test "an empty sheet path is refused before any input is read" {
