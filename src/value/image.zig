@@ -123,6 +123,12 @@ pub fn reversePair(pair: Pair) Pair {
     return .{ .before = pair.after, .after = pair.before };
 }
 
+/// Packs a lane mask into an integer whose bit i is lane i, on either byte order.
+pub fn laneBits(comptime count: usize, mask: @Vector(count, bool)) @Int(.unsigned, count) {
+    const bits: @Int(.unsigned, count) = @bitCast(mask);
+    return if (@import("builtin").target.cpu.arch.endian() == .little) bits else @bitReverse(bits);
+}
+
 test "pixel count accepts a 4K tall page and rejects overflow or empty axes" {
     try std.testing.expectEqual(@as(?usize, max_pixels), (Size{ .width = 4096, .height = max_pixels / 4096 }).pixelCount());
     try std.testing.expectEqual(@as(?usize, null), (Size{ .width = max_extent, .height = max_extent }).pixelCount());
@@ -147,6 +153,11 @@ test "opacity finds a translucent pixel in any block and in the tail" {
         try std.testing.expect(!image.isOpaque());
         p[3] = 255;
     }
+}
+
+test "lane bits follow lane order" {
+    const mask: @Vector(5, bool) = .{ true, false, false, true, false };
+    try std.testing.expectEqual(@as(u5, 0b01001), laneBits(5, mask));
 }
 
 test {

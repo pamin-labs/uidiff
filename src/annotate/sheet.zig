@@ -65,7 +65,7 @@ pub const Sheet = struct {
 
     /// Releases the pixels with the allocator passed to renderSheet.
     pub fn deinit(self: Sheet, allocator: Allocator) void {
-        allocator.free(self.pixels);
+        value.freeUnfilled(Pixel, allocator, self.pixels);
     }
 
     /// Borrows the sheet as an image.
@@ -207,7 +207,9 @@ pub fn render(allocator: Allocator, pair: value.Pair, regions: []const Region, m
     const rows = try Rows.init(allocator, pair.before, pair.after, regions, moves);
     defer rows.deinit(allocator);
     const size = rows.size();
-    const pixels = try allocator.alloc(Pixel, size.pixelCount().?);
+    // Rows.row paints every pixel of the row it is given, so the storage
+    // is not filled first.
+    const pixels = try value.allocUnfilled(Pixel, allocator, size.pixelCount().?);
     for (0..size.height) |y| _ = rows.row(y, pixels[y * size.width ..][0..size.width]);
     return .{ .pixels = pixels, .width = size.width, .height = size.height };
 }

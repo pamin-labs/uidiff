@@ -60,6 +60,57 @@ pub const Zoom = struct {
 const Axis = enum { row, column };
 const Direction = enum { lower, higher };
 
+/// Which of up to `capacity` adjacent columns are uniform down a cut, found
+/// by reading the cut's rows once instead of striding down each column.
+const ColumnBatch = struct {
+    first: usize,
+    count: usize,
+    /// For i < count, bit i is set when column first + i is uniform.
+    flags: Flags,
+
+    const Flags = u64;
+    /// One flag word's worth of columns; the compiler splits each compare
+    /// into vectors of the target's pixel lanes.
+    const capacity = @bitSizeOf(Flags);
+    const empty: ColumnBatch = .{ .first = 0, .count = 0, .flags = 0 };
+
+    /// Reads the batch that holds column `at`, placed so the search walking
+    /// toward `walk` finds the following columns in it, within the image.
+    fn read(image: Image, cut: SourceRect, at: usize, walk: Direction) ColumnBatch {
+        const count = @min(capacity, image.width);
+        const toward = switch (walk) {
+            .lower => at -| (capacity - 1),
+            .higher => at,
+        };
+        const first = @min(toward, image.width - count);
+        const trim = @divFloor(cut.height, edge_trim_divisor);
+        const top = cut.y + trim;
+        const reference = image.row(top)[first..][0..count];
+        var differs: Flags = 0;
+        // Only an image narrower than a batch takes the scalar path.
+        if (count == capacity) {
+            const Lanes = @Vector(capacity, u32);
+            const expected: Lanes = @bitCast(reference[0..capacity].*);
+            for (top + 1..cut.bottom() - trim) |y| {
+                const pixels: Lanes = @bitCast(image.row(y)[first..][0..capacity].*);
+                differs |= value.laneBits(capacity, pixels != expected);
+            }
+        } else for (top + 1..cut.bottom() - trim) |y| {
+            for (image.row(y)[first..][0..count], reference, 0..) |pixel, expected, index| {
+                differs |= @as(Flags, @intFromBool(!std.meta.eql(pixel, expected))) << @intCast(index);
+            }
+        }
+        return .{ .first = first, .count = count, .flags = ~differs };
+    }
+
+    /// Answers whether column `at` of `cut` holds one colour, apart from the
+    /// trimmed ends, reading a new batch when `at` lies outside this one.
+    fn uniform(self: *ColumnBatch, image: Image, cut: SourceRect, at: usize, walk: Direction) bool {
+        if (at < self.first or at - self.first >= self.count) self.* = read(image, cut, at, walk);
+        return (self.flags >> @intCast(at - self.first)) & 1 != 0;
+    }
+};
+
 /// Maximum detail column width at the base UI scale.
 pub const max_crop_width = 360;
 
@@ -182,10 +233,15 @@ noinline fn backgroundEdge(axis: Axis, direction: Direction, image: Image, cut: 
     for ([_]bool{ false, true }) |trim| {
         const limit = if (trim) (if (lower) edit_edge - edge else edge - edit_edge) else @min(reach, available);
         const backwards = lower != trim;
+        var columns: ColumnBatch = .empty;
         var clear: usize = 0;
         for (0..limit + 1) |step| {
             const at = if (backwards) edge - step else edge + step;
-            clear = if (uniformLine(axis, image, cut, at)) clear + 1 else 0;
+            const uniform = switch (axis) {
+                .row => uniformRow(image, cut, at),
+                .column => columns.uniform(image, cut, at, if (backwards) .lower else .higher),
+            };
+            clear = if (uniform) clear + 1 else 0;
             if (clear == gap) return if (backwards) at + gap - 1 else at - (gap - 1);
         }
         if (!trim and limit == available) return if (lower) 0 else extent - 1;
@@ -193,14 +249,11 @@ noinline fn backgroundEdge(axis: Axis, direction: Direction, image: Image, cut: 
     return edge;
 }
 
-fn uniformLine(axis: Axis, image: Image, cut: SourceRect, at: usize) bool {
-    const count = if (axis == .row) cut.width else cut.height;
-    const trim = @divFloor(count, edge_trim_divisor);
-    const stride: usize = if (axis == .row) 1 else image.width;
-    const start = if (axis == .row) at * image.width + cut.x + trim else (cut.y + trim) * image.width + at;
-    const first = image.pixels[start];
-    for (1..count - 2 * trim) |offset| {
-        if (!std.meta.eql(first, image.pixels[start + offset * stride])) return false;
+fn uniformRow(image: Image, cut: SourceRect, at: usize) bool {
+    const trim = @divFloor(cut.width, edge_trim_divisor);
+    const pixels = image.row(at)[cut.x + trim .. cut.right() - trim];
+    for (pixels[1..]) |pixel| {
+        if (!std.meta.eql(pixels[0], pixel)) return false;
     }
     return true;
 }
@@ -341,6 +394,34 @@ test "a wide close-up keeps a neighbouring partial line out of its context" {
     try std.testing.expect(patch.from.bottom() >= edit.bottom());
     try std.testing.expect(patch.from.bottom() <= 113);
     try std.testing.expect(patch.to.width <= max_crop_width);
+}
+
+test "a column batch agrees with a column-by-column check in both directions" {
+    const width = 150;
+    const height = 70;
+    var pixels: [width * height]Pixel = @splat(palette.white);
+    var prng: std.Random.DefaultPrng = .init(0xc01);
+    const random = prng.random();
+    for (0..width) |x| {
+        if (random.boolean()) pixels[random.intRangeLessThan(usize, 0, height) * width + x] = palette.ink;
+    }
+    const cut: SourceRect = .{ .x = 0, .y = 5, .width = width, .height = 60 };
+    const trim = @divFloor(cut.height, edge_trim_divisor);
+    // The narrow image is read pixel by pixel, the wide one as vectors.
+    for ([_]usize{ ColumnBatch.capacity - 9, width }) |image_width| {
+        const image: Image = .{ .width = image_width, .height = height, .pixels = pixels[0 .. image_width * height] };
+        for ([_]Direction{ .lower, .higher }) |walk| {
+            var batch: ColumnBatch = .empty;
+            for (0..image_width) |step| {
+                const at = if (walk == .lower) image_width - 1 - step else step;
+                var expected = true;
+                for (cut.y + trim + 1..cut.bottom() - trim) |y| {
+                    if (!std.meta.eql(image.row(y)[at], image.row(cut.y + trim)[at])) expected = false;
+                }
+                try std.testing.expectEqual(expected, batch.uniform(image, cut, at, walk));
+            }
+        }
+    }
 }
 
 test {

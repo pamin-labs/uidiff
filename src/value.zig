@@ -13,6 +13,8 @@ pub const Pair = image.Pair;
 pub const Pixel = image.Pixel;
 /// The native vector width in packed RGBA8 pixels.
 pub const pixel_lanes = image.pixel_lanes;
+/// Packs a lane mask into an integer whose bit i is lane i.
+pub const laneBits = image.laneBits;
 /// Source dimensions in device pixels.
 pub const Size = image.Size;
 /// Rectangle in device pixels.

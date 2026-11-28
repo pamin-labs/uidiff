@@ -217,16 +217,11 @@ noinline fn changedBlock(a: SampledRaster, b: SampledRaster, old: []const Pixel,
             cells.* = @splat(.changed);
             return true;
         }
-        return writeChangedLanes(a, b, x, y, policy, markChange, laneBits(candidates), cells);
+        return writeChangedLanes(a, b, x, y, policy, markChange, value.laneBits(lanes, candidates), cells);
     } else {
         const different = @select(bool, equal, @as(@Vector(lanes, bool), @splat(false)), @as(@Vector(lanes, bool), @splat(true)));
-        return writeChangedLanes(a, b, x, y, policy, scalarChange, laneBits(different), cells);
+        return writeChangedLanes(a, b, x, y, policy, scalarChange, value.laneBits(lanes, different), cells);
     }
-}
-
-fn laneBits(mask_: @Vector(lanes, bool)) LaneBits {
-    const bits: LaneBits = @bitCast(mask_);
-    return if (@import("builtin").target.cpu.arch.endian() == .little) bits else @bitReverse(bits);
 }
 
 // Keep the sparse walk out of the hot mask and share it between classifiers.
