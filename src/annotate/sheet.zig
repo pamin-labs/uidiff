@@ -219,9 +219,17 @@ pub fn render(allocator: Allocator, pair: value.Pair, regions: []const Region, m
 }
 
 /// Reports whether a row is within the pane shadow's spread above the pane
-/// or its spread plus drop below it, scaled as one length.
+/// or the outermost shadow drawPane paints below it.
 fn nearPane(y: usize, pane: geometry.Rect, pane_layout: PaneLayout) bool {
-    return y + pane_layout.px(pane_shadow_spreads[0]) >= pane.y and y < pane.bottom() + pane_layout.px(pane_shadow_spreads[0] + pane_shadow_drop);
+    return y + pane_layout.px(pane_shadow_spreads[0]) >= pane.y and y < paneShadow(pane, pane_shadow_spreads[0], pane_layout).bottom();
+}
+
+/// The rectangle one pane shadow tone covers: the pane spread by spread and
+/// dropped by pane_shadow_drop, each scaled on its own.
+fn paneShadow(pane: geometry.Rect, spread: usize, pane_layout: PaneLayout) geometry.Rect {
+    var shadow = pane.outset(pane_layout.px(spread));
+    shadow.y += pane_layout.px(pane_shadow_drop);
+    return shadow;
 }
 
 /// Copies the visible preview pixels for one row.
@@ -249,8 +257,7 @@ noinline fn drawPane(line: Line, pane: *const Pane, x: usize, y: usize, pane_lay
     // Layer short bands of softening shadow while leaving the pane interior
     // to its source copy. The extra painting only touches the perimeter.
     for (pane_shadow_spreads, palette.pane_shadow) |spread, tone| {
-        var shadow = rect.outset(pane_layout.px(spread));
-        shadow.y += pane_layout.px(pane_shadow_drop);
+        const shadow = paneShadow(rect, spread, pane_layout);
         if (roundSpan(shadow, radius + pane_layout.px(spread), line.y)) |span| {
             if (visible) |inside| {
                 line.fill(span[0], @min(inside[0], span[1]), tone);
@@ -334,4 +341,24 @@ test "panoramic focus rows close the crop outline and mark frames below the crop
     // drawFocus paints only the first window a row falls in, so the reach
     // below one window must not meet the next window's badges above it.
     try std.testing.expect(focusHeaderReach(rows.plan.pane_layout) -| focus_caption_height + focus_reach_below <= focus.detail_gap);
+}
+
+test "the pane shadow's last row is drawn when its scaled parts round up" {
+    const allocator = std.testing.allocator;
+    // A 930-pixel square previews at 119%, where px(8) + px(4) exceeds px(12).
+    const side = 930;
+    const pixels = try allocator.alloc(Pixel, side * side);
+    defer allocator.free(pixels);
+    @memset(pixels, white);
+    const image: Image = .{ .width = side, .height = side, .pixels = pixels };
+    const rows = try Rows.init(allocator, image, image, &.{}, &.{});
+    defer rows.deinit(allocator);
+    const pane_layout = rows.plan.pane_layout;
+    try std.testing.expect(pane_layout.px(pane_shadow_spreads[0]) + pane_layout.px(pane_shadow_drop) > pane_layout.px(pane_shadow_spreads[0] + pane_shadow_drop));
+    const storage = try allocator.alloc(Pixel, rows.plan.size.width);
+    defer allocator.free(storage);
+    const pane = rows.plan.panes.get(.before);
+    // drawPane offsets the outermost tone by its spread and its drop, each scaled on its own.
+    const last = pane.bottom() + pane_layout.px(pane_shadow_spreads[0]) + pane_layout.px(pane_shadow_drop) - 1;
+    try std.testing.expectEqual(palette.pane_shadow[0], rows.row(last, storage)[pane.x + pane.width / 2]);
 }
