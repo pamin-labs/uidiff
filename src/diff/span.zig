@@ -269,15 +269,18 @@ fn compareSpan(allocator: Allocator, collector: *Collector, scope: columns.Scope
 // raw threshold bounds when no component survives or when the edit is
 // confined to one row.
 fn compareReplacement(collector: *Collector, scope: columns.Scope, band: rows.Band, evidence: enum { unreported, single_row }) void {
+    // Both producers in rows/assembly.zig pair equal row counts.
+    std.debug.assert(band.removed == band.added);
+    const rows_replaced = band.removed;
     const left = scope.span.left;
     const width = scope.span.width;
     // Equal-displacement anchors can include edited rows alongside the
     // replacement. Include enough context to recover a split component.
     const top = @min(replacement_context_rows, band.before, band.after);
-    const bottom = @min(replacement_context_rows, scope.pair.before.height - band.before - band.removed, scope.pair.after.height - band.after - band.added);
+    const bottom = @min(replacement_context_rows, scope.pair.before.height - band.before - rows_replaced, scope.pair.after.height - band.after - rows_replaced);
     const first_old = band.before - top;
     const first_new = band.after - top;
-    const height = top + band.removed + bottom;
+    const height = top + rows_replaced + bottom;
     var min_x = width;
     var max_x: usize = 0;
     var min_y = height;
@@ -290,7 +293,7 @@ fn compareReplacement(collector: *Collector, scope: columns.Scope, band: rows.Ba
         if (pixel.sameRun(before, after)) continue;
         for (before, after, 0..) |old, new, x| {
             if (!yiq.aboveThreshold(old, new, yiq.checkerboardIndex(scope.pair.before, left + x, first_old + y))) continue;
-            inside = inside or (y >= top and y < top + band.removed);
+            inside = inside or (y >= top and y < top + rows_replaced);
             pixels_changed += 1;
             min_x = @min(min_x, x);
             max_x = @max(max_x, x + 1);
