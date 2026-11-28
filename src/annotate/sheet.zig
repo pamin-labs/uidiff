@@ -33,11 +33,11 @@ const paneRect = geometry.paneRect;
 const roundSpan = canvas.roundSpan;
 const drawDetail = crops.drawDetail;
 const paintCrop = crops.paintCrop;
-const badgeDiameter = badges.badgeDiameter;
+const focusHeaderReach = badges.focusHeaderReach;
 const badge = badges.badge;
 const drawMark = badges.drawMark;
 const mark_overhang = badges.mark_overhang;
-const overviewDiameter = badges.overviewDiameter;
+const overviewReach = badges.overviewReach;
 const Allocator = std.mem.Allocator;
 const Image = value.Image;
 const Size = value.Size;
@@ -129,7 +129,7 @@ pub const Rows = struct {
                 if (pane_layout.arrangement == .side_by_side or nearPane(y, rect, pane_layout)) drawPane(line, source, rect.x, rect.y, pane_layout);
             }
         }
-        const badge_reach = overviewDiameter(pane_layout);
+        const badge_reach = overviewReach(pane_layout);
         if (y + badge_reach >= a.y and y < sheet_plan.pane_end + badge_reach) {
             for (sheet_plan.details) |*detail| {
                 for (&detail.marks.values, &detail.badges.values) |mark, location| {
@@ -164,7 +164,7 @@ pub const Rows = struct {
 
     noinline fn drawFocus(self: Rows, line: Line) void {
         const sheet_plan = &self.plan;
-        const badge_reach = badgeDiameter(sheet_plan.pane_layout) -| focus_caption_height;
+        const badge_reach = focusHeaderReach(sheet_plan.pane_layout) -| focus_caption_height;
         for (sheet_plan.focuses, 0..) |*window, index| {
             // A badge placed above a short crop can extend into the gap
             // before the caption, and the crop outline and mark frames extend
@@ -332,5 +332,5 @@ test "panoramic focus rows close the crop outline and mark frames below the crop
     try std.testing.expectEqual(page, rows.row(crop.bottom() + focus_reach_below, storage)[middle]);
     // drawFocus paints only the first window a row falls in, so the reach
     // below one window must not meet the next window's badges above it.
-    try std.testing.expect(badgeDiameter(rows.plan.pane_layout) -| focus_caption_height + focus_reach_below <= focus.detail_gap);
+    try std.testing.expect(focusHeaderReach(rows.plan.pane_layout) -| focus_caption_height + focus_reach_below <= focus.detail_gap);
 }

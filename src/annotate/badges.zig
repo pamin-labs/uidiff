@@ -48,6 +48,17 @@ pub fn overviewDiameter(pane_layout: PaneLayout) usize {
     return if (pane_layout.arrangement == .panoramic) overview_badge_diameter else badgeDiameter(pane_layout);
 }
 
+/// Returns how many rows past a pane's top or bottom an overview badge may
+/// sit: its lane above the pane is one overview badge tall.
+pub fn overviewReach(pane_layout: PaneLayout) usize {
+    return overviewDiameter(pane_layout);
+}
+
+/// Returns how many rows above a focus crop its header badge lane reaches.
+pub fn focusHeaderReach(pane_layout: PaneLayout) usize {
+    return badgeDiameter(pane_layout);
+}
+
 /// Returns the space a badge keeps from a pane's edge, which is nonzero only
 /// when a pane is thinner than an overview badge.
 pub fn thinPaneClearance(panes: geometry.SideRects, pane_layout: PaneLayout) usize {
@@ -70,6 +81,7 @@ pub fn placeBadges(allocator: Allocator, details: []Detail, focuses: []const Foc
 
 fn placeOverview(details: []Detail, storage: []Rect, panes: geometry.SideRects, pair: value.Pair, size: value.Size, pane_layout: PaneLayout, captions: geometry.SideRects, gutter: Gutter) void {
     const diameter = overviewDiameter(pane_layout);
+    const reach = overviewReach(pane_layout);
     const clearance = thinPaneClearance(panes, pane_layout);
     var len: usize = 0;
     for (captions.values) |caption| {
@@ -90,7 +102,7 @@ fn placeOverview(details: []Detail, storage: []Rect, panes: geometry.SideRects, 
         const inner_right = @min(right_edge, pane.right() + clearance);
         const lower_edge = if (pane_layout.arrangement == .panoramic and side == .before) panes.get(.after).y - diameter else @max(panes.get(.before).bottom(), panes.get(.after).bottom());
         const outside: [4]Rect = .{
-            .{ .x = left_edge, .y = pane.y - diameter, .width = right_edge - left_edge, .height = diameter },
+            .{ .x = left_edge, .y = pane.y - reach, .width = right_edge - left_edge, .height = reach },
             .{ .x = inner_right, .y = pane.y, .width = right_edge - inner_right, .height = pane.height },
             .{ .x = left_edge, .y = pane.y, .width = inner_left -| left_edge, .height = pane.height },
             .{ .x = pane.x, .y = pane.bottom(), .width = pane.width, .height = lower_edge -| pane.bottom() },
@@ -152,7 +164,8 @@ fn nearestOutside(mark: Rect, bounds: []const Rect, diameter: usize, obstacles: 
 fn placeFocus(details: []Detail, storage: []Rect, image: Image, patch: Crop, side: value.Side, group: usize, caption_width: usize, row_bottom: usize, pane_layout: PaneLayout) void {
     const pane = patch.to;
     const diameter = badgeDiameter(pane_layout);
-    storage[0] = Rect{ .x = pane.x, .y = pane.y -| diameter, .width = caption_width, .height = diameter };
+    const reach = focusHeaderReach(pane_layout);
+    storage[0] = Rect{ .x = pane.x, .y = pane.y -| reach, .width = caption_width, .height = reach };
     var len: usize = 1;
     for (details) |d| {
         if (d.view.panoramic.focus != group) continue;
@@ -161,7 +174,7 @@ fn placeFocus(details: []Detail, storage: []Rect, image: Image, patch: Crop, sid
             len += 1;
         }
     }
-    const header: Rect = .{ .x = pane.x, .y = pane.y -| diameter, .width = focus_slot_width, .height = diameter };
+    const header: Rect = .{ .x = pane.x, .y = pane.y -| reach, .width = focus_slot_width, .height = reach };
     const beside: Rect = .{ .x = pane.right(), .y = pane.y, .width = focus_slot_width - pane.width, .height = pane.height };
     const below: Rect = .{ .x = pane.x, .y = pane.bottom(), .width = pane.width, .height = row_bottom - pane.bottom() };
     for (details) |*d| {
