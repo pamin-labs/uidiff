@@ -72,7 +72,7 @@ fine; coordinates are always in device pixels.
 | --- | --- |
 | `0` | No change regions. `moves` may still list shifted content. |
 | `1` | Change regions found: read the report and look at the sheet. |
-| `2` | Error. The line's `error` and `path` name the failure; a usage error is on stderr instead. `SheetIsInput` means the sheet path names either input, including through a link. |
+| `2` | Error. The line's `error` and `path` name the failure; a usage error is on stderr instead. `SheetIsInput` means the sheet path names either input, including through a link, and `EmptySheetPath` that it is empty. |
 
 Exit 1 is a result, not a failure. In scripts that stop on errors, capture
 it with `status=0; uidiff ... || status=$?`, then fail on `2`, and on `1`

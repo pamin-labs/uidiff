@@ -181,7 +181,7 @@ fn refuseFlag(arg: []const u8, misplaced: Issue.Reason) ParseResult {
 
 /// The value after a valued flag at `index`, or null when it is missing.
 fn flagValue(args: []const [:0]const u8, index: usize) ?[:0]const u8 {
-    if (index == args.len or args[index].len == 0 or isFlag(args[index])) return null;
+    if (index == args.len or isFlag(args[index])) return null;
     return args[index];
 }
 
@@ -227,6 +227,9 @@ test "options apply to the group they follow" {
     }
     try std.testing.expect((try parse(arena.allocator(), &.{ "uidiff", "--help" })).command == .help);
     try std.testing.expect((try parse(arena.allocator(), &.{ "uidiff", "--version" })).command == .version);
+    // The pipeline, not the arguments, refuses an empty sheet path.
+    const empty = try parse(arena.allocator(), &.{ "uidiff", "a", "b", "--annotate", "" });
+    try std.testing.expectEqualStrings("", empty.command.compare[0].paths.sheet.?);
 }
 
 test "malformed groups are usage issues" {
@@ -249,7 +252,7 @@ test "a scale that is not a plain decimal is a usage error" {
     const valid = try parse(arena.allocator(), &.{ "uidiff", "a", "b", "--scale", "1.5" });
     try std.testing.expectEqual(@as(f64, 1.5), valid.command.compare[0].options.compare.scale.factor);
     const huge: [400:0]u8 = @splat('9');
-    for ([_][:0]const u8{ "1e2", "nan", "-1", &huge }) |text| try expectIssue(&.{ "uidiff", "a", "b", "--scale", text }, .invalid_scale, text);
+    for ([_][:0]const u8{ "", "1e2", "nan", "-1", &huge }) |text| try expectIssue(&.{ "uidiff", "a", "b", "--scale", text }, .invalid_scale, text);
 }
 
 test {

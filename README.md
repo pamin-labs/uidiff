@@ -122,7 +122,7 @@ Each comparison prints one line on stdout, in order and flushed as it is written
 {"status":2,"error":"FileNotFound","path":"missing.png"}
 ```
 
-`status` is `0` for no change regions, `1` when regions were found and `2` when the comparison failed. A failed comparison gives its error name and, when a file caused it, `path`, and the next comparison still runs. `SheetIsInput` means the sheet path names either input, including through a link.
+`status` is `0` for no change regions, `1` when regions were found and `2` when the comparison failed. A failed comparison gives its error name and, when a file caused it, `path`, and the next comparison still runs. `SheetIsInput` means the sheet path names either input, including through a link, and `EmptySheetPath` that it is empty.
 
 | Exit code | Meaning |
 | --- | --- |

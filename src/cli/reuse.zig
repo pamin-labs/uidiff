@@ -7,14 +7,16 @@ const Io = std.Io;
 const Allocator = std.mem.Allocator;
 const Alignment = std.mem.Alignment;
 
-/// Wraps backing; blocks below `min_bytes` go to it unchanged. Thread safe:
-/// the decode worker and the sheet encoder allocate beside the caller.
+/// Wraps backing; blocks below `min_bytes` or aligned past `max_alignment` go
+/// to it unchanged, without the lock, so backing must be thread safe. Thread safe: the decode worker and
+/// the sheet encoder allocate beside the caller.
 pub const LargeBlocks = struct {
     io: Io,
     backing: Allocator,
     /// Guards lent, idle and last.
     mutex: Io.Mutex = .init,
-    /// Blocks handed out, found again by address on free.
+    /// Blocks handed out, found again by address on free. A lent block is
+    /// never resized below `min_bytes`, so a smaller block is never lent.
     lent: [slots]Block = @splat(.{}),
     /// Freed blocks kept for reuse.
     idle: [slots]Block = @splat(.{}),
@@ -52,9 +54,9 @@ pub const LargeBlocks = struct {
     }
 
     fn alloc(context: *anyopaque, len: usize, alignment: Alignment, ra: usize) ?[*]u8 {
+        if (len < min_bytes or alignment.order(max_alignment) == .gt) return passThrough(context).rawAlloc(len, alignment, ra);
         const self = lock(context);
         defer self.mutex.unlock(self.io);
-        if (len < min_bytes or alignment.order(max_alignment) == .gt) return self.backing.rawAlloc(len, alignment, ra);
         const slot = find(&self.lent, null) orelse return self.backing.rawAlloc(len, alignment, ra);
         var fit: ?*Block = null;
         var smallest: ?*Block = null;
@@ -94,20 +96,23 @@ pub const LargeBlocks = struct {
     }
 
     fn resize(context: *anyopaque, memory: []u8, alignment: Alignment, len: usize, ra: usize) bool {
+        if (memory.len < min_bytes) return passThrough(context).rawResize(memory, alignment, len, ra);
         const self = lock(context);
         defer self.mutex.unlock(self.io);
-        if (find(&self.lent, memory.ptr)) |block| return len <= block.capacity;
+        if (find(&self.lent, memory.ptr)) |block| return fitsLent(block.*, len);
         return self.backing.rawResize(memory, alignment, len, ra);
     }
 
     fn remap(context: *anyopaque, memory: []u8, alignment: Alignment, len: usize, ra: usize) ?[*]u8 {
+        if (memory.len < min_bytes) return passThrough(context).rawRemap(memory, alignment, len, ra);
         const self = lock(context);
         defer self.mutex.unlock(self.io);
-        if (find(&self.lent, memory.ptr)) |block| return if (len <= block.capacity) memory.ptr else null;
+        if (find(&self.lent, memory.ptr)) |block| return if (fitsLent(block.*, len)) memory.ptr else null;
         return self.backing.rawRemap(memory, alignment, len, ra);
     }
 
     fn free(context: *anyopaque, memory: []u8, alignment: Alignment, ra: usize) void {
+        if (memory.len < min_bytes) return passThrough(context).rawFree(memory, alignment, ra);
         const self = lock(context);
         defer self.mutex.unlock(self.io);
         const block = find(&self.lent, memory.ptr) orelse return self.backing.rawFree(memory, alignment, ra);
@@ -116,6 +121,20 @@ pub const LargeBlocks = struct {
         // Kept and lent blocks together never exceed slots: alloc adds a block
         // only when none is idle, so a free idle slot exists here.
         find(&self.idle, null).?.* = kept;
+    }
+
+    /// Backing, for a block no table can hold. Reads only the field set at
+    /// init, so it needs no lock.
+    fn passThrough(context: *anyopaque) Allocator {
+        // allocator installs self as the vtable context.
+        const self: *LargeBlocks = @ptrCast(@alignCast(context));
+        return self.backing;
+    }
+
+    /// Whether a lent block can take len in place: within its capacity, and
+    /// not below min_bytes, which keeps every lent block off the unlocked path.
+    fn fitsLent(block: Block, len: usize) bool {
+        return len >= min_bytes and len <= block.capacity;
     }
 
     fn find(table: []Block, ptr: ?[*]u8) ?*Block {
@@ -160,6 +179,8 @@ test "a freed large block serves the next request and small ones pass through" {
     try std.testing.expectEqual(address, second.ptr);
     try std.testing.expect(allocator.resize(second, min_bytes * 2));
     try std.testing.expect(!allocator.resize(second, min_bytes * 2 + 1));
+    // A lent block never shrinks onto the small, unlocked path.
+    try std.testing.expect(!allocator.resize(second, min_bytes - 1));
     const larger = try allocator.alloc(u8, min_bytes * 4);
     allocator.free(larger);
     allocator.free(second.ptr[0 .. min_bytes * 2]);
