@@ -166,7 +166,9 @@ fn probeSize(allocator: Allocator, bytes: []const u8, cap: usize) DecodeError!Si
 noinline fn probeFormat(comptime probe: anytype, allocator: Allocator, bytes: []const u8, cap: usize) DecodeError!Probed(probe) {
     const limit = @min(cap, value.max_decode_bytes);
     const header = try probe(allocator, bytes, limit);
-    _ = try pixelCount(header.size);
+    // The decoded pixels are the one allocation every format makes, so this
+    // is where every format refuses an image past the budget.
+    if (try pixelCount(header.size) > limit / @sizeOf(Pixel)) return error.ImageTooLarge;
     return .{ .header = header, .limit = limit };
 }
 
@@ -230,6 +232,20 @@ test "incompressible PNG rows round trip without expansion beyond stored blocks"
     var decoded = try decode(allocator, output.written(), value.max_decode_bytes);
     defer decoded.deinit();
     try std.testing.expectEqualSlices(Pixel, pixels, decoded.image.pixels);
+}
+
+test "every format refuses pixels past the decode budget when probing" {
+    const allocator = std.testing.allocator;
+    const pixels = [_]Pixel{ .{ 1, 2, 3, 255 }, .{ 4, 5, 6, 255 } };
+    var png_bytes: Io.Writer.Allocating = .init(allocator);
+    defer png_bytes.deinit();
+    try encodePng(allocator, .{ .width = 2, .height = 1, .pixels = &pixels }, &png_bytes.writer);
+    const jpeg_frame = "\xff\xd8\xff\xc0\x00\x0b\x08\x00\x01\x00\x02\x01\x01\x11\x00";
+    const budget = pixels.len * @sizeOf(Pixel);
+    for ([_][]const u8{ png_bytes.written(), jpeg_frame }) |bytes| {
+        try std.testing.expectEqual(Size{ .width = 2, .height = 1 }, try probeSize(allocator, bytes, budget));
+        try std.testing.expectError(error.ImageTooLarge, probeSize(allocator, bytes, budget - 1));
+    }
 }
 
 test "header preflight handles JPEG metadata beyond its initial read" {

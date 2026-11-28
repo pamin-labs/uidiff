@@ -33,12 +33,12 @@ pub fn decode(allocator: Allocator, bytes: []const u8, header: Header, cap: usiz
 }
 
 /// Decodes RGBA8 pixels of a probed size. Assumes size.pixelCount() is not
-/// null. The caller owns the returned codec block and frees it with
-/// memory.freeBlock.
+/// null and asserts the pixels fit cap, as the codec registry checked. The
+/// caller owns the returned codec block and frees it with memory.freeBlock.
 fn load(allocator: Allocator, bytes: []const u8, size: Size, cap: usize) DecodeError![]Pixel {
     const count = size.width * size.height;
     const output_bytes = count * @sizeOf(Pixel);
-    if (output_bytes > cap) return error.ImageTooLarge;
+    std.debug.assert(output_bytes <= cap);
     // WebPDecodeRGBAInto writes every byte on success. Failure releases the
     // block before it escapes. The output is charged against cap above, so
     // it is allocated outside the decoder's scratch budget.

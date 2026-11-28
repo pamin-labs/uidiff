@@ -50,7 +50,7 @@ pub fn matches(prefix: []const u8) bool {
 }
 
 /// Reads dimensions without starting entropy decode or allocating the image.
-pub fn probe(_: Allocator, bytes: []const u8, cap: usize) DecodeError!Header {
+pub fn probe(_: Allocator, bytes: []const u8, _: usize) DecodeError!Header {
     if (!matches(bytes)) return error.InvalidImage;
     var offset: usize = soi.len;
     while (offset < bytes.len and bytes[offset] == marker_prefix) {
@@ -68,7 +68,6 @@ pub fn probe(_: Allocator, bytes: []const u8, cap: usize) DecodeError!Header {
                 const height: usize = std.mem.readInt(u16, bytes[offset + height_offset ..][0..@sizeOf(u16)], .big);
                 const width: usize = std.mem.readInt(u16, bytes[offset + width_offset ..][0..@sizeOf(u16)], .big);
                 if (width == 0 or height == 0) return error.InvalidImage;
-                if (width * height > cap / @sizeOf(Pixel)) return error.ImageTooLarge;
                 return .{ .size = .{ .width = width, .height = height } };
             },
             lossless_frame,
@@ -171,7 +170,6 @@ test "only complete 8-bit Huffman frame headers are accepted" {
     const allocator = std.testing.allocator;
     const output_bytes = 2 * @sizeOf(Pixel);
     try std.testing.expectEqual(Size{ .width = 2, .height = 1 }, (try probe(allocator, &header, output_bytes)).size);
-    try std.testing.expectError(error.ImageTooLarge, probe(allocator, &header, output_bytes - 1));
     try std.testing.expectError(error.InvalidImage, probe(allocator, header[0 .. header.len - 1], output_bytes));
     header[6] = 12;
     try std.testing.expectError(error.InvalidImage, probe(allocator, &header, output_bytes));
