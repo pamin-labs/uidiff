@@ -29,8 +29,8 @@ const block_pixels = 32;
 const fixed_bytes = 1024 * 1024;
 
 /// Returns dimensions and sample depth without decoding the pixels. stb's
-/// header scan stops at the first IDAT, before it allocates, so it runs
-/// outside any allocation scope.
+/// header scan returns no later than the first IDAT and allocates nothing,
+/// so it runs outside any allocation scope.
 pub fn probe(bytes: []const u8) DecodeError!Header {
     const len = std.math.cast(c_int, bytes.len) orelse return error.ImageTooLarge;
     const info = c.stbi_info2_from_memory(bytes.ptr, len);
