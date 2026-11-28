@@ -173,11 +173,6 @@ pub fn paneRect(x: usize, y: usize, size: Size) Rect {
     return .{ .x = x, .y = y, .width = size.width, .height = size.height };
 }
 
-/// Reports whether a row is close enough to paint the pane frame.
-pub fn nearPane(y: usize, pane: Rect, pane_layout: PaneLayout) bool {
-    return y + pane_layout.px(8) >= pane.y and y < pane.bottom() + pane_layout.px(12);
-}
-
 /// Projects a source rectangle onto a pane showing the complete image.
 pub noinline fn offsetMark(box: ?SourceRect, pane: Rect, size: Size) ?Rect {
     const source = box orelse return null;

@@ -49,6 +49,9 @@ pub const muted: Pixel = .{ 113, 113, 122, 255 };
 /// Neutral crop and pane outline color.
 pub const outline_gray: Pixel = .{ 212, 212, 216, 255 };
 
+/// Pane shadow tones, outermost first.
+pub const pane_shadow = [_]Pixel{ .{ 241, 241, 242, 255 }, .{ 237, 237, 238, 255 }, .{ 232, 232, 234, 255 } };
+
 /// Opaque white for halos and badge glyphs.
 pub const white: Pixel = .{ 255, 255, 255, 255 };
 

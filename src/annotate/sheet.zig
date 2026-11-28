@@ -16,7 +16,6 @@ const PaneLayout = geometry.PaneLayout;
 const gutter = geometry.gutter;
 const max_sheet_width = geometry.max_sheet_width;
 const overview_caption_gap = geometry.overview_caption_gap;
-const nearPane = geometry.nearPane;
 const page = palette.page;
 const ink = palette.ink;
 const secondary = palette.secondary;
@@ -194,6 +193,13 @@ pub const Rows = struct {
     }
 };
 
+/// How far each pane shadow tone spreads beyond the pane, outermost first,
+/// in base UI pixels; palette.pane_shadow holds their tones.
+const pane_shadow_spreads = [_]usize{ 8, 5, 2 };
+
+/// How far the pane shadow drops below the pane, in base UI pixels.
+const pane_shadow_drop = 4;
+
 /// Rows a focus crop's outline paints beyond the crop on each side.
 const crop_outline_outset = 1;
 
@@ -212,15 +218,19 @@ pub fn render(allocator: Allocator, pair: value.Pair, regions: []const Region, m
     return .{ .pixels = pixels, .width = size.width, .height = size.height };
 }
 
+/// Reports whether a row is close enough to a pane to paint its shadow.
+fn nearPane(y: usize, pane: geometry.Rect, pane_layout: PaneLayout) bool {
+    return y + pane_layout.px(pane_shadow_spreads[0]) >= pane.y and y < pane.bottom() + pane_layout.px(pane_shadow_spreads[0] + pane_shadow_drop);
+}
+
 /// Copies the visible preview pixels for one row.
 noinline fn drawPane(line: Line, pane: *const Pane, x: usize, y: usize, pane_layout: PaneLayout) void {
     const rect = paneRect(x, y, pane.dimensions);
     const radius = pane_layout.px(16);
-    const shades = [_]Pixel{ .{ 241, 241, 242, 255 }, .{ 237, 237, 238, 255 }, .{ 232, 232, 234, 255 } };
     if (line.y >= y + radius + pane_layout.px(5) and line.y + radius + pane_layout.px(5) < y + rect.height) {
         const right = x + rect.width;
-        var outer = pane_layout.px(8);
-        for ([_]usize{ 5, 2, 0 }, shades) |inset, tone| {
+        var outer = pane_layout.px(pane_shadow_spreads[0]);
+        for (pane_shadow_spreads[1..] ++ [_]usize{0}, palette.pane_shadow) |inset, tone| {
             const inner = pane_layout.px(inset);
             line.fill(x - outer, x - inner, tone);
             line.fill(right + inner, right + outer, tone);
@@ -237,9 +247,9 @@ noinline fn drawPane(line: Line, pane: *const Pane, x: usize, y: usize, pane_lay
 
     // Layer short bands of softening shadow while leaving the pane interior
     // to its source copy. The extra painting only touches the perimeter.
-    for ([_]usize{ 8, 5, 2 }, shades) |spread, tone| {
+    for (pane_shadow_spreads, palette.pane_shadow) |spread, tone| {
         var shadow = rect.outset(pane_layout.px(spread));
-        shadow.y += pane_layout.px(4);
+        shadow.y += pane_layout.px(pane_shadow_drop);
         if (roundSpan(shadow, radius + pane_layout.px(spread), line.y)) |span| {
             if (visible) |inside| {
                 line.fill(span[0], @min(inside[0], span[1]), tone);
