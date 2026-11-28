@@ -6,15 +6,14 @@ const value = @import("../../value.zig");
 const placement = @import("placement.zig");
 const geometry = @import("../geometry.zig");
 const canvas = drawing.canvas;
-const focus = @import("../focus.zig");
 const palette = drawing.palette;
 const Rect = geometry.Rect;
 const roundSpan = canvas.roundSpan;
-const Badge = focus.Badge;
+const Badge = @import("../detail.zig").Badge;
 const white = palette.white;
 const Pixel = value.Pixel;
 const Image = value.Image;
-const Crop = @import("../crops.zig").Crop;
+const Crop = geometry.Crop;
 
 /// Sheet-space endpoints of the visible connection to a mark.
 pub const Leader = struct {

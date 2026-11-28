@@ -9,17 +9,24 @@ const Region = value.Region;
 
 const min_move_height = value.CssPx.init(4);
 /// Maximum displacement treated as a short scroll.
-pub const scroll_shift = value.CssPx.init(2);
+const scroll_shift = value.CssPx.init(2);
+
+/// The largest shift, in whole device pixels, treated as a short scroll,
+/// clamped to max_px, the canvas's longer side. Shifts are whole rows no
+/// longer than the canvas, so clamping and truncating decides each one as
+/// the exact device-pixel distance would.
+pub fn scrollLimit(scale: Scale, max_px: f64) usize {
+    return @intFromFloat(@min(max_px, scale.devicePixels(scroll_shift)));
+}
 
 /// Compacts moves to visible runs outside the reported edits.
-pub fn keepMoves(moves: []value.Move, edits: []const Region, scale: value.Scale, scroll_tolerance: f64) usize {
+pub fn keepMoves(moves: []value.Move, edits: []const Region, scale: value.Scale, scroll_limit_px: usize) usize {
     const minimum = scale.devicePixels(min_move_height);
     const slack = scale.devicePixels(candidate.padding);
     var len: usize = 0;
     for (moves) |move| {
         if (@as(f64, @floatFromInt(move.before.height)) < minimum) continue;
-        const shift: f64 = @floatFromInt(move.shift());
-        if (insideEdit(move, edits, slack, shift <= scroll_tolerance)) continue;
+        if (insideEdit(move, edits, slack, move.shift() <= scroll_limit_px)) continue;
         moves[len] = move;
         len += 1;
     }
@@ -62,7 +69,7 @@ test {
         .{ .before = .{ .y = 49, .height = 12 }, .after = .{ .y = 50, .height = 12 }, .x = 10, .width = 50 },
         .{ .before = .{ .y = 4, .height = 125 }, .after = .{ .y = 6, .height = 125 }, .x = 10, .width = 50 },
     };
-    try std.testing.expectEqual(@as(usize, 3), keepMoves(&moves, &edits, .one, Scale.one.devicePixels(scroll_shift)));
+    try std.testing.expectEqual(@as(usize, 3), keepMoves(&moves, &edits, .one, scrollLimit(.one, std.math.inf(f64))));
     try std.testing.expectEqual(@as(usize, 62), moves[0].before.y);
     try std.testing.expectEqual(@as(usize, 80), moves[1].x);
 }

@@ -33,15 +33,15 @@ pub const max_regions = candidate.max_regions;
 /// Seeds the flood fill keeps at once (4 bytes each); more are found again by
 /// rescanning their rows, so memory stays fixed however large the mask.
 pub const max_fill_seeds = grouping.max_fill_seeds;
-/// Maximum displacement treated as a short scroll.
-pub const scroll_shift = moves.scroll_shift;
+/// The largest shift, in device pixels, treated as a short scroll.
+pub const scrollLimit = moves.scrollLimit;
 /// Adds eight-connected components to the collector. Sparse components can
 /// reach the reporting minimum together. Asserts seeds is not empty.
 pub const group = grouping.group;
 /// Reports the full extent of one aligned inserted or removed row band.
 pub const groupElement = grouping.groupElement;
 /// Resolves collected evidence into owned, numbered regions and updates the retained moves.
-pub fn resolve(allocator: Allocator, collector: *Collector, movement: *std.ArrayList(value.Move), pair: value.Pair, scale: value.Scale, scroll_tolerance_px: f64) Allocator.Error![]value.Region {
+pub fn resolve(allocator: Allocator, collector: *Collector, movement: *std.ArrayList(value.Move), pair: value.Pair, scale: value.Scale, scroll_limit_px: usize) Allocator.Error![]value.Region {
     const retained = collector.retain();
     const storage = retained.buffer;
     var count = retained.count;
@@ -63,7 +63,7 @@ pub fn resolve(allocator: Allocator, collector: *Collector, movement: *std.Array
     }
     const out = try allocator.alloc(value.Region, count);
     for (out, storage[0..count]) |*region, box| region.* = box.region;
-    if (movement.items.len != 0) movement.shrinkRetainingCapacity(moves.keepMoves(movement.items, out, scale, scroll_tolerance_px));
+    if (movement.items.len != 0) movement.shrinkRetainingCapacity(moves.keepMoves(movement.items, out, scale, scroll_limit_px));
     if (out.len == 1 and movement.items.len == 0) overlay.classifyOverlay(&out[0], pair, scale);
     ordering.finish(out, pair.before.size(), pair.after.size(), scale);
     return out;

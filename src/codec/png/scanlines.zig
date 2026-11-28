@@ -20,12 +20,15 @@ pub const Profile = enum(u8) {
     indexed = @backingInt(format.Colour.indexed),
     rgba = @backingInt(format.Colour.rgba),
 
+    comptime {
+        for (std.enums.values(Profile)) |profile| {
+            std.debug.assert(std.enums.fromInt(format.Colour, @backingInt(profile)) != null);
+        }
+    }
+
     pub fn samplesPerPixel(self: Profile) usize {
-        return switch (self) {
-            .gray, .indexed => 1,
-            .rgb => rgb_channels,
-            .rgba => channels,
-        };
+        // Every profile's value is a colour type's, as the block above asserts.
+        return @as(format.Colour, @fromBackingInt(@backingInt(self))).samples();
     }
 };
 
@@ -113,23 +116,24 @@ const Rows = struct {
 };
 
 const channels = @sizeOf(value.Pixel);
-const rgb_channels = 3;
-const rgb_block_bytes = scanline_bytes / channels * rgb_channels;
+const rgb_samples = format.Colour.rgb.samples();
+// A PLTE entry is one red, green and blue byte.
+const palette_entry_bytes = 3;
+const rgb_block_bytes = scanline_bytes / channels * rgb_samples;
 // The larger span amortizes dictionary updates on Apple silicon.
 const inflate_bytes = if (builtin.os.tag == .macos and builtin.cpu.arch == .aarch64) 64 * 1024 else 32 * 1024;
 
 /// Recognizes a noninterlaced 8-bit profile from its IHDR fields.
-pub fn streamingProfile(bytes: []const u8) ?Profile {
-    if (bytes.len < format.header_bytes or !std.mem.startsWith(u8, bytes, format.header_prefix)) return null;
-    const depth, const colour, const compression, const filtering, const interlace = bytes[format.profile_offset..][0..5].*;
-    if (depth != format.sample_depth or compression != 0 or filtering != 0 or interlace != 0) return null;
-    return std.enums.fromInt(Profile, colour);
+pub fn streamingProfile(header: format.Ihdr) ?Profile {
+    if (header.depth != format.sample_depth or header.compression_method != 0 or header.filter_method != 0 or header.interlace_method != 0) return null;
+    return std.enums.fromInt(Profile, header.colour);
 }
 
 /// Decodes a validated size into codec-budget-owned pixels, or returns null
 /// if the legacy decoder should try.
 pub fn decode(bytes: []const u8, size: value.Size) memory.Error!?[]value.Pixel {
-    const profile = streamingProfile(bytes) orelse return null;
+    const header = format.Ihdr.read(bytes) orelse return null;
+    const profile = streamingProfile(header) orelse return null;
     var palette: [256]value.Pixel = undefined;
     // Outlining keeps the chunk walk out of the file decoder. On Zig 0.17.1
     // it measured smaller on aarch64-linux-musl and aarch64-windows than
@@ -137,7 +141,7 @@ pub fn decode(bytes: []const u8, size: value.Size) memory.Error!?[]value.Pixel {
     const chunks = @call(if (builtin.cpu.arch == .aarch64) .never_inline else .auto, collectChunks, .{ bytes, profile, &palette }) orelse return null;
     const width = size.width;
     const height = size.height;
-    if (width != format.readU32(bytes, format.dimensions_offset) or height != format.readU32(bytes, format.dimensions_offset + @sizeOf(u32))) return null;
+    if (width != header.width or height != header.height) return null;
     const count = width * height;
     const stride = width * channels;
     const input_bytes = width * profile.samplesPerPixel() + 1;
@@ -199,10 +203,10 @@ fn collectChunks(bytes: []const u8, profile: Profile, palette: *[256]value.Pixel
             },
             @as(u32, @bitCast(@as([4]u8, format.plte_type.*))) => {
                 if (profile != .indexed or range != null or palette_len != 0) return null;
-                if (size == 0 or size % rgb_channels != 0 or size > palette.len * rgb_channels) return null;
+                if (size == 0 or size % palette_entry_bytes != 0 or size > palette.len * palette_entry_bytes) return null;
                 const data = chunk.data;
-                palette_len = @divExact(size, rgb_channels);
-                for (palette[0..palette_len], std.mem.bytesAsSlice([rgb_channels]u8, data)) |*pixel, rgb| {
+                palette_len = @divExact(size, palette_entry_bytes);
+                for (palette[0..palette_len], std.mem.bytesAsSlice([palette_entry_bytes]u8, data)) |*pixel, rgb| {
                     pixel.* = rgb ++ [1]u8{255};
                 }
             },
@@ -357,7 +361,7 @@ fn prefixAdd(comptime lanes: usize, dst: *BlockBytes, src: *const BlockBytes, ca
 
 fn expandRgb(dst: []u8, src: []const u8) void {
     const end = src.len - src.len % rgb_block_bytes;
-    const rgb_end = end / rgb_channels * channels;
+    const rgb_end = end / rgb_samples * channels;
     const zero: @Vector(4, u8) = @splat(0);
     for (blocks(dst[0..rgb_end]), std.mem.bytesAsSlice([rgb_block_bytes]u8, src[0..end])) |*out, raw| {
         const rgb: @Vector(rgb_block_bytes, u8) = raw;
@@ -365,7 +369,7 @@ fn expandRgb(dst: []u8, src: []const u8) void {
             0, 1, 2, -1, 3, 4, 5, -1, 6, 7, 8, -1, 9, 10, 11, -1,
         });
     }
-    for (std.mem.bytesAsSlice(value.Pixel, dst[rgb_end..]), std.mem.bytesAsSlice([rgb_channels]u8, src[end..])) |*out, raw| {
+    for (std.mem.bytesAsSlice(value.Pixel, dst[rgb_end..]), std.mem.bytesAsSlice([rgb_samples]u8, src[end..])) |*out, raw| {
         out.* = raw ++ [1]u8{0};
     }
 }

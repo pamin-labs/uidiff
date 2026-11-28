@@ -46,7 +46,7 @@ test "streaming PNG matches procedural RGBA across dictionary wraps" {
     var output: Io.Writer.Allocating = .init(allocator);
     defer output.deinit();
     try write(allocator, .{ .width = width, .height = height, .pixels = pixels }, &output.writer);
-    const header = try probe(allocator, output.written(), value.max_decode_bytes);
+    const header = try probe(output.written());
     const streamed = (try decoder.loadStreaming(allocator, output.written(), header, value.max_decode_bytes)) orelse return error.TestUnexpectedResult;
     defer memory.freeBlock(@constCast(streamed.ptr));
     try std.testing.expectEqualSlices(Pixel, pixels, streamed);
@@ -63,7 +63,7 @@ test "RGB8 streaming preserves opaque partial rows" {
     var output: Io.Writer.Allocating = .init(allocator);
     defer output.deinit();
     try write(allocator, .{ .width = width, .height = height, .pixels = &pixels }, &output.writer);
-    const probed = try probe(allocator, output.written(), value.max_decode_bytes);
+    const probed = try probe(output.written());
     const streamed = (try decoder.loadStreaming(allocator, output.written(), probed, value.max_decode_bytes)) orelse return error.TestUnexpectedResult;
     const legacy = try stb.loadLegacy(allocator, output.written(), probed, value.max_decode_bytes);
     defer memory.freeBlock(@constCast(legacy.ptr));

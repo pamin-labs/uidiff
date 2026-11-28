@@ -88,7 +88,7 @@ pub const FileInput = struct {
         var prefix: [probe_prefix_bytes]u8 = undefined;
         const header = prefix[0..@min(self.length, prefix.len)];
         try readBytes(io, self.file, header);
-        if (probeSize(allocator, header, cap)) |size| {
+        if (probeSize(header, cap)) |size| {
             return size;
         } else |err| {
             // JPEG metadata and WebP chunks can put dimensions past the prefix.
@@ -96,7 +96,7 @@ pub const FileInput = struct {
         }
         const bytes = try readEncoded(io, allocator, self.file, self.length);
         defer value.freeUnfilled(u8, allocator, bytes);
-        return probeSize(allocator, bytes, cap);
+        return probeSize(bytes, cap);
     }
 
     /// Decodes any supported profile from this handle. The caller owns the pixels.
@@ -122,7 +122,7 @@ pub fn decode(allocator: Allocator, bytes: []const u8, cap: usize) DecodeError!D
         const format = @field(formats, name);
         if (format.matches(bytes)) {
             const tag: Format = @field(Format, name);
-            const probed = try probeFormat(format.probe, allocator, bytes, cap);
+            const probed = try probeFormat(format.probe, bytes, cap);
             const pixels = try format.decode(allocator, bytes, probed.header, probed.limit);
             return owned(probed.header.size, pixels, tag);
         }
@@ -151,19 +151,21 @@ fn Probed(comptime probe: anytype) type {
     return struct { header: Header, limit: usize };
 }
 
-fn probeSize(allocator: Allocator, bytes: []const u8, cap: usize) DecodeError!Size {
+fn probeSize(bytes: []const u8, cap: usize) DecodeError!Size {
     inline for (@typeInfo(@TypeOf(formats)).@"struct".field_names) |name| {
         if (@field(formats, name).matches(bytes)) {
-            return (try probeFormat(@field(formats, name).probe, allocator, bytes, cap)).header.size;
+            return (try probeFormat(@field(formats, name).probe, bytes, cap)).header.size;
         }
     }
     return error.UnsupportedImageFormat;
 }
 
-noinline fn probeFormat(comptime probe: anytype, allocator: Allocator, bytes: []const u8, cap: usize) DecodeError!Probed(probe) {
+noinline fn probeFormat(comptime probe: anytype, bytes: []const u8, cap: usize) DecodeError!Probed(probe) {
     const limit = @min(cap, value.max_decode_bytes);
-    const header = try probe(allocator, bytes, limit);
-    _ = try pixelCount(header.size);
+    const header = try probe(bytes);
+    // The decoded pixels are the one allocation every format makes, so this
+    // is where every format refuses an image past the budget.
+    if (try pixelCount(header.size) > limit / @sizeOf(Pixel)) return error.ImageTooLarge;
     return .{ .header = header, .limit = limit };
 }
 
@@ -227,6 +229,22 @@ test "incompressible PNG rows round trip without expansion beyond stored blocks"
     var decoded = try decode(allocator, output.written(), value.max_decode_bytes);
     defer decoded.deinit();
     try std.testing.expectEqualSlices(Pixel, pixels, decoded.image.pixels);
+}
+
+test "every format refuses pixels past the decode budget when probing" {
+    const allocator = std.testing.allocator;
+    const pixels = [_]Pixel{ .{ 1, 2, 3, 255 }, .{ 4, 5, 6, 255 } };
+    var png_bytes: Io.Writer.Allocating = .init(allocator);
+    defer png_bytes.deinit();
+    try encodePng(allocator, .{ .width = 2, .height = 1, .pixels = &pixels }, &png_bytes.writer);
+    const jpeg_frame = "\xff\xd8\xff\xc0\x00\x0b\x08\x00\x01\x00\x02\x01\x01\x11\x00";
+    // A lossless WebP header: signature 0x2f, then width - 1 and height - 1.
+    const webp_header = "RIFF\x12\x00\x00\x00WEBPVP8L\x05\x00\x00\x00\x2f\x01\x00\x00\x00\x00";
+    const budget = pixels.len * @sizeOf(Pixel);
+    for ([_][]const u8{ png_bytes.written(), jpeg_frame, webp_header }) |bytes| {
+        try std.testing.expectEqual(Size{ .width = 2, .height = 1 }, try probeSize(bytes, budget));
+        try std.testing.expectError(error.ImageTooLarge, probeSize(bytes, budget - 1));
+    }
 }
 
 test "header preflight handles JPEG metadata beyond its initial read" {

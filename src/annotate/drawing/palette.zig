@@ -3,6 +3,37 @@ const std = @import("std");
 const value = @import("../../value.zig");
 const Pixel = value.Pixel;
 
+/// How the sheet marks a region, in legend order. A kind this version does
+/// not know is marked as changed.
+pub const Mark = enum {
+    changed,
+    inserted,
+    removed,
+
+    /// Returns the mark for a region kind.
+    pub fn of(kind: value.Kind) Mark {
+        return switch (kind) {
+            .inserted => .inserted,
+            .removed => .removed,
+            .changed, _ => .changed,
+        };
+    }
+
+    /// Returns the mark's sheet label.
+    pub fn name(self: Mark) []const u8 {
+        return @tagName(self);
+    }
+
+    /// Returns the mark's color.
+    pub fn tint(self: Mark) Pixel {
+        return switch (self) {
+            .inserted => .{ 22, 163, 74, 255 },
+            .removed => .{ 220, 38, 38, 255 },
+            .changed => .{ 234, 148, 0, 255 },
+        };
+    }
+};
+
 /// Sheet background color.
 pub const page: Pixel = .{ 244, 244, 245, 255 };
 
@@ -17,6 +48,9 @@ pub const muted: Pixel = .{ 113, 113, 122, 255 };
 
 /// Neutral crop and pane outline color.
 pub const outline_gray: Pixel = .{ 212, 212, 216, 255 };
+
+/// Pane shadow tones, outermost first.
+pub const pane_shadow = [_]Pixel{ .{ 241, 241, 242, 255 }, .{ 237, 237, 238, 255 }, .{ 232, 232, 234, 255 } };
 
 /// Opaque white for halos and badge glyphs.
 pub const white: Pixel = .{ 255, 255, 255, 255 };
@@ -35,32 +69,6 @@ pub const remove_band: Pixel = .{ 242, 172, 172, 255 };
 
 /// Alignment ribbon caption color.
 pub const blue: Pixel = .{ 29, 78, 216, 255 };
-
-/// Returns the legend mask bit for a region kind.
-pub fn kindBit(kind: value.Kind) u8 {
-    return switch (kind) {
-        .inserted => 1,
-        .removed => 2,
-        else => 4,
-    };
-}
-
-/// Returns the sheet label for a region kind.
-pub fn kindName(kind: value.Kind) []const u8 {
-    return switch (kind) {
-        .inserted, .removed, .changed => @tagName(kind),
-        _ => @tagName(value.Kind.changed),
-    };
-}
-
-/// Returns the mark color for a region kind.
-pub fn tint(kind: value.Kind) Pixel {
-    return switch (kind) {
-        .inserted => .{ 22, 163, 74, 255 },
-        .removed => .{ 220, 38, 38, 255 },
-        else => .{ 234, 148, 0, 255 },
-    };
-}
 
 test {
     std.testing.refAllDecls(@This());
