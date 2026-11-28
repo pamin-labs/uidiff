@@ -97,6 +97,9 @@ const SampledRaster = struct {
 
 const Point = struct { x: usize, y: usize };
 const EdgePolicy = enum { normal, stationary };
+/// Which lanes writeChangedLanes classifies: ones already past the colour
+/// threshold, or ones that only differ.
+const Classifier = enum { past_threshold, differing };
 const LaneBits = @Int(.unsigned, lanes);
 const PixelBlock = [lanes]Pixel;
 const MaskBlock = [lanes]mask.Cell;
@@ -217,15 +220,16 @@ noinline fn changedBlock(a: SampledRaster, b: SampledRaster, old: []const Pixel,
             cells.* = @splat(.changed);
             return true;
         }
-        return writeChangedLanes(a, b, x, y, policy, markChange, value.laneBits(lanes, candidates), cells);
+        return writeChangedLanes(a, b, x, y, policy, .past_threshold, value.laneBits(lanes, candidates), cells);
     } else {
         const different = @select(bool, equal, @as(@Vector(lanes, bool), @splat(false)), @as(@Vector(lanes, bool), @splat(true)));
-        return writeChangedLanes(a, b, x, y, policy, scalarChange, value.laneBits(lanes, different), cells);
+        return writeChangedLanes(a, b, x, y, policy, .differing, value.laneBits(lanes, different), cells);
     }
 }
 
-// Keep the sparse walk out of the hot mask and share it between classifiers.
-noinline fn writeChangedLanes(a: SampledRaster, b: SampledRaster, x: usize, y: usize, policy: EdgePolicy, classify: *const @TypeOf(markChange), bits: LaneBits, output: *[lanes]mask.Cell) bool {
+// Keep the sparse walk out of the hot mask and share one copy between the
+// classifiers, which a comptime classifier would duplicate.
+noinline fn writeChangedLanes(a: SampledRaster, b: SampledRaster, x: usize, y: usize, policy: EdgePolicy, classifier: Classifier, bits: LaneBits, output: *[lanes]mask.Cell) bool {
     @branchHint(.cold);
     output.* = @splat(.clear);
     var remaining = bits;
@@ -233,7 +237,10 @@ noinline fn writeChangedLanes(a: SampledRaster, b: SampledRaster, x: usize, y: u
     while (remaining != 0) {
         const lane = @ctz(remaining);
         remaining &= remaining - 1;
-        const cell = classify(a, b, x + lane, y, policy);
+        const cell = switch (classifier) {
+            .past_threshold => markChange(a, b, x + lane, y, policy),
+            .differing => scalarChange(a, b, x + lane, y, policy),
+        };
         output[lane] = cell;
         changed = changed or cell != .clear;
     }
