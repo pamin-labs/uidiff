@@ -23,7 +23,8 @@ pub const Paths = struct {
     before: []const u8,
     /// Path to the after image.
     after: []const u8,
-    /// Where to write the annotated sheet, if requested.
+    /// Where to write the annotated sheet, if requested. An empty path is
+    /// refused as EmptySheetPath before any input is read.
     sheet: ?[]const u8 = null,
 };
 
@@ -45,9 +46,9 @@ pub const FileCompareError = codec.ReadError || codec.DecodeError || diff.Compar
 
 const DecodedPair = struct { before: codec.Decoded, after: codec.Decoded };
 
-/// The opened inputs of one comparison, closed by their opener. after is null
-/// when it failed to open without a sheet's preflight; decoding then reports
-/// that failure after any failure of before.
+/// The opened inputs of one comparison; the caller of openInputs closes them.
+/// after is null when no sheet was requested and after failed to open;
+/// decodeInOrder then reports that failure after any failure of before.
 const Inputs = struct {
     before: codec.FileInput,
     after: ?codec.FileInput,

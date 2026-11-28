@@ -7,8 +7,8 @@ const Io = std.Io;
 const Allocator = std.mem.Allocator;
 const Alignment = std.mem.Alignment;
 
-/// Wraps backing; blocks below `min_bytes` go to it unchanged, without the
-/// lock, so backing must be thread safe. Thread safe: the decode worker and
+/// Wraps backing; blocks below `min_bytes` or aligned past `max_alignment` go
+/// to it unchanged, without the lock, so backing must be thread safe. Thread safe: the decode worker and
 /// the sheet encoder allocate beside the caller.
 pub const LargeBlocks = struct {
     io: Io,
