@@ -103,37 +103,71 @@ const SharedAllocator = struct {
     }
 };
 
+/// One comparison between loading and finishing: its checked options, its
+/// paths and its decoded pair. It must not move once loaded, because the
+/// decoded images free their blocks through its shared allocator.
+const Loaded = struct {
+    checked: diff.Checked,
+    paths: Paths,
+    shared: SharedAllocator,
+    decoded: DecodedPair,
+
+    /// Releases the decoded pair.
+    fn deinit(self: *Loaded) void {
+        self.decoded.after.deinit();
+        self.decoded.before.deinit();
+        self.* = undefined;
+    }
+
+    /// Checks the options, opens both inputs, preflights the sheet and
+    /// decodes both files into self. On failure, diagnostics names the file
+    /// concerned, or null when no file is, and self holds nothing to release.
+    /// It fills self in place rather than returning a value, since a loaded
+    /// pair must not move.
+    fn load(self: *Loaded, io: Io, allocator: Allocator, paths: Paths, options: FileCompareOptions, diagnostics: *Diagnostics) FileCompareError!void {
+        diagnostics.path = null;
+        self.checked = try diff.checkOptions(options.compare);
+        self.paths = paths;
+        self.shared = .{ .io = io, .backing = allocator };
+        const inputs = try openInputs(io, allocator, paths, options.max_decode_bytes, diagnostics);
+        defer inputs.close(io);
+        self.decoded = try loadPair(io, &self.shared, inputs, paths, options.max_decode_bytes, diagnostics);
+    }
+
+    /// Compares the loaded pair and writes the sheet when paths.sheet is set.
+    /// On failure, diagnostics names the file concerned, or null when no file
+    /// is. The caller owns the comparison, allocated from load's allocator.
+    fn finish(self: *const Loaded, diagnostics: *Diagnostics) FileCompareError!diff.Comparison {
+        const io = self.shared.io;
+        const allocator = self.shared.backing;
+        const pair: value.Pair = .{ .before = self.decoded.before.image, .after = self.decoded.after.image };
+        if (self.paths.sheet) |path| {
+            // A file may have changed since its header was checked.
+            diagnostics.path = path;
+            _ = try annotate.minimumSheetSize(pair.before.size(), pair.after.size());
+        }
+        diagnostics.path = null;
+        const result = try diff.compareChecked(allocator, pair.before, pair.after, self.checked);
+        errdefer result.deinit(allocator);
+        if (self.paths.sheet) |path| {
+            diagnostics.path = path;
+            try writeSheet(io, allocator, path, pair, result);
+            diagnostics.path = null;
+        }
+        return result;
+    }
+};
+
 const write_buffer_bytes = 64 * 1024;
 
 /// Checks the options, decodes both files, compares them, and writes the
 /// sheet when paths.sheet is set. On failure, diagnostics names the file
 /// concerned, or null when no file is. The caller owns the comparison.
 pub fn compareFiles(io: Io, allocator: Allocator, paths: Paths, options: FileCompareOptions, diagnostics: *Diagnostics) FileCompareError!diff.Comparison {
-    diagnostics.path = null;
-    const checked = try diff.checkOptions(options.compare);
-    var shared: SharedAllocator = .{ .io = io, .backing = allocator };
-    var decoded = decoded: {
-        const inputs = try openInputs(io, allocator, paths, options.max_decode_bytes, diagnostics);
-        defer inputs.close(io);
-        break :decoded try loadPair(io, &shared, inputs, paths, options.max_decode_bytes, diagnostics);
-    };
-    defer decoded.before.deinit();
-    defer decoded.after.deinit();
-    const pair: value.Pair = .{ .before = decoded.before.image, .after = decoded.after.image };
-    if (paths.sheet) |path| {
-        // A file may have changed since its header was checked.
-        diagnostics.path = path;
-        _ = try annotate.minimumSheetSize(pair.before.size(), pair.after.size());
-    }
-    diagnostics.path = null;
-    const result = try diff.compareChecked(allocator, pair.before, pair.after, checked);
-    errdefer result.deinit(allocator);
-    if (paths.sheet) |path| {
-        diagnostics.path = path;
-        try writeSheet(io, allocator, path, pair, result);
-        diagnostics.path = null;
-    }
-    return result;
+    var loaded: Loaded = undefined;
+    try loaded.load(io, allocator, paths, options, diagnostics);
+    defer loaded.deinit();
+    return loaded.finish(diagnostics);
 }
 
 /// Streams a comparison sheet as PNG into a caller-supplied writer,
