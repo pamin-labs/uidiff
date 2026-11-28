@@ -252,7 +252,7 @@ test "a scale that is not a plain decimal is a usage error" {
     const valid = try parse(arena.allocator(), &.{ "uidiff", "a", "b", "--scale", "1.5" });
     try std.testing.expectEqual(@as(f64, 1.5), valid.command.compare[0].options.compare.scale.factor);
     const huge: [400:0]u8 = @splat('9');
-    for ([_][:0]const u8{ "1e2", "nan", "-1", &huge }) |text| try expectIssue(&.{ "uidiff", "a", "b", "--scale", text }, .invalid_scale, text);
+    for ([_][:0]const u8{ "", "1e2", "nan", "-1", &huge }) |text| try expectIssue(&.{ "uidiff", "a", "b", "--scale", text }, .invalid_scale, text);
 }
 
 test {
