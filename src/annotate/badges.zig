@@ -12,12 +12,12 @@ const focus = @import("focus.zig");
 const Rect = geometry.Rect;
 const PaneLayout = geometry.PaneLayout;
 const textWidth = text.textWidth;
-const Detail = focus.Detail;
+const Detail = @import("detail.zig").Detail;
 const Focus = focus.Focus;
 const focus_slot_width = focus.focus_slot_width;
 const Allocator = std.mem.Allocator;
 const Image = value.Image;
-const Crop = @import("crops.zig").Crop;
+const Crop = geometry.Crop;
 
 /// Draws the outward halo and assigned badge on one sheet row.
 pub const drawMark = paint.drawMark;
@@ -48,6 +48,17 @@ pub fn overviewDiameter(pane_layout: PaneLayout) usize {
     return if (pane_layout.arrangement == .panoramic) overview_badge_diameter else badgeDiameter(pane_layout);
 }
 
+/// Returns how many rows past a pane's top or bottom an overview badge may
+/// sit: its lane above the pane is one overview badge tall.
+pub fn overviewReach(pane_layout: PaneLayout) usize {
+    return overviewDiameter(pane_layout);
+}
+
+/// Returns how many rows above a focus crop its header badge lane reaches.
+pub fn focusHeaderReach(pane_layout: PaneLayout) usize {
+    return badgeDiameter(pane_layout);
+}
+
 /// Returns the space a badge keeps from a pane's edge, which is nonzero only
 /// when a pane is thinner than an overview badge.
 pub fn thinPaneClearance(panes: geometry.SideRects, pane_layout: PaneLayout) usize {
@@ -70,6 +81,7 @@ pub fn placeBadges(allocator: Allocator, details: []Detail, focuses: []const Foc
 
 fn placeOverview(details: []Detail, storage: []Rect, panes: geometry.SideRects, pair: value.Pair, size: value.Size, pane_layout: PaneLayout, captions: geometry.SideRects, gutter: Gutter) void {
     const diameter = overviewDiameter(pane_layout);
+    const reach = overviewReach(pane_layout);
     const clearance = thinPaneClearance(panes, pane_layout);
     var len: usize = 0;
     for (captions.values) |caption| {
@@ -88,9 +100,9 @@ fn placeOverview(details: []Detail, storage: []Rect, panes: geometry.SideRects, 
         const right_edge = @max(pane.right(), (if (pane_layout.arrangement == .side_by_side and side == .before) panes.get(.after).x else size.width) -| clearance);
         const inner_left = pane.x -| clearance;
         const inner_right = @min(right_edge, pane.right() + clearance);
-        const lower_edge = if (pane_layout.arrangement == .panoramic and side == .before) panes.get(.after).y - diameter else @max(panes.get(.before).bottom(), panes.get(.after).bottom());
+        const lower_edge = if (pane_layout.arrangement == .panoramic and side == .before) panes.get(.after).y - reach else @max(panes.get(.before).bottom(), panes.get(.after).bottom());
         const outside: [4]Rect = .{
-            .{ .x = left_edge, .y = pane.y - diameter, .width = right_edge - left_edge, .height = diameter },
+            .{ .x = left_edge, .y = pane.y - reach, .width = right_edge - left_edge, .height = reach },
             .{ .x = inner_right, .y = pane.y, .width = right_edge - inner_right, .height = pane.height },
             .{ .x = left_edge, .y = pane.y, .width = inner_left -| left_edge, .height = pane.height },
             .{ .x = pane.x, .y = pane.bottom(), .width = pane.width, .height = lower_edge -| pane.bottom() },
@@ -152,7 +164,8 @@ fn nearestOutside(mark: Rect, bounds: []const Rect, diameter: usize, obstacles: 
 fn placeFocus(details: []Detail, storage: []Rect, image: Image, patch: Crop, side: value.Side, group: usize, caption_width: usize, row_bottom: usize, pane_layout: PaneLayout) void {
     const pane = patch.to;
     const diameter = badgeDiameter(pane_layout);
-    storage[0] = Rect{ .x = pane.x, .y = pane.y -| diameter, .width = caption_width, .height = diameter };
+    const reach = focusHeaderReach(pane_layout);
+    storage[0] = Rect{ .x = pane.x, .y = pane.y -| reach, .width = caption_width, .height = reach };
     var len: usize = 1;
     for (details) |d| {
         if (d.view.panoramic.focus != group) continue;
@@ -161,7 +174,7 @@ fn placeFocus(details: []Detail, storage: []Rect, image: Image, patch: Crop, sid
             len += 1;
         }
     }
-    const header: Rect = .{ .x = pane.x, .y = pane.y -| diameter, .width = focus_slot_width, .height = diameter };
+    const header: Rect = .{ .x = pane.x, .y = pane.y -| reach, .width = focus_slot_width, .height = reach };
     const beside: Rect = .{ .x = pane.right(), .y = pane.y, .width = focus_slot_width - pane.width, .height = pane.height };
     const below: Rect = .{ .x = pane.x, .y = pane.bottom(), .width = pane.width, .height = row_bottom - pane.bottom() };
     for (details) |*d| {
@@ -194,7 +207,7 @@ test "small panes enlarge by an integer and keep badges clear of their boxes" {
     try std.testing.expect(panes.get(.before).width >= min_preview_side and panes.get(.before).height >= min_preview_side);
     try std.testing.expectEqual(@as(usize, 0), panes.get(.before).height % source.height);
     const gap = panes.get(.after).x - panes.get(.before).right();
-    try std.testing.expect(gap >= 48 and gap <= panes.get(.before).width / 4);
+    try std.testing.expect(gap >= geometry.min_gutter and gap <= panes.get(.before).width / 4);
     for ([_][2]usize{ .{ 60, 50 }, .{ 60, 0 }, .{ 0, 0 } }) |at| {
         const mark = offsetMark(.{ .x = at[0], .y = at[1], .width = 2, .height = 2 }, panes.get(.after), source).?;
         const b = placement.place(mark, panes.get(.after), badgeDiameter(pane_layout), &.{}).?;
@@ -215,18 +228,16 @@ test "badge digits preserve native bold bitmap coverage" {
     const bounds: Rect = .{ .x = 0, .y = 0, .width = diameter, .height = diameter };
     const storage = try std.testing.allocator.alloc(Pixel, diameter);
     defer std.testing.allocator.free(storage);
-    const base = palette.tint(.changed);
+    const base = palette.Mark.changed.tint();
     for ("0123456789") |digit| {
         const g = text.glyph(.bold, digit);
-        const x = (diameter - g[3]) / 2;
-        const y = (diameter - g[4]) / 2;
-        for (0..g[4]) |gy| {
+        const x = (diameter - g.width) / 2;
+        const y = (diameter - g.height) / 2;
+        for (0..g.height) |gy| {
             @memset(storage, page);
             badge(.{ .pixels = storage, .y = y + gy }, bounds, .changed, &.{digit}, pane_layout);
-            for (0..g[3]) |gx| {
-                const sample = gy * g[3] + gx;
-                const packed_ = g[5 + sample / 2];
-                const alpha: u16 = if (sample % 2 == 0) packed_ & 15 else packed_ >> 4;
+            for (0..g.width) |gx| {
+                const alpha: u16 = g.alpha(gx, gy);
                 for (0..3) |channel| {
                     const expected: u8 = @intCast((@as(u16, base[channel]) * (15 - alpha) + 255 * alpha + 7) / 15);
                     try std.testing.expectEqual(expected, storage[x + gx][channel]);

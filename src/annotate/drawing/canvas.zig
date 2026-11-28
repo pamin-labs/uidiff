@@ -6,6 +6,7 @@ const text = @import("text.zig");
 const Rect = geometry.Rect;
 const Pixel = value.Pixel;
 const Face = text.Face;
+const Glyph = text.Glyph;
 const glyph = text.glyph;
 
 /// A row being drawn and its absolute sheet coordinate.
@@ -43,10 +44,10 @@ pub const Line = struct {
         var left = x;
         for (label) |c| {
             const g = glyph(face, c);
-            if (gy >= g[2] and gy - g[2] < g[4]) {
-                self.glyphRow(g, gy - g[2], .scaled, left, size, em, .{ 0, self.pixels.len }, color);
+            if (gy >= g.top and gy - g.top < g.height) {
+                self.glyphRow(g, gy - g.top, .scaled, left, size, em, .{ 0, self.pixels.len }, color);
             }
-            left += (g[0] * size + em / 2) / em;
+            left += (@as(usize, g.advance) * size + em / 2) / em;
         }
     }
 
@@ -58,8 +59,8 @@ pub const Line = struct {
         var ink_height: usize = 0;
         for (number) |digit| {
             const g = glyph(.bold, digit);
-            ink_width += g[3];
-            ink_height = @max(ink_height, g[4]);
+            ink_width += g.width;
+            ink_height = @max(ink_height, g.height);
         }
         const size = @min(em, (inner.width -| 4) * em / ink_width);
         if (size == 0) return;
@@ -72,25 +73,23 @@ pub const Line = struct {
         for (number) |digit| {
             const g = glyph(.bold, digit);
             const first = start + pen * size / em;
-            const end = start + (pen + g[3]) * size / em;
-            pen += @as(usize, g[3]) + 2;
-            const glyph_h = @max(1, @as(usize, g[4]) * size / em);
+            const end = start + (pen + g.width) * size / em;
+            pen += @as(usize, g.width) + 2;
+            const glyph_h = @max(1, @as(usize, g.height) * size / em);
             const baseline = top + height;
             if (self.y < baseline - glyph_h or first == end) continue;
-            const gy = (self.y - (baseline - glyph_h)) * g[4] / glyph_h;
-            self.glyphRow(g, gy, .fitted, first, end - first, g[3], span, color);
+            const gy = (self.y - (baseline - glyph_h)) * g.height / glyph_h;
+            self.glyphRow(g, gy, .fitted, first, end - first, g.width, span, color);
         }
     }
 
     // Scaled captions retain atlas bearings. Fitted digits use the rounded
     // glyph endpoints as their destination range.
-    fn glyphRow(self: Line, g: []const u8, gy: usize, comptime mapping: enum { scaled, fitted }, origin: usize, width: usize, denominator: usize, clip: [2]usize, color: Pixel) void {
-        for (0..g[3]) |gx| {
-            const sample = gy * g[3] + gx;
-            const packed_ = g[5 + sample / 2];
-            const alpha: u16 = if (sample % 2 == 0) packed_ & 15 else packed_ >> 4;
+    fn glyphRow(self: Line, g: Glyph, gy: usize, comptime mapping: enum { scaled, fitted }, origin: usize, width: usize, denominator: usize, clip: [2]usize, color: Pixel) void {
+        for (0..g.width) |gx| {
+            const alpha: u16 = g.alpha(gx, gy);
             if (alpha == 0) continue;
-            const bearing: usize = if (mapping == .scaled) g[1] else 0;
+            const bearing: usize = if (mapping == .scaled) g.bearing else 0;
             const rounding: usize = if (mapping == .fitted) denominator - 1 else 0;
             const first = @max(clip[0], origin + ((bearing + gx) * width + rounding) / denominator);
             const end = @min(clip[1], self.pixels.len, origin + ((bearing + gx + 1) * width + rounding) / denominator);

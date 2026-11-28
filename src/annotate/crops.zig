@@ -15,20 +15,10 @@ const Face = text.Face;
 const textWidth = text.textWidth;
 const outline_gray = palette.outline_gray;
 const muted = palette.muted;
-const tint = palette.tint;
+const Mark = palette.Mark;
 const Pixel = value.Pixel;
 const Image = value.Image;
-
-/// Maps a rectangle of source pixels to a rectangle on the sheet.
-pub const Crop = struct {
-    from: SourceRect,
-    to: Rect,
-
-    /// Returns the crop's sheet height with its border above and below.
-    pub fn framedHeight(self: Crop, pane_layout: PaneLayout) usize {
-        return self.to.height + 2 * pane_layout.px(detail_border_px);
-    }
-};
+const Crop = geometry.Crop;
 
 /// A common source-to-sheet scale, before rounding pane edges to whole pixels.
 pub const Zoom = struct {
@@ -153,14 +143,19 @@ pub fn cropPair(pair: value.Pair, boxes: std.EnumArray(value.Side, ?SourceRect),
     return patches;
 }
 
+/// Returns a close-up crop's sheet height with its border above and below.
+pub fn framedHeight(crop: Crop, pane_layout: PaneLayout) usize {
+    return crop.to.height + 2 * pane_layout.px(detail_border_px);
+}
+
 /// Draws the detail crop or its absent-side label on one row.
-pub noinline fn drawDetail(line: Line, patch: ?Crop, image: Image, x: usize, slot: usize, top: usize, height: usize, kind: value.Kind, pane_layout: PaneLayout) void {
+pub noinline fn drawDetail(line: Line, patch: ?Crop, image: Image, x: usize, slot: usize, top: usize, height: usize, mark: Mark, pane_layout: PaneLayout) void {
     if (patch) |p| {
         const border = pane_layout.px(detail_border_px);
         const rect = p.to.outset(border);
         if (!rect.containsRow(line.y)) return;
         paintCrop(line, p, image);
-        line.stroke(rect, pane_layout.px(8), border, tint(kind));
+        line.stroke(rect, pane_layout.px(8), border, mark.tint());
     } else {
         const rect: Rect = .{ .x = x, .y = top, .width = slot, .height = height };
         line.stroke(rect, pane_layout.px(12), pane_layout.px(2), outline_gray);

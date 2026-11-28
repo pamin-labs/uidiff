@@ -13,6 +13,12 @@ pub const Rect = value.SheetRect;
 /// Sheet rectangles indexed by source side.
 pub const SideRects = std.EnumArray(value.Side, Rect);
 
+/// Maps a rectangle of source pixels to a rectangle on the sheet.
+pub const Crop = struct {
+    from: SourceRect,
+    to: Rect,
+};
+
 /// How a sheet arranges its panes and details.
 pub const Arrangement = enum {
     /// Panes side by side, each region's close-ups in a detail row.
@@ -36,13 +42,12 @@ pub const PaneLayout = struct {
         const shortest = @min(before.width, before.height, after.width, after.height);
         const source_height = @max(before.height, after.height);
         const limit = max_side_pane_width;
-        const height_limit = 1600;
-        const scale: [2]usize = if (source_height > height_limit and source_height * limit > source_width * height_limit)
-            .{ height_limit, source_height }
+        const scale: [2]usize = if (source_height > max_preview_height and source_height * limit > source_width * max_preview_height)
+            .{ max_preview_height, source_height }
         else if (source_width > limit)
             .{ limit, source_width }
         else
-            .{ @min((min_preview_side + shortest - 1) / shortest, limit / source_width, height_limit / source_height), 1 };
+            .{ @min((min_preview_side + shortest - 1) / shortest, limit / source_width, max_preview_height / source_height), 1 };
         const view_width = @max(1, source_width * scale[0] / scale[1]);
         return .{
             .percent = if (panoramic) 100 else @min(205, @max(100, (view_width * 100 + 390) / 780)),
@@ -94,7 +99,7 @@ pub const PaneLayout = struct {
     }
 
     fn gutterFor(self: PaneLayout, before: usize, after: usize) usize {
-        return @max(48, @min(self.px(gutter), @min(before, after) / 4));
+        return @max(min_gutter, @min(self.px(gutter), @min(before, after) / 4));
     }
     fn extent(self: PaneLayout, n: usize) usize {
         return @max(1, self.position(n));
@@ -111,6 +116,8 @@ pub const Pane = struct {
     pub fn init(allocator: Allocator, image: Image, pane_layout: PaneLayout) Allocator.Error!Pane {
         const size = pane_layout.preview(image.size());
         if (size.width == image.width) return .{ .image = image, .dimensions = size, .samples = &.{} };
+        // Every sample is a column below image.width <= max_extent.
+        comptime std.debug.assert(value.max_extent - 1 <= std.math.maxInt(u16));
         const samples = try allocator.alloc(u16, size.width);
         for (samples, 0..) |*x, i| x.* = @intCast(i * image.width / size.width);
         return .{ .image = image, .dimensions = size, .samples = samples };
@@ -146,6 +153,12 @@ pub const pane_top = 182;
 /// Preferred base width of the alignment gutter.
 pub const gutter = 160;
 
+/// Narrowest alignment gutter, in sheet pixels.
+pub const min_gutter = 48;
+
+/// Tallest preview a pane scales a source down to, in sheet pixels.
+pub const max_preview_height = 1600;
+
 /// Largest supported styled sheet width in pixels.
 pub const max_sheet_width = 3200;
 
@@ -165,11 +178,6 @@ pub const overview_caption_gap = 64;
 /// Creates a sheet rectangle at the supplied position and size.
 pub fn paneRect(x: usize, y: usize, size: Size) Rect {
     return .{ .x = x, .y = y, .width = size.width, .height = size.height };
-}
-
-/// Reports whether a row is close enough to paint the pane frame.
-pub fn nearPane(y: usize, pane: Rect, pane_layout: PaneLayout) bool {
-    return y + pane_layout.px(8) >= pane.y and y < pane.bottom() + pane_layout.px(12);
 }
 
 /// Projects a source rectangle onto a pane showing the complete image.

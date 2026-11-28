@@ -16,7 +16,6 @@ const PaneLayout = geometry.PaneLayout;
 const gutter = geometry.gutter;
 const max_sheet_width = geometry.max_sheet_width;
 const overview_caption_gap = geometry.overview_caption_gap;
-const nearPane = geometry.nearPane;
 const page = palette.page;
 const ink = palette.ink;
 const secondary = palette.secondary;
@@ -26,8 +25,6 @@ const white = palette.white;
 const stationary = palette.stationary;
 const moved_band = palette.moved_band;
 const insert_band = palette.insert_band;
-const kindName = palette.kindName;
-const tint = palette.tint;
 const Line = canvas.Line;
 const focus_caption_height = focus.focus_caption_height;
 const focusColumn = focus.focusColumn;
@@ -36,11 +33,11 @@ const paneRect = geometry.paneRect;
 const roundSpan = canvas.roundSpan;
 const drawDetail = crops.drawDetail;
 const paintCrop = crops.paintCrop;
-const badgeDiameter = badges.badgeDiameter;
+const focusHeaderReach = badges.focusHeaderReach;
 const badge = badges.badge;
 const drawMark = badges.drawMark;
 const mark_overhang = badges.mark_overhang;
-const overviewDiameter = badges.overviewDiameter;
+const overviewReach = badges.overviewReach;
 const Allocator = std.mem.Allocator;
 const Image = value.Image;
 const Size = value.Size;
@@ -114,8 +111,8 @@ pub const Rows = struct {
             const title = labels.title;
             if (title.containsRow(y)) line.text(title.x, title.y, sheet_plan.heading.bytes(), .bold, title.size, ink);
             for (labels.legend) |entry| if (entry) |e| {
-                if (e.box.containsRow(y)) line.rounded(e.box, e.radius, tint(e.kind));
-                if (e.label.containsRow(y)) line.text(e.label.x, e.label.y, kindName(e.kind), .regular, e.label.size, secondary);
+                if (e.box.containsRow(y)) line.rounded(e.box, e.radius, e.mark.tint());
+                if (e.label.containsRow(y)) line.text(e.label.x, e.label.y, e.mark.name(), .regular, e.label.size, secondary);
             };
             const caption = sheet_plan.captions.bounds.get(.before);
             if (caption.containsRow(y)) line.text(caption.x, caption.y, copy.before, .bold, sheet_plan.captions.size, secondary);
@@ -132,11 +129,11 @@ pub const Rows = struct {
                 if (pane_layout.arrangement == .side_by_side or nearPane(y, rect, pane_layout)) drawPane(line, source, rect.x, rect.y, pane_layout);
             }
         }
-        const badge_reach = overviewDiameter(pane_layout);
+        const badge_reach = overviewReach(pane_layout);
         if (y + badge_reach >= a.y and y < sheet_plan.pane_end + badge_reach) {
             for (sheet_plan.details) |*detail| {
                 for (&detail.marks.values, &detail.badges.values) |mark, location| {
-                    drawMark(line, mark, location, detail.region.kind(), &detail.number, pane_layout);
+                    drawMark(line, mark, location, detail.mark(), &detail.number, pane_layout);
                 }
             }
         }
@@ -154,10 +151,10 @@ pub const Rows = struct {
                 const close_ups = &detail.view.side_by_side;
                 if (y < close_ups.top or y >= close_ups.top + close_ups.height) continue;
                 const diameter = labels.detail_badge;
-                badge(line, .{ .x = left_x, .y = close_ups.top, .width = diameter, .height = diameter }, detail.region.kind(), detail.number.bytes(), pane_layout);
-                line.text(labels.detail_kind_x, close_ups.top + labels.detail_kind_offset, kindName(detail.region.kind()), .regular, labels.body_size, secondary);
+                badge(line, .{ .x = left_x, .y = close_ups.top, .width = diameter, .height = diameter }, detail.mark(), detail.number.bytes(), pane_layout);
+                line.text(labels.detail_kind_x, close_ups.top + labels.detail_kind_offset, detail.mark().name(), .regular, labels.body_size, secondary);
                 for (&close_ups.crops.values, &sheet_plan.sources.values, &sheet_plan.detail_x.values) |patch, *source, x| {
-                    drawDetail(line, patch, source.image, x, sheet_plan.detail_slot_width, close_ups.top, close_ups.height, detail.region.kind(), pane_layout);
+                    drawDetail(line, patch, source.image, x, sheet_plan.detail_slot_width, close_ups.top, close_ups.height, detail.mark(), pane_layout);
                 }
                 break;
             }
@@ -167,7 +164,7 @@ pub const Rows = struct {
 
     noinline fn drawFocus(self: Rows, line: Line) void {
         const sheet_plan = &self.plan;
-        const badge_reach = badgeDiameter(sheet_plan.pane_layout) -| focus_caption_height;
+        const badge_reach = focusHeaderReach(sheet_plan.pane_layout) -| focus_caption_height;
         for (sheet_plan.focuses, 0..) |*window, index| {
             // A badge placed above a short crop can extend into the gap
             // before the caption, and the crop outline and mark frames extend
@@ -188,13 +185,20 @@ pub const Rows = struct {
                 const shown = &detail.view.panoramic;
                 if (shown.focus != index) continue;
                 for (shown.marks.values, shown.badges.values) |mark, location| {
-                    drawMark(line, mark, location, detail.region.kind(), &detail.number, sheet_plan.pane_layout);
+                    drawMark(line, mark, location, detail.mark(), &detail.number, sheet_plan.pane_layout);
                 }
             }
             return;
         }
     }
 };
+
+/// How far each pane shadow tone spreads beyond the pane, outermost first,
+/// in base UI pixels; palette.pane_shadow holds their tones.
+const pane_shadow_spreads = [_]usize{ 8, 5, 2 };
+
+/// How far the pane shadow drops below the pane, in base UI pixels.
+const pane_shadow_drop = 4;
 
 /// Rows a focus crop's outline paints beyond the crop on each side.
 const crop_outline_outset = 1;
@@ -214,15 +218,20 @@ pub fn render(allocator: Allocator, pair: value.Pair, regions: []const Region, m
     return .{ .pixels = pixels, .width = size.width, .height = size.height };
 }
 
+/// Reports whether a row is within the pane shadow's spread above the pane
+/// or its spread plus drop below it, scaled as one length.
+fn nearPane(y: usize, pane: geometry.Rect, pane_layout: PaneLayout) bool {
+    return y + pane_layout.px(pane_shadow_spreads[0]) >= pane.y and y < pane.bottom() + pane_layout.px(pane_shadow_spreads[0] + pane_shadow_drop);
+}
+
 /// Copies the visible preview pixels for one row.
 noinline fn drawPane(line: Line, pane: *const Pane, x: usize, y: usize, pane_layout: PaneLayout) void {
     const rect = paneRect(x, y, pane.dimensions);
     const radius = pane_layout.px(16);
-    const shades = [_]Pixel{ .{ 241, 241, 242, 255 }, .{ 237, 237, 238, 255 }, .{ 232, 232, 234, 255 } };
     if (line.y >= y + radius + pane_layout.px(5) and line.y + radius + pane_layout.px(5) < y + rect.height) {
         const right = x + rect.width;
-        var outer = pane_layout.px(8);
-        for ([_]usize{ 5, 2, 0 }, shades) |inset, tone| {
+        var outer = pane_layout.px(pane_shadow_spreads[0]);
+        for (pane_shadow_spreads[1..] ++ [_]usize{0}, palette.pane_shadow) |inset, tone| {
             const inner = pane_layout.px(inset);
             line.fill(x - outer, x - inner, tone);
             line.fill(right + inner, right + outer, tone);
@@ -239,9 +248,9 @@ noinline fn drawPane(line: Line, pane: *const Pane, x: usize, y: usize, pane_lay
 
     // Layer short bands of softening shadow while leaving the pane interior
     // to its source copy. The extra painting only touches the perimeter.
-    for ([_]usize{ 8, 5, 2 }, shades) |spread, tone| {
+    for (pane_shadow_spreads, palette.pane_shadow) |spread, tone| {
         var shadow = rect.outset(pane_layout.px(spread));
-        shadow.y += pane_layout.px(4);
+        shadow.y += pane_layout.px(pane_shadow_drop);
         if (roundSpan(shadow, radius + pane_layout.px(spread), line.y)) |span| {
             if (visible) |inside| {
                 line.fill(span[0], @min(inside[0], span[1]), tone);
@@ -302,7 +311,7 @@ test "short and tall strips have bounded previews" {
         try std.testing.expect(size.width <= max_sheet_width);
         try std.testing.expect(size.height < 2000);
         const pane_layout = PaneLayout.init(source, source);
-        try std.testing.expect(pane_layout.preview(source).height <= 1600);
+        try std.testing.expect(pane_layout.preview(source).height <= geometry.max_preview_height);
     }
 }
 
@@ -324,5 +333,5 @@ test "panoramic focus rows close the crop outline and mark frames below the crop
     try std.testing.expectEqual(page, rows.row(crop.bottom() + focus_reach_below, storage)[middle]);
     // drawFocus paints only the first window a row falls in, so the reach
     // below one window must not meet the next window's badges above it.
-    try std.testing.expect(badgeDiameter(rows.plan.pane_layout) -| focus_caption_height + focus_reach_below <= focus.detail_gap);
+    try std.testing.expect(focusHeaderReach(rows.plan.pane_layout) -| focus_caption_height + focus_reach_below <= focus.detail_gap);
 }
