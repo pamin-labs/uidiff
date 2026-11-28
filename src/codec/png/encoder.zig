@@ -44,6 +44,8 @@ const filter_sample_pixels = 6;
 
 const filter_switch_margin = 4;
 
+const rgb_samples = png_format.Colour.rgb.samples();
+
 /// Encodes a valid image. Allocates the compressor and its row buffers.
 pub fn write(allocator: Allocator, image: Image, output: *Writer) EncodeError!void {
     if (!image.valid()) return error.InvalidImage;
@@ -71,10 +73,11 @@ pub fn writeRowsWithIo(io: ?Io, allocator: Allocator, size: value.Size, source: 
         @compileError("a PNG row source must declare staged as a comptime bool");
     if (size.pixelCount() == null) return error.InvalidImage;
     const rgb_only = source.isOpaque();
+    const colour: png_format.Colour = if (rgb_only) .rgb else .rgba;
     // Valid images have at most max_extent pixels per axis, which fits u32.
-    try png_format.writeHeader(zlib.chunk, output, @intCast(size.width), @intCast(size.height), if (rgb_only) .rgb else .rgba);
+    try png_format.writeHeader(zlib.chunk, output, @intCast(size.width), @intCast(size.height), colour);
 
-    const encoded_row_bytes = 1 + size.width * @as(usize, if (rgb_only) 3 else @sizeOf(value.Pixel));
+    const encoded_row_bytes = 1 + size.width * colour.samples();
     // The image's size alone picks the encoder, so a sheet's bytes do not
     // depend on the machine or on whether the caller passed an Io.
     if (encoded_row_bytes * size.height >= parallel_min_bytes) {
@@ -233,8 +236,8 @@ fn filterRow(row: []const u8, above: []const u8, out: []u8, scratch: []u8, rgb_o
     const method = if (rgb_only) preferredFilter(row, above) else .up;
     switch (method) {
         .sub => {
-            out[0..3].* = row[0..3].*;
-            packRgb(true, out[3..], row[pixel..], row[0 .. row.len - pixel]);
+            out[0..rgb_samples].* = row[0..rgb_samples].*;
+            packRgb(true, out[rgb_samples..], row[pixel..], row[0 .. row.len - pixel]);
         },
         .paeth => {
             filterPaeth(scratch, row, above);
@@ -262,12 +265,12 @@ fn packRgb(comptime subtract: bool, bytes: []u8, current: []const u8, predictor:
         var block = @as(*align(1) const Blocks, @ptrCast(current[i..][0..lanes])).*;
         if (subtract) block -%= @as(*align(1) const Blocks, @ptrCast(predictor[i..][0..lanes])).*;
         @as(*align(1) Blocks, @ptrCast(bytes[out..][0..lanes])).* = @shuffle(u8, block, undefined, picks);
-        out += 12;
+        out += lanes / @sizeOf(value.Pixel) * rgb_samples;
     }
-    while (i < current.len) : (i += 4) {
-        const block: @Vector(3, u8) = current[i..][0..3].*;
-        bytes[out..][0..3].* = if (subtract) block -% @as(@Vector(3, u8), predictor[i..][0..3].*) else block;
-        out += 3;
+    while (i < current.len) : (i += @sizeOf(value.Pixel)) {
+        const block: @Vector(rgb_samples, u8) = current[i..][0..rgb_samples].*;
+        bytes[out..][0..rgb_samples].* = if (subtract) block -% @as(@Vector(rgb_samples, u8), predictor[i..][0..rgb_samples].*) else block;
+        out += rgb_samples;
     }
     std.debug.assert(out == bytes.len);
 }
@@ -296,7 +299,7 @@ fn preferredFilter(row: []const u8, above: []const u8) png_format.Filter {
         const middle = std.mem.readInt(u32, row[x..][0..pixel], .little);
         if (middle == std.mem.readInt(u32, row[x - pixel ..][0..pixel], .little) and
             middle == std.mem.readInt(u32, above[x..][0..pixel], .little)) continue;
-        for (0..3) |c| {
+        for (0..rgb_samples) |c| {
             const i = x + c;
             const left: i16 = row[i - pixel];
             const top: i16 = above[i];

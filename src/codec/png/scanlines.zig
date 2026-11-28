@@ -21,11 +21,8 @@ pub const Profile = enum(u8) {
     rgba = @backingInt(format.Colour.rgba),
 
     pub fn samplesPerPixel(self: Profile) usize {
-        return switch (self) {
-            .gray, .indexed => 1,
-            .rgb => rgb_channels,
-            .rgba => channels,
-        };
+        // Every profile's value is its colour type's, by declaration.
+        return @as(format.Colour, @fromBackingInt(@backingInt(self))).samples();
     }
 };
 
@@ -113,7 +110,7 @@ const Rows = struct {
 };
 
 const channels = @sizeOf(value.Pixel);
-const rgb_channels = 3;
+const rgb_channels = format.Colour.rgb.samples();
 const rgb_block_bytes = scanline_bytes / channels * rgb_channels;
 // The larger span amortizes dictionary updates on Apple silicon.
 const inflate_bytes = if (builtin.os.tag == .macos and builtin.cpu.arch == .aarch64) 64 * 1024 else 32 * 1024;

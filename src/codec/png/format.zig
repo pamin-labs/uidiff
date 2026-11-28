@@ -73,7 +73,23 @@ pub const Ihdr = struct {
 };
 
 /// The colour types used by the PNG codec.
-pub const Colour = enum(u8) { gray = 0, rgb = 2, indexed = 3, gray_alpha = 4, rgba = 6 };
+pub const Colour = enum(u8) {
+    gray = 0,
+    rgb = 2,
+    indexed = 3,
+    gray_alpha = 4,
+    rgba = 6,
+
+    /// Samples per pixel in a scanline of this colour type.
+    pub fn samples(self: Colour) usize {
+        return switch (self) {
+            .gray, .indexed => 1,
+            .gray_alpha => 2,
+            .rgb => 3,
+            .rgba => 4,
+        };
+    }
+};
 
 /// PNG scanline predictor, in its wire representation.
 pub const Filter = enum(u8) { none, sub, up, average, paeth };
