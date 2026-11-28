@@ -5,6 +5,7 @@ const diff = @import("diff.zig");
 const codec = @import("codec.zig");
 const annotate = @import("annotate.zig");
 const pipeline = @import("pipeline.zig");
+const library_options = @import("library_options");
 
 // Keeps the codec's C hooks in every build that links the decoders.
 comptime {
@@ -105,6 +106,15 @@ pub const FileCompareError = pipeline.FileCompareError;
 /// Decodes two files, compares them, and optionally writes the sheet atomically.
 /// Release the result with Comparison.deinit and the supplied allocator.
 pub const compareFiles = pipeline.compareFiles;
+
+/// The file pipeline's steps, which only the uidiff command sees; they are
+/// not part of the library's API, and the published module leaves this empty.
+pub const command = if (library_options.command) struct {
+    /// One comparison between loading and finishing.
+    pub const Loaded = pipeline.Loaded;
+    /// Whether loading paths may read the sheet another comparison writes.
+    pub const readsSheet = pipeline.readsSheet;
+} else struct {};
 
 /// Compares borrowed RGBA8 images. Release the result with Comparison.deinit
 /// and the supplied allocator.
