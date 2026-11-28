@@ -241,8 +241,10 @@ test "every format refuses pixels past the decode budget when probing" {
     defer png_bytes.deinit();
     try encodePng(allocator, .{ .width = 2, .height = 1, .pixels = &pixels }, &png_bytes.writer);
     const jpeg_frame = "\xff\xd8\xff\xc0\x00\x0b\x08\x00\x01\x00\x02\x01\x01\x11\x00";
+    // A lossless WebP header: signature 0x2f, then width - 1 and height - 1.
+    const webp_header = "RIFF\x12\x00\x00\x00WEBPVP8L\x05\x00\x00\x00\x2f\x01\x00\x00\x00\x00";
     const budget = pixels.len * @sizeOf(Pixel);
-    for ([_][]const u8{ png_bytes.written(), jpeg_frame }) |bytes| {
+    for ([_][]const u8{ png_bytes.written(), jpeg_frame, webp_header }) |bytes| {
         try std.testing.expectEqual(Size{ .width = 2, .height = 1 }, try probeSize(bytes, budget));
         try std.testing.expectError(error.ImageTooLarge, probeSize(bytes, budget - 1));
     }
