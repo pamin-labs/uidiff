@@ -14,19 +14,19 @@ const Profile = scanlines.Profile;
 /// Malformed PNG bytes, a decode past the memory budget, or allocation failure.
 pub const DecodeError = stb.DecodeError;
 
-/// Decodes the probed dimensions through the scanline or legacy decoder.
+/// Decodes the probed dimensions through the scanline decoder within cap,
+/// or, for a profile it leaves to stb, through stb within stb's budget.
 pub fn decode(allocator: Allocator, bytes: []const u8, header: stb.Header, cap: usize) DecodeError![]value.Pixel {
-    return stb.withDecodeBudget(loadPixels, allocator, bytes, header, cap);
+    if (try loadStreaming(allocator, bytes, header, cap)) |pixels| return pixels;
+    return stb.loadLegacy(allocator, bytes, header, cap);
 }
 
-/// Runs bounded scanline decoding. Null requests the legacy fallback.
+/// Runs bounded scanline decoding, charging its pixels and scratch to cap.
+/// Null requests the legacy fallback.
 pub fn loadStreaming(allocator: Allocator, bytes: []const u8, header: stb.Header, cap: usize) DecodeError!?[]value.Pixel {
-    return stb.withDecodeBudget(scanlines.decode, allocator, bytes, header, cap);
-}
-
-fn loadPixels(bytes: []const u8, size: value.Size) DecodeError![]value.Pixel {
-    if (try scanlines.decode(bytes, size)) |pixels| return pixels;
-    return stb.loadStb(bytes, size);
+    memory.begin(allocator, cap);
+    defer memory.end();
+    return scanlines.decode(bytes, header.size);
 }
 
 test "PNG filters preserve RGB8 and RGBA8 across streaming and fallback" {
@@ -89,6 +89,26 @@ test "RGB8 accepts every legal IDAT split and refuses a truncated DEFLATE body" 
     try streams.splitIdat(&rebuilt.writer, encoded.written()[0..streams.header_end], payload[0..3], 1);
     try std.testing.expectError(error.InvalidImage, decode(allocator, rebuilt.written(), streams.single_rgb_header, value.max_decode_bytes));
     try std.testing.expectError(error.ImageTooLarge, decode(allocator, encoded.written(), streams.single_rgb_header, @sizeOf(value.Pixel)));
+}
+
+test "scanline decoding needs only its own memory and stb keeps its worst-case budget" {
+    const streams = @import("streams.zig");
+    const allocator = std.testing.allocator;
+    const size: value.Size = .{ .width = 64, .height = 64 };
+    const row_bytes = 1 + size.width * 3;
+    var filtered: [size.height * row_bytes]u8 = undefined;
+    for (&filtered, 0..) |*byte, i| byte.* = if (i % row_bytes == 0) 0 else @intCast(i * 37 % 256);
+    var encoded: Writer.Allocating = .init(allocator);
+    defer encoded.deinit();
+    try streams.writePng(allocator, &encoded.writer, size, .rgb, &filtered);
+    const header = try stb.probe(encoded.written());
+    // Far below stb's budget, which charges three images and a fixed
+    // headroom, and above the scanline path's pixels and scratch.
+    const cap = 512 * 1024;
+    const pixels = try decode(allocator, encoded.written(), header, cap);
+    defer memory.freeBlock(@constCast(pixels.ptr));
+    try std.testing.expectEqual(value.Pixel{ filtered[1], filtered[2], filtered[3], 255 }, pixels[0]);
+    try std.testing.expectError(error.ImageTooLarge, stb.loadLegacy(allocator, encoded.written(), header, cap));
 }
 
 test "RGB8 preserves legacy checksum tolerance" {
