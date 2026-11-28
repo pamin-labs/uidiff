@@ -12,6 +12,7 @@ pub const Band = struct {
     removed: usize,
     added: usize,
     /// A verified row-hash run, or the background row for revealed content.
+    /// A replacement pairs equal row counts: removed == added.
     mode: union(enum) { regular, hash_match, replacement, spacing, element, revealed: usize } = .regular,
 };
 

@@ -269,7 +269,6 @@ fn compareSpan(allocator: Allocator, collector: *Collector, scope: columns.Scope
 // raw threshold bounds when no component survives or when the edit is
 // confined to one row.
 fn compareReplacement(collector: *Collector, scope: columns.Scope, band: rows.Band, evidence: enum { unreported, single_row }) void {
-    // Both producers in rows/assembly.zig pair equal row counts.
     std.debug.assert(band.removed == band.added);
     const rows_replaced = band.removed;
     const left = scope.span.left;
