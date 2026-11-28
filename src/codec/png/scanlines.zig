@@ -117,7 +117,7 @@ const inflate_bytes = if (builtin.os.tag == .macos and builtin.cpu.arch == .aarc
 
 /// Recognizes a noninterlaced 8-bit profile from its IHDR fields.
 pub fn streamingProfile(header: format.Ihdr) ?Profile {
-    if (header.depth != format.sample_depth or header.compression != 0 or header.filter != 0 or header.interlace != 0) return null;
+    if (header.depth != format.sample_depth or header.compression_method != 0 or header.filter_method != 0 or header.interlace_method != 0) return null;
     return std.enums.fromInt(Profile, header.colour);
 }
 

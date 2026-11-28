@@ -152,8 +152,10 @@ test "Scanline decoding leaves gray-alpha, packed indices, wide samples and inte
         try streams.writePng(allocator, &encoded.writer, size, profile.colour, profile.raw);
 
         var header = encoded.written()[0..streams.header_end].*;
-        header[png_format.profile_offset] = profile.depth;
-        header[png_format.header_bytes - 1] = profile.interlace;
+        var fields = png_format.Ihdr.read(&header).?;
+        fields.depth = profile.depth;
+        fields.interlace_method = profile.interlace;
+        header[png_format.dimensions_offset..png_format.header_bytes].* = fields.data();
         png_format.rewriteHeaderCrc(&header);
         try std.testing.expectEqual(@as(?Profile, null), scanlines.streamingProfile(png_format.Ihdr.read(&header).?));
 

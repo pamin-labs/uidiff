@@ -40,26 +40,26 @@ pub const Chunks = struct {
 pub const Ihdr = struct {
     width: u32,
     height: u32,
-    depth: u8 = sample_depth,
+    depth: u8,
     /// The colour type byte, which may name a type outside Colour.
     colour: u8,
-    compression: u8 = 0,
-    filter: u8 = 0,
-    interlace: u8 = 0,
+    compression_method: u8,
+    filter_method: u8,
+    interlace_method: u8,
 
     /// Reads the IHDR that follows the signature, or returns null when bytes
     /// do not start with the signature and a complete IHDR.
     pub fn read(bytes: []const u8) ?Ihdr {
         if (bytes.len < header_bytes or !std.mem.startsWith(u8, bytes, header_prefix)) return null;
-        const depth, const colour, const compression, const filter, const interlace = bytes[profile_offset..header_bytes].*;
+        const depth, const colour, const compression_method, const filter_method, const interlace_method = bytes[profile_offset..header_bytes].*;
         return .{
             .width = readU32(bytes, dimensions_offset),
             .height = readU32(bytes, dimensions_offset + @sizeOf(u32)),
             .depth = depth,
             .colour = colour,
-            .compression = compression,
-            .filter = filter,
-            .interlace = interlace,
+            .compression_method = compression_method,
+            .filter_method = filter_method,
+            .interlace_method = interlace_method,
         };
     }
 
@@ -67,7 +67,7 @@ pub const Ihdr = struct {
     pub fn data(self: Ihdr) [header_data_bytes]u8 {
         var bytes: [header_data_bytes]u8 = undefined;
         writeDimensions(bytes[0..dimensions_bytes], self.width, self.height);
-        bytes[dimensions_bytes..].* = .{ self.depth, self.colour, self.compression, self.filter, self.interlace };
+        bytes[dimensions_bytes..].* = .{ self.depth, self.colour, self.compression_method, self.filter_method, self.interlace_method };
         return bytes;
     }
 };
@@ -129,7 +129,15 @@ const chunk_overhead = chunk_prefix + @sizeOf(u32);
 /// chunk writer supplies framing and the CRC implementation.
 pub fn writeHeader(comptime writeChunk: anytype, out: *std.Io.Writer, width: u32, height: u32, colour: Colour) std.Io.Writer.Error!void {
     try out.writeAll(signature);
-    const header: Ihdr = .{ .width = width, .height = height, .colour = @backingInt(colour) };
+    const header: Ihdr = .{
+        .width = width,
+        .height = height,
+        .depth = sample_depth,
+        .colour = @backingInt(colour),
+        .compression_method = 0,
+        .filter_method = 0,
+        .interlace_method = 0,
+    };
     try writeChunk(out, header_type, &header.data());
 }
 
