@@ -41,7 +41,7 @@ pub const group = grouping.group;
 /// Reports the full extent of one aligned inserted or removed row band.
 pub const groupElement = grouping.groupElement;
 /// Resolves collected evidence into owned, numbered regions and updates the retained moves.
-pub fn resolve(allocator: Allocator, collector: *Collector, movement: *std.ArrayList(value.Move), pair: value.Pair, scale: value.Scale, scroll_tolerance_px: f64) Allocator.Error![]value.Region {
+pub fn resolve(allocator: Allocator, collector: *Collector, movement: *std.ArrayList(value.Move), pair: value.Pair, scale: value.Scale, scroll_limit_px: usize) Allocator.Error![]value.Region {
     const retained = collector.retain();
     const storage = retained.buffer;
     var count = retained.count;
@@ -63,7 +63,7 @@ pub fn resolve(allocator: Allocator, collector: *Collector, movement: *std.Array
     }
     const out = try allocator.alloc(value.Region, count);
     for (out, storage[0..count]) |*region, box| region.* = box.region;
-    if (movement.items.len != 0) movement.shrinkRetainingCapacity(moves.keepMoves(movement.items, out, scale, scroll_tolerance_px));
+    if (movement.items.len != 0) movement.shrinkRetainingCapacity(moves.keepMoves(movement.items, out, scale, scroll_limit_px));
     if (out.len == 1 and movement.items.len == 0) overlay.classifyOverlay(&out[0], pair, scale);
     ordering.finish(out, pair.before.size(), pair.after.size(), scale);
     return out;

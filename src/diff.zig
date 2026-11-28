@@ -72,6 +72,9 @@ pub fn compareChecked(allocator: Allocator, before: Image, after: Image, options
     const height = combined.height;
     const max_gap_px: f64 = @floatFromInt(@max(width, height));
     const gap_px = @min(options.scale.devicePixels(regions.merge_gap), max_gap_px);
+    // A move's shift is at most the canvas height, so clamping to max_gap_px
+    // and truncating decides every whole shift as the f64 tolerance did.
+    const scroll_limit_px: usize = @intFromFloat(@min(max_gap_px, options.scale.devicePixels(regions.scroll_shift)));
     const overlap_width = @min(before.width, after.width);
     const changed = columns.span(pair, overlap_width);
     if (changed.width == 0 and before.width == after.width) {
@@ -87,14 +90,14 @@ pub fn compareChecked(allocator: Allocator, before: Image, after: Image, options
     defer moves.deinit(allocator);
     if (changed.width != 0) {
         const scope: columns.Scope = .{ .pair = pair, .span = changed, .bounds = .{ .left = 0, .width = overlap_width } };
-        try span.collect(allocator, &collector, &moves, scope, @intFromFloat(@min(max_gap_px, options.scale.devicePixels(regions.scroll_shift))));
+        try span.collect(allocator, &collector, &moves, scope, scroll_limit_px);
     }
     if (before.width != after.width) {
         const old = before.width > after.width;
         const box = Box.fromPixels(overlap_width, 0, width - overlap_width, if (old) before.height else after.height);
         collector.addOn(if (old) .before else .after, box);
     }
-    const out = try regions.resolve(allocator, &collector, &moves, pair, options.scale, options.scale.devicePixels(regions.scroll_shift));
+    const out = try regions.resolve(allocator, &collector, &moves, pair, options.scale, scroll_limit_px);
     errdefer allocator.free(out);
     return .{ .regions = out, .moves = try moves.toOwnedSlice(allocator), .width = width, .height = height };
 }
