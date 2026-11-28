@@ -218,7 +218,8 @@ pub fn render(allocator: Allocator, pair: value.Pair, regions: []const Region, m
     return .{ .pixels = pixels, .width = size.width, .height = size.height };
 }
 
-/// Reports whether a row is close enough to a pane to paint its shadow.
+/// Reports whether a row is within the pane shadow's spread above the pane
+/// or its spread plus drop below it, scaled as one length.
 fn nearPane(y: usize, pane: geometry.Rect, pane_layout: PaneLayout) bool {
     return y + pane_layout.px(pane_shadow_spreads[0]) >= pane.y and y < pane.bottom() + pane_layout.px(pane_shadow_spreads[0] + pane_shadow_drop);
 }

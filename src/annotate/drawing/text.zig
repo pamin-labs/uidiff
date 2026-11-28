@@ -63,7 +63,8 @@ const Entry = extern struct {
     top: u8,
     width: u8,
     height: u8,
-    /// Little-endian offset of the glyph's coverage in its face's coverage.
+    /// Little-endian offset of the glyph's coverage in its face's coverage,
+    /// as bytes so the entry stays 7 bytes with alignment 1.
     start: [2]u8,
 };
 
