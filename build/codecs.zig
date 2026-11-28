@@ -93,8 +93,9 @@ const max_pinned_source_bytes = 256 * 1024;
 /// -ffuzz these flags change nothing.
 const fuzz_coverage_flags = [_][]const u8{"-fno-sanitize-coverage=inline-8bit-counters,pc-table,trace-cmp"};
 
-/// Lets the linker drop unused entry points from the C decoder objects.
-const codec_section_flags = [_][]const u8{ "-ffunction-sections", "-fdata-sections" };
+/// Lets the linker drop unused entry points from the C decoder objects, and
+/// keeps their symbols out of the binary's export table.
+const codec_section_flags = [_][]const u8{ "-ffunction-sections", "-fdata-sections", "-fvisibility=hidden" };
 
 const webp_common = [_][]const u8{
     "src/dsp/alpha_processing.c",
@@ -332,7 +333,7 @@ fn addJpegDecoder(b: *Build, module: *Build.Module, target: Build.ResolvedTarget
         &codec_section_flags,
         &fuzz_coverage_flags,
         flags,
-        &.{ "-fvisibility=hidden", "-DNO_GETENV", "-include", b.root.joinString(b.allocator, "src/codec/jpeg/build_config.h") catch @panic("OOM") },
+        &.{ "-DNO_GETENV", "-include", b.root.joinString(b.allocator, "src/codec/jpeg/build_config.h") catch @panic("OOM") },
     }) catch @panic("OOM");
     module.addCSourceFile(.{ .file = b.path("src/codec/jpeg/bridge.c"), .flags = &(codec_section_flags ++ fuzz_coverage_flags) });
     module.addCSourceFiles(.{ .root = jpeg.path("src"), .flags = vendor_flags, .files = &.{
