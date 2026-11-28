@@ -23,22 +23,19 @@ pub fn matches(prefix: []const u8) bool {
 }
 
 /// Probes the WebP image without allocating decoded pixels.
-pub fn probe(_: Allocator, bytes: []const u8, _: usize) DecodeError!Header {
+pub fn probe(bytes: []const u8) DecodeError!Header {
     return .{ .size = try dimensions(bytes) };
 }
 
-/// Decodes using the validated size in the header.
+/// Decodes RGBA8 pixels of the header's probed size. Assumes
+/// size.pixelCount() is not null and asserts the pixels fit cap, as the codec
+/// registry checked. The caller owns the returned codec block and frees it
+/// with memory.freeBlock.
 pub fn decode(allocator: Allocator, bytes: []const u8, header: Header, cap: usize) DecodeError![]Pixel {
-    return load(allocator, bytes, header.size, cap);
-}
-
-/// Decodes RGBA8 pixels of a probed size. Assumes size.pixelCount() is not
-/// null. The caller owns the returned codec block and frees it with
-/// memory.freeBlock.
-fn load(allocator: Allocator, bytes: []const u8, size: Size, cap: usize) DecodeError![]Pixel {
+    const size = header.size;
     const count = size.width * size.height;
     const output_bytes = count * @sizeOf(Pixel);
-    if (output_bytes > cap) return error.ImageTooLarge;
+    std.debug.assert(output_bytes <= cap);
     // WebPDecodeRGBAInto writes every byte on success. Failure releases the
     // block before it escapes. The output is charged against cap above, so
     // it is allocated outside the decoder's scratch budget.
@@ -71,7 +68,7 @@ test "a RIFF header without a WebP image is rejected" {
 test "the animated WebP flag is rejected as unsupported" {
     const animated = "RIFF\x16\x00\x00\x00WEBP" ++
         "VP8X\x0a\x00\x00\x00\x02\x00\x00\x00\x00\x00\x00\x00\x00\x00";
-    try std.testing.expectError(error.UnsupportedImageFormat, probe(std.testing.allocator, animated, value.max_decode_bytes));
+    try std.testing.expectError(error.UnsupportedImageFormat, probe(animated));
 }
 
 test {

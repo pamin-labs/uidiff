@@ -50,7 +50,7 @@ pub fn matches(prefix: []const u8) bool {
 }
 
 /// Reads dimensions without starting entropy decode or allocating the image.
-pub fn probe(_: Allocator, bytes: []const u8, cap: usize) DecodeError!Header {
+pub fn probe(bytes: []const u8) DecodeError!Header {
     if (!matches(bytes)) return error.InvalidImage;
     var offset: usize = soi.len;
     while (offset < bytes.len and bytes[offset] == marker_prefix) {
@@ -68,7 +68,6 @@ pub fn probe(_: Allocator, bytes: []const u8, cap: usize) DecodeError!Header {
                 const height: usize = std.mem.readInt(u16, bytes[offset + height_offset ..][0..@sizeOf(u16)], .big);
                 const width: usize = std.mem.readInt(u16, bytes[offset + width_offset ..][0..@sizeOf(u16)], .big);
                 if (width == 0 or height == 0) return error.InvalidImage;
-                if (width * height > cap / @sizeOf(Pixel)) return error.ImageTooLarge;
                 return .{ .size = .{ .width = width, .height = height } };
             },
             lossless_frame,
@@ -155,7 +154,7 @@ fn convertCmyk(row: []Pixel, inverted: bool) void {
 }
 
 fn checkGray(allocator: Allocator, encoded: []const u8) !void {
-    const header = try probe(allocator, encoded, value.max_decode_bytes);
+    const header = try probe(encoded);
     const pixels = try decode(allocator, encoded, header, value.max_decode_bytes);
     defer memory.freeBlock(@constCast(pixels.ptr));
     try std.testing.expectEqualSlices(value.Pixel, &.{.{ 128, 128, 128, 255 }}, pixels);
@@ -168,18 +167,15 @@ test "8-bit grayscale decodes to opaque RGBA and releases partial allocations" {
 
 test "only complete 8-bit Huffman frame headers are accepted" {
     var header = "\xff\xd8\xff\xc2\x00\x0b\x08\x00\x01\x00\x02\x01\x01\x11\x00".*;
-    const allocator = std.testing.allocator;
-    const output_bytes = 2 * @sizeOf(Pixel);
-    try std.testing.expectEqual(Size{ .width = 2, .height = 1 }, (try probe(allocator, &header, output_bytes)).size);
-    try std.testing.expectError(error.ImageTooLarge, probe(allocator, &header, output_bytes - 1));
-    try std.testing.expectError(error.InvalidImage, probe(allocator, header[0 .. header.len - 1], output_bytes));
+    try std.testing.expectEqual(Size{ .width = 2, .height = 1 }, (try probe(&header)).size);
+    try std.testing.expectError(error.InvalidImage, probe(header[0 .. header.len - 1]));
     header[6] = 12;
-    try std.testing.expectError(error.InvalidImage, probe(allocator, &header, output_bytes));
+    try std.testing.expectError(error.InvalidImage, probe(&header));
     header[6] = sample_precision;
     const supported = header;
     for ([_]u8{ 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf }) |marker| {
         header[3] = marker;
-        try std.testing.expectError(error.InvalidImage, probe(allocator, &(header ++ supported[2..].*), output_bytes));
+        try std.testing.expectError(error.InvalidImage, probe(&(header ++ supported[2..].*)));
     }
 }
 
@@ -189,7 +185,7 @@ test "JPEG warnings reject truncated sequential and progressive streams" {
     const progressive = jpeg.progressive(2);
     for ([_][]const u8{ &jpeg.gray, &progressive }) |complete| {
         const bytes = complete[0 .. complete.len - jpeg.eoi.len];
-        const header = try probe(allocator, bytes, value.max_decode_bytes);
+        const header = try probe(bytes);
         try std.testing.expectError(error.InvalidImage, decode(allocator, bytes, header, value.max_decode_bytes));
         try checkGray(allocator, &jpeg.gray);
     }
@@ -199,7 +195,7 @@ test "JPEG progressive scan limit accepts the boundary and rejects the next scan
     const jpeg = @import("../testing/jpeg.zig");
     const allocator = std.testing.allocator;
     const at_limit = jpeg.progressive(max_scans);
-    const header = try probe(allocator, &at_limit, value.max_decode_bytes);
+    const header = try probe(&at_limit);
     const pixels = try decode(allocator, &at_limit, header, value.max_decode_bytes);
     defer memory.freeBlock(@constCast(pixels.ptr));
     try std.testing.expectEqual(@as(usize, 1), pixels.len);
