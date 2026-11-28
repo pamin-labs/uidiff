@@ -15,7 +15,7 @@ const Face = text.Face;
 const textWidth = text.textWidth;
 const outline_gray = palette.outline_gray;
 const muted = palette.muted;
-const tint = palette.tint;
+const Mark = palette.Mark;
 const Pixel = value.Pixel;
 const Image = value.Image;
 
@@ -151,13 +151,13 @@ pub fn framedHeight(crop: Crop, pane_layout: PaneLayout) usize {
     return crop.to.height + 2 * pane_layout.px(detail_border_px);
 }
 
-pub noinline fn drawDetail(line: Line, patch: ?Crop, image: Image, x: usize, slot: usize, top: usize, height: usize, kind: value.Kind, pane_layout: PaneLayout) void {
+pub noinline fn drawDetail(line: Line, patch: ?Crop, image: Image, x: usize, slot: usize, top: usize, height: usize, mark: Mark, pane_layout: PaneLayout) void {
     if (patch) |p| {
         const border = pane_layout.px(detail_border_px);
         const rect = p.to.outset(border);
         if (!rect.containsRow(line.y)) return;
         paintCrop(line, p, image);
-        line.stroke(rect, pane_layout.px(8), border, tint(kind));
+        line.stroke(rect, pane_layout.px(8), border, mark.tint());
     } else {
         const rect: Rect = .{ .x = x, .y = top, .width = slot, .height = height };
         line.stroke(rect, pane_layout.px(12), pane_layout.px(2), outline_gray);

@@ -162,9 +162,9 @@ test "every sheet label can be rendered by its assigned face" {
     const fg = std.fmt.comptimePrint;
     const digits = "0123456789";
     const regular = [_][]const u8{
-        palette.kindName(.changed), palette.kindName(.inserted),                       palette.kindName(.removed),
-        copy.not_on_side,           copy.before,                                       copy.after,
-        digits,                     fg(copy.focus_format, .{ copy.before, 123, 456 }), fg(copy.scaled_focus_format, .{ copy.after, 1, 2, 50 }),
+        palette.Mark.changed.name(), palette.Mark.inserted.name(),                      palette.Mark.removed.name(),
+        copy.not_on_side,            copy.before,                                       copy.after,
+        digits,                      fg(copy.focus_format, .{ copy.before, 123, 456 }), fg(copy.scaled_focus_format, .{ copy.after, 1, 2, 50 }),
     };
     const bold = [_][]const u8{
         copy.before,                          copy.after,                   copy.moved,                                   copy.detail_section_title,                     copy.at_full_size,                                                            digits,

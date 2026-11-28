@@ -17,7 +17,7 @@ const margin = geometry.margin;
 const max_sheet_width = geometry.max_sheet_width;
 const offsetMark = geometry.offsetMark;
 const sourceRect = geometry.sourceRect;
-const kindBit = palette.kindBit;
+const Mark = palette.Mark;
 const Text = text.Text;
 const textWidth = text.textWidth;
 const Focus = focus.Focus;
@@ -60,7 +60,7 @@ const Label = struct {
 };
 
 const LegendEntry = struct {
-    kind: value.Kind,
+    mark: Mark,
     box: Rect,
     radius: usize,
     label: Label,
@@ -68,7 +68,7 @@ const LegendEntry = struct {
 
 const Labels = struct {
     title: Label,
-    legend: [legend_kinds.len]?LegendEntry,
+    legend: [legend_marks.len]?LegendEntry,
     details: Label,
     detail_kind_x: usize,
     detail_kind_offset: usize,
@@ -77,7 +77,7 @@ const Labels = struct {
 };
 
 const DetailPlacement = struct { pane_layout: PaneLayout, panes: geometry.SideRects, top: usize, slot: usize, x: std.EnumArray(value.Side, usize) };
-const DetailPlan = struct { details: []Detail, focuses: []Focus, end: usize, kinds: u8 };
+const DetailPlan = struct { details: []Detail, focuses: []Focus, end: usize };
 
 /// Owns placements and borrows the source images. Release with deinit.
 pub const Plan = struct {
@@ -146,7 +146,7 @@ pub const Plan = struct {
             .detail_slot_width = slot,
             .detail_x = .init(.{ .before = detail_x, .after = after_detail_x }),
             .captions = captions,
-            .labels = layoutLabels(pane_layout, panes.get(.before).x, pane_end, content.kinds),
+            .labels = layoutLabels(pane_layout, panes.get(.before).x, pane_end, details),
             .heading = try layoutHeading(regions.len, moves),
         };
     }
@@ -173,7 +173,7 @@ const min_slot_h = 68;
 const caption_gap = 16;
 const caption_offset = 48;
 
-const legend_kinds = [_]value.Kind{ .changed, .inserted, .removed };
+const legend_marks = std.enums.values(Mark);
 const title_size = 34;
 const title_top = 34;
 const legend_top = 79;
@@ -210,13 +210,11 @@ fn planDetails(allocator: Allocator, pair: value.Pair, regions: []const Region, 
     const details = try allocator.alloc(Detail, regions.len);
     errdefer allocator.free(details);
     var top = placement.top;
-    var kinds: u8 = 0;
     const focuses = try allocator.alloc(Focus, if (pane_layout.arrangement == .panoramic) regions.len else 0);
     errdefer allocator.free(focuses);
     for (regions, details, 0..) |region, *detail, index| {
         const old = sourceRect(region.before);
         const new = sourceRect(region.after);
-        kinds |= kindBit(region.kind());
         const before_mark = offsetMark(old, panes.get(.before), pair.before.size());
         const after_mark = offsetMark(new, panes.get(.after), pair.after.size());
         const view: DetailView = switch (pane_layout.arrangement) {
@@ -241,7 +239,7 @@ fn planDetails(allocator: Allocator, pair: value.Pair, regions: []const Region, 
         };
     }
     if (pane_layout.arrangement == .panoramic) top = try layoutFocus(details, focuses, top);
-    return .{ .details = details, .focuses = focuses, .end = top, .kinds = kinds };
+    return .{ .details = details, .focuses = focuses, .end = top };
 }
 
 fn planRibbons(allocator: Allocator, moves: []const Move, details: []const Detail, pane_layout: PaneLayout) RenderError![]Ribbon {
@@ -293,7 +291,7 @@ fn layoutHeading(region_count: usize, moves: []const Move) RenderError!Text {
     return if (moves.len == 0) Text.format(copy.heading_format, .{ region_count, changes }) else Text.format(copy.moved_heading_format, .{ region_count, changes, moves.len, blocks, direction });
 }
 
-fn layoutLabels(pane_layout: PaneLayout, left: usize, pane_end: usize, kinds: u8) Labels {
+fn layoutLabels(pane_layout: PaneLayout, left: usize, pane_end: usize, details: []const Detail) Labels {
     const body = pane_layout.px(body_size);
     const mark = badges.badgeDiameter(pane_layout);
     var labels: Labels = .{
@@ -307,15 +305,17 @@ fn layoutLabels(pane_layout: PaneLayout, left: usize, pane_end: usize, kinds: u8
     };
     var x = left;
     const swatch = pane_layout.px(swatch_size);
-    for (legend_kinds, &labels.legend) |kind, *entry| {
-        if (kinds & kindBit(kind) == 0) continue;
+    var shown: std.EnumSet(Mark) = .empty;
+    for (details) |*detail| shown.insert(detail.mark());
+    for (legend_marks, &labels.legend) |legend_mark, *entry| {
+        if (!shown.contains(legend_mark)) continue;
         entry.* = .{
-            .kind = kind,
+            .mark = legend_mark,
             .box = .{ .x = x, .y = pane_layout.px(swatch_top), .width = swatch, .height = swatch },
             .radius = pane_layout.px(swatch_rounding),
             .label = makeLabel(x + pane_layout.px(legend_text_x), pane_layout.px(legend_top), body, .regular),
         };
-        x += pane_layout.px(legend_spacing) + textWidth(.regular, body, palette.kindName(kind));
+        x += pane_layout.px(legend_spacing) + textWidth(.regular, body, legend_mark.name());
     }
     return labels;
 }

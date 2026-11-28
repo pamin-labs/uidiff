@@ -7,6 +7,7 @@ const geometry = @import("geometry.zig");
 const Rect = geometry.Rect;
 const Crop = geometry.Crop;
 const Text = drawing.text.Text;
+const Mark = drawing.palette.Mark;
 const Region = value.Region;
 
 /// A positioned badge, with a leader only when its route is clear.
@@ -54,6 +55,11 @@ pub const Detail = struct {
     badges: std.EnumArray(value.Side, Badge) = .initFill(.none),
     number: Text,
     view: View,
+
+    /// Returns how the sheet marks this detail's region.
+    pub fn mark(self: *const Detail) Mark {
+        return .of(self.region.kind());
+    }
 };
 
 test {

@@ -14,7 +14,7 @@ const Line = canvas.Line;
 const roundSpan = canvas.roundSpan;
 const Badge = @import("../detail.zig").Badge;
 const white = palette.white;
-const tint = palette.tint;
+const Mark = palette.Mark;
 const Pixel = value.Pixel;
 
 /// Width of the badge border at the base sheet scale.
@@ -30,27 +30,27 @@ const halo = 2;
 pub const mark_overhang = frame_outset + halo;
 
 /// Draws the outward halo and assigned badge on one sheet row.
-pub noinline fn drawMark(line: Line, box: ?Rect, route: Badge, kind: value.Kind, number: *const text.Text, pane_layout: PaneLayout) void {
+pub noinline fn drawMark(line: Line, box: ?Rect, route: Badge, mark: Mark, number: *const text.Text, pane_layout: PaneLayout) void {
     const rect = box orelse return;
-    if (route == .linked) drawLeader(line, rect, route.linked, tint(kind));
+    if (route == .linked) drawLeader(line, rect, route.linked, mark.tint());
     const width = 2;
     const frame = rect.outset(frame_outset);
     if (line.y >= frame.y -| halo and line.y < frame.y + frame.height + halo) {
         const r = pane_layout.px(6);
         strokeOutside(line, frame.outset(halo), r + halo, halo, white, rect);
-        strokeOutside(line, frame, r, width, tint(kind), rect);
+        strokeOutside(line, frame, r, width, mark.tint(), rect);
     }
-    if (route.position()) |where| badge(line, where, kind, number.bytes(), pane_layout);
+    if (route.position()) |where| badge(line, where, mark, number.bytes(), pane_layout);
 }
 
 /// Paints the visible row of a numbered badge.
-pub noinline fn badge(line: Line, bounds: Rect, kind: value.Kind, number: []const u8, pane_layout: PaneLayout) void {
+pub noinline fn badge(line: Line, bounds: Rect, mark: Mark, number: []const u8, pane_layout: PaneLayout) void {
     if (!bounds.containsRow(line.y)) return;
     const outer = bounds.width / 2;
     const ring = @min(pane_layout.px(badge_ring), outer / 3);
     const inner = bounds.inset(ring);
     line.rounded(bounds, outer, white);
-    line.rounded(inner, outer - ring, tint(kind));
+    line.rounded(inner, outer - ring, mark.tint());
     line.badgeText(inner, number, white);
 }
 

@@ -26,8 +26,6 @@ const white = palette.white;
 const stationary = palette.stationary;
 const moved_band = palette.moved_band;
 const insert_band = palette.insert_band;
-const kindName = palette.kindName;
-const tint = palette.tint;
 const Line = canvas.Line;
 const focus_caption_height = focus.focus_caption_height;
 const focusColumn = focus.focusColumn;
@@ -114,8 +112,8 @@ pub const Rows = struct {
             const title = labels.title;
             if (title.containsRow(y)) line.text(title.x, title.y, sheet_plan.heading.bytes(), .bold, title.size, ink);
             for (labels.legend) |entry| if (entry) |e| {
-                if (e.box.containsRow(y)) line.rounded(e.box, e.radius, tint(e.kind));
-                if (e.label.containsRow(y)) line.text(e.label.x, e.label.y, kindName(e.kind), .regular, e.label.size, secondary);
+                if (e.box.containsRow(y)) line.rounded(e.box, e.radius, e.mark.tint());
+                if (e.label.containsRow(y)) line.text(e.label.x, e.label.y, e.mark.name(), .regular, e.label.size, secondary);
             };
             const caption = sheet_plan.captions.bounds.get(.before);
             if (caption.containsRow(y)) line.text(caption.x, caption.y, copy.before, .bold, sheet_plan.captions.size, secondary);
@@ -136,7 +134,7 @@ pub const Rows = struct {
         if (y + badge_reach >= a.y and y < sheet_plan.pane_end + badge_reach) {
             for (sheet_plan.details) |*detail| {
                 for (&detail.marks.values, &detail.badges.values) |mark, location| {
-                    drawMark(line, mark, location, detail.region.kind(), &detail.number, pane_layout);
+                    drawMark(line, mark, location, detail.mark(), &detail.number, pane_layout);
                 }
             }
         }
@@ -154,10 +152,10 @@ pub const Rows = struct {
                 const close_ups = &detail.view.side_by_side;
                 if (y < close_ups.top or y >= close_ups.top + close_ups.height) continue;
                 const diameter = labels.detail_badge;
-                badge(line, .{ .x = left_x, .y = close_ups.top, .width = diameter, .height = diameter }, detail.region.kind(), detail.number.bytes(), pane_layout);
-                line.text(labels.detail_kind_x, close_ups.top + labels.detail_kind_offset, kindName(detail.region.kind()), .regular, labels.body_size, secondary);
+                badge(line, .{ .x = left_x, .y = close_ups.top, .width = diameter, .height = diameter }, detail.mark(), detail.number.bytes(), pane_layout);
+                line.text(labels.detail_kind_x, close_ups.top + labels.detail_kind_offset, detail.mark().name(), .regular, labels.body_size, secondary);
                 for (&close_ups.crops.values, &sheet_plan.sources.values, &sheet_plan.detail_x.values) |patch, *source, x| {
-                    drawDetail(line, patch, source.image, x, sheet_plan.detail_slot_width, close_ups.top, close_ups.height, detail.region.kind(), pane_layout);
+                    drawDetail(line, patch, source.image, x, sheet_plan.detail_slot_width, close_ups.top, close_ups.height, detail.mark(), pane_layout);
                 }
                 break;
             }
@@ -188,7 +186,7 @@ pub const Rows = struct {
                 const shown = &detail.view.panoramic;
                 if (shown.focus != index) continue;
                 for (shown.marks.values, shown.badges.values) |mark, location| {
-                    drawMark(line, mark, location, detail.region.kind(), &detail.number, sheet_plan.pane_layout);
+                    drawMark(line, mark, location, detail.mark(), &detail.number, sheet_plan.pane_layout);
                 }
             }
             return;
