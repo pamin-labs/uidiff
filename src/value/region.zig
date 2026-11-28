@@ -164,6 +164,22 @@ pub const Region = struct {
     }
 };
 
+/// Borrows what a comparison found: its numbered regions and its moves.
+pub const Findings = struct {
+    regions: []const Region,
+    moves: []const Move = &.{},
+
+    /// A region or move that fails its check.
+    pub const CheckError = Region.CheckError || Move.CheckError;
+
+    /// Checks caller-built findings against the per-side image sizes. A
+    /// comparison's findings always pass.
+    pub fn check(self: Findings, sizes: Sizes) CheckError!void {
+        for (self.regions) |region| try region.check(sizes);
+        for (self.moves) |move| try move.check(sizes);
+    }
+};
+
 /// The most regions a comparison reports and a sheet accepts.
 pub const max_regions = 8;
 

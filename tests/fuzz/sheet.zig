@@ -51,10 +51,10 @@ fn fuzzSheet(_: void, smith: *testing.Smith) !void {
     }
     var encoded: std.Io.Writer.Allocating = .init(testing.allocator);
     defer encoded.deinit();
-    const sheet = uidiff.encodeSheet(testing.io, testing.allocator, pair, regions, moves, &encoded.writer);
+    const sheet = uidiff.encodeSheet(testing.io, testing.allocator, pair, .{ .regions = regions, .moves = moves }, &encoded.writer);
     var report: std.Io.Writer.Allocating = .init(testing.allocator);
     defer report.deinit();
-    const written = uidiff.report.write(regions, canvas, moves, &report.writer);
+    const written = uidiff.report.write(.{ .regions = regions, .moves = moves }, canvas, &report.writer);
     if (flaw != .none) {
         const expected = if (flaw == .still_move) error.InvalidMove else error.InvalidRegionBox;
         try testing.expectError(expected, sheet);

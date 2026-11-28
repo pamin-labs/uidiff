@@ -39,6 +39,11 @@ pub const Comparison = struct {
         allocator.free(self.moves);
     }
 
+    /// Borrows the regions and moves for a report or a sheet.
+    pub fn findings(self: Comparison) value.Findings {
+        return .{ .regions = self.regions, .moves = self.moves };
+    }
+
     /// Returns the combined canvas dimensions.
     pub fn canvas(self: Comparison) value.Size {
         return .{ .width = self.width, .height = self.height };

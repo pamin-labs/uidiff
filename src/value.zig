@@ -43,6 +43,8 @@ pub const Side = region.Side;
 pub const RowRange = region.RowRange;
 /// A block aligned at different vertical positions, within the given columns.
 pub const Move = region.Move;
+/// Borrows a comparison's regions and moves.
+pub const Findings = region.Findings;
 /// The most pixels one image may hold.
 pub const max_pixels = image.max_pixels;
 /// Arithmetic bound for a single dimension.
