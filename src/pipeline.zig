@@ -45,6 +45,19 @@ pub const FileCompareError = codec.ReadError || codec.DecodeError || diff.Compar
 
 const DecodedPair = struct { before: codec.Decoded, after: codec.Decoded };
 
+/// The opened inputs of one comparison, closed by their opener. after is null
+/// when it failed to open without a sheet's preflight; decoding then reports
+/// that failure after any failure of before.
+const Inputs = struct {
+    before: codec.FileInput,
+    after: ?codec.FileInput,
+
+    fn close(self: Inputs, io: Io) void {
+        self.before.close(io);
+        if (self.after) |after| after.close(io);
+    }
+};
+
 // Decoder blocks retain their allocator until both images are released.
 const SharedAllocator = struct {
     io: Io,
@@ -97,9 +110,12 @@ const write_buffer_bytes = 64 * 1024;
 pub fn compareFiles(io: Io, allocator: Allocator, paths: Paths, options: FileCompareOptions, diagnostics: *Diagnostics) FileCompareError!diff.Comparison {
     diagnostics.path = null;
     const checked = try diff.checkOptions(options.compare);
-    if (paths.sheet) |path| try preflightSheet(io, allocator, paths, path, options.max_decode_bytes, diagnostics);
     var shared: SharedAllocator = .{ .io = io, .backing = allocator };
-    var decoded = try loadPair(io, &shared, paths, options.max_decode_bytes, diagnostics);
+    var decoded = decoded: {
+        const inputs = try openInputs(io, allocator, paths, options.max_decode_bytes, diagnostics);
+        defer inputs.close(io);
+        break :decoded try loadPair(io, &shared, inputs, paths, options.max_decode_bytes, diagnostics);
+    };
     defer decoded.before.deinit();
     defer decoded.after.deinit();
     const pair: value.Pair = .{ .before = decoded.before.image, .after = decoded.after.image };
@@ -128,14 +144,33 @@ pub fn encodeSheet(io: Io, allocator: Allocator, pair: value.Pair, regions: []co
     try codec.encodePngRowsWithIo(io, allocator, sheet.size(), sheet, output);
 }
 
-fn loadPair(io: Io, shared: *SharedAllocator, paths: Paths, cap: usize, diagnostics: *Diagnostics) FileCompareError!DecodedPair {
+/// Opens both inputs once, for the sheet's preflight and the decode. With a
+/// sheet, checks its destination and both headers before any pixels are read.
+fn openInputs(io: Io, allocator: Allocator, paths: Paths, cap: usize, diagnostics: *Diagnostics) FileCompareError!Inputs {
+    if (paths.sheet) |path| {
+        diagnostics.path = path;
+        try checkSheetDestination(io, .cwd(), paths, path);
+    }
+    diagnostics.path = paths.before;
+    const before = try codec.FileInput.open(io, paths.before);
+    errdefer before.close(io);
+    const sheet_path = paths.sheet orelse return .{ .before = before, .after = codec.FileInput.open(io, paths.after) catch null };
+    const before_size = try before.probe(io, allocator, cap);
+    diagnostics.path = paths.after;
+    const after = try codec.FileInput.open(io, paths.after);
+    errdefer after.close(io);
+    const after_size = try after.probe(io, allocator, cap);
+    diagnostics.path = sheet_path;
+    _ = try annotate.minimumSheetSize(before_size, after_size);
+    return .{ .before = before, .after = after };
+}
+
+fn loadPair(io: Io, shared: *SharedAllocator, inputs: Inputs, paths: Paths, cap: usize, diagnostics: *Diagnostics) FileCompareError!DecodedPair {
     const allocator = shared.backing;
     diagnostics.path = paths.before;
-    const first = try codec.FileInput.open(io, paths.before);
-    defer first.close(io);
-    const second = codec.FileInput.open(io, paths.after) catch
+    const first = inputs.before;
+    const second = inputs.after orelse
         return decodeInOrder(io, allocator, first, null, paths, cap, diagnostics);
-    defer second.close(io);
     // The caller decodes before while one worker decodes after. Keep the
     // shared allocator and both handles alive until the task has completed.
     const locked = shared.allocator();
@@ -162,17 +197,6 @@ fn decodeInOrder(io: Io, allocator: Allocator, first: codec.FileInput, second: ?
     diagnostics.path = paths.after;
     const after = if (second) |input| try input.decode(io, allocator, cap) else try codec.decodeFile(io, allocator, paths.after, cap);
     return .{ .before = before, .after = after };
-}
-
-fn preflightSheet(io: Io, allocator: Allocator, paths: Paths, sheet_path: []const u8, cap: usize, diagnostics: *Diagnostics) FileCompareError!void {
-    diagnostics.path = sheet_path;
-    try checkSheetDestination(io, .cwd(), paths, sheet_path);
-    diagnostics.path = paths.before;
-    const before = try codec.probeFile(io, allocator, paths.before, cap);
-    diagnostics.path = paths.after;
-    const after = try codec.probeFile(io, allocator, paths.after, cap);
-    diagnostics.path = sheet_path;
-    _ = try annotate.minimumSheetSize(before, after);
 }
 
 fn writeSheet(io: Io, allocator: Allocator, path: []const u8, pair: value.Pair, result: diff.Comparison) WriteError!void {

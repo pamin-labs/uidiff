@@ -83,6 +83,22 @@ pub const FileInput = struct {
         self.file.close(io);
     }
 
+    /// Reads the dimensions from this handle without decoding pixels.
+    pub fn probe(self: FileInput, io: Io, allocator: Allocator, cap: usize) (ReadError || DecodeError)!Size {
+        var prefix: [probe_prefix_bytes]u8 = undefined;
+        const header = prefix[0..@min(self.length, prefix.len)];
+        try readBytes(io, self.file, header);
+        if (probeSize(allocator, header, cap)) |size| {
+            return size;
+        } else |err| {
+            // JPEG metadata and WebP chunks can put dimensions past the prefix.
+            if (err != error.InvalidImage or header.len == self.length) return err;
+        }
+        const bytes = try readEncoded(io, allocator, self.file, self.length);
+        defer value.freeUnfilled(u8, allocator, bytes);
+        return probeSize(allocator, bytes, cap);
+    }
+
     /// Decodes any supported profile from this handle. The caller owns the pixels.
     pub fn decode(self: FileInput, io: Io, allocator: Allocator, cap: usize) (ReadError || DecodeError)!Decoded {
         const bytes = try readEncoded(io, allocator, self.file, self.length);
@@ -121,25 +137,6 @@ pub fn decodeFile(io: Io, allocator: Allocator, path: []const u8, cap: usize) (R
     const input = try FileInput.open(io, path);
     defer input.close(io);
     return input.decode(io, allocator, cap);
-}
-
-/// Reads the dimensions of a bounded encoded file without decoding pixels.
-pub fn probeFile(io: Io, allocator: Allocator, path: []const u8, cap: usize) (ReadError || DecodeError)!Size {
-    const input = try FileInput.open(io, path);
-    defer input.close(io);
-    const length = input.length;
-    var prefix: [probe_prefix_bytes]u8 = undefined;
-    const header = prefix[0..@min(length, prefix.len)];
-    try readBytes(io, input.file, header);
-    if (probeSize(allocator, header, cap)) |size| {
-        return size;
-    } else |err| {
-        // JPEG metadata and WebP chunks can put dimensions past the prefix.
-        if (err != error.InvalidImage or header.len == length) return err;
-    }
-    const bytes = try readEncoded(io, allocator, input.file, length);
-    defer value.freeUnfilled(u8, allocator, bytes);
-    return probeSize(allocator, bytes, cap);
 }
 
 /// Reads a file of at most max_encoded_bytes. The caller owns the returned bytes.
@@ -246,7 +243,9 @@ test "header preflight handles JPEG metadata beyond its initial read" {
     try tmp.dir.writeFile(io, .{ .sub_path = "header.jpg", .data = &bytes });
     const path = try tmp.dir.realPathFileAlloc(io, "header.jpg", allocator);
     defer allocator.free(path);
-    try std.testing.expectEqual(Size{ .width = 2, .height = 1 }, try probeFile(io, allocator, path, value.max_decode_bytes));
+    const input = try FileInput.open(io, path);
+    defer input.close(io);
+    try std.testing.expectEqual(Size{ .width = 2, .height = 1 }, try input.probe(io, allocator, value.max_decode_bytes));
 }
 
 test "reading a file releases each allocation on failure" {
