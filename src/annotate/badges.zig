@@ -17,7 +17,7 @@ const Focus = focus.Focus;
 const focus_slot_width = focus.focus_slot_width;
 const Allocator = std.mem.Allocator;
 const Image = value.Image;
-const Crop = @import("crops.zig").Crop;
+const Crop = geometry.Crop;
 
 /// Draws the outward halo and assigned badge on one sheet row.
 pub const drawMark = paint.drawMark;
@@ -100,7 +100,7 @@ fn placeOverview(details: []Detail, storage: []Rect, panes: geometry.SideRects, 
         const right_edge = @max(pane.right(), (if (pane_layout.arrangement == .side_by_side and side == .before) panes.get(.after).x else size.width) -| clearance);
         const inner_left = pane.x -| clearance;
         const inner_right = @min(right_edge, pane.right() + clearance);
-        const lower_edge = if (pane_layout.arrangement == .panoramic and side == .before) panes.get(.after).y - diameter else @max(panes.get(.before).bottom(), panes.get(.after).bottom());
+        const lower_edge = if (pane_layout.arrangement == .panoramic and side == .before) panes.get(.after).y - reach else @max(panes.get(.before).bottom(), panes.get(.after).bottom());
         const outside: [4]Rect = .{
             .{ .x = left_edge, .y = pane.y - reach, .width = right_edge - left_edge, .height = reach },
             .{ .x = inner_right, .y = pane.y, .width = right_edge - inner_right, .height = pane.height },

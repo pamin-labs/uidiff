@@ -8,7 +8,6 @@ const text = drawing.text;
 const canvas = drawing.canvas;
 const palette = drawing.palette;
 const PaneLayout = geometry.PaneLayout;
-const Rect = geometry.Rect;
 const Text = text.Text;
 const Line = canvas.Line;
 const Face = text.Face;

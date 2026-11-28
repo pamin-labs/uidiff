@@ -13,7 +13,7 @@ const Badge = @import("../detail.zig").Badge;
 const white = palette.white;
 const Pixel = value.Pixel;
 const Image = value.Image;
-const Crop = @import("../crops.zig").Crop;
+const Crop = geometry.Crop;
 
 /// Sheet-space endpoints of the visible connection to a mark.
 pub const Leader = struct {

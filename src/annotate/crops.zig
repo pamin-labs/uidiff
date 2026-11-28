@@ -18,9 +18,7 @@ const muted = palette.muted;
 const Mark = palette.Mark;
 const Pixel = value.Pixel;
 const Image = value.Image;
-
-/// Maps a rectangle of source pixels to a rectangle on the sheet.
-pub const Crop = geometry.Crop;
+const Crop = geometry.Crop;
 
 /// A common source-to-sheet scale, before rounding pane edges to whole pixels.
 pub const Zoom = struct {
@@ -145,12 +143,12 @@ pub fn cropPair(pair: value.Pair, boxes: std.EnumArray(value.Side, ?SourceRect),
     return patches;
 }
 
-/// Draws the detail crop or its absent-side label on one row.
 /// Returns a close-up crop's sheet height with its border above and below.
 pub fn framedHeight(crop: Crop, pane_layout: PaneLayout) usize {
     return crop.to.height + 2 * pane_layout.px(detail_border_px);
 }
 
+/// Draws the detail crop or its absent-side label on one row.
 pub noinline fn drawDetail(line: Line, patch: ?Crop, image: Image, x: usize, slot: usize, top: usize, height: usize, mark: Mark, pane_layout: PaneLayout) void {
     if (patch) |p| {
         const border = pane_layout.px(detail_border_px);
