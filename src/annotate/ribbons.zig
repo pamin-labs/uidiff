@@ -9,7 +9,6 @@ const canvas = drawing.canvas;
 const palette = drawing.palette;
 const PaneLayout = geometry.PaneLayout;
 const Rect = geometry.Rect;
-const pane_top = geometry.pane_top;
 const Text = text.Text;
 const Line = canvas.Line;
 const Face = text.Face;
@@ -110,7 +109,7 @@ pub fn drawGutter(line: Line, y: usize, pane_layout: PaneLayout, panes: geometry
                 if (last >= first + needed + 2 * pane_layout.px(8)) {
                     const offset = if (down) first else width - last;
                     const label_x = x + offset + (last - first - needed) / 2;
-                    line.text(label_x, pane_layout.px(pane_top) + top, label, .bold, body, blue);
+                    line.text(label_x, panes.get(.before).y + top, label, .bold, body, blue);
                 }
             }
         }
@@ -160,7 +159,7 @@ test "a three-digit shift label leaves space at both gutter edges" {
     var painted = false;
     for (20..370) |y| {
         @memset(&pixels, stationary);
-        drawGutter(.{ .pixels = &pixels, .y = pane_layout.px(pane_top) + y }, y, pane_layout, panes, &ribbons);
+        drawGutter(.{ .pixels = &pixels, .y = panes.get(.before).y + y }, y, pane_layout, panes, &ribbons);
         for (pixels, 0..) |pixel, x| {
             if (!std.meta.eql(pixel, blue)) continue;
             painted = true;
