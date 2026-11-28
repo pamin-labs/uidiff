@@ -32,8 +32,9 @@ int uidiff_jpeg_guard(j_decompress_ptr decoder, uidiff_jpeg_run run, void *conte
     };
     decoder->err = &error.manager;
     int decoded = 0;
+    /* reject_warning jumps out on every warning, so a run that returns saw none. */
     if (setjmp(error.jump) == 0)
-        decoded = run(decoder, context) && error.manager.num_warnings == 0;
+        decoded = run(decoder, context);
     /* In 3.2.1 destruction only releases pools and cannot call error_exit. */
     jpeg_destroy_decompress(decoder);
     return decoded;
