@@ -57,6 +57,9 @@ const Job = struct {
     strings: std.heap.ArenaAllocator,
     parsed: RequestError!Request,
     diagnostics: uidiff.Diagnostics = .{},
+    /// Whether this is the run's last request, which blocks is told when
+    /// the request starts loading in turn or is answered.
+    last: bool = false,
     /// Holds the decoded pair once outcome is .loaded.
     loaded: uidiff.command.Loaded = undefined,
     outcome: Outcome = .pending,
@@ -67,8 +70,8 @@ const Job = struct {
         failed: RequestError,
     };
 
-    fn init(allocator: Allocator) Job {
-        return .{ .strings = .init(allocator), .parsed = error.InvalidInput };
+    fn init(strings: std.heap.ArenaAllocator, parsed: RequestError!Request) Job {
+        return .{ .strings = strings, .parsed = parsed };
     }
 
     fn deinit(self: *Job) void {
@@ -95,8 +98,8 @@ const Job = struct {
     /// must not load until that one is answered.
     fn readsSheetOf(self: *const Job, io: Io, earlier: *const Job) bool {
         const item = self.parsed catch return false;
-        const writer = earlier.parsed catch return false;
-        const sheet = writer.paths.sheet orelse return false;
+        const earlier_item = earlier.parsed catch return false;
+        const sheet = earlier_item.paths.sheet orelse return false;
         return uidiff.command.readsSheet(io, item.paths, sheet);
     }
 };
@@ -111,14 +114,13 @@ const Listed = struct {
         return true;
     }
 
-    /// Takes the next request into job, marking the last one, or returns
-    /// false when none is left.
+    /// Takes the next request into job, noting whether it is the last, or
+    /// returns false when none is left.
     fn take(self: *Listed, blocks: *reuse.LargeBlocks, job: *Job) error{}!bool {
         if (self.taken == self.list.len) return false;
-        job.* = .init(blocks.allocator());
-        job.parsed = self.list[self.taken];
+        job.* = .init(.init(blocks.allocator()), self.list[self.taken]);
         self.taken += 1;
-        if (self.taken == self.list.len) blocks.startLast();
+        job.last = self.taken == self.list.len;
         return true;
     }
 };
@@ -128,20 +130,20 @@ const Listed = struct {
 const Lines = struct {
     file: *Io.File.Reader,
 
-    /// Whether the next line can be taken without waiting on the caller: a
-    /// whole line is buffered, or one read that returns at once completes it
-    /// or meets the end. A full buffer counts too, since taking it fails at
-    /// once, and so does a failed read, which taking the line reports.
+    /// Whether the next line can be taken without reading: a whole line is
+    /// buffered, or one read that returns at once completes it or meets the
+    /// end. An over-long line and a failed read are not ready, so taking
+    /// them, which may wait or fail, comes after the current answer.
     fn ready(self: *Lines) bool {
         const input = &self.file.interface;
-        if (hasLine(input) or input.bufferedLen() == input.buffer.len) return true;
-        if (!readable(self.file)) return false;
-        input.fillMore() catch return true;
+        if (hasLine(input)) return true;
+        if (input.bufferedLen() == input.buffer.len or !readable(self.file)) return false;
+        input.fillMore() catch |err| return err == error.EndOfStream;
         return hasLine(input);
     }
 
-    /// Reads and parses the next line into job, marking the last one, or
-    /// returns false at the end of input.
+    /// Reads and parses the next line into job, noting whether it is the
+    /// last, or returns false at the end of input.
     fn take(self: *Lines, blocks: *reuse.LargeBlocks, job: *Job) Error!bool {
         const input = &self.file.interface;
         const line: RequestError![]const u8 = if (input.takeDelimiter('\n')) |taken| taken orelse return false else |err| switch (err) {
@@ -151,13 +153,14 @@ const Lines = struct {
                 break :skipped error.LineTooLong;
             },
         };
-        job.* = .init(blocks.allocator());
-        job.parsed = if (line) |text| parsed: {
+        var strings: std.heap.ArenaAllocator = .init(blocks.allocator());
+        const parsed: RequestError!Request = if (line) |text| parsed: {
             if (text.len > max_line_bytes) break :parsed error.LineTooLong;
-            break :parsed request.parseLine(job.strings.allocator(), text);
+            break :parsed request.parseLine(strings.allocator(), text);
         } else |err| err;
+        job.* = .init(strings, parsed);
         // The request does not borrow the line, so probing may refill the buffer.
-        if (atEnd(self.file)) blocks.startLast();
+        job.last = atEnd(self.file);
         return true;
     }
 };
@@ -239,7 +242,9 @@ pub fn lines(io: Io, blocks: *reuse.LargeBlocks, file: *Io.File.Reader, output: 
 /// caller, and take fills a job or returns false at the end. While one
 /// request is answered, the next is taken if ready and loaded on another
 /// thread, unless it may read the sheet the answered one writes; two job
-/// slots hold them. blocks is thread safe, so both allocate through it.
+/// slots hold them. blocks is thread safe, so both allocate through it; it
+/// is told of the last request when that request loads in turn or, if it
+/// loaded early, when it is answered.
 fn answerAll(io: Io, blocks: *reuse.LargeBlocks, source: anytype, output: *Io.Writer) !Status {
     const allocator = blocks.allocator();
     var answers: Answers = .init(allocator, output);
@@ -247,7 +252,7 @@ fn answerAll(io: Io, blocks: *reuse.LargeBlocks, source: anytype, output: *Io.Wr
     var jobs: [2]Job = undefined;
     var current = &jobs[0];
     if (!try source.take(blocks, current)) return answers.worst;
-    current.load(io, allocator);
+    loadInTurn(io, blocks, current);
     while (true) {
         const spare = if (current == &jobs[0]) &jobs[1] else &jobs[0];
         var next: ?*Job = null;
@@ -255,7 +260,9 @@ fn answerAll(io: Io, blocks: *reuse.LargeBlocks, source: anytype, output: *Io.Wr
         var loading: ?Io.Future(void) = null;
         if (source.ready()) {
             const taken = source.take(blocks, spare) catch |err| {
-                current.deinit();
+                // The current request is answered before the failure ends the run.
+                defer current.deinit();
+                try answers.answer(current);
                 return err;
             };
             if (taken) {
@@ -264,6 +271,7 @@ fn answerAll(io: Io, blocks: *reuse.LargeBlocks, source: anytype, output: *Io.Wr
                 if (!spare.readsSheetOf(io, current)) loading = io.concurrent(Job.load, .{ spare, io, allocator }) catch null;
             } else ended = true;
         }
+        if (current.last) blocks.startLast();
         const answered = answers.answer(current);
         current.deinit();
         if (loading) |*future| future.await(io);
@@ -273,8 +281,14 @@ fn answerAll(io: Io, blocks: *reuse.LargeBlocks, source: anytype, output: *Io.Wr
         };
         if (next == null and !ended and try source.take(blocks, spare)) next = spare;
         current = next orelse return answers.worst;
-        if (loading == null) current.load(io, allocator);
+        if (loading == null) loadInTurn(io, blocks, current);
     }
+}
+
+/// Loads job on this thread, telling blocks first when it is the last request.
+fn loadInTurn(io: Io, blocks: *reuse.LargeBlocks, job: *Job) void {
+    if (job.last) blocks.startLast();
+    job.load(io, blocks.allocator());
 }
 
 /// Whether input has no line left, known without waiting: nothing is
@@ -486,28 +500,38 @@ test "a request reading the sheet the request before it writes waits for it" {
     const dir = std.fs.path.dirname(capture).?;
     const sheet = try std.fs.path.join(allocator, &.{ dir, "sheet.png" });
     defer allocator.free(sheet);
+    const stale = try std.fs.path.join(allocator, &.{ dir, "stale.png" });
+    defer allocator.free(stale);
     // The next request names the sheet through another spelling.
     const respelled = try std.fs.path.join(allocator, &.{ dir, ".", "sheet.png" });
     defer allocator.free(respelled);
     var text: Io.Writer.Allocating = .init(allocator);
     defer text.deinit();
     try writeRequest(&text.writer, capture, capture, sheet);
-    try writeRequest(&text.writer, respelled, respelled, null);
+    try writeRequest(&text.writer, respelled, stale, null);
     try tmp.dir.writeFile(io, .{ .sub_path = "lines", .data = text.written() });
-    const file = try tmp.dir.openFile(io, "lines", .{});
-    defer file.close(io);
-    var buffer: [max_line_bytes + 1]u8 = undefined;
-    var input = file.readerStreaming(io, &buffer);
-    var blocks: reuse.LargeBlocks = .{ .io = io, .backing = allocator };
-    defer blocks.deinit();
-    var output: Io.Writer.Allocating = .init(allocator);
-    defer output.deinit();
-    try std.testing.expectEqual(Status.unchanged, try lines(io, &blocks, &input, &output.writer));
-    var answers = std.mem.splitScalar(u8, output.written(), '\n');
+    try tmp.dir.writeFile(io, .{ .sub_path = "stale.png", .data = image.written() });
+    // Read early, the sheet would be missing at first and stale the second
+    // time, giving a failure or no change; read in turn it is a new sheet,
+    // which differs from the stale image.
     for (0..2) |_| {
-        const answer = try std.json.parseFromSlice(struct { status: u8 }, allocator, answers.next().?, .{ .ignore_unknown_fields = true });
-        defer answer.deinit();
-        try std.testing.expectEqual(@backingInt(Status.unchanged), answer.value.status);
+        const file = try tmp.dir.openFile(io, "lines", .{});
+        defer file.close(io);
+        var buffer: [max_line_bytes + 1]u8 = undefined;
+        var input = file.readerStreaming(io, &buffer);
+        var blocks: reuse.LargeBlocks = .{ .io = io, .backing = allocator };
+        defer blocks.deinit();
+        var output: Io.Writer.Allocating = .init(allocator);
+        defer output.deinit();
+        _ = try lines(io, &blocks, &input, &output.writer);
+        var answers = std.mem.splitScalar(u8, output.written(), '\n');
+        for ([_]Status{ .unchanged, .changed }) |expected| {
+            const answer = try std.json.parseFromSlice(struct { status: u8 }, allocator, answers.next().?, .{ .ignore_unknown_fields = true });
+            defer answer.deinit();
+            try std.testing.expectEqual(@backingInt(expected), answer.value.status);
+        }
+        // The second pass starts from a stale sheet.
+        try tmp.dir.writeFile(io, .{ .sub_path = "sheet.png", .data = image.written() });
     }
 }
 
