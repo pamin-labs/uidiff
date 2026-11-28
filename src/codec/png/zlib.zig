@@ -136,8 +136,11 @@ const inflate_call: std.builtin.CallModifier = if (builtin.cpu.arch == .aarch64 
 const window_bits = 15;
 const window_bytes = 1 << window_bits;
 
-/// The uncompressed history carried into the next raw deflate strip.
-pub const strip_history_bytes = window_bytes;
+/// The uncompressed history carried into the next raw deflate strip. Less
+/// than the whole window primes each strip with fewer bytes to hash, at the
+/// cost of matches farther back; the change that set it records the measured
+/// trade-off between CPU time and sheet bytes.
+pub const strip_history_bytes = 8 * 1024;
 
 comptime {
     std.debug.assert(strip_history_bytes <= window_bytes);
