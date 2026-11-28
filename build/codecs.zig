@@ -103,7 +103,6 @@ const webp_common = [_][]const u8{
     "src/dsp/dec.c",
     "src/dsp/dec_clip_tables.c",
     "src/dsp/filters.c",
-    "src/dsp/lossless.c",
     "src/dsp/rescaler.c",
     "src/dsp/upsampling.c",
     "src/dsp/yuv.c",
@@ -120,15 +119,20 @@ const webp_common = [_][]const u8{
 
 const webp_decoder = [_][]const u8{
     "src/dec/alpha_dec.c",
-    "src/dec/buffer_dec.c",
     "src/dec/frame_dec.c",
-    "src/dec/io_dec.c",
     "src/dec/quant_dec.c",
     "src/dec/tree_dec.c",
     "src/dec/vp8_dec.c",
-    "src/dec/vp8l_dec.c",
     "src/dec/webp_dec.c",
 };
+
+/// Decoder sources that read the output colourspace. Outside the fixture
+/// generator, addWebpRgbaOutput compiles them with that colourspace fixed.
+const webp_output = [_][]const u8{ webp_buffer, webp_io, webp_lossless_decoder, webp_lossless };
+const webp_buffer = "src/dec/buffer_dec.c";
+const webp_io = "src/dec/io_dec.c";
+const webp_lossless_decoder = "src/dec/vp8l_dec.c";
+const webp_lossless = "src/dsp/lossless.c";
 
 const webp_encoder = [_][]const u8{
     "src/enc/alpha_enc.c",
@@ -281,7 +285,7 @@ fn addDecoderSources(b: *Build, module: *Build.Module, target: Build.ResolvedTar
     };
     const webp_flags = webpFlags(b, extra_flags);
     const source: []const []const u8 = if (mode == .fixture)
-        &(webp_common ++ webp_decoder ++ webp_encoder)
+        &(webp_common ++ webp_decoder ++ webp_output ++ webp_encoder)
     else
         &(webp_common ++ webp_decoder);
     module.addCSourceFiles(.{ .root = webp.path(""), .files = source, .flags = webp_flags });
@@ -292,6 +296,7 @@ fn addDecoderSources(b: *Build, module: *Build.Module, target: Build.ResolvedTar
         module.addIncludePath(config.getDirectory());
         return;
     }
+    addWebpRgbaOutput(b, module, webp, webp_flags);
     switch (target.result.cpu.arch) {
         .aarch64, .aarch64_be, .arm, .armeb, .thumb, .thumbeb => module.addCSourceFiles(.{
             .root = webp.path("src/dsp"),
@@ -651,6 +656,32 @@ fn addZlibNg(b: *Build, module: *Build.Module, target: Build.ResolvedTarget, x86
 fn webpFlags(b: *Build, extra: []const []const u8) []const []const u8 {
     const base = [_][]const u8{b.fmt("-DWEBP_MAX_ALLOCABLE_MEMORY={d}ULL", .{value.max_decode_bytes})} ++ codec_section_flags ++ fuzz_coverage_flags;
     return std.mem.concat(b.allocator, []const u8, &.{ &base, extra }) catch @panic("OOM");
+}
+
+// uidiff calls only WebPDecodeRGBAInto, so the decoder's output colourspace
+// is always MODE_RGBA. Reading it as that constant lets the compiler drop the
+// YUV, premultiplied, RGBA4444 and RGB565 output paths.
+fn addWebpRgbaOutput(b: *Build, module: *Build.Module, webp: *Build.Dependency, flags: []const []const u8) void {
+    const rgba = "MODE_RGBA";
+    var buffer = readDependencySource(b, webp, webp_buffer);
+    buffer.replaceExactly(b.allocator, "buffer->colorspace", rgba, 3);
+    var io = readDependencySource(b, webp, webp_io);
+    io.replaceExactly(b.allocator, "p->output->colorspace", rgba, 12);
+    io.replaceExactly(b.allocator, "output->colorspace", rgba, 1);
+    var lossless_decoder = readDependencySource(b, webp, webp_lossless_decoder);
+    lossless_decoder.replaceExactly(b.allocator, "dec->output->colorspace", rgba, 3);
+    lossless_decoder.replaceExactly(b.allocator, "output->colorspace", rgba, 2);
+    var lossless = readDependencySource(b, webp, webp_lossless);
+    lossless.replaceRange(
+        b.allocator,
+        "  switch (out_colorspace) {\n    case MODE_RGB:",
+        "\n}\n\n//------------------------------------------------------------------------------\n\nVP8LProcessDecBlueAndRedFunc VP8LAddGreenToBlueAndRed;",
+        "  (void)out_colorspace;\n  VP8LConvertBGRAToRGBA(in_data, num_pixels, rgba);",
+    );
+    const files = b.addWriteFiles();
+    for ([_]PinnedSource{ buffer, io, lossless_decoder, lossless }) |source| {
+        module.addCSourceFile(.{ .file = files.add(source.name, source.text), .flags = flags });
+    }
 }
 
 fn addWebpAllocator(b: *Build, module: *Build.Module, webp: *Build.Dependency, flags: []const []const u8) void {
