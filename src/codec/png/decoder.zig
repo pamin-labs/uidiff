@@ -15,7 +15,7 @@ const Profile = scanlines.Profile;
 pub const DecodeError = stb.DecodeError;
 
 /// Decodes the probed dimensions through the scanline decoder within cap,
-/// or, for a profile it leaves to stb, through stb within stb's budget.
+/// or, for input it leaves to stb, through stb within stb's budget.
 pub fn decode(allocator: Allocator, bytes: []const u8, header: stb.Header, cap: usize) DecodeError![]value.Pixel {
     if (try loadStreaming(allocator, bytes, header, cap)) |pixels| return pixels;
     return stb.loadLegacy(allocator, bytes, header, cap);
@@ -95,9 +95,9 @@ test "scanline decoding needs only its own memory and stb keeps its worst-case b
     const streams = @import("streams.zig");
     const allocator = std.testing.allocator;
     const size: value.Size = .{ .width = 64, .height = 64 };
-    const row_bytes = 1 + size.width * 3;
+    const row_bytes = 1 + size.width * comptime Profile.rgb.samplesPerPixel();
     var filtered: [size.height * row_bytes]u8 = undefined;
-    for (&filtered, 0..) |*byte, i| byte.* = if (i % row_bytes == 0) 0 else @intCast(i * 37 % 256);
+    for (&filtered, 0..) |*byte, i| byte.* = if (i % row_bytes == 0) @backingInt(png_format.Filter.none) else @intCast(i * 37 % 256);
     var encoded: Writer.Allocating = .init(allocator);
     defer encoded.deinit();
     try streams.writePng(allocator, &encoded.writer, size, .rgb, &filtered);
