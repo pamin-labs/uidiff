@@ -246,7 +246,7 @@ test {
     const len = mergeLogical(&candidates, .{ .before = before.view, .after = after.view }, .one, &row_moves);
     var edits: [candidates.len]value.Region = undefined;
     for (edits[0..len], candidates[0..len]) |*edit, entry| edit.* = entry.region;
-    try std.testing.expectEqual(@as(usize, 1), moves.keepMoves(&row_moves, edits[0..len], .one, moves.scroll_shift.count()));
+    try std.testing.expectEqual(@as(usize, 1), moves.keepMoves(&row_moves, edits[0..len], .one, moves.scrollLimit(.one, std.math.inf(f64))));
 }
 
 test {

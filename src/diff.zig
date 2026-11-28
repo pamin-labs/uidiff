@@ -72,9 +72,7 @@ pub fn compareChecked(allocator: Allocator, before: Image, after: Image, options
     const height = combined.height;
     const max_gap_px: f64 = @floatFromInt(@max(width, height));
     const gap_px = @min(options.scale.devicePixels(regions.merge_gap), max_gap_px);
-    // A move's shift is at most the canvas height, so clamping to max_gap_px
-    // and truncating decides every whole shift as the f64 tolerance did.
-    const scroll_limit_px: usize = @intFromFloat(@min(max_gap_px, options.scale.devicePixels(regions.scroll_shift)));
+    const scroll_limit_px = regions.scrollLimit(options.scale, max_gap_px);
     const overlap_width = @min(before.width, after.width);
     const changed = columns.span(pair, overlap_width);
     if (changed.width == 0 and before.width == after.width) {
