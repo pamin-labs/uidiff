@@ -35,13 +35,53 @@ pub const Text = struct {
     }
 };
 
+/// One built-in glyph's metrics, in atlas pixels, and its 4-bit coverage.
+pub const Glyph = struct {
+    advance: u8,
+    /// Columns from the pen to the first coverage column.
+    bearing: u8,
+    /// Rows from the line top to the first coverage row.
+    top: u8,
+    width: u8,
+    height: u8,
+    /// Coverage samples row by row, two per byte, low nibble first.
+    coverage: [*]const u8,
+
+    /// Returns the coverage at column gx of row gy, from 0 to 15.
+    pub fn alpha(self: Glyph, gx: usize, gy: usize) u8 {
+        const sample = gy * self.width + gx;
+        const byte = self.coverage[sample / 2];
+        return if (sample % 2 == 0) byte & 15 else byte >> 4;
+    }
+};
+
+/// A glyph's metrics and where its coverage starts, as a parsed face keeps
+/// them. A code without its own glyph has advance 0.
+const Entry = extern struct {
+    advance: u8,
+    bearing: u8,
+    top: u8,
+    width: u8,
+    height: u8,
+    /// Little-endian offset of the glyph's coverage in its face's coverage.
+    start: [2]u8,
+};
+
+/// One face's glyphs, parsed from the embedded atlas at comptime.
+const ParsedFace = struct {
+    entries: [glyph_count]Entry,
+    coverage: []const u8,
+};
+
 const regular_em = 24;
 const regular_height = 32;
 const bold_em = 34;
 const bold_height = 44;
 const ascii_first = 32;
 const ascii_last = 126;
-const font_index_bytes = 2 * (ascii_last - ascii_first + 1);
+const glyph_count = ascii_last - ascii_first + 1;
+const font_index_bytes = @sizeOf(u16) * glyph_count;
+const glyph_header_bytes = 5;
 
 /// Body size for focus captions and absent-side notices.
 pub const caption_size = 22;
@@ -53,33 +93,67 @@ const atlas_header_bytes = @sizeOf(u16);
 const regular_bytes = @as(usize, std.mem.readInt(u16, ascii[0..atlas_header_bytes], .little));
 const regular_atlas = ascii[atlas_header_bytes..][0..regular_bytes];
 const bold_atlas = ascii[atlas_header_bytes + regular_bytes ..];
-const fallback_index = @sizeOf(u16) * ('?' - ascii_first);
-const regular_fallback = std.mem.readInt(u16, regular_atlas[fallback_index..][0..@sizeOf(u16)], .little);
-const bold_fallback = std.mem.readInt(u16, bold_atlas[fallback_index..][0..@sizeOf(u16)], .little);
+const regular_glyphs = parseFace(regular_atlas);
+const bold_glyphs = parseFace(bold_atlas);
 
 /// Measures a sheet label at the requested font size.
 pub fn textWidth(face: Face, size: usize, label: []const u8) usize {
     const em = face.em();
     var width: usize = 0;
-    for (label) |c| width += (glyph(face, c)[0] * size + em / 2) / em;
+    for (label) |c| width += (@as(usize, glyph(face, c).advance) * size + em / 2) / em;
     return width;
 }
 
-/// Borrows the metrics and packed coverage for a built-in sheet glyph.
-pub fn glyph(face: Face, c: u8) []const u8 {
+/// Returns the metrics and coverage of a built-in sheet glyph.
+pub fn glyph(face: Face, c: u8) Glyph {
     // Preserve the existing panic diagnostic for this invariant.
     return findGlyph(face, c) orelse @panic("report label uses a glyph missing from the atlas");
 }
 
-fn findGlyph(face: Face, c: u8) ?[]const u8 {
+fn findGlyph(face: Face, c: u8) ?Glyph {
     if (c < ascii_first or c > ascii_last) return null;
-    const table = if (face == .bold) bold_atlas else regular_atlas;
-    const fallback = if (face == .bold) bold_fallback else regular_fallback;
-    const index = @as(usize, c) - ascii_first;
-    const offset = std.mem.readInt(u16, table[2 * index ..][0..2], .little);
-    if (offset == fallback and c != '?') return null;
-    const found = table[font_index_bytes + @as(usize, offset) ..];
-    return found[0 .. 5 + (@as(usize, found[3]) * found[4] + 1) / 2];
+    const parsed = if (face == .bold) &bold_glyphs else &regular_glyphs;
+    const entry = parsed.entries[c - ascii_first];
+    if (entry.advance == 0) return null;
+    return .{
+        .advance = entry.advance,
+        .bearing = entry.bearing,
+        .top = entry.top,
+        .width = entry.width,
+        .height = entry.height,
+        .coverage = parsed.coverage[std.mem.readInt(u16, &entry.start, .little)..].ptr,
+    };
+}
+
+/// Reads one face's atlas: an offset per printable ASCII code, then each
+/// glyph's five metric bytes and packed coverage. A code without its own
+/// glyph points at '?'s and has none.
+fn parseFace(comptime table: []const u8) ParsedFace {
+    @setEvalBranchQuota(100 * table.len);
+    const fallback = offsetOf(table, '?');
+    var entries: [glyph_count]Entry = @splat(std.mem.zeroes(Entry));
+    var coverage: [table.len]u8 = undefined;
+    var len: usize = 0;
+    for (&entries, ascii_first..) |*entry, c| {
+        const offset = offsetOf(table, c);
+        if (offset == fallback and c != '?') continue;
+        const found = table[font_index_bytes + offset ..];
+        const advance, const bearing, const top, const width, const height = found[0..glyph_header_bytes].*;
+        const bytes = (@as(usize, width) * height + 1) / 2;
+        if (advance == 0) @compileError("an atlas glyph has no advance");
+        if (found.len < glyph_header_bytes + bytes) @compileError("glyph coverage runs past the atlas");
+        var start: [2]u8 = undefined;
+        std.mem.writeInt(u16, &start, std.math.cast(u16, len) orelse @compileError("atlas coverage past u16 offsets"), .little);
+        entry.* = .{ .advance = advance, .bearing = bearing, .top = top, .width = width, .height = height, .start = start };
+        @memcpy(coverage[len..][0..bytes], found[glyph_header_bytes..][0..bytes]);
+        len += bytes;
+    }
+    const kept = coverage[0..len].*;
+    return .{ .entries = entries, .coverage = &kept };
+}
+
+fn offsetOf(comptime table: []const u8, c: usize) usize {
+    return std.mem.readInt(u16, table[@sizeOf(u16) * (c - ascii_first) ..][0..@sizeOf(u16)], .little);
 }
 
 test "every sheet label can be rendered by its assigned face" {
@@ -98,7 +172,7 @@ test "every sheet label can be rendered by its assigned face" {
     };
     for (regular) |label| for (label) |c| try std.testing.expect(findGlyph(.regular, c) != null);
     for (bold) |label| for (label) |c| try std.testing.expect(findGlyph(.bold, c) != null);
-    try std.testing.expectEqual(@as(?[]const u8, null), findGlyph(.regular, '~'));
+    try std.testing.expectEqual(@as(?Glyph, null), findGlyph(.regular, '~'));
 }
 
 test {

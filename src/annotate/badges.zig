@@ -218,15 +218,13 @@ test "badge digits preserve native bold bitmap coverage" {
     const base = palette.tint(.changed);
     for ("0123456789") |digit| {
         const g = text.glyph(.bold, digit);
-        const x = (diameter - g[3]) / 2;
-        const y = (diameter - g[4]) / 2;
-        for (0..g[4]) |gy| {
+        const x = (diameter - g.width) / 2;
+        const y = (diameter - g.height) / 2;
+        for (0..g.height) |gy| {
             @memset(storage, page);
             badge(.{ .pixels = storage, .y = y + gy }, bounds, .changed, &.{digit}, pane_layout);
-            for (0..g[3]) |gx| {
-                const sample = gy * g[3] + gx;
-                const packed_ = g[5 + sample / 2];
-                const alpha: u16 = if (sample % 2 == 0) packed_ & 15 else packed_ >> 4;
+            for (0..g.width) |gx| {
+                const alpha: u16 = g.alpha(gx, gy);
                 for (0..3) |channel| {
                     const expected: u8 = @intCast((@as(u16, base[channel]) * (15 - alpha) + 255 * alpha + 7) / 15);
                     try std.testing.expectEqual(expected, storage[x + gx][channel]);
