@@ -149,7 +149,7 @@ pub const Loaded = struct {
             _ = try annotate.minimumSheetSize(pair.before.size(), pair.after.size());
         }
         diagnostics.path = null;
-        const result = try diff.compareChecked(allocator, pair.before, pair.after, self.checked);
+        const result = try diff.compareChecked(allocator, pair, self.checked);
         errdefer result.deinit(allocator);
         if (self.paths.sheet) |path| {
             diagnostics.path = path;
@@ -406,7 +406,7 @@ test "overlapped decodes preserve PNG and JPEG errors and results" {
             defer a.deinit();
             var b = try codec.decode(allocator, new, value.max_decode_bytes);
             defer b.deinit();
-            const expected = try diff.compare(allocator, a.image, b.image, .{});
+            const expected = try diff.compare(allocator, .{ .before = a.image, .after = b.image }, .{});
             defer expected.deinit(allocator);
 
             try tmp.dir.writeFile(io, .{ .sub_path = before_name, .data = old });
