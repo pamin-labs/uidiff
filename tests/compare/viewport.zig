@@ -48,7 +48,7 @@ fn checkTallInsertion(height: usize, inserted: usize, viewport: enum { fixed, gr
 /// Deletes the second of five cards above a fixed footer. The card fill,
 /// not the backdrop, is the most frequent row, and the last card ends at
 /// the footer, so the rows that scroll into view show only `revealed`.
-fn checkRevealedTail(revealed: Pixel, expected: []const uidiff.Region) !void {
+fn checkRevealedTail(revealed: Pixel, expected: uidiff.Findings) !void {
     const before = try canvas.Canvas.init(200, 400);
     defer before.deinit();
     before.fill(0, 0, 200, 400, backdrop);
@@ -63,7 +63,7 @@ fn checkRevealedTail(revealed: Pixel, expected: []const uidiff.Region) !void {
     after.copyRows(108, before, 176, card_footer);
     after.fill(0, revealed_tail, 200, card_footer - revealed_tail, revealed);
     after.copyRows(card_footer, before, card_footer, 400);
-    try expect.check(before, after, 1, expected);
+    try expect.checkFindings(before, after, 1, expected);
 }
 
 test "short scrolling clips blank space behind the fixed header" {
@@ -149,7 +149,7 @@ test "taller after images mark added rows and reversal marks removed rows" {
     try expect.checkInsertion(before, after, Box.fromPixels(0, 20 - region_padding, 20, 10 + region_padding));
 }
 
-test "viewport insertion ignores clipped content and its reversal reports revealed rows" {
+test "viewport insertion ignores clipped content and its reversal lists revealed rows" {
     const before = try canvas.Canvas.init(80, 120);
     defer before.deinit();
     before.red(4, 0, 60, 10, 0);
@@ -167,9 +167,9 @@ test "viewport insertion ignores clipped content and its reversal reports reveal
         after.red(34, 60 + scroll, 20, 8, 0);
         const inserted = expect.paddedBox(34, 60 + scroll, 20, 8);
         try expect.check(before, after, 1, &.{.{ .after = inserted }});
-        try expect.check(after, before, 1, &.{
-            .{ .before = inserted },
-            .{ .after = Box.fromPixels(8, 108 - scroll, 22, 12 + scroll) },
+        try expect.checkFindings(after, before, 1, .{
+            .regions = &.{.{ .before = inserted }},
+            .revealed = &.{.{ .after = .{ .x = 12, .y = 112 - scroll, .width = 14, .height = 8 + scroll } }},
         });
     }
 }
@@ -314,7 +314,7 @@ test "large viewport insertion still aligns" {
     try std.testing.expect(found.y <= 100 and found.y + found.height >= 660 and found.height < 560 + 4 * region_padding);
 }
 
-test "deleting viewport rows boxes the removed and revealed content" {
+test "deleting viewport rows boxes the removed content and lists the revealed content" {
     const before = try canvas.Canvas.init(80, 120);
     defer before.deinit();
     const after = try canvas.Canvas.init(80, 120);
@@ -325,27 +325,29 @@ test "deleting viewport rows boxes the removed and revealed content" {
     after.copyRows(0, before, 0, 44);
     after.copyRows(44, before, 52, 120);
     after.red(8, 112, 17, 8, 0);
-    try expect.check(before, after, 1, &.{
-        .{ .before = expect.paddedBox(14, 44, 25, 8) },
-        .{ .after = Box.fromPixels(4, 108, 25, 12) },
+    try expect.checkFindings(before, after, 1, .{
+        .regions = &.{.{ .before = expect.paddedBox(14, 44, 25, 8) }},
+        .revealed = &.{.{ .after = .{ .x = 8, .y = 112, .width = 17, .height = 8 } }},
     });
 }
 
-test "a revealed tail of paint already on the page is not boxed" {
+test "a revealed tail of paint already on the page is not listed" {
     // Removing rows 116 to 176 is the same edit: card rows repeat.
     const deleted = expect.paddedBox(10, 116, 180, 60);
-    try checkRevealedTail(backdrop, &.{.{ .before = deleted }});
+    try checkRevealedTail(backdrop, .{ .regions = &.{.{ .before = deleted }} });
 }
 
-test "a revealed tail of new solid paint is boxed" {
+test "a revealed tail of new paint is listed as revealed" {
     // The new tail no longer matches a card row, so the deletion aligns on
     // the card itself.
     const deleted = expect.paddedBox(10, 108, 180, 60);
-    const tail = Box.fromPixels(0, revealed_tail - region_padding, 200, card_footer - revealed_tail + 2 * region_padding);
-    try checkRevealedTail(.{ 200, 40, 40, 255 }, &.{ .{ .before = deleted }, .{ .after = tail } });
+    try checkRevealedTail(.{ 200, 40, 40, 255 }, .{
+        .regions = &.{.{ .before = deleted }},
+        .revealed = &.{.{ .after = .{ .x = 0, .y = revealed_tail, .width = 200, .height = card_footer - revealed_tail } }},
+    });
 }
 
-test "a banner added or removed at the top of a fixed viewport is boxed" {
+test "a banner added at the top of a fixed viewport is boxed and its removal lists revealed content" {
     const before = try canvas.Canvas.init(80, 120);
     defer before.deinit();
     before.red(4, 0, 60, 10, 0);
@@ -360,10 +362,10 @@ test "a banner added or removed at the top of a fixed viewport is boxed" {
     after.red(10, 12, 30, 6, 0);
     const banner_box = expect.paddedBox(10, 12, 30, 6);
     try expect.check(before, after, 1, &.{.{ .after = banner_box }});
-    try expect.check(after, before, 1, &.{
-        .{ .before = banner_box },
-        .{ .after = expect.paddedBox(20, 80, 36, 1) },
-        .{ .after = expect.paddedBox(8, 104, 30, 8) },
+    // The two blocks that scroll into view are one revealed band.
+    try expect.checkFindings(after, before, 1, .{
+        .regions = &.{.{ .before = banner_box }},
+        .revealed = &.{.{ .after = .{ .x = 8, .y = 80, .width = 48, .height = 32 } }},
     });
 }
 
@@ -409,8 +411,11 @@ test "fixed footers with internal edits clip shifted content" {
         after.fill(5, 10, 10, 10, .{ 40, 40, 70, 255 });
         const reverse = try expect.compareCanvases(after, before, 1);
         defer reverse.deinit(std.testing.allocator);
-        try std.testing.expectEqual(@as(usize, 2), reverse.regions.len);
+        try std.testing.expectEqual(@as(usize, 1), reverse.regions.len);
         try std.testing.expect(expect.hasRegion(reverse.regions, .before, 50, y + 10, .removed));
+        // The text below the removed band scrolls into view above the footer.
+        try std.testing.expectEqual(@as(usize, 1), reverse.revealed.len);
+        try std.testing.expectEqual(@as(usize, 320), reverse.revealed[0].after.y);
         try std.testing.expectEqual(@as(usize, 1), reverse.moves.len);
         try std.testing.expectEqual(@as(usize, 30), reverse.moves[0].before.y - reverse.moves[0].after.y);
     }

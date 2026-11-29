@@ -36,11 +36,7 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
     var b = a;
     b.background = .margin;
     if (rows.background) |background| {
-        // The repeated row may come from a narrower image. Limit only the
-        // virtual backdrop's extent, keeping its neighbour loads in bounds.
-        b.image.width = @min(source.width, background.len);
-        b.image.pixels = source.pixels[0 .. b.image.width * source.height];
-        b.background = .{ .row = background };
+        b = againstRow(a, background);
     } else if (y > 0 and y + rows.count < source.height) {
         const above = source.rowSegment(y - 1, left, width);
         const below = source.rowSegment(y + rows.count, left, width);
@@ -76,6 +72,19 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
     collector.addOn(rows.side, box);
 }
 
+/// Bounds the paint in rows scrolled into view on the after side that
+/// differs from their backdrop row, or returns null when fewer than
+/// `min_pixels` pixels do.
+pub fn revealed(scope: Scope, scratch: mask.Scratch, y: usize, count: usize, background: []const Pixel, min_pixels: usize) ?value.PixelRect {
+    if (count == 0) return null;
+    const width = scope.span.width;
+    const a: Raster = .{ .image = scope.pair.after, .left = scope.span.left, .top = y, .width = width, .height = count };
+    const cells: mask.Mask = .{ .cells = scratch.cells[0 .. width * count], .width = width };
+    if (!yiq.writeMask(a, againstRow(a, background), 0, count, cells.cells)) return null;
+    const found = mask.extent(cells, min_pixels) orelse return null;
+    return .{ .x = scope.span.left + found.x, .y = y + found.y, .width = found.width, .height = found.height };
+}
+
 /// A resized edit can leave an unpaired tail against an unchanged background.
 /// Verify the paint across both images before reusing it, including any vertical border.
 pub fn sharedBackdrop(scope: Scope, old_y: usize, new_y: usize) ?[]const Pixel {
@@ -93,6 +102,16 @@ pub fn sharedBackdrop(scope: Scope, old_y: usize, new_y: usize) ?[]const Pixel {
     for (new[border .. new.len - border]) |p| if (!pixel.same(p, fill)) return null;
     if (!pixel.sameRun(rowRun(scope.pair.before, old_y, span), new)) return null;
     return scope.pair.after.row(new_y);
+}
+
+fn againstRow(rows: Raster, background: []const Pixel) Raster {
+    var backdrop = rows;
+    // The repeated row may come from a narrower image. Limit only the
+    // virtual backdrop's extent, keeping its neighbour loads in bounds.
+    backdrop.image.width = @min(rows.image.width, background.len);
+    backdrop.image.pixels = rows.image.pixels[0 .. backdrop.image.width * rows.image.height];
+    backdrop.background = .{ .row = background };
+    return backdrop;
 }
 
 fn unchangedBlank(scope: Scope, bounds: columns.Span, y: usize, opposite: usize, rows: usize) bool {

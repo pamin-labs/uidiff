@@ -220,14 +220,14 @@ fn generate(io: Io, allocator: Allocator, out: Io.Dir, comptime spec: cases.Case
         .insert, .column_insert, .footer_insert, .repeated_tail, .moved_heading => &.{.{ .number = 1, .kind = .inserted, .before = null, .after = padded(inserted) }},
         .edit => &.{.{ .number = 1, .kind = .changed, .before = padded(edit), .after = padded(edit) }},
         .banner_added => &.{.{ .number = 1, .kind = .inserted, .before = null, .after = padded(banner) }},
-        .banner_removed => &.{
-            .{ .number = 1, .kind = .removed, .before = padded(banner), .after = null },
-            .{ .number = 2, .kind = .inserted, .before = null, .after = padded(revealed) },
-        },
-        .scroll_up => &.{
-            .{ .number = 1, .kind = .removed, .before = padded(.{ .x = page_icon.x, .y = page_icon.y, .width = page_icon.width, .height = scroll_rows - page_icon.y }), .after = null },
-            .{ .number = 2, .kind = .inserted, .before = null, .after = padded(revealed) },
-        },
+        .banner_removed => &.{.{ .number = 1, .kind = .removed, .before = padded(banner), .after = null }},
+        .scroll_up => &.{.{ .number = 1, .kind = .removed, .before = padded(.{ .x = page_icon.x, .y = page_icon.y, .width = page_icon.width, .height = scroll_rows - page_icon.y }), .after = null }},
+    };
+    // The block painted below the old viewport scrolls into view: it is
+    // listed as revealed, never as a region.
+    const shown: []const report.Revealed = switch (spec.change) {
+        .banner_removed, .scroll_up => &.{.{ .after = scaled(revealed) }},
+        else => &.{},
     };
     const comparison = try uidiff.compare(allocator, .{ .before = before.image(), .after = after.image() }, .{ .scale = .{ .factor = cases.scale } });
     defer comparison.deinit(allocator);
@@ -236,7 +236,7 @@ fn generate(io: Io, allocator: Allocator, out: Io.Dir, comptime spec: cases.Case
     for (moves, comparison.moves) |*move, found| move.* = .convert(found);
     const block: ?MovedBlock = if (settings) old.movedBlock(inserted, insert_y, cutoff, palette.background) else null;
     try checkMoves(moves, drawnShift(spec.change), block);
-    const expected: report.Report = .{ .version = report.version, .regions = regions, .width = old.width, .height = old.height, .moves = moves };
+    const expected: report.Report = .{ .version = report.version, .regions = regions, .width = old.width, .height = old.height, .moves = moves, .revealed = shown };
     var output = Io.Writer.Allocating.init(allocator);
     defer output.deinit();
     try std.json.Stringify.value(expected, .{ .whitespace = .indent_2 }, &output.writer);
@@ -337,14 +337,14 @@ fn unite(a: Rect, b: Rect) Rect {
 /// Pads a rectangle the way the comparison does. Every drawn change is at
 /// least the padding away from the image edges, so no clipping applies.
 fn padded(rect: Rect) report.Box {
-    const scale = cases.scale;
     const space = uidiff.region_padding;
-    return .{
-        .x = (rect.x - space) * scale,
-        .y = (rect.y - space) * scale,
-        .width = (rect.width + 2 * space) * scale,
-        .height = (rect.height + 2 * space) * scale,
-    };
+    return scaled(.{ .x = rect.x - space, .y = rect.y - space, .width = rect.width + 2 * space, .height = rect.height + 2 * space });
+}
+
+/// Converts a drawn rectangle to device pixels.
+fn scaled(rect: Rect) report.Box {
+    const scale = cases.scale;
+    return .{ .x = rect.x * scale, .y = rect.y * scale, .width = rect.width * scale, .height = rect.height * scale };
 }
 
 fn save(io: Io, allocator: Allocator, out: Io.Dir, path: []const u8, format: cases.Format, canvas: Canvas) GenerateError!void {

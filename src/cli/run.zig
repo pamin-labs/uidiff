@@ -206,10 +206,10 @@ const Answers = struct {
         }
         const result = try job.loaded.finish(&job.diagnostics);
         defer result.deinit(self.allocator);
-        uidiff.report.write(result.regions, result.canvas(), result.moves, &self.report.writer) catch |err| switch (err) {
+        uidiff.report.write(result.findings(), result.canvas(), &self.report.writer) catch |err| switch (err) {
             // The report buffer fails only when it cannot grow.
             error.WriteFailed => return error.OutOfMemory,
-            error.InvalidRegionBox, error.InvalidRegionNumber, error.InvalidMove => |invalid| return invalid,
+            error.InvalidRegionBox, error.InvalidRegionNumber, error.InvalidMove, error.InvalidRevealed => |invalid| return invalid,
         };
         return Status.of(result);
     }

@@ -70,7 +70,7 @@ fine; coordinates are always in device pixels.
 
 | Exit | Meaning |
 | --- | --- |
-| `0` | No change regions. `moves` may still list shifted content. |
+| `0` | No change regions. `moves` and `revealed` may still list shifted and newly visible content. |
 | `1` | Change regions found: read the report and look at the sheet. |
 | `2` | Error. The line's `error` and `path` name the failure; a usage error is on stderr instead. `SheetIsInput` means the sheet path names either input, including through a link, and `EmptySheetPath` that it is empty. |
 
@@ -82,25 +82,29 @@ only when the check requires no change.
 
 Look at `sheet.png` first; it is the fastest way to understand the change.
 Before and after panes sit side by side with numbered boxes: amber for
-changed, green for inserted, red for removed. The gutter between them shows
+changed, green for inserted, red for removed. An unnumbered slate frame marks
+content a scroll brought into view (revealed). The gutter between them shows
 which rows stayed and which shifted, with the offset. Below, each numbered
 change has a close-up of both sides.
 
-The line's `report` (version 1) carries the same numbers. This excerpt shows two regions and one move.
+The line's `report` (version 2) carries the same numbers. This excerpt shows two regions and one move.
 
 ```json
-{ "version": 1,
+{ "version": 2,
   "regions": [
     { "number": 1, "kind": "removed", "before": { "x": 1531, "y": 787, "width": 857, "height": 165 }, "after": null },
     { "number": 2, "kind": "changed", "before": { "x": 1746, "y": 1114, "width": 642, "height": 204 },
       "after": { "x": 1746, "y": 924, "width": 642, "height": 204 } } ],
   "width": 2560, "height": 1600,
-  "moves": [ { "before": { "y": 968, "height": 366 }, "after": { "y": 778, "height": 366 }, "x": 860, "width": 1520 } ] }
+  "moves": [ { "before": { "y": 968, "height": 366 }, "after": { "y": 778, "height": 366 }, "x": 860, "width": 1520 } ],
+  "revealed": [] }
 ```
 
 A region's absent side is `null`. A move's signed offset is
-`after.y - before.y` (positive moves down). Check `version` before relying
-on the shape.
+`after.y - before.y` (positive moves down). `revealed` lists content a
+scroll brought into view, each with its `after` box: it was on the page
+before, off screen, so it is not a region and not a change to explain. Version 1 reported it
+as an `inserted` region. Check `version` before relying on the shape.
 
 Connected changes smaller than four pixels are treated as noise. If the
 smaller capture has at most 1024 pixels, single-pixel regions can be reported.

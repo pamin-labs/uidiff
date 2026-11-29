@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "regions": [
     {
       "number": 1,
@@ -28,5 +28,6 @@
       "x": 352,
       "width": 2176
     }
-  ]
+  ],
+  "revealed": []
 }

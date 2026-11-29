@@ -1,6 +1,7 @@
-//! Fuzzes label layout and sheet rendering with arbitrary regions, then the
-//! PNG round trip of the sheet; and that a flawed region or move is refused
-//! by both the sheet and the report before either writes a byte.
+//! Fuzzes label layout and sheet rendering with arbitrary regions and
+//! revealed content, then the PNG round trip of the sheet; and that a flawed
+//! region, move or revealed box is refused by both the sheet and the report
+//! before either writes a byte.
 const std = @import("std");
 const uidiff = @import("uidiff");
 const fuzz = @import("uidiff_testing").fuzz;
@@ -9,7 +10,7 @@ const Region = uidiff.Region;
 const Move = uidiff.Move;
 
 /// What makes the fuzzed input invalid, if anything.
-const Flaw = enum { none, fractional, outside, empty, still_move };
+const Flaw = enum { none, fractional, outside, empty, still_move, empty_revealed };
 
 const max_regions = 2;
 
@@ -29,6 +30,9 @@ fn fuzzSheet(_: void, smith: *testing.Smith) !void {
             .after = if (sides & 2 != 0) box(smith, after.size()) else null,
         };
     }
+    var shown: [1]uidiff.Revealed = undefined;
+    var revealed: []uidiff.Revealed = shown[0..smith.valueRangeAtMost(u8, 0, shown.len)];
+    for (revealed) |*content| content.* = .{ .after = box(smith, after.size()).wholePixels() };
     const flaw = smith.value(Flaw);
     var moves: []const Move = &.{};
     const canvas = pair.canvas();
@@ -42,21 +46,30 @@ fn fuzzSheet(_: void, smith: *testing.Smith) !void {
                 .fractional => flawed.x += 0.5,
                 .outside => flawed.x = @floatFromInt(canvas.width),
                 .empty => flawed.width = 0,
-                .none, .still_move => unreachable,
+                .none, .still_move, .empty_revealed => unreachable,
             }
             storage[0] = .{ .number = 1, .after = flawed };
             regions = storage[0..@max(regions.len, 1)];
         },
         .still_move => moves = &.{.{ .before = .{ .y = 0, .height = 1 }, .after = .{ .y = 0, .height = 1 }, .x = 0, .width = 1 }},
+        .empty_revealed => {
+            shown[0] = .{ .after = .{ .x = 0, .y = 0, .width = 0, .height = 1 } };
+            revealed = shown[0..1];
+        },
     }
     var encoded: std.Io.Writer.Allocating = .init(testing.allocator);
     defer encoded.deinit();
-    const sheet = uidiff.encodeSheet(testing.io, testing.allocator, pair, regions, moves, &encoded.writer);
+    const sheet = uidiff.encodeSheet(testing.io, testing.allocator, pair, .{ .regions = regions, .moves = moves, .revealed = revealed }, &encoded.writer);
     var report: std.Io.Writer.Allocating = .init(testing.allocator);
     defer report.deinit();
-    const written = uidiff.report.write(regions, canvas, moves, &report.writer);
+    const written = uidiff.report.write(.{ .regions = regions, .moves = moves, .revealed = revealed }, canvas, &report.writer);
     if (flaw != .none) {
-        const expected = if (flaw == .still_move) error.InvalidMove else error.InvalidRegionBox;
+        const expected: uidiff.Findings.CheckError = switch (flaw) {
+            .still_move => error.InvalidMove,
+            .empty_revealed => error.InvalidRevealed,
+            .fractional, .outside, .empty => error.InvalidRegionBox,
+            .none => unreachable,
+        };
         try testing.expectError(expected, sheet);
         try testing.expectError(expected, written);
         try testing.expectEqual(@as(usize, 0), encoded.written().len);

@@ -15,7 +15,10 @@ pub const Box = struct {
 
     /// Converts a box that passed Region.check to its wire form.
     fn convert(box: ?value.Box) ?Box {
-        const rect = (box orelse return null).wholePixels();
+        return .fromRect((box orelse return null).wholePixels());
+    }
+
+    fn fromRect(rect: value.PixelRect) Box {
         return .{ .x = rect.x, .y = rect.y, .width = rect.width, .height = rect.height };
     }
 };
@@ -67,6 +70,17 @@ pub const Move = struct {
     }
 };
 
+/// Version-one content scrolled into view, which is not a region.
+pub const Revealed = struct {
+    /// Box on the after image.
+    after: Box,
+
+    /// Converts revealed content that passed Revealed.check to its wire form.
+    pub fn convert(revealed: value.Revealed) Revealed {
+        return .{ .after = .fromRect(revealed.after) };
+    }
+};
+
 /// Versioned response envelope with the combined canvas dimensions.
 pub const Report = struct {
     /// Version of the wire schema.
@@ -79,23 +93,25 @@ pub const Report = struct {
     height: usize,
     /// Aligned blocks detected at different vertical positions.
     moves: []const Move = &.{},
+    /// Content a scroll brought into view on the after image. Status and
+    /// exit codes count regions only.
+    revealed: []const Revealed = &.{},
 };
 
-/// Output failures, or a region or move that fails its check.
-pub const WriteError = std.Io.Writer.Error || value.Region.CheckError || value.Move.CheckError;
+/// Output failures, or a region, move or revealed box that fails its check.
+pub const WriteError = std.Io.Writer.Error || value.Findings.CheckError;
 
 /// Schema version emitted with each report.
-pub const version: u32 = 1;
+pub const version: u32 = 2;
 
 /// Writes a comparison's whole-pixel boxes without linking float formatting.
-/// Checks every region and move first, so a failed check writes nothing.
+/// Checks every region, move and revealed box first, so a failed check
+/// writes nothing.
 /// The caller owns the writer and its flush.
-pub fn write(regions: []const value.Region, canvas: value.Size, moves: []const value.Move, output: *std.Io.Writer) WriteError!void {
+pub fn write(findings: value.Findings, canvas: value.Size, output: *std.Io.Writer) WriteError!void {
     // Keep invalid geometry from producing a partial report. The report
     // knows only the canvas, so each side is checked against it.
-    const sizes: value.Sizes = .initFill(canvas);
-    for (regions) |region| try region.check(sizes);
-    for (moves) |move| try move.check(sizes);
+    try findings.check(.initFill(canvas));
     var json: std.json.Stringify = .{ .writer = output };
     try json.beginObject();
     inline for (comptime std.meta.tags(std.meta.FieldEnum(Report))) |field| {
@@ -106,12 +122,17 @@ pub fn write(regions: []const value.Region, canvas: value.Size, moves: []const v
             .height => try json.write(canvas.height),
             .regions => {
                 try json.beginArray();
-                for (regions) |region| try json.write(Region.convert(region));
+                for (findings.regions) |region| try json.write(Region.convert(region));
                 try json.endArray();
             },
             .moves => {
                 try json.beginArray();
-                for (moves) |move| try json.write(Move.convert(move));
+                for (findings.moves) |move| try json.write(Move.convert(move));
+                try json.endArray();
+            },
+            .revealed => {
+                try json.beginArray();
+                for (findings.revealed) |revealed| try json.write(Revealed.convert(revealed));
                 try json.endArray();
             },
         }
@@ -120,12 +141,12 @@ pub fn write(regions: []const value.Region, canvas: value.Size, moves: []const v
     try output.writeByte('\n');
 }
 
-test "version one writes inserted geometry and a null before box" {
+test "a report writes inserted geometry and a null before box" {
     const allocator = std.testing.allocator;
     const after = value.Box.fromPixels(11, 20, 28, 14);
     var output = std.Io.Writer.Allocating.init(allocator);
     defer output.deinit();
-    try write(&.{.{ .number = 1, .after = after }}, .{ .width = 64, .height = 64 }, &.{}, &output.writer);
+    try write(.{ .regions = &.{.{ .number = 1, .after = after }} }, .{ .width = 64, .height = 64 }, &output.writer);
     const parsed = try std.json.parseFromSlice(Report, allocator, output.written(), .{ .ignore_unknown_fields = true });
     defer parsed.deinit();
     try std.testing.expectEqual(version, parsed.value.version);
@@ -136,6 +157,25 @@ test "version one writes inserted geometry and a null before box" {
     }, parsed.value.regions);
 }
 
+test "a report lists revealed content beside the regions and checks it first" {
+    const allocator = std.testing.allocator;
+    const canvas: value.Size = .{ .width = 64, .height = 64 };
+    const shown: value.Revealed = .{ .after = .{ .x = 4, .y = 40, .width = 30, .height = 24 } };
+    var output = std.Io.Writer.Allocating.init(allocator);
+    defer output.deinit();
+    try write(.{ .regions = &.{}, .revealed = &.{shown} }, canvas, &output.writer);
+    const parsed = try std.json.parseFromSlice(Report, allocator, output.written(), .{ .ignore_unknown_fields = true });
+    defer parsed.deinit();
+    try std.testing.expectEqual(@as(usize, 0), parsed.value.regions.len);
+    try std.testing.expectEqualSlices(Revealed, &.{.{ .after = .{ .x = 4, .y = 40, .width = 30, .height = 24 } }}, parsed.value.revealed);
+    var outside = shown;
+    outside.after.y = 41;
+    var refused: std.Io.Writer.Allocating = .init(allocator);
+    defer refused.deinit();
+    try std.testing.expectError(error.InvalidRevealed, write(.{ .regions = &.{}, .revealed = &.{outside} }, canvas, &refused.writer));
+    try std.testing.expectEqual(@as(usize, 0), refused.written().len);
+}
+
 test "whole-pixel reports reject fractional geometry before writing" {
     const allocator = std.testing.allocator;
     var rounded: std.Io.Writer.Allocating = .init(allocator);
@@ -144,7 +184,7 @@ test "whole-pixel reports reject fractional geometry before writing" {
     box.x += 0.5;
     const edits = [_]value.Region{.{ .number = 1, .after = box }};
     const canvas: value.Size = .{ .width = 90, .height = 60 };
-    try std.testing.expectError(error.InvalidRegionBox, write(&edits, canvas, &.{}, &rounded.writer));
+    try std.testing.expectError(error.InvalidRegionBox, write(.{ .regions = &edits }, canvas, &rounded.writer));
     try std.testing.expectEqual(@as(usize, 0), rounded.written().len);
 }
 

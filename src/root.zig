@@ -34,7 +34,7 @@ pub const Pair = value.Pair;
 pub const CompareOptions = diff.Options;
 /// Settings for comparing files and limiting each decode.
 pub const FileCompareOptions = pipeline.FileCompareOptions;
-/// Owns numbered regions and moves and records the combined canvas dimensions.
+/// Owns numbered regions, moves and revealed content and records the combined canvas dimensions.
 pub const Comparison = diff.Comparison;
 /// Invalid images, invalid scale, or an allocation failure during comparison.
 pub const CompareError = diff.CompareError;
@@ -82,13 +82,18 @@ pub const encodePng = codec.encodePng;
 pub const Sheet = annotate.Sheet;
 /// Invalid inputs, an oversized sheet, or an allocation failure from rendering.
 pub const RenderError = annotate.RenderError;
+/// Borrows what a comparison found, for a report or a sheet.
+pub const Findings = value.Findings;
+/// Content a scroll brought into view on the after image. It is listed
+/// beside the regions, never as one.
+pub const Revealed = value.Revealed;
 /// A vertically moved row range and its source columns.
 pub const Move = value.Move;
 /// A row range in source device pixels.
 pub const RowRange = value.RowRange;
 /// A length in CSS pixels.
 pub const CssPx = value.CssPx;
-/// Renders an RGBA8 sheet from the source images, regions, and moves.
+/// Renders an RGBA8 sheet from the source images and the findings.
 /// Release the result with Sheet.deinit and the supplied allocator.
 pub const renderSheet = annotate.renderSheet;
 /// Streams a comparison sheet as PNG without allocating the full sheet,

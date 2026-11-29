@@ -36,6 +36,7 @@ const paintCrop = crops.paintCrop;
 const focusHeaderReach = badges.focusHeaderReach;
 const badge = badges.badge;
 const drawMark = badges.drawMark;
+const drawFrame = badges.drawFrame;
 const mark_overhang = badges.mark_overhang;
 const overviewReach = badges.overviewReach;
 const Allocator = std.mem.Allocator;
@@ -78,8 +79,8 @@ pub const Rows = struct {
     pub const staged = true;
 
     /// Lays out the sheet before drawing any rows.
-    pub fn init(allocator: Allocator, before: Image, after: Image, regions: []const Region, moves: []const Move) RenderError!Rows {
-        return .{ .plan = try plan.Plan.init(allocator, .{ .before = before, .after = after }, regions, moves) };
+    pub fn init(allocator: Allocator, pair: value.Pair, findings: value.Findings) RenderError!Rows {
+        return .{ .plan = try plan.Plan.init(allocator, pair, findings) };
     }
 
     /// Releases the layout's owned metadata.
@@ -131,6 +132,8 @@ pub const Rows = struct {
         }
         const badge_reach = overviewReach(pane_layout);
         if (y + badge_reach >= a.y and y < sheet_plan.pane_end + badge_reach) {
+            // Revealed content sits under the regions' marks.
+            for (sheet_plan.revealed) |frame| drawFrame(line, frame, .revealed, pane_layout);
             for (sheet_plan.details) |*detail| {
                 for (&detail.marks.values, &detail.badges.values) |mark, location| {
                     drawMark(line, mark, location, detail.mark(), &detail.number, pane_layout);
@@ -207,8 +210,8 @@ const crop_outline_outset = 1;
 const focus_reach_below = @max(crop_outline_outset, mark_overhang);
 
 /// Renders the same rows as the streaming sheet for in-memory consumers.
-pub fn render(allocator: Allocator, pair: value.Pair, regions: []const Region, moves: []const Move) RenderError!Sheet {
-    const rows = try Rows.init(allocator, pair.before, pair.after, regions, moves);
+pub fn render(allocator: Allocator, pair: value.Pair, findings: value.Findings) RenderError!Sheet {
+    const rows = try Rows.init(allocator, pair, findings);
     defer rows.deinit(allocator);
     const size = rows.size();
     // Rows.row paints every pixel of the row it is given, so the storage
@@ -280,7 +283,7 @@ test "the streaming gutter connects shifted rows and shows the insertion wedge" 
     const image: Image = .{ .width = 32, .height = 128, .pixels = &pixels };
     const insert: Region = .{ .number = 1, .after = value.Box.fromPixels(3, 44, 20, 10) };
     const moved: Move = .{ .before = .{ .y = 40, .height = 60 }, .after = .{ .y = 60, .height = 60 }, .x = 0, .width = 32 };
-    const rows = try Rows.init(allocator, image, image, &.{insert}, &.{moved});
+    const rows = try Rows.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{insert}, .moves = &.{moved} });
     defer rows.deinit(allocator);
     const storage = try allocator.alloc(Pixel, rows.plan.size.width);
     defer allocator.free(storage);
@@ -293,12 +296,39 @@ test "the streaming gutter connects shifted rows and shows the insertion wedge" 
     try std.testing.expectEqual(stationary, fixed[x + gap / 2]);
 }
 
+test "revealed content gets a neutral frame on the after pane and a legend entry" {
+    const Mark = palette.Mark;
+    const allocator = std.testing.allocator;
+    const pixels: [64 * 128]Pixel = @splat(white);
+    const image: Image = .{ .width = 64, .height = 128, .pixels = &pixels };
+    const shown: value.Revealed = .{ .after = .{ .x = 8, .y = 96, .width = 40, .height = 24 } };
+    const rows = try Rows.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{}, .revealed = &.{shown} });
+    defer rows.deinit(allocator);
+    try std.testing.expectEqual(@as(usize, 1), rows.plan.revealed.len);
+    const frame = rows.plan.revealed[0];
+    const after = rows.plan.panes.get(.after);
+    try std.testing.expect(frame.x >= after.x and frame.bottom() <= after.bottom());
+    const legend = rows.plan.labels.legend[@backingInt(Mark.revealed)] orelse return error.TestExpectedEqual;
+    try std.testing.expectEqual(Mark.revealed, legend.mark);
+    for (rows.plan.labels.legend, 0..) |entry, index| {
+        if (index != @backingInt(Mark.revealed)) try std.testing.expectEqual(null, entry);
+    }
+    const storage = try allocator.alloc(Pixel, rows.plan.size.width);
+    defer allocator.free(storage);
+    // The frame's left stroke crosses the middle row of the marked rows.
+    const line = rows.row(frame.y + frame.height / 2, storage);
+    const tint = Mark.revealed.tint();
+    var found = false;
+    for (line[after.x .. frame.x + 1]) |pixel| found = found or std.meta.eql(pixel, tint);
+    try std.testing.expect(found);
+}
+
 test "panoramic overviews reserve no alignment strip even when rows move" {
     const allocator = std.testing.allocator;
     const pixels: [360 * 120]Pixel = @splat(white);
     const image: Image = .{ .width = 360, .height = 120, .pixels = &pixels };
     const move: Move = .{ .before = .{ .y = 10, .height = 30 }, .after = .{ .y = 60, .height = 30 }, .x = 0, .width = 360 };
-    const rows = try Rows.init(allocator, image, image, &.{}, &.{move});
+    const rows = try Rows.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{}, .moves = &.{move} });
     defer rows.deinit(allocator);
     try std.testing.expectEqual(@as(usize, 0), rows.plan.ribbons.len);
     try std.testing.expectEqual(@as(usize, overview_caption_gap), rows.plan.panes.get(.after).y - rows.plan.panes.get(.before).bottom());
@@ -327,7 +357,7 @@ test "panoramic focus rows close the crop outline and mark frames below the crop
     const pixels: [360 * 120]Pixel = @splat(white);
     const image: Image = .{ .width = 360, .height = 120, .pixels = &pixels };
     const changed: Region = .{ .number = 1, .before = value.Box.fromPixels(300, 100, 40, 20), .after = value.Box.fromPixels(300, 100, 40, 20) };
-    const rows = try Rows.init(allocator, image, image, &.{changed}, &.{});
+    const rows = try Rows.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{changed} });
     defer rows.deinit(allocator);
     const storage = try allocator.alloc(Pixel, rows.plan.size.width);
     defer allocator.free(storage);
@@ -351,7 +381,7 @@ test "the pane shadow's last row is drawn when its scaled parts round up" {
     defer allocator.free(pixels);
     @memset(pixels, white);
     const image: Image = .{ .width = side, .height = side, .pixels = pixels };
-    const rows = try Rows.init(allocator, image, image, &.{}, &.{});
+    const rows = try Rows.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{} });
     defer rows.deinit(allocator);
     const pane_layout = rows.plan.pane_layout;
     try std.testing.expect(pane_layout.px(pane_shadow_spreads[0]) + pane_layout.px(pane_shadow_drop) > pane_layout.px(pane_shadow_spreads[0] + pane_shadow_drop));

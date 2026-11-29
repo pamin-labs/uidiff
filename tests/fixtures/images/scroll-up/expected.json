@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "regions": [
     {
       "number": 1,
@@ -11,17 +11,6 @@
         "height": 24
       },
       "after": null
-    },
-    {
-      "number": 2,
-      "kind": "inserted",
-      "before": null,
-      "after": {
-        "x": 120,
-        "y": 760,
-        "width": 64,
-        "height": 32
-      }
     }
   ],
   "width": 390,
@@ -38,6 +27,16 @@
       },
       "x": 16,
       "width": 374
+    }
+  ],
+  "revealed": [
+    {
+      "after": {
+        "x": 128,
+        "y": 768,
+        "width": 48,
+        "height": 16
+      }
     }
   ]
 }

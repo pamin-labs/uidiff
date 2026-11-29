@@ -138,7 +138,7 @@ test "an annotated sheet is written atomically beside a normal report" {
     defer target.deinit();
     const changes = try uidiff.compare(allocator, .{ .before = source.image, .after = target.image }, .{ .scale = .{ .factor = fixtures.scale } });
     defer changes.deinit(allocator);
-    const expected = try uidiff.renderSheet(allocator, .{ .before = source.image, .after = target.image }, changes.regions, changes.moves);
+    const expected = try uidiff.renderSheet(allocator, .{ .before = source.image, .after = target.image }, changes.findings());
     defer expected.deinit(allocator);
     try testing.expectEqual(expected.width, sheet.image.width);
     try testing.expectEqual(expected.height, sheet.image.height);
@@ -184,7 +184,7 @@ test "annotation refuses input paths and preserves both captures" {
     }
 }
 
-test "JSON includes moved device-pixel rows without changing version one" {
+test "JSON includes moved device-pixel rows at the current version" {
     const spec = fixtures.all[0];
     const result = try run(.inherit, 4, .{ spec.path(.before, .png), spec.path(.after, .png), "--scale", scale });
     defer free(result);
@@ -219,7 +219,7 @@ test "sheet encoding keeps nonopaque pixels and their RGB channels" {
     defer allocator.free(bytes);
     var decoded = try uidiff.decode(allocator, bytes, uidiff.max_decode_bytes);
     defer decoded.deinit();
-    const expected = try uidiff.renderSheet(allocator, .{ .before = image, .after = image }, &.{}, &.{});
+    const expected = try uidiff.renderSheet(allocator, .{ .before = image, .after = image }, .{ .regions = &.{} });
     defer expected.deinit(allocator);
     try testing.expectEqualSlices(uidiff.Pixel, expected.pixels, decoded.image.pixels);
 }

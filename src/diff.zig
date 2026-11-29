@@ -22,21 +22,31 @@ pub const Options = struct {
     scale: Scale = .one,
 };
 
-/// Owns the returned regions and moves.
+/// Owns the returned regions, moves and revealed content.
 pub const Comparison = struct {
     /// Numbered regions in reading order.
     regions: []const value.Region,
     /// Aligned blocks detected at different vertical positions.
     moves: []const value.Move = &.{},
+    /// Content scrolled into view on the after image, which is not a region,
+    /// in the order its bands were compared.
+    revealed: []const value.Revealed = &.{},
     /// The larger width of the two inputs, in device pixels.
     width: usize,
     /// The larger height of the two inputs, in device pixels.
     height: usize,
 
-    /// Releases the regions and moves with the allocator passed to compare or compareFiles.
+    /// Releases the regions, moves and revealed content with the allocator
+    /// passed to compare or compareFiles.
     pub fn deinit(self: Comparison, allocator: Allocator) void {
         allocator.free(self.regions);
         allocator.free(self.moves);
+        allocator.free(self.revealed);
+    }
+
+    /// Borrows the regions, moves and revealed content for a report or a sheet.
+    pub fn findings(self: Comparison) value.Findings {
+        return .{ .regions = self.regions, .moves = self.moves, .revealed = self.revealed };
     }
 
     /// Returns the combined canvas dimensions.
@@ -87,9 +97,11 @@ pub fn compareChecked(allocator: Allocator, pair: value.Pair, options: Checked) 
     var collector = Collector.init(storage, before.size(), after.size(), gap_px, max_gap_px);
     var moves: std.ArrayList(value.Move) = .empty;
     defer moves.deinit(allocator);
+    var revealed: std.ArrayList(value.Revealed) = .empty;
+    defer revealed.deinit(allocator);
     if (changed.width != 0) {
         const scope: columns.Scope = .{ .pair = pair, .span = changed, .bounds = .{ .left = 0, .width = overlap_width } };
-        try span.collect(allocator, &collector, &moves, scope, scroll_limit_px);
+        try span.collect(allocator, &collector, &moves, &revealed, scope, scroll_limit_px);
     }
     if (before.width != after.width) {
         const old = before.width > after.width;
@@ -98,7 +110,9 @@ pub fn compareChecked(allocator: Allocator, pair: value.Pair, options: Checked) 
     }
     const out = try regions.resolve(allocator, &collector, &moves, pair, options.scale, scroll_limit_px);
     errdefer allocator.free(out);
-    return .{ .regions = out, .moves = try moves.toOwnedSlice(allocator), .width = width, .height = height };
+    const moved = try moves.toOwnedSlice(allocator);
+    errdefer allocator.free(moved);
+    return .{ .regions = out, .moves = moved, .revealed = try revealed.toOwnedSlice(allocator), .width = width, .height = height };
 }
 
 test "invalid borrowed shapes and non-finite scales fail at the comparison boundary" {

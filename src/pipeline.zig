@@ -184,8 +184,8 @@ pub fn readsSheet(io: Io, paths: Paths, sheet: []const u8) bool {
 /// Streams a comparison sheet as PNG into a caller-supplied writer,
 /// compressing a large sheet's strips concurrently through io as
 /// compareFiles does, so both give the same bytes.
-pub fn encodeSheet(io: Io, allocator: Allocator, pair: value.Pair, regions: []const value.Region, moves: []const value.Move, output: *Io.Writer) EncodeSheetError!void {
-    const sheet = try annotate.SheetRows.init(allocator, pair.before, pair.after, regions, moves);
+pub fn encodeSheet(io: Io, allocator: Allocator, pair: value.Pair, findings: value.Findings, output: *Io.Writer) EncodeSheetError!void {
+    const sheet = try annotate.SheetRows.init(allocator, pair, findings);
     defer sheet.deinit(allocator);
     try codec.encodePngRowsWithIo(io, allocator, sheet.size(), sheet, output);
 }
@@ -254,7 +254,7 @@ fn writeSheet(io: Io, allocator: Allocator, path: []const u8, pair: value.Pair, 
     const buffer = try value.allocUnfilled(u8, allocator, write_buffer_bytes);
     defer value.freeUnfilled(u8, allocator, buffer);
     var writer = file.file.writer(io, buffer);
-    encodeSheet(io, allocator, pair, result.regions, result.moves, &writer.interface) catch |err| switch (err) {
+    encodeSheet(io, allocator, pair, result.findings(), &writer.interface) catch |err| switch (err) {
         error.WriteFailed => return writer.err orelse err,
         else => |other| return other,
     };

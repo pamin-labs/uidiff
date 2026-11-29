@@ -3,12 +3,14 @@ const std = @import("std");
 const value = @import("../../value.zig");
 const Pixel = value.Pixel;
 
-/// How the sheet marks a region, in legend order. A kind this version does
-/// not know is marked as changed.
+/// How the sheet marks a region or revealed content, in legend order. A
+/// kind this version does not know is marked as changed.
 pub const Mark = enum {
     changed,
     inserted,
     removed,
+    /// Content a scroll brought into view: neutral, since it is not a change.
+    revealed,
 
     /// Returns the mark for a region kind.
     pub fn of(kind: value.Kind) Mark {
@@ -30,6 +32,7 @@ pub const Mark = enum {
             .inserted => .{ 22, 163, 74, 255 },
             .removed => .{ 220, 38, 38, 255 },
             .changed => .{ 234, 148, 0, 255 },
+            .revealed => .{ 100, 116, 139, 255 },
         };
     }
 };

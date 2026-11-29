@@ -107,7 +107,7 @@ test "an inserted row against repeated background is one-sided" {
     try expect.check(before, after, 1, &.{.{ .after = Box.fromPixels(0, 24 - region_padding, 20 + region_padding, 1 + 2 * region_padding) }});
 }
 
-test "two-pixel vertical shift boxes the edited word and any revealed content" {
+test "two-pixel vertical shift boxes the edited word and lists any revealed content" {
     const before = try canvas.Canvas.square();
     defer before.deinit();
     const after = try canvas.Canvas.square();
@@ -121,9 +121,9 @@ test "two-pixel vertical shift boxes the edited word and any revealed content" {
     const old = expect.paddedBox(32, 20, 3, 4);
     const new = expect.paddedBox(32, 22, 3, 4);
     try expect.check(before, after, 1, &.{.{ .before = old, .after = new }});
-    try expect.check(after, before, 1, &.{
-        .{ .before = new, .after = old },
-        .{ .after = Box.fromPixels(26, 58, 19, 6) },
+    try expect.checkFindings(after, before, 1, .{
+        .regions = &.{.{ .before = new, .after = old }},
+        .revealed = &.{.{ .after = .{ .x = 30, .y = 62, .width = 11, .height = 2 } }},
     });
 }
 

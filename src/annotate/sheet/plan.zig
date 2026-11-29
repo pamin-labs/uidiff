@@ -42,9 +42,9 @@ const Size = value.Size;
 const Region = value.Region;
 const Move = value.Move;
 
-/// Invalid images, regions or moves, more than max_regions regions, a sheet
+/// Invalid images, regions, moves or revealed content, more than max_regions regions, a sheet
 /// past the pixel cap, or an allocation failure.
-pub const RenderError = Allocator.Error || Image.Invalid || Region.CheckError || Move.CheckError || error{ SheetTooLarge, TooManyRegions };
+pub const RenderError = Allocator.Error || Image.Invalid || value.Findings.CheckError || error{ SheetTooLarge, TooManyRegions };
 
 const Captions = struct { size: usize, bounds: geometry.SideRects };
 
@@ -85,6 +85,8 @@ pub const Plan = struct {
     details: []Detail,
     focuses: []Focus,
     ribbons: []Ribbon,
+    /// Frames of revealed content on the after overview.
+    revealed: []Rect,
     size: Size,
     pane_layout: PaneLayout,
     panes: geometry.SideRects,
@@ -96,12 +98,12 @@ pub const Plan = struct {
     heading: Text,
 
     /// Lays out the sheet and checks that the complete output fits image bounds.
-    pub fn init(allocator: Allocator, pair: value.Pair, regions: []const Region, moves: []const Move) RenderError!Plan {
+    pub fn init(allocator: Allocator, pair: value.Pair, findings: value.Findings) RenderError!Plan {
+        const regions = findings.regions;
+        const moves = findings.moves;
         if (!pair.before.valid() or !pair.after.valid()) return error.InvalidImage;
         if (regions.len > value.max_regions) return error.TooManyRegions;
-        const sizes = pair.sizes();
-        for (regions) |region| try region.check(sizes);
-        for (moves) |move| try move.check(sizes);
+        try findings.check(pair.sizes());
         const pane_layout = PaneLayout.init(pair.before.size(), pair.after.size());
         var size = try minimumSize(pair.before.size(), pair.after.size());
         const before_pane = try Pane.init(allocator, pair.before, pane_layout);
@@ -134,11 +136,17 @@ pub const Plan = struct {
 
         const planned_ribbons = try planRibbons(allocator, moves, details, pane_layout);
         errdefer allocator.free(planned_ribbons);
+        const revealed = try planRevealed(allocator, findings.revealed, panes.get(.after), pair.after.size());
+        errdefer allocator.free(revealed);
+        var shown: std.EnumSet(Mark) = .empty;
+        for (details) |*detail| shown.insert(detail.mark());
+        if (revealed.len != 0) shown.insert(.revealed);
         return .{
             .sources = .init(.{ .before = before_pane, .after = after_pane }),
             .details = details,
             .focuses = focuses,
             .ribbons = planned_ribbons,
+            .revealed = revealed,
             .size = size,
             .pane_layout = pane_layout,
             .panes = panes,
@@ -146,7 +154,7 @@ pub const Plan = struct {
             .detail_slot_width = slot,
             .detail_x = .init(.{ .before = detail_x, .after = after_detail_x }),
             .captions = captions,
-            .labels = layoutLabels(pane_layout, panes.get(.before).x, pane_end, details),
+            .labels = layoutLabels(pane_layout, panes.get(.before).x, pane_end, shown),
             .heading = try layoutHeading(regions.len, moves),
         };
     }
@@ -156,6 +164,7 @@ pub const Plan = struct {
         self.sources.get(.after).deinit(allocator);
         self.sources.get(.before).deinit(allocator);
         allocator.free(self.ribbons);
+        allocator.free(self.revealed);
         allocator.free(self.details);
         allocator.free(self.focuses);
     }
@@ -281,6 +290,17 @@ fn planRibbons(allocator: Allocator, moves: []const Move, details: []const Detai
     return planned_ribbons;
 }
 
+fn planRevealed(allocator: Allocator, revealed: []const value.Revealed, pane: Rect, size: Size) Allocator.Error![]Rect {
+    const frames = try allocator.alloc(Rect, revealed.len);
+    errdefer allocator.free(frames);
+    var count: usize = 0;
+    for (revealed) |content| {
+        frames[count] = offsetMark(content.after, pane, size) orelse continue;
+        count += 1;
+    }
+    return allocator.realloc(frames, count);
+}
+
 fn layoutHeading(region_count: usize, moves: []const Move) RenderError!Text {
     var down: usize = 0;
     for (moves) |move| if (displacement(move) > 0) {
@@ -292,7 +312,7 @@ fn layoutHeading(region_count: usize, moves: []const Move) RenderError!Text {
     return if (moves.len == 0) Text.format(copy.heading_format, .{ region_count, changes }) else Text.format(copy.moved_heading_format, .{ region_count, changes, moves.len, blocks, direction });
 }
 
-fn layoutLabels(pane_layout: PaneLayout, left: usize, pane_end: usize, details: []const Detail) Labels {
+fn layoutLabels(pane_layout: PaneLayout, left: usize, pane_end: usize, shown: std.EnumSet(Mark)) Labels {
     const body = pane_layout.px(body_size);
     const mark = badges.badgeDiameter(pane_layout);
     var labels: Labels = .{
@@ -306,8 +326,6 @@ fn layoutLabels(pane_layout: PaneLayout, left: usize, pane_end: usize, details: 
     };
     var x = left;
     const swatch = pane_layout.px(swatch_size);
-    var shown: std.EnumSet(Mark) = .empty;
-    for (details) |*detail| shown.insert(detail.mark());
     for (legend_marks, &labels.legend) |legend_mark, *entry| {
         if (!shown.contains(legend_mark)) continue;
         entry.* = .{
@@ -401,7 +419,7 @@ test "a top change in a thin preview can use the beside lane" {
     @memset(pixels, .{ 240, 241, 242, 255 });
     const image: Image = .{ .width = source.width, .height = source.height, .pixels = pixels };
     const mark = value.Box.fromPixels(20, 0, 160, 160);
-    const plan = try Plan.init(allocator, .{ .before = image, .after = image }, &.{.{ .number = 1, .before = mark, .after = mark }}, &.{});
+    const plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{.{ .number = 1, .before = mark, .after = mark }} });
     defer plan.deinit(allocator);
     const edit = plan.details[0].marks.get(.before).?;
     const badge = plan.details[0].badges.get(.before).position().?;
@@ -419,7 +437,7 @@ test "two stacked badges stay level with their own marks" {
         .{ .number = 1, .after = value.Box.fromPixels(280, 80, 25, 30) },
         .{ .number = 2, .after = value.Box.fromPixels(280, 190, 25, 30) },
     };
-    const plan = try Plan.init(allocator, .{ .before = image, .after = image }, &regions, &.{});
+    const plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &regions });
     defer plan.deinit(allocator);
     for (plan.details) |detail| {
         const badge = detail.badges.get(.after).position() orelse return error.TestUnexpectedResult;
@@ -435,7 +453,7 @@ test {
     const pixels: [80 * 80]Pixel = @splat(page);
     const image: Image = .{ .width = 80, .height = 80, .pixels = &pixels };
     const insert: Region = .{ .number = 1, .after = value.Box.fromPixels(0, 0, 4, 4) };
-    const plan = try Plan.init(allocator, .{ .before = image, .after = image }, &.{insert}, &.{});
+    const plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{insert} });
     defer plan.deinit(allocator);
     const bounds = plan.details[0].badges.get(.after).position().?;
     try std.testing.expect(bounds.bottom() <= plan.panes.get(.after).y);
@@ -449,7 +467,7 @@ test {
     const pixels: [900 * 12]Pixel = @splat(page);
     const image: Image = .{ .width = 900, .height = 12, .pixels = &pixels };
     const region: Region = .{ .number = 1, .after = value.Box.fromPixels(400, 0, 12, 12) };
-    const plan = try Plan.init(allocator, .{ .before = image, .after = image }, &.{region}, &.{});
+    const plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{region} });
     defer plan.deinit(allocator);
     const detail = plan.details[0];
     const overview = detail.badges.get(.after).position().?;
@@ -472,9 +490,9 @@ test "plans refuse invalid caller regions and moves before laying out" {
     fractional.width += 0.5;
     const many: [value.max_regions + 1]Region = @splat(.{ .number = 1, .after = value.Box.fromPixels(1, 1, 4, 4) });
     const still: Move = .{ .before = .{ .y = 4, .height = 8 }, .after = .{ .y = 4, .height = 8 }, .x = 0, .width = 40 };
-    try std.testing.expectError(error.TooManyRegions, Plan.init(allocator, pair, &many, &.{}));
-    try std.testing.expectError(error.InvalidRegionBox, Plan.init(allocator, pair, &.{.{ .number = 1, .after = fractional }}, &.{}));
-    try std.testing.expectError(error.InvalidMove, Plan.init(allocator, pair, &.{}, &.{still}));
+    try std.testing.expectError(error.TooManyRegions, Plan.init(allocator, pair, .{ .regions = &many }));
+    try std.testing.expectError(error.InvalidRegionBox, Plan.init(allocator, pair, .{ .regions = &.{.{ .number = 1, .after = fractional }} }));
+    try std.testing.expectError(error.InvalidMove, Plan.init(allocator, pair, .{ .regions = &.{}, .moves = &.{still} }));
 }
 
 test "edge badges stay near their numbered boxes and avoid all other marks" {
@@ -491,7 +509,7 @@ test "edge badges stay near their numbered boxes and avoid all other marks" {
     };
     var regions: [boxes.len]Region = undefined;
     for (&regions, boxes, 1..) |*r, box, i| r.* = .{ .number = i, .before = box, .after = box };
-    const plan = try Plan.init(allocator, .{ .before = image, .after = image }, &regions, &.{});
+    const plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &regions });
     defer plan.deinit(allocator);
     for (plan.details, 0..) |detail, i| {
         const marker = detail.badges.get(.after).position().?;
@@ -510,7 +528,7 @@ test "whole-image wide changes have a badge in both overviews" {
     const pixels: [900 * 12]Pixel = @splat(page);
     const image: Image = .{ .width = 900, .height = 12, .pixels = &pixels };
     const box = value.Box.fromPixels(0, 0, 900, 12);
-    const plan = try Plan.init(allocator, .{ .before = image, .after = image }, &.{.{ .number = 1, .before = box, .after = box }}, &.{});
+    const plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{.{ .number = 1, .before = box, .after = box }} });
     defer plan.deinit(allocator);
     try std.testing.expect(plan.details[0].badges.get(.before).position().?.bottom() <= plan.panes.get(.before).y);
     try std.testing.expect(plan.details[0].badges.get(.after).position().?.bottom() <= plan.panes.get(.after).y);
@@ -529,7 +547,7 @@ test "edge badges use the gutter margins and the space above the caption" {
         .{ .number = 3, .after = .fromPixels(220, 0, 10, 8) },
         .{ .number = 4, .before = .fromPixels(195, 145, 10, 10) },
     };
-    const plan = try Plan.init(allocator, .{ .before = image, .after = image }, &regions, &.{});
+    const plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &regions });
     defer plan.deinit(allocator);
     const left = plan.details[0].badges.get(.before).position().?;
     const gap = plan.details[1].badges.get(.before).position().?;
@@ -563,7 +581,7 @@ test "panoramic sheets use bounded overviews and merge overlapping focus crops" 
         .{ .number = 2, .before = value.Box.fromPixels(900, 185, 80, 20), .after = value.Box.fromPixels(900, 185, 80, 20) },
         .{ .number = 3, .after = value.Box.fromPixels(1600, 40, 1950, 18) },
     };
-    const plan = try Plan.init(allocator, .{ .before = image, .after = image }, &regions, &.{});
+    const plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &regions });
     defer plan.deinit(allocator);
     try std.testing.expect(plan.size.width <= max_sheet_width);
     try std.testing.expectEqual(@as(usize, geometry.overview_width), plan.panes.get(.before).width);
@@ -600,7 +618,7 @@ test "wide removed strips get distinct focus badges and a scaled caption" {
         .{ .number = 1, .before = value.Box.fromPixels(100, 4, 3100, 14) },
         .{ .number = 2, .before = value.Box.fromPixels(100, 44, 3100, 14) },
     };
-    const plan = try Plan.init(allocator, .{ .before = image, .after = image }, &regions, &.{});
+    const plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &regions });
     defer plan.deinit(allocator);
     const first = plan.details[0].view.panoramic.badges.get(.before).position().?;
     const second = plan.details[1].view.panoramic.badges.get(.before).position().?;
@@ -619,7 +637,7 @@ test "focus badges use space outside a crop when available" {
     @memset(pixels, page);
     const image: Image = .{ .width = 1600, .height = 530, .pixels = pixels };
     const box = value.Box.fromPixels(1588, 460, 8, 6);
-    const plan = try Plan.init(allocator, .{ .before = image, .after = image }, &.{.{ .number = 1, .before = box, .after = box }}, &.{});
+    const plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{.{ .number = 1, .before = box, .after = box }} });
     defer plan.deinit(allocator);
     try std.testing.expect(!plan.details[0].view.panoramic.badges.get(.before).position().?.overlaps(plan.focuses[0].crops.get(.before).?.to));
 }
