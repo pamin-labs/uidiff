@@ -1,4 +1,5 @@
 //! The files one comparison reads and writes, and the file a failure concerns.
+const std = @import("std");
 
 /// The files one comparison reads and writes. Slices borrow the caller's.
 pub const Paths = struct {
@@ -18,5 +19,5 @@ pub const Diagnostics = struct {
 };
 
 test {
-    @import("std").testing.refAllDecls(@This());
+    std.testing.refAllDecls(@This());
 }
