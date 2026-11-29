@@ -22,14 +22,10 @@ pub const Collector = grouping.Collector;
 /// Where a band's mask sits in device pixels: its first column, and its first
 /// row on each side that shows it.
 pub const Placement = grouping.Placement;
-/// Merged regions with fewer changed pixels are ignored as noise.
-pub const min_region_pixels = grouping.min_region_pixels;
 /// Initial merging distance in CSS pixels.
 pub const merge_gap = candidate.merge_gap;
 /// Space added around each reported box, in CSS pixels.
 pub const padding = candidate.padding;
-/// The most regions a comparison reports; nearby ones merge to fit.
-pub const max_regions = candidate.max_regions;
 /// Seeds the flood fill keeps at once (4 bytes each); more are found again by
 /// rescanning their rows, so memory stays fixed however large the mask.
 pub const max_fill_seeds = grouping.max_fill_seeds;
