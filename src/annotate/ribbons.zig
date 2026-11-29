@@ -31,11 +31,6 @@ const label_size = 20;
 /// Space kept clear on either side of a ribbon label.
 const label_margin = 8;
 
-/// Returns the signed displacement in source device pixels.
-pub fn displacement(move: Move) isize {
-    return @as(isize, @intCast(move.after.y)) - @as(isize, @intCast(move.before.y));
-}
-
 /// Projects a device move into sheet rows, dropping subpixel shifts.
 pub fn previewMove(move: Move, pane_layout: PaneLayout) ?PreviewMove {
     const before_y = pane_layout.position(move.before.y);

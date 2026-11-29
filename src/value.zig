@@ -61,6 +61,8 @@ pub const max_encoded_bytes = image.max_encoded_bytes;
 /// The most memory one decode may hold, in bytes.
 pub const max_decode_bytes = image.max_decode_bytes;
 
+/// Returns the signed displacement from a before row to an after row.
+pub const displacement = geometry.displacement;
 /// Returns the same borrowed images with their sides exchanged.
 pub const reversePair = image.reversePair;
 

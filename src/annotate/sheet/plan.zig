@@ -32,7 +32,6 @@ const max_crop_width = crops.max_crop_width;
 const placeBadges = badges.placeBadges;
 const overviewDiameter = badges.overviewDiameter;
 const Ribbon = ribbons.Ribbon;
-const displacement = ribbons.displacement;
 const previewMove = ribbons.previewMove;
 const earlierRibbonEnd = ribbons.earlierRibbonEnd;
 const wedgeTop = ribbons.wedgeTop;
@@ -277,7 +276,7 @@ fn planRibbons(allocator: Allocator, moves: []const Move, details: []const Detai
         for (moves) |move| {
             if (move.x != chosen.x or move.width != chosen.width) continue;
             const drawn = previewMove(move, pane_layout) orelse continue;
-            const delta = displacement(move);
+            const delta = move.displacement();
             const wedge = wedgeTop(details, move, delta > 0);
             planned_ribbons[index] = .{ .move = drawn, .wedge_top = if (wedge) |y| pane_layout.position(y) else null, .label = if (delta >= 0)
                 try Text.format(copy.positive_shift_format, .{delta})
@@ -303,7 +302,7 @@ fn planRevealed(allocator: Allocator, revealed: []const value.Revealed, pane: Re
 
 fn layoutHeading(region_count: usize, moves: []const Move) RenderError!Text {
     var down: usize = 0;
-    for (moves) |move| if (displacement(move) > 0) {
+    for (moves) |move| if (move.displacement() > 0) {
         down += 1;
     };
     const changes = if (region_count == 1) copy.change else copy.changes;

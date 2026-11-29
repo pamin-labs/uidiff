@@ -130,7 +130,7 @@ fn mixedShifts(bands: []const rows.Band) bool {
     for (bands) |band| {
         const length = @min(band.removed, band.added);
         if (length == 0 or band.before == band.after) continue;
-        const offset = @as(isize, @intCast(band.after)) - @as(isize, @intCast(band.before));
+        const offset = value.displacement(band.before, band.after);
         if (shift == null) shift = offset;
         different = different or offset != shift.?;
         brief = brief or length < short_shift_rows;

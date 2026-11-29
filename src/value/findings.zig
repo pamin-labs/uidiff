@@ -30,6 +30,12 @@ pub const Move = struct {
     /// rows or columns outside either image.
     pub const CheckError = error{InvalidMove};
 
+    /// Returns the signed vertical displacement in source pixels, positive
+    /// when the block moved down.
+    pub fn displacement(self: Move) isize {
+        return geometry.displacement(self.before.y, self.after.y);
+    }
+
     /// Returns the absolute vertical displacement in source pixels.
     pub fn shift(self: Move) usize {
         return @max(self.before.y, self.after.y) - @min(self.before.y, self.after.y);

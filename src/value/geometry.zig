@@ -137,6 +137,12 @@ pub const max_pixels = 128 * 1024 * 1024;
 /// Allows very tall pages while bounding scratch storage that scales with one axis.
 pub const max_extent = 2 * (max_pixels / 4096);
 
+/// Returns the signed displacement from a before row to an after row, positive
+/// downward. Asserts both rows fit isize, as rows within max_extent do.
+pub fn displacement(before: usize, after: usize) isize {
+    return @as(isize, @intCast(after)) - @as(isize, @intCast(before));
+}
+
 fn PixelRows(comptime _: PixelSpace) type {
     return struct {
         /// First row in the range.
