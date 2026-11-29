@@ -131,27 +131,12 @@ pub fn spanRows(pair: value.Pair, bounds: Span, top: usize, bottom: usize) Span 
         if (left == 0 and right == width) break;
         const a = bounds.of(pair.before, y);
         const b = bounds.of(pair.after, y);
-        var x: usize = 0;
-        while (x + pixel.block_pixels <= left and pixel.sameBlock(a[x..][0..pixel.block_pixels], b[x..][0..pixel.block_pixels])) x += pixel.block_pixels;
-        while (x + lanes <= left and pixel.sameLanes(pixel.load(a[x..][0..lanes]), b[x..][0..lanes])) x += lanes;
-        while (x < left) : (x += 1) {
-            if (!value.samePixel(a[x], b[x])) {
-                left = x;
-                right = @max(right, x + 1);
-                break;
-            }
+        if (pixel.findDiff(.first, a[0..left], b[0..left])) |x| {
+            left = x;
+            right = @max(right, x + 1);
         }
         if (right == 0) continue;
-        x = width;
-        while (x - right >= pixel.block_pixels and pixel.sameBlock(a[x - pixel.block_pixels ..][0..pixel.block_pixels], b[x - pixel.block_pixels ..][0..pixel.block_pixels])) x -= pixel.block_pixels;
-        while (x - right >= lanes and pixel.sameLanes(pixel.load(a[x - lanes ..][0..lanes]), b[x - lanes ..][0..lanes])) x -= lanes;
-        while (x > right) {
-            x -= 1;
-            if (!value.samePixel(a[x], b[x])) {
-                right = x + 1;
-                break;
-            }
-        }
+        if (pixel.findDiff(.last, a[right..], b[right..])) |x| right += x + 1;
     }
     return .{ .left = if (right == 0) 0 else bounds.left + left, .width = right -| left };
 }
