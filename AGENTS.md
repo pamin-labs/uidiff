@@ -121,7 +121,7 @@ The diff and annotate internals use tiers. Within a layer, a unit imports anothe
 | 4 | `src/annotate/ribbons.zig` | Gutter ribbons for aligned rows |
 | 3 | `src/annotate/detail.zig` `src/annotate/detail/` | A numbered region's detail: its marks, badges, close-ups and focus windows |
 | 1 | `src/annotate/drawing.zig` `src/annotate/drawing/` | Row painting, text, copy and palette |
-| 0 | `src/annotate/geometry.zig` | Source and sheet rectangles, pane arrangement, previews and the sheet metrics other units read |
+| 0 | `src/annotate/geometry.zig` | Source and sheet rectangles, pane arrangement and previews; the pane and focus-row metrics and the gap between detail rows |
 
 ## Decoders
 
