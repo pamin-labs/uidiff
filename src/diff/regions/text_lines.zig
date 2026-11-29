@@ -3,7 +3,6 @@
 const std = @import("std");
 const bounds = @import("bounds.zig");
 const value = @import("../../value.zig");
-const pixel = @import("../pixel.zig");
 const Box = value.Box;
 const Region = value.Region;
 
@@ -43,12 +42,12 @@ fn betweenDividers(pair: value.Pair, p: Box, q: Box, r: Box, s: Box) bool {
         const row = pair.before.row(samples[0]);
         const edge_left = row[x - 1];
         const edge_right = row[x];
-        if (pixel.same(edge_left, edge_right)) continue;
+        if (value.samePixel(edge_left, edge_right)) continue;
         for (samples) |y| {
             const a = pair.before.row(y);
             const z = pair.after.row(y);
-            if (!pixel.same(a[x - 1], edge_left) or !pixel.same(z[x - 1], edge_left) or
-                !pixel.same(a[x], edge_right) or !pixel.same(z[x], edge_right)) break;
+            if (!value.samePixel(a[x - 1], edge_left) or !value.samePixel(z[x - 1], edge_left) or
+                !value.samePixel(a[x], edge_right) or !value.samePixel(z[x], edge_right)) break;
         } else return true;
     }
     return false;

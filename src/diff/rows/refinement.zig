@@ -191,13 +191,13 @@ fn sampleBand(comptime mode: enum { colour, silhouette }, pair: value.Pair, span
         var x: usize = 0;
         while (x < span.width) : (x += x_step) {
             if (mode == .colour) {
-                totals.positional += @intFromBool(!pixel.same(old[x], same[x]));
-                totals.shifted += @intFromBool(!pixel.same(old[x], moved[x]));
+                totals.positional += @intFromBool(!value.samePixel(old[x], same[x]));
+                totals.shifted += @intFromBool(!value.samePixel(old[x], moved[x]));
             } else {
-                const ink = !pixel.same(old[x], backdrop[x]);
+                const ink = !value.samePixel(old[x], backdrop[x]);
                 totals.appearance += @intFromBool(ink);
-                totals.positional += @intFromBool(ink != !pixel.same(same[x], backdrop[x]));
-                totals.shifted += @intFromBool(ink != !pixel.same(moved[x], backdrop[x]));
+                totals.positional += @intFromBool(ink != !value.samePixel(same[x], backdrop[x]));
+                totals.shifted += @intFromBool(ink != !value.samePixel(moved[x], backdrop[x]));
             }
         }
     }

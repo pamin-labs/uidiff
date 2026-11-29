@@ -23,7 +23,6 @@ const mask = @import("mask.zig");
 const Image = value.Image;
 const Pixel = value.Pixel;
 const lanes = value.pixel_lanes;
-const same = pixel.same;
 
 /// A strided crop or a virtual backdrop over an image.
 pub const Raster = struct {
@@ -182,7 +181,7 @@ pub fn clearMovedCoverage(before: Raster, after: Raster, top: usize, cells: []ma
 
 /// Reports whether two pixels differ beyond the colour threshold.
 pub inline fn aboveThreshold(a: Pixel, b: Pixel, byte_offset: usize) bool {
-    if (same(a, b)) return false;
+    if (value.samePixel(a, b)) return false;
     return aboveColourThreshold(a, b, byte_offset);
 }
 
@@ -253,9 +252,9 @@ fn recolouredStroke(old: []const Pixel, new: []const Pixel, x: usize) ?[2]usize 
     const after = new[x];
     if (before[3] != 255 or after[3] != 255 or channelDelta(before, after) <= faint_speck_delta) return null;
     var left = x;
-    while (left > 0 and same(old[left - 1], before) and same(new[left - 1], after)) left -= 1;
+    while (left > 0 and value.samePixel(old[left - 1], before) and value.samePixel(new[left - 1], after)) left -= 1;
     var right = x + 1;
-    while (right < old.len and same(old[right], before) and same(new[right], after)) right += 1;
+    while (right < old.len and value.samePixel(old[right], before) and value.samePixel(new[right], after)) right += 1;
     return if (right - left >= min_recoloured_stroke) .{ left, right } else null;
 }
 
@@ -300,7 +299,7 @@ fn redistributedCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize)
         const br = b.row(ny);
         for (ar[x0..x1], br[x0..x1]) |p, q| {
             if (p[3] != 255 or q[3] != 255) continue;
-            if (!same(p, q)) {
+            if (!value.samePixel(p, q)) {
                 const difference = brightness(q) - brightness(p);
                 gained += @max(0, difference);
                 lost -= @min(0, difference);
@@ -357,7 +356,7 @@ fn edgeContrast(a: SampledRaster, x: usize, y: usize) i32 {
 fn coverageEdge(raster: SampledRaster, x: usize, y: usize, center: Pixel) bool {
     for (y -| 1..@min(y + 2, raster.height)) |ny| {
         for (raster.row(ny)[x -| 1..@min(x + 2, raster.width)]) |pixel_value| {
-            if (!same(center, pixel_value)) return true;
+            if (!value.samePixel(center, pixel_value)) return true;
         }
     }
     return false;
@@ -487,7 +486,7 @@ fn solidPatch(a: SampledRaster, b: SampledRaster, x: usize, y: usize, contrast: 
 fn changedPatch(a: SampledRaster, b: SampledRaster, ax: usize, ay: usize, bx: usize, by: usize, color: Pixel, contrast: i32) bool {
     for (0..2) |dy| {
         for (0..2) |dx| {
-            if (!same(a.sample(ax + dx, ay + dy), color) or
+            if (!value.samePixel(a.sample(ax + dx, ay + dy), color) or
                 channelDelta(color, b.sample(bx + dx, by + dy)) * coverage_divisor <= contrast) return false;
         }
     }
@@ -499,7 +498,7 @@ fn straightStroke(a: SampledRaster, x: usize, y: usize) bool {
     const cy = a.top + y;
     if (cy == 0 or cy + 1 == a.image.height) return false;
     const p = a.sample(cx, cy);
-    return p[3] == 255 and (same(p, a.sample(cx, cy - 1)) or same(p, a.sample(cx, cy + 1)));
+    return p[3] == 255 and (value.samePixel(p, a.sample(cx, cy - 1)) or value.samePixel(p, a.sample(cx, cy + 1)));
 }
 
 fn delta(a: Pixel, b: Pixel, index: usize) [3]f64 {
@@ -554,8 +553,8 @@ fn antialiased(a: SampledRaster, b: SampledRaster, x: usize, y: usize) bool {
     const y2 = @min(cy + 1, a.image.height - 1);
     // Three matching neighbours already rule out anti-aliasing. Check the
     // centre row first, which is usually flat inside filled components.
-    if (x0 != cx and x2 != cx and same(p, a.sample(x0, cy)) and same(p, a.sample(x2, cy)) and
-        ((y0 != cy and same(p, a.sample(cx, y0))) or (y2 != cy and same(p, a.sample(cx, y2))))) return false;
+    if (x0 != cx and x2 != cx and value.samePixel(p, a.sample(x0, cy)) and value.samePixel(p, a.sample(x2, cy)) and
+        ((y0 != cy and value.samePixel(p, a.sample(cx, y0))) or (y2 != cy and value.samePixel(p, a.sample(cx, y2))))) return false;
     const k = checkerboardIndex(a.image, cx, cy);
     var zeroes: usize = @intFromBool(cx == x0 or cx == x2 or cy == y0 or cy == y2);
     var min: f64 = 0;
@@ -566,7 +565,7 @@ fn antialiased(a: SampledRaster, b: SampledRaster, x: usize, y: usize) bool {
         for (y0..y2 + 1) |ny| {
             if (nx == cx and ny == cy) continue;
             const q = a.sample(nx, ny);
-            const d = if (same(p, q)) 0 else lumaDelta(p, q, k);
+            const d = if (value.samePixel(p, q)) 0 else lumaDelta(p, q, k);
             if (d == 0) {
                 zeroes += 1;
                 if (zeroes > 2) return false;
@@ -614,7 +613,7 @@ fn siblings(a: SampledRaster, p: Point) bool {
     for (y0..y1) |y| {
         const row = a.pixels[a.index(x0, y)..][0..row_len];
         for (row) |sample| {
-            count += @intFromBool(same(color, sample));
+            count += @intFromBool(value.samePixel(color, sample));
         }
         if (count * weight >= required) return true;
     }
@@ -666,7 +665,7 @@ test "moved coverage clears a balanced edge redraw and keeps a stroke weight edi
         b.image.pixels = &new;
         var cells: [width * height]mask.Cell = @splat(.clear);
         cells[left] = .changed;
-        cells[right] = if (same(higher, right_edge)) .clear else .changed;
+        cells[right] = if (value.samePixel(higher, right_edge)) .clear else .changed;
         clearMovedCoverage(a, b, 0, &cells);
         try std.testing.expectEqual(expected, cells[left]);
         try std.testing.expectEqual(mask.Cell.clear, cells[right]);

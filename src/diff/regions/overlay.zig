@@ -4,7 +4,6 @@ const std = @import("std");
 const bounds = @import("bounds.zig");
 const scrim = @import("scrim.zig");
 const value = @import("../../value.zig");
-const pixel = @import("../pixel.zig");
 const Box = value.Box;
 const Region = value.Region;
 
@@ -84,7 +83,7 @@ fn panelBounds(pair: value.Pair, shade: scrim.Scrim) ?value.PixelRect {
     const inset = pair.before.width / panel_center_inset_divisor;
     const center_samples = [_]usize{ center - inset, center, center + inset };
     for (center_samples) |x| {
-        if (!pixel.same(panel, b[x]) or shade.residual(a[x], b[x]) < scrim_window_contrast) return null;
+        if (!value.samePixel(panel, b[x]) or shade.residual(a[x], b[x]) < scrim_window_contrast) return null;
     }
     const origin = y * pair.before.width + center;
     const stride: isize = @intCast(pair.before.width);

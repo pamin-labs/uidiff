@@ -4,7 +4,6 @@ const std = @import("std");
 const band = @import("band.zig");
 const anchors = @import("anchors.zig");
 const value = @import("../../value.zig");
-const pixel = @import("../pixel.zig");
 const columns = @import("../columns.zig");
 const Image = value.Image;
 
@@ -61,7 +60,7 @@ pub fn footerStart(matches_: []const band.Match, before: band.Keys, after: band.
     const shared_width = @min(image.width, sample.pair.after.width);
     var edge: usize = 0;
     for (image.row(start - 1)[0..shared_width], image.row(start)[0..shared_width], sample.pair.after.row(start - 1)[0..shared_width], sample.pair.after.row(start)[0..shared_width]) |above, below, new_above, new_below| {
-        edge += @intFromBool(!pixel.same(above, below) and !pixel.same(new_above, new_below));
+        edge += @intFromBool(!value.samePixel(above, below) and !value.samePixel(new_above, new_below));
     }
     if (sample.columns.width != 0 and columns.closesPanel(image, sample.columns, start)) return first;
     if (insetStripe(before, old_background, image, start)) return matches_.len;
@@ -71,7 +70,7 @@ pub fn footerStart(matches_: []const band.Match, before: band.Keys, after: band.
     const background_y = std.mem.indexOfScalar(u64, before, old_background orelse return matches_.len) orelse return matches_.len;
     var changed: usize = 0;
     for (image.row(start), image.row(background_y)) |chrome, body| {
-        changed += @intFromBool(!pixel.same(chrome, body));
+        changed += @intFromBool(!value.samePixel(chrome, body));
     }
     return if (changed >= image.width / footer_edge_divisor) first else matches_.len;
 }
@@ -117,10 +116,10 @@ pub fn fixedHeaderPadding(limits: band.Limits, start: usize, end: usize) bool {
     const header = sample.pair.before.row(start - 1);
     const old = sample.pair.before.row(start);
     const new = sample.pair.after.row(start);
-    if (pixel.same(header[left], old[left]) or pixel.same(header[right], old[right])) return false;
+    if (value.samePixel(header[left], old[left]) or value.samePixel(header[right], old[right])) return false;
     // The stationary header and the unclipped paint meet at the same
     // position on both sides of the moving content.
-    return pixel.same(old[left], new[left]) and pixel.same(old[right], new[right]);
+    return value.samePixel(old[left], new[left]) and value.samePixel(old[right], new[right]);
 }
 
 /// Reports whether a scroll offset persists through the remaining anchors.
@@ -138,7 +137,7 @@ fn insetStripe(keys_: band.Keys, background_key: ?u64, image: Image, start: usiz
     const background_y = std.mem.indexOfScalar(u64, keys_, background_key orelse return false) orelse return false;
     const body = image.row(background_y);
     const stripe = image.row(start);
-    if (!pixel.same(stripe[0], body[0]) or !pixel.same(stripe[image.width - 1], body[image.width - 1])) return false;
+    if (!value.samePixel(stripe[0], body[0]) or !value.samePixel(stripe[image.width - 1], body[image.width - 1])) return false;
     const end = @min(keys_.len, start + max_inset_stripe_rows + 1);
     for (keys_[start + 1 .. end]) |key| {
         if (key != keys_[start]) return key == background_key.?;

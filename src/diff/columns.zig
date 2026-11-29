@@ -150,7 +150,7 @@ pub fn spanRows(pair: value.Pair, bounds: Span, top: usize, bottom: usize) Span 
         while (x + pixel.block_pixels <= left and pixel.sameBlock(a[x..][0..pixel.block_pixels], b[x..][0..pixel.block_pixels])) x += pixel.block_pixels;
         while (x + lanes <= left and pixel.sameLanes(pixel.load(a[x..][0..lanes]), b[x..][0..lanes])) x += lanes;
         while (x < left) : (x += 1) {
-            if (!pixel.same(a[x], b[x])) {
+            if (!value.samePixel(a[x], b[x])) {
                 left = x;
                 right = @max(right, x + 1);
                 break;
@@ -162,7 +162,7 @@ pub fn spanRows(pair: value.Pair, bounds: Span, top: usize, bottom: usize) Span 
         while (x - right >= lanes and pixel.sameLanes(pixel.load(a[x - lanes ..][0..lanes]), b[x - lanes ..][0..lanes])) x -= lanes;
         while (x > right) {
             x -= 1;
-            if (!pixel.same(a[x], b[x])) {
+            if (!value.samePixel(a[x], b[x])) {
                 right = x + 1;
                 break;
             }
@@ -180,16 +180,16 @@ pub fn enclosingCard(image: Image, ink: Span, lane: Span, y: usize, search: Card
         if (distance > y) break;
         const top = y - distance;
         const center = ink.left + ink.width / 2;
-        if (top + 1 >= image.height or pixel.same(image.row(top)[center], image.row(top + 1)[center])) continue;
+        if (top + 1 >= image.height or value.samePixel(image.row(top)[center], image.row(top + 1)[center])) continue;
         const edge = horizontalEdge(image, top, ink, lane, search.minimum_width) orelse continue;
         if (rules == max_card_top_rules) return null;
         rules += 1;
         const lower_limit = @min(image.height, top + search.reach + 1);
         for (@max(y, top + min_card_height)..@max(@max(y, top + min_card_height), lower_limit)) |bottom| {
-            if (!pixel.same(image.row(bottom)[center], edge.color) or
-                pixel.same(image.row(bottom - 1)[center], edge.color)) continue;
+            if (!value.samePixel(image.row(bottom)[center], edge.color) or
+                value.samePixel(image.row(bottom - 1)[center], edge.color)) continue;
             const lower = horizontalEdge(image, bottom, ink, lane, search.minimum_width) orelse continue;
-            if (edge.left != lower.left or edge.right != lower.right or !pixel.same(edge.color, lower.color)) continue;
+            if (edge.left != lower.left or edge.right != lower.right or !value.samePixel(edge.color, lower.color)) continue;
             const middle = top + (bottom - top) / 2;
             const box = outlineSides(image, middle, edge, lane, search.corner_reach) orelse continue;
             return .{ .x = box.left, .y = top, .width = box.width, .height = bottom - top + 1 };
@@ -209,9 +209,9 @@ pub fn closesPanel(image: Image, ink: Span, y: usize) bool {
     const previous = image.row(y - 2);
     const left = edge.left;
     const right = edge.right - 1;
-    return pixel.same(above[left], edge.color) and pixel.same(above[right], edge.color) and
-        pixel.same(previous[left], edge.color) and pixel.same(previous[right], edge.color) and
-        !pixel.same(above[ink.left + ink.width / 2], edge.color);
+    return value.samePixel(above[left], edge.color) and value.samePixel(above[right], edge.color) and
+        value.samePixel(previous[left], edge.color) and value.samePixel(previous[right], edge.color) and
+        !value.samePixel(above[ink.left + ink.width / 2], edge.color);
 }
 
 /// Recognizes a stationary closing rule and rounded sides around an inset list.
@@ -221,7 +221,7 @@ pub fn closesRoundedPanel(image: Image, ink: Span, y: usize, pitch: usize) bool 
     const reach = @min(pitch / panel_corner_pitch_divisor, max_panel_corner_radius);
     if (reach < 2 or y < reach) return false;
     const center = ink.left + ink.width / 2;
-    if (pixel.same(image.row(y - 1)[center], edge.color)) return false;
+    if (value.samePixel(image.row(y - 1)[center], edge.color)) return false;
     return followsCorner(image, y, edge.left, edge.color, reach, .left) and
         followsCorner(image, y, edge.right - 1, edge.color, reach, .right);
 }
@@ -236,7 +236,7 @@ noinline fn followsCorner(image: Image, y: usize, start: usize, ink: Pixel, reac
         const limit = @min(extent, offset + max_corner_step * (gap + 1));
         const found = for (offset..limit + 1) |dx| {
             const x = if (side == .left) start - dx else start + dx;
-            if (pixel.same(row[x], ink)) break dx;
+            if (value.samePixel(row[x], ink)) break dx;
         } else {
             gap += 1;
             if (rise == 1 or gap > max_corner_gap) return false;
@@ -255,11 +255,11 @@ fn horizontalEdge(image: Image, y: usize, ink: Span, lane: Span, minimum: usize)
     const center = ink.left + ink.width / 2;
     const color = row[center];
     const limit = lane.left + lane.width;
-    if (pixel.same(row[lane.left], color) and pixel.same(row[limit - 1], color)) return null;
+    if (value.samePixel(row[lane.left], color) and value.samePixel(row[limit - 1], color)) return null;
     var left = center;
-    while (left > lane.left and pixel.same(row[left - 1], color)) left -= 1;
+    while (left > lane.left and value.samePixel(row[left - 1], color)) left -= 1;
     var right = center + 1;
-    while (right < limit and pixel.same(row[right], color)) right += 1;
+    while (right < limit and value.samePixel(row[right], color)) right += 1;
     if (left > ink.left or right < ink.left + ink.width or right - left < minimum or
         left == lane.left or right == limit) return null;
     return .{ .left = left, .right = right, .color = color };
@@ -268,22 +268,22 @@ fn horizontalEdge(image: Image, y: usize, ink: Span, lane: Span, minimum: usize)
 fn outlineSides(image: Image, middle: usize, edge: Edge, lane: Span, reach: usize) ?Span {
     const row = image.row(middle);
     const other = image.row(middle + 1);
-    if (pixel.same(row[edge.left + (edge.right - edge.left) / 2], edge.color)) return null;
+    if (value.samePixel(row[edge.left + (edge.right - edge.left) / 2], edge.color)) return null;
     const left_limit = @max(lane.left, edge.left -| reach);
     const right_limit = @min(lane.left + lane.width, edge.right + reach);
     const left = for (left_limit..edge.left + 1) |x| {
-        if (pixel.same(row[x], edge.color) and pixel.same(other[x], edge.color)) break x;
+        if (value.samePixel(row[x], edge.color) and value.samePixel(other[x], edge.color)) break x;
     } else return null;
     const right = for (0..right_limit - edge.right + 1) |dx| {
         const x = right_limit - 1 - dx;
-        if (pixel.same(row[x], edge.color) and pixel.same(other[x], edge.color)) break x + 1;
+        if (value.samePixel(row[x], edge.color) and value.samePixel(other[x], edge.color)) break x + 1;
     } else return null;
     return .{ .left = left, .width = right - left };
 }
 
 fn markChanged(stationary: []bool, before: []const Pixel, after: []const Pixel) void {
     if (pixel.sameRun(before, after)) return;
-    for (stationary, before, after) |*stable, old, new| stable.* = stable.* and pixel.same(old, new);
+    for (stationary, before, after) |*stable, old, new| stable.* = stable.* and value.samePixel(old, new);
 }
 
 fn hasGutter(stationary: []const bool) bool {

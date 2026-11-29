@@ -15,6 +15,8 @@ pub const Pixel = image.Pixel;
 pub const pixel_lanes = image.pixel_lanes;
 /// Packs a lane mask into an integer whose bit i is lane i.
 pub const laneBits = image.laneBits;
+/// Compares all four channels of two pixels at once.
+pub const samePixel = image.samePixel;
 /// Source dimensions in device pixels.
 pub const Size = image.Size;
 /// Rectangle in device pixels.

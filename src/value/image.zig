@@ -123,6 +123,11 @@ pub fn reversePair(pair: Pair) Pair {
     return .{ .before = pair.after, .after = pair.before };
 }
 
+/// Compares all four channels of two pixels at once.
+pub fn samePixel(a: Pixel, b: Pixel) bool {
+    return @as(u32, @bitCast(a)) == @as(u32, @bitCast(b));
+}
+
 /// Packs a lane mask into an integer whose bit i is lane i, on either byte order.
 pub fn laneBits(comptime count: usize, mask: @Vector(count, bool)) @Int(.unsigned, count) {
     const bits: @Int(.unsigned, count) = @bitCast(mask);
@@ -133,6 +138,11 @@ test "pixel count accepts a 4K tall page and rejects overflow or empty axes" {
     try std.testing.expectEqual(@as(?usize, max_pixels), (Size{ .width = 4096, .height = max_pixels / 4096 }).pixelCount());
     try std.testing.expectEqual(@as(?usize, null), (Size{ .width = max_extent, .height = max_extent }).pixelCount());
     try std.testing.expectEqual(@as(?usize, null), (Size{ .width = 0, .height = 1 }).pixelCount());
+}
+
+test "samePixel compares every channel" {
+    try std.testing.expect(samePixel(.{ 1, 2, 3, 4 }, .{ 1, 2, 3, 4 }));
+    try std.testing.expect(!samePixel(.{ 1, 2, 3, 4 }, .{ 1, 2, 3, 5 }));
 }
 
 test "rows use the packed stride" {
