@@ -79,6 +79,8 @@ const vtable: Io.VTable = table: {
 /// instance, as std's default is.
 pub const debug: Io = .{ .userdata = Threaded.global_single_threaded, .vtable = &vtable };
 
+/// Process-wide, as standard error is: `debug` is comptime-known, so its
+/// vtable cannot reach state held by main.
 var stderr: Stderr = .{};
 
 /// The command's Io over threaded.
