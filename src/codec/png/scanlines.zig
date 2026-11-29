@@ -235,11 +235,16 @@ fn collectChunks(bytes: []const u8, profile: Profile, palette: *[256]value.Pixel
     return null;
 }
 
+/// Reconstructs one row. dst may overlap src only by starting at or before
+/// it: each step reads its source bytes before it writes the destination
+/// bytes at the same offsets, and never reads a source byte behind them.
+/// above never overlaps dst.
 fn unfilter(comptime lanes: usize, dst: []u8, src: []const u8, above: ?[]const u8, filter: Filter) void {
+    std.debug.assert(@intFromPtr(dst.ptr) <= @intFromPtr(src.ptr) or @intFromPtr(dst.ptr) >= @intFromPtr(src.ptr) + src.len);
     switch (filter) {
-        .none => @memcpy(dst, src),
+        .none => @memmove(dst, src),
         .sub => sub(lanes, dst, src),
-        .up => if (above) |up| addUp(dst, src, up) else @memcpy(dst, src),
+        .up => if (above) |up| addUp(dst, src, up) else @memmove(dst, src),
         .average => average(lanes, dst, src, above),
         .paeth => if (above) |up| paeth(lanes, dst, src, up) else sub(lanes, dst, src),
     }
@@ -390,6 +395,33 @@ fn setOpaque(dst: []u8) void {
     const end = dst.len - dst.len % scanline_bytes;
     for (blocks(dst[0..end])) |*out| out.* = @as(Block, out.*) | alpha;
     for (std.mem.bytesAsSlice(value.Pixel, dst[end..])) |*out| out[3] = 255;
+}
+
+test "every filter unfilters in place as it does into a separate row" {
+    var prng: std.Random.DefaultPrng = .init(0x1a7e);
+    const random = prng.random();
+    // Widths around the vector block, and shifts below and past it.
+    const max_stride = 3 * scanline_bytes + channels;
+    const max_shift = 2 * scanline_bytes + 1;
+    var above: [max_stride]u8 = undefined;
+    var src: [max_stride]u8 = undefined;
+    var expected: [max_stride]u8 = undefined;
+    var block: [max_shift + max_stride]u8 = undefined;
+    for ([_]usize{ channels, scanline_bytes, max_stride }) |stride| {
+        for ([_]usize{ 1, channels + 1, max_shift }) |shift| {
+            for (std.enums.values(Filter)) |filter| {
+                for ([_]bool{ false, true }) |has_above| {
+                    random.bytes(&above);
+                    random.bytes(&src);
+                    const up: ?[]const u8 = if (has_above) above[0..stride] else null;
+                    unfilter(channels, expected[0..stride], src[0..stride], up, filter);
+                    @memcpy(block[shift..][0..stride], src[0..stride]);
+                    unfilter(channels, block[0..stride], block[shift..][0..stride], up, filter);
+                    try std.testing.expectEqualSlices(u8, expected[0..stride], block[0..stride]);
+                }
+            }
+        }
+    }
 }
 
 test {
