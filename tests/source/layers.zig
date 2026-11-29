@@ -415,8 +415,8 @@ test "the guard rejects reverse imports, submodule imports and foreign bindings"
         .{ .path = "src/codec.zig", .text = "const decoder = @import(\"codec/png/decoder.zig\");" },
         .{ .path = "src/codec/png/decoder.zig", .text = "const png = @import(\"../png.zig\");" },
         .{ .path = "src/codec/png.zig", .text = "const c = @import(\"stb_c\");" },
-        .{ .path = "src/cli/args.zig", .text = "const cli = @import(\"../cli.zig\");" },
-        .{ .path = "src/cli/args.zig", .text = "const codec = @import(\"../codec.zig\");" },
+        .{ .path = "src/cli/status.zig", .text = "const cli = @import(\"../cli.zig\");" },
+        .{ .path = "src/cli/status.zig", .text = "const codec = @import(\"../codec.zig\");" },
         .{ .path = "tests/e2e.zig", .text = "const cases = @import(\"cases\");" },
     };
     for (cases) |case| try testing.expectError(error.ForbiddenImport, checkWithText(case.path, case.text));
