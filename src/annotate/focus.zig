@@ -30,6 +30,8 @@ const focus_gap = 40;
 const horizontal_context = 200;
 const vertical_context = 120;
 const full_height_limit = 480;
+/// Least height of a focus row's crop area, kept when neither side shows a crop.
+const min_focus_height = 32;
 
 /// Space reserved above a focus crop for its caption.
 pub const focus_caption_height = 36;
@@ -78,7 +80,7 @@ pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize) error{Shee
     for (focuses, details, 0..) |*focus, detail, index| {
         if (detail.view.panoramic.focus != index) continue;
         focus.top = top;
-        var height: usize = 32;
+        var height: usize = min_focus_height;
         var zoom: Zoom = .{ .numerator = 1 };
         for (focus.windows.values) |window| {
             const from = window orelse continue;

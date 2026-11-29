@@ -172,6 +172,7 @@ const crop_gap = 40;
 const min_slot_h = 68;
 const caption_gap = 16;
 const caption_offset = 48;
+const pane_caption_size = 24;
 
 const legend_marks = std.enums.values(Mark);
 const title_size = 34;
@@ -326,7 +327,7 @@ fn makeLabel(x: usize, y: usize, size: usize, face: text.Face) Label {
 
 fn layoutCaptions(pane_layout: PaneLayout, panes: geometry.SideRects, width: usize) Captions {
     const available_before = if (pane_layout.arrangement == .panoramic) width - panes.get(.before).x else panes.get(.after).x - panes.get(.before).x -| pane_layout.px(caption_gap);
-    var size = pane_layout.px(24);
+    var size = pane_layout.px(pane_caption_size);
     while (size > 1 and (textWidth(.bold, size, copy.before) > available_before or
         textWidth(.bold, size, copy.after) > width - panes.get(.after).x)) size -= 1;
     var result: Captions = .{ .size = size, .bounds = undefined };
@@ -386,7 +387,7 @@ test "thin tall previews have room for both pane captions" {
     const panes = pane_layout.panes(source, source);
     const sheet = try minimumSize(source, source);
     const captions = layoutCaptions(pane_layout, panes, sheet.width);
-    try std.testing.expect(captions.size < pane_layout.px(24));
+    try std.testing.expect(captions.size < pane_layout.px(pane_caption_size));
     try std.testing.expectEqual(captions.bounds.get(.before).height, captions.bounds.get(.after).height);
     try std.testing.expect(captions.bounds.get(.before).right() + pane_layout.px(caption_gap) <= captions.bounds.get(.after).x);
     try std.testing.expect(captions.bounds.get(.after).right() <= sheet.width);
