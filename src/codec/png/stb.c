@@ -3,7 +3,7 @@
    route every allocation through the binding's Zig allocator. */
 #include "memory.h"
 #ifndef STBI_MAX_DIMENSIONS
-#error "build.zig defines STBI_MAX_DIMENSIONS from max_extent in src/value/image.zig"
+#error "build.zig defines STBI_MAX_DIMENSIONS from max_extent in src/value/geometry.zig"
 #endif
 #define STBI_MALLOC(size) uidiff_codec_malloc(size)
 #define STBI_REALLOC(block, size) uidiff_codec_realloc(block, size)

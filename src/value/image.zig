@@ -1,24 +1,11 @@
-//! Image dimensions and borrowed RGBA8 pixels shared across layers.
+//! Borrowed RGBA8 pixels and their byte bounds, shared across layers.
 const std = @import("std");
 const geometry = @import("geometry.zig");
+const Size = geometry.Size;
+const max_pixels = geometry.max_pixels;
 
 /// Red, green, blue and alpha channels in byte order.
 pub const Pixel = [4]u8;
-
-/// Image dimensions in device pixels.
-pub const Size = struct {
-    /// Number of columns in device pixels.
-    width: usize,
-    /// Number of rows in device pixels.
-    height: usize,
-
-    /// Returns the pixel count if both axes and their product are supported.
-    pub fn pixelCount(self: Size) ?usize {
-        if (self.width == 0 or self.height == 0 or self.width > max_extent or self.height > max_extent) return null;
-        if (self.height > max_pixels / self.width) return null;
-        return self.width * self.height;
-    }
-};
 
 /// A borrowed, tightly packed, row-major RGBA8 image in device pixels.
 pub const Image = struct {
@@ -103,12 +90,6 @@ pub const Pair = struct {
 /// Packed RGBA8 lanes are 4 on SSE2 and NEON, and 8 on AVX2. Without SIMD the compiler splits the 4-lane fallback into scalars.
 pub const pixel_lanes = std.simd.suggestVectorLength(u32) orelse 4;
 
-/// Bounds a 4K-wide capture to 32,768 rows and keeps individual RGBA8 buffers at most 512 MiB.
-pub const max_pixels = 128 * 1024 * 1024;
-
-/// Allows very tall pages while bounding scratch storage that scales with one axis.
-pub const max_extent = 2 * (max_pixels / 4096);
-
 /// The largest encoded input accepted in bytes. The allowance over an RGBA8
 /// image of max_pixels covers container and row-filter overhead.
 pub const max_encoded_bytes = max_pixels * @sizeOf(Pixel) / 100 * 101;
@@ -132,12 +113,6 @@ pub fn samePixel(a: Pixel, b: Pixel) bool {
 pub fn laneBits(comptime count: usize, mask: @Vector(count, bool)) @Int(.unsigned, count) {
     const bits: @Int(.unsigned, count) = @bitCast(mask);
     return if (@import("builtin").target.cpu.arch.endian() == .little) bits else @bitReverse(bits);
-}
-
-test "pixel count accepts a 4K tall page and rejects overflow or empty axes" {
-    try std.testing.expectEqual(@as(?usize, max_pixels), (Size{ .width = 4096, .height = max_pixels / 4096 }).pixelCount());
-    try std.testing.expectEqual(@as(?usize, null), (Size{ .width = max_extent, .height = max_extent }).pixelCount());
-    try std.testing.expectEqual(@as(?usize, null), (Size{ .width = 0, .height = 1 }).pixelCount());
 }
 
 test "samePixel compares every channel" {

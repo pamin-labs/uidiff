@@ -1,11 +1,10 @@
 //! What a comparison found: numbered regions, moves and revealed content,
 //! with the checks a caller-built value passes.
 const std = @import("std");
-const image = @import("image.zig");
 const geometry = @import("geometry.zig");
-const Size = image.Size;
-const max_extent = image.max_extent;
 const Box = geometry.Box;
+const Size = geometry.Size;
+const max_extent = geometry.max_extent;
 const PixelRect = geometry.PixelRect;
 const RowRange = geometry.RowRange;
 const Side = geometry.Side;

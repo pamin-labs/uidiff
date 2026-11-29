@@ -1,9 +1,23 @@
-//! Sizes, sides and rectangles in device and sheet pixels.
+//! Sizes, sides and rectangles in device and sheet pixels, and the bounds on
+//! an image's dimensions.
 const std = @import("std");
-const image = @import("image.zig");
-const Size = image.Size;
 
 const PixelSpace = enum { device, sheet };
+
+/// Image dimensions in device pixels.
+pub const Size = struct {
+    /// Number of columns in device pixels.
+    width: usize,
+    /// Number of rows in device pixels.
+    height: usize,
+
+    /// Returns the pixel count if both axes and their product are supported.
+    pub fn pixelCount(self: Size) ?usize {
+        if (self.width == 0 or self.height == 0 or self.width > max_extent or self.height > max_extent) return null;
+        if (self.height > max_pixels / self.width) return null;
+        return self.width * self.height;
+    }
+};
 
 /// A whole-pixel rectangle in source device coordinates.
 pub const PixelRect = PixelRectFor(.device);
@@ -71,6 +85,12 @@ pub const RowRange = PixelRows(.device);
 /// One preview row range in sheet pixels.
 pub const SheetRowRange = PixelRows(.sheet);
 
+/// Bounds a 4K-wide capture to 32,768 rows and keeps individual RGBA8 buffers at most 512 MiB.
+pub const max_pixels = 128 * 1024 * 1024;
+
+/// Allows very tall pages while bounding scratch storage that scales with one axis.
+pub const max_extent = 2 * (max_pixels / 4096);
+
 fn PixelRows(comptime _: PixelSpace) type {
     return struct {
         /// First row in the range.
@@ -129,6 +149,12 @@ fn PixelRectFor(comptime _: PixelSpace) type {
             return dx *| dx +| dy *| dy;
         }
     };
+}
+
+test "pixel count accepts a 4K tall page and rejects overflow or empty axes" {
+    try std.testing.expectEqual(@as(?usize, max_pixels), (Size{ .width = 4096, .height = max_pixels / 4096 }).pixelCount());
+    try std.testing.expectEqual(@as(?usize, null), (Size{ .width = max_extent, .height = max_extent }).pixelCount());
+    try std.testing.expectEqual(@as(?usize, null), (Size{ .width = 0, .height = 1 }).pixelCount());
 }
 
 test {

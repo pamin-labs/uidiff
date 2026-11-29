@@ -19,7 +19,7 @@ pub const laneBits = image.laneBits;
 /// Compares all four channels of two pixels at once.
 pub const samePixel = image.samePixel;
 /// Source dimensions in device pixels.
-pub const Size = image.Size;
+pub const Size = geometry.Size;
 /// Rectangle in device pixels.
 pub const Box = geometry.Box;
 /// Whole-pixel rectangle in device coordinates.
@@ -51,9 +51,9 @@ pub const Revealed = findings.Revealed;
 /// Borrows a comparison's regions, moves and revealed content.
 pub const Findings = findings.Findings;
 /// The most pixels one image may hold.
-pub const max_pixels = image.max_pixels;
+pub const max_pixels = geometry.max_pixels;
 /// Arithmetic bound for a single dimension.
-pub const max_extent = image.max_extent;
+pub const max_extent = geometry.max_extent;
 /// The largest encoded input file or byte stream accepted, in bytes.
 pub const max_encoded_bytes = image.max_encoded_bytes;
 /// The most memory one decode may hold, in bytes.
