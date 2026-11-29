@@ -73,6 +73,9 @@ const vtable: Io.VTable = table: {
     // Comptime only: the binary keeps the implementations named here.
     const threaded = Threaded.io(undefined).vtable;
     for (threaded_operations) |operation| @field(table, @tagName(operation)) = @field(threaded, @tagName(operation));
+    // A Debug build's stack traces read the executable's path for its debug
+    // info (std.debug.SelfInfo on ELF); release builds print none and trap it.
+    if (builtin.mode == .debug) table.processExecutablePath = threaded.processExecutablePath;
     table.dirCreateFileAtomic = createFileAtomic;
     table.lockStderr = lockStderr;
     table.tryLockStderr = tryLockStderr;
