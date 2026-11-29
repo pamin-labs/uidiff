@@ -1,92 +1,19 @@
-//! Rectangles and region values shared by comparison, drawing, and transport.
+//! What a comparison found: numbered regions, moves and revealed content,
+//! with the checks a caller-built value passes.
 const std = @import("std");
-const image = @import("image.zig");
-const Size = image.Size;
-
-const PixelSpace = enum { device, sheet };
-
-/// A whole-pixel rectangle in source device coordinates.
-pub const PixelRect = PixelRectFor(.device);
-/// A whole-pixel rectangle in rendered sheet coordinates.
-pub const SheetRect = PixelRectFor(.sheet);
-
-/// A rectangle in source device pixels.
-pub const Box = struct {
-    /// Left edge.
-    x: f64,
-    /// Top edge.
-    y: f64,
-    /// Width.
-    width: f64,
-    /// Height.
-    height: f64,
-
-    const Self = @This();
-
-    /// Builds a rectangle from integer pixel coordinates.
-    pub fn fromPixels(x: usize, y: usize, width: usize, height: usize) Self {
-        return .{ .x = @floatFromInt(x), .y = @floatFromInt(y), .width = @floatFromInt(width), .height = @floatFromInt(height) };
-    }
-
-    /// Returns the exclusive right edge.
-    pub fn right(self: Self) f64 {
-        return self.x + self.width;
-    }
-
-    /// Returns the exclusive bottom edge.
-    pub fn bottom(self: Self) f64 {
-        return self.y + self.height;
-    }
-
-    /// Returns the intersection area in square pixels.
-    pub fn overlap(self: Self, other: Self) f64 {
-        return @max(0, @min(self.right(), other.right()) - @max(self.x, other.x)) *
-            @max(0, @min(self.bottom(), other.bottom()) - @max(self.y, other.y));
-    }
-
-    /// Returns the squared gap between two rectangles.
-    pub fn distanceSquared(self: Self, other: Self) f64 {
-        const dx = @max(0, other.x - self.right(), self.x - other.right());
-        const dy = @max(0, other.y - self.bottom(), self.y - other.bottom());
-        return dx * dx + dy * dy;
-    }
-
-    /// Converts a box that passed Region.check to whole pixels.
-    pub fn wholePixels(self: Self) PixelRect {
-        // Region.check accepts only whole, non-negative coordinates within
-        // max_extent, so each conversion is exact and in range.
-        return .{ .x = @intFromFloat(self.x), .y = @intFromFloat(self.y), .width = @intFromFloat(self.width), .height = @intFromFloat(self.height) };
-    }
-
-    /// Accepts whole, non-negative pixel coordinates with a positive area
-    /// that lie within an image of the given size and within max_extent, so
-    /// each converts exactly to usize. NaN fails every test.
-    fn fits(self: Self, size: Size) bool {
-        const geometry: @Vector(4, f64) = .{ self.x, self.y, self.width, self.height };
-        const zero: @Vector(4, f64) = @splat(0);
-        const width: f64 = @floatFromInt(@min(size.width, image.max_extent));
-        const height: f64 = @floatFromInt(@min(size.height, image.max_extent));
-        return @reduce(.And, geometry >= zero) and @reduce(.And, @floor(geometry) == geometry) and
-            self.width > 0 and self.height > 0 and self.right() <= width and self.bottom() <= height;
-    }
-};
+const geometry = @import("geometry.zig");
+const Box = geometry.Box;
+const Size = geometry.Size;
+const max_extent = geometry.max_extent;
+const PixelRect = geometry.PixelRect;
+const RowRange = geometry.RowRange;
+const Side = geometry.Side;
+const Sizes = geometry.Sizes;
 
 /// Which side contains the difference. Non-exhaustive, so a later release
 /// may add a kind (a moved block, say) without breaking callers; a switch
 /// over it handles the three known kinds and `_`.
 pub const Kind = enum(u8) { inserted, removed, changed, _ };
-
-/// Selects the source image for a region or annotation. Exhaustive: a
-/// comparison has exactly two images.
-pub const Side = enum { before, after };
-
-/// Source dimensions per side, which caller-built regions and moves are checked against.
-pub const Sizes = std.EnumArray(Side, Size);
-
-/// One aligned row range in device pixels.
-pub const RowRange = PixelRows(.device);
-/// One preview row range in sheet pixels.
-pub const SheetRowRange = PixelRows(.sheet);
 
 /// A block aligned at different vertical positions, within the given columns.
 pub const Move = struct {
@@ -161,7 +88,7 @@ pub const Region = struct {
         if (self.before == null and self.after == null) return error.InvalidRegionBox;
         for (std.enums.values(Side)) |side| {
             const box = self.boxOn(side) orelse continue;
-            if (!box.fits(sizes.get(side))) return error.InvalidRegionBox;
+            if (!fits(box, sizes.get(side))) return error.InvalidRegionBox;
         }
         if (self.number == 0) return error.InvalidRegionNumber;
     }
@@ -206,64 +133,16 @@ pub const Findings = struct {
 /// The most regions a comparison reports and a sheet accepts.
 pub const max_regions = 8;
 
-fn PixelRows(comptime _: PixelSpace) type {
-    return struct {
-        /// First row in the range.
-        y: usize,
-        /// Number of rows in the half-open range.
-        height: usize,
-    };
-}
-
-/// Defines rectangle operations for one coordinate space.
-fn PixelRectFor(comptime _: PixelSpace) type {
-    return struct {
-        x: usize,
-        y: usize,
-        width: usize,
-        height: usize,
-
-        const Self = @This();
-
-        /// Expands the rectangle on every side, clipping at the origin.
-        pub fn outset(self: Self, n: usize) Self {
-            const x = self.x -| n;
-            const y = self.y -| n;
-            return .{ .x = x, .y = y, .width = self.x + self.width + n - x, .height = self.y + self.height + n - y };
-        }
-
-        /// Shrinks the rectangle by a uniform margin.
-        pub fn inset(self: Self, n: usize) Self {
-            return .{ .x = self.x + n, .y = self.y + n, .width = self.width -| (2 * n), .height = self.height -| (2 * n) };
-        }
-
-        /// Reports whether the rectangle covers the specified row.
-        pub fn containsRow(self: Self, y: usize) bool {
-            return y >= self.y and y - self.y < self.height;
-        }
-
-        /// Returns the exclusive right edge.
-        pub fn right(self: Self) usize {
-            return self.x + self.width;
-        }
-
-        /// Returns the exclusive bottom edge.
-        pub fn bottom(self: Self) usize {
-            return self.y + self.height;
-        }
-
-        /// Reports a positive-area overlap in the same pixel space.
-        pub fn overlaps(self: Self, other: Self) bool {
-            return self.x < other.right() and other.x < self.right() and self.y < other.bottom() and other.y < self.bottom();
-        }
-
-        /// Returns the squared gap in pixels between rectangles.
-        pub fn distanceSquared(self: Self, other: Self) usize {
-            const dx = @max(self.x -| other.right(), other.x -| self.right());
-            const dy = @max(self.y -| other.bottom(), other.y -| self.bottom());
-            return dx *| dx +| dy *| dy;
-        }
-    };
+/// Accepts a box of whole, non-negative pixel coordinates with a positive
+/// area that lies within an image of the given size and within max_extent,
+/// so each converts exactly to usize. NaN fails every test.
+fn fits(box: Box, size: Size) bool {
+    const edges: @Vector(4, f64) = .{ box.x, box.y, box.width, box.height };
+    const zero: @Vector(4, f64) = @splat(0);
+    const width: f64 = @floatFromInt(@min(size.width, max_extent));
+    const height: f64 = @floatFromInt(@min(size.height, max_extent));
+    return @reduce(.And, edges >= zero) and @reduce(.And, @floor(edges) == edges) and
+        box.width > 0 and box.height > 0 and box.right() <= width and box.bottom() <= height;
 }
 
 test "region selects its side, derives its kind, and edge-touching boxes do not overlap" {
@@ -293,7 +172,7 @@ test "caller regions need whole boxes inside their image and a number" {
         .{ .number = 1, .after = .{ .x = -1, .y = 0, .width = 2, .height = 1 } },
     };
     const huge: Sizes = .initFill(.{ .width = std.math.maxInt(usize), .height = 1 });
-    const past_extent = Box.fromPixels(image.max_extent, 0, 1, 1);
+    const past_extent = Box.fromPixels(max_extent, 0, 1, 1);
     try std.testing.expectError(error.InvalidRegionBox, (Region{ .number = 1, .after = past_extent }).check(huge));
     for (invalid) |region| try std.testing.expectError(error.InvalidRegionBox, region.check(sizes));
     try std.testing.expectError(error.InvalidRegionNumber, (Region{ .before = inside }).check(sizes));

@@ -270,7 +270,7 @@ pub fn addCheckedDecoders(b: *Build, module: *Build.Module, target: Build.Resolv
     addDecoderSources(b, module, target, .checked, x86_simd);
 }
 
-// Adds the decoders' C sources, bounded by the limits src/value/image.zig owns.
+// Adds the decoders' C sources, bounded by the image limits src/value.zig exports.
 fn addDecoderSources(b: *Build, module: *Build.Module, target: Build.ResolvedTarget, mode: CodecBuild, x86_simd: X86Simd) void {
     // Keep the screenshot path throughput-oriented and compact the other
     // codecs in the shipped binary. Checked builds keep their normal mode.

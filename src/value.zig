@@ -2,7 +2,8 @@
 const std = @import("std");
 const image = @import("value/image.zig");
 const unfilled = @import("value/unfilled.zig");
-const region = @import("value/region.zig");
+const geometry = @import("value/geometry.zig");
+const findings = @import("value/findings.zig");
 const scale = @import("value/scale.zig");
 
 /// Borrowed packed pixels and their source dimensions.
@@ -18,41 +19,41 @@ pub const laneBits = image.laneBits;
 /// Compares all four channels of two pixels at once.
 pub const samePixel = image.samePixel;
 /// Source dimensions in device pixels.
-pub const Size = image.Size;
+pub const Size = geometry.Size;
 /// Rectangle in device pixels.
-pub const Box = region.Box;
+pub const Box = geometry.Box;
 /// Whole-pixel rectangle in device coordinates.
-pub const PixelRect = region.PixelRect;
+pub const PixelRect = geometry.PixelRect;
 /// Whole-pixel rectangle in the rendered sheet.
-pub const SheetRect = region.SheetRect;
+pub const SheetRect = geometry.SheetRect;
 /// Device pixels per CSS pixel.
 pub const Scale = scale.Scale;
 /// CSS-pixel length.
 pub const CssPx = scale.CssPx;
 /// Source dimensions per side.
-pub const Sizes = region.Sizes;
+pub const Sizes = geometry.Sizes;
 /// The most regions a comparison reports and a sheet accepts.
-pub const max_regions = region.max_regions;
+pub const max_regions = findings.max_regions;
 /// Rows in the rendered sheet's coordinate space.
-pub const SheetRowRange = region.SheetRowRange;
+pub const SheetRowRange = geometry.SheetRowRange;
 /// The sides affected by a change.
-pub const Kind = region.Kind;
+pub const Kind = findings.Kind;
 /// A numbered change with boxes on the affected sides.
-pub const Region = region.Region;
+pub const Region = findings.Region;
 /// Selects the source image for a region or annotation.
-pub const Side = region.Side;
+pub const Side = geometry.Side;
 /// One aligned row range in device pixels.
-pub const RowRange = region.RowRange;
+pub const RowRange = geometry.RowRange;
 /// A block aligned at different vertical positions, within the given columns.
-pub const Move = region.Move;
+pub const Move = findings.Move;
 /// Content a scroll brought into view on the after image.
-pub const Revealed = region.Revealed;
+pub const Revealed = findings.Revealed;
 /// Borrows a comparison's regions, moves and revealed content.
-pub const Findings = region.Findings;
+pub const Findings = findings.Findings;
 /// The most pixels one image may hold.
-pub const max_pixels = image.max_pixels;
+pub const max_pixels = geometry.max_pixels;
 /// Arithmetic bound for a single dimension.
-pub const max_extent = image.max_extent;
+pub const max_extent = geometry.max_extent;
 /// The largest encoded input file or byte stream accepted, in bytes.
 pub const max_encoded_bytes = image.max_encoded_bytes;
 /// The most memory one decode may hold, in bytes.
@@ -71,7 +72,8 @@ pub const reserveUnfilled = unfilled.reserveUnfilled;
 test {
     std.testing.refAllDecls(image);
     std.testing.refAllDecls(unfilled);
-    std.testing.refAllDecls(region);
+    std.testing.refAllDecls(geometry);
+    std.testing.refAllDecls(findings);
     std.testing.refAllDecls(scale);
 }
 
