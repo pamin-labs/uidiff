@@ -12,9 +12,10 @@ pub const Band = struct {
     after: usize,
     removed: usize,
     added: usize,
-    /// A verified row-hash run, or the background row for revealed content.
-    /// A replacement pairs equal row counts: removed == added.
-    mode: union(enum) { regular, hash_match, replacement, spacing, element, revealed: usize } = .regular,
+    /// A run paired by equal row keys, which the comparison confirms by its
+    /// bytes, or a background row on the band's side for a spacing run or
+    /// revealed content. A replacement pairs equal row counts: removed == added.
+    mode: union(enum) { regular, hash_match, replacement, spacing: usize, element, revealed: usize } = .regular,
 };
 
 /// The source pixels available to refine hash-based row alignment.

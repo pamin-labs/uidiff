@@ -85,7 +85,8 @@ pub fn hasVisibleStripe(keys_: band.Keys, background_key: ?u64, limits: band.Lim
     return false;
 }
 
-/// Marks the unmatched bands that consist of a full spacing run.
+/// Marks the unmatched bands that consist of a full spacing run, naming a
+/// background row by its key; the comparison confirms the run by its bytes.
 pub fn markSpacing(bands: []band.Band, keys_: band.Keys, background_key: ?u64, inserted: bool) void {
     const key = background_key orelse return;
     var content = false;
@@ -99,11 +100,12 @@ pub fn markSpacing(bands: []band.Band, keys_: band.Keys, background_key: ?u64, i
         }
     }
     if (!content) return;
+    const background_y = std.mem.indexOfScalar(u64, keys_, key) orelse return;
     for (bands) |*row_band| {
         const size = if (inserted) row_band.added else row_band.removed;
         const other = if (inserted) row_band.removed else row_band.added;
         const y = if (inserted) row_band.after else row_band.before;
-        if (other == 0 and size != 0 and std.mem.allEqual(u64, keys_[y .. y + size], key)) row_band.mode = .spacing;
+        if (other == 0 and size != 0 and std.mem.allEqual(u64, keys_[y .. y + size], key)) row_band.mode = .{ .spacing = background_y };
     }
 }
 
