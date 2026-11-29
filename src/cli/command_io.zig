@@ -1,0 +1,237 @@
+//! The command's Io: std.Io.Threaded's thread pool, files and futexes for the
+//! operations the command performs, and a trap for every other operation, so
+//! this Io links none of their implementations (process spawning, sockets,
+//! links, owners, permissions, timestamps, locks, memory maps and the rest).
+//! Atomic file creation and the standard error lock are written here, through
+//! this Io, because Threaded's versions build Threaded's own Io, whose vtable
+//! would bring every implementation back.
+const std = @import("std");
+const builtin = @import("builtin");
+const Io = std.Io;
+const Threaded = Io.Threaded;
+const Operation = std.meta.FieldEnum(Io.VTable);
+
+/// The process's standard error writer and its lock, which every Io shares.
+const Stderr = struct {
+    writer: Io.File.Writer = .{
+        .io = debug,
+        .interface = Io.File.Writer.initInterface(&.{}),
+        .file = if (builtin.os.tag == .windows) undefined else .stderr(),
+        .mode = .streaming,
+    },
+    /// Set on the first lock.
+    mode: ?Io.Terminal.Mode = null,
+    mutex: Io.Mutex = .init,
+    /// The thread holding mutex, or `no_thread`; a thread that holds it may
+    /// lock again, as a panic while logging does.
+    holder: std.Thread.Id = no_thread,
+    depth: usize = 0,
+
+    /// No thread has this id on the supported systems.
+    const no_thread: std.Thread.Id = 0;
+};
+
+/// The operations the command performs, each run by Threaded.
+const threaded_operations = [_]Operation{
+    .crashHandler,
+    .async,
+    .concurrent,
+    .await,
+    .recancel,
+    .swapCancelProtection,
+    .futexWaitUncancelable,
+    .futexWake,
+    .operate,
+    .dirStatFile,
+    .dirCreateFile,
+    .dirOpenFile,
+    .dirOpenDir,
+    .dirClose,
+    .dirDeleteFile,
+    .dirRename,
+    .fileStat,
+    .fileLength,
+    .fileClose,
+    .fileWritePositional,
+    .fileReadPositional,
+    .fileSeekBy,
+    .fileSeekTo,
+    .fileIsTty,
+    .fileEnableAnsiEscapeCodes,
+    .random,
+};
+
+const vtable: Io.VTable = table: {
+    var table: Io.VTable = undefined;
+    const fields = @typeInfo(Io.VTable).@"struct";
+    for (fields.field_names, fields.field_types) |name, Pointer| @field(table, name) = trapOf(Pointer);
+    // Comptime only: the binary keeps the implementations named here.
+    const threaded = Threaded.io(undefined).vtable;
+    for (threaded_operations) |operation| @field(table, @tagName(operation)) = @field(threaded, @tagName(operation));
+    table.dirCreateFileAtomic = createFileAtomic;
+    table.lockStderr = lockStderr;
+    table.tryLockStderr = tryLockStderr;
+    table.unlockStderr = unlockStderr;
+    break :table table;
+};
+
+/// What std.debug prints panics and logs through: Threaded's process-wide
+/// instance, as std's default is.
+pub const debug: Io = .{ .userdata = Threaded.global_single_threaded, .vtable = &vtable };
+
+var stderr: Stderr = .{};
+
+/// The command's Io over threaded.
+pub fn io(threaded: *Threaded) Io {
+    return .{ .userdata = threaded, .vtable = &vtable };
+}
+
+/// A function of type `Pointer` that panics, ignoring its arguments.
+fn trapOf(comptime Pointer: type) Pointer {
+    const info = @typeInfo(@typeInfo(Pointer).pointer.child).@"fn";
+    const R = info.return_type.?;
+    const P = info.param_types;
+    return switch (P.len) {
+        1 => &struct {
+            fn f(_: P[0].?) R {
+                unimplemented();
+            }
+        }.f,
+        2 => &struct {
+            fn f(_: P[0].?, _: P[1].?) R {
+                unimplemented();
+            }
+        }.f,
+        3 => &struct {
+            fn f(_: P[0].?, _: P[1].?, _: P[2].?) R {
+                unimplemented();
+            }
+        }.f,
+        4 => &struct {
+            fn f(_: P[0].?, _: P[1].?, _: P[2].?, _: P[3].?) R {
+                unimplemented();
+            }
+        }.f,
+        5 => &struct {
+            fn f(_: P[0].?, _: P[1].?, _: P[2].?, _: P[3].?, _: P[4].?) R {
+                unimplemented();
+            }
+        }.f,
+        6 => &struct {
+            fn f(_: P[0].?, _: P[1].?, _: P[2].?, _: P[3].?, _: P[4].?, _: P[5].?) R {
+                unimplemented();
+            }
+        }.f,
+        else => @compileError("add a trap for this many parameters"),
+    };
+}
+
+fn unimplemented() noreturn {
+    @branchHint(.cold);
+    @panic("uidiff called an Io operation it does not implement");
+}
+
+/// Threaded's atomic file for the one form the command asks for: replacing
+/// the destination, in a directory that exists.
+fn createFileAtomic(userdata: ?*anyopaque, dir: Io.Dir, dest_path: []const u8, options: Io.Dir.CreateFileAtomicOptions) Io.Dir.CreateFileAtomicError!Io.File.Atomic {
+    if (options.make_path or !options.replace) unimplemented();
+    const self = io(@ptrCast(@alignCast(userdata)));
+    const dirname = Io.Dir.path.dirname(dest_path);
+    const target = if (dirname) |path| try dir.openDir(self, path, .{}) else dir;
+    errdefer if (dirname != null) target.close(self);
+    while (true) {
+        var random_integer: u64 = undefined;
+        self.random(@ptrCast(&random_integer));
+        const tmp_sub_path = std.fmt.hex(random_integer);
+        const file = target.createFile(self, &tmp_sub_path, .{ .permissions = options.permissions, .exclusive = true }) catch |err| switch (err) {
+            error.PathAlreadyExists, error.DeviceBusy, error.FileBusy => continue,
+            // No path components, creating rather than opening, no locks and no pipe.
+            error.IsDir, error.FileTooBig, error.FileLocksUnsupported, error.PipeBusy => return error.Unexpected,
+            else => |e| return e,
+        };
+        return .{
+            .file = file,
+            .file_basename_hex = random_integer,
+            .dest_sub_path = Io.Dir.path.basename(dest_path),
+            .file_open = true,
+            .file_exists = true,
+            .close_dir_on_deinit = dirname != null,
+            .dir = target,
+        };
+    }
+}
+
+fn lockStderr(userdata: ?*anyopaque, terminal_mode: ?Io.Terminal.Mode) Io.Cancelable!Io.LockedStderr {
+    const thread = std.Thread.getCurrentId();
+    if (@atomicLoad(std.Thread.Id, &stderr.holder, .unordered) != thread) {
+        stderr.mutex.lockUncancelable(debug);
+        @atomicStore(std.Thread.Id, &stderr.holder, thread, .unordered);
+    }
+    stderr.depth += 1;
+    return lockedStderr(userdata, terminal_mode);
+}
+
+fn tryLockStderr(userdata: ?*anyopaque, terminal_mode: ?Io.Terminal.Mode) Io.Cancelable!?Io.LockedStderr {
+    const thread = std.Thread.getCurrentId();
+    if (@atomicLoad(std.Thread.Id, &stderr.holder, .unordered) != thread) {
+        if (!stderr.mutex.tryLock()) return null;
+        @atomicStore(std.Thread.Id, &stderr.holder, thread, .unordered);
+    }
+    stderr.depth += 1;
+    return try lockedStderr(userdata, terminal_mode);
+}
+
+/// Sets the terminal mode on the first lock, as Threaded does: the one asked
+/// for, or the one detected from the environment userdata's Threaded holds.
+fn lockedStderr(userdata: ?*anyopaque, terminal_mode: ?Io.Terminal.Mode) Io.Cancelable!Io.LockedStderr {
+    const mode = stderr.mode orelse mode: {
+        const environ = @as(*Threaded, @ptrCast(@alignCast(userdata))).environ.process_environ;
+        if (builtin.os.tag == .windows) stderr.writer.file = .stderr();
+        const first = terminal_mode orelse try Io.Terminal.Mode.detect(debug, stderr.writer.file, environ.containsConstant("NO_COLOR"), environ.containsConstant("CLICOLOR_FORCE"));
+        stderr.mode = first;
+        break :mode first;
+    };
+    return .{ .file_writer = &stderr.writer, .terminal_mode = terminal_mode orelse mode };
+}
+
+fn unlockStderr(userdata: ?*anyopaque) void {
+    _ = userdata;
+    if (stderr.writer.err == null) stderr.writer.interface.flush() catch {};
+    if (stderr.writer.err) |err| {
+        if (err == error.Canceled) debug.recancel();
+        stderr.writer.err = null;
+    }
+    stderr.writer.interface.end = 0;
+    stderr.writer.interface.buffer = &.{};
+    stderr.depth -= 1;
+    if (stderr.depth == 0) {
+        @atomicStore(std.Thread.Id, &stderr.holder, Stderr.no_thread, .unordered);
+        stderr.mutex.unlock(debug);
+    }
+}
+
+test "an operation the command does not implement panics" {
+    if (builtin.os.tag == .windows) return error.SkipZigTest;
+    var pipe: [2]std.c.fd_t = undefined;
+    try std.testing.expectEqual(0, std.c.pipe(&pipe));
+    const child = std.c.fork();
+    try std.testing.expect(child >= 0);
+    if (child == 0) {
+        _ = std.c.dup2(pipe[1], std.posix.STDERR_FILENO);
+        _ = Io.Clock.awake.now(io(Threaded.global_single_threaded));
+        std.c._exit(0);
+    }
+    _ = std.c.close(pipe[1]);
+    defer _ = std.c.close(pipe[0]);
+    var status: c_int = undefined;
+    try std.testing.expectEqual(child, std.c.waitpid(child, &status, 0));
+    try std.testing.expect(std.posix.W.IFSIGNALED(@bitCast(status)));
+    var message: [4096]u8 = undefined;
+    var len: usize = 0;
+    while (len < message.len) {
+        const n = std.c.read(pipe[0], message[len..].ptr, message.len - len);
+        if (n <= 0) break;
+        len += @intCast(n);
+    }
+    try std.testing.expect(std.mem.indexOf(u8, message[0..len], "Io operation it does not implement") != null);
+}
