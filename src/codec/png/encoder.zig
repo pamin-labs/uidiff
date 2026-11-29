@@ -334,6 +334,17 @@ fn filterPaeth(out: []u8, current: []const u8, above: []const u8) void {
     }
 }
 
+/// Test helper: decodes PNG bytes and expects them to hold these pixels.
+fn expectDecodes(allocator: Allocator, bytes: []const u8, expected: []const value.Pixel) !void {
+    const decoder = @import("decoder.zig");
+    const memory = @import("codec_memory");
+    const stb = @import("stb.zig");
+    const header = try stb.probe(bytes);
+    const decoded = try decoder.decode(allocator, bytes, header, value.max_decode_bytes);
+    defer memory.freeBlock(@constCast(decoded.ptr));
+    try std.testing.expectEqualSlices(value.Pixel, expected, decoded);
+}
+
 test "an encoded image starts with the PNG signature and ends with IEND" {
     const pixels = [_]value.Pixel{ .{ 1, 2, 3, 255 }, .{ 4, 5, 6, 128 } };
     var out: Writer.Allocating = .init(std.testing.allocator);
@@ -373,9 +384,6 @@ test "encoding releases each allocation on failure" {
 }
 
 test "staged PNG rows preserve the predictor across two strip boundaries and a tail" {
-    const decoder = @import("decoder.zig");
-    const memory = @import("codec_memory");
-    const stb = @import("stb.zig");
     const Source = struct {
         image: Image,
 
@@ -411,10 +419,7 @@ test "staged PNG rows preserve the predictor across two strip boundaries and a t
         try encodeRows(null, allocator, image.size(), Source{ .image = image }, &streamed.writer);
         try encode(allocator, image, &borrowed.writer);
         try std.testing.expectEqualSlices(u8, borrowed.written(), streamed.written());
-        const header = try stb.probe(streamed.written());
-        const decoded = try decoder.decode(allocator, streamed.written(), header, value.max_decode_bytes);
-        defer memory.freeBlock(@constCast(decoded.ptr));
-        try std.testing.expectEqualSlices(value.Pixel, image.pixels, decoded);
+        try expectDecodes(allocator, streamed.written(), image.pixels);
     }
 }
 
@@ -480,9 +485,6 @@ test "a failing writer stops parallel strips and releases every buffer" {
 }
 
 test "overlapped strip compression reconstructs RGBA and RGB rows across worker reuse" {
-    const decoder = @import("decoder.zig");
-    const memory = @import("codec_memory");
-    const stb = @import("stb.zig");
     const allocator = std.testing.allocator;
     const width = 1291;
     const height = 1633;
@@ -497,17 +499,11 @@ test "overlapped strip compression reconstructs RGBA and RGB rows across worker 
         }
         output.clearRetainingCapacity();
         try encodeRows(std.testing.io, allocator, image.size(), BorrowedRows{ .image = image }, &output.writer);
-        const header = try stb.probe(output.written());
-        const decoded = try decoder.decode(allocator, output.written(), header, value.max_decode_bytes);
-        defer memory.freeBlock(@constCast(decoded.ptr));
-        try std.testing.expectEqualSlices(value.Pixel, pixels, decoded);
+        try expectDecodes(allocator, output.written(), pixels);
     }
 }
 
 test "strips copy a staged row that its source reuses" {
-    const decoder = @import("decoder.zig");
-    const memory = @import("codec_memory");
-    const stb = @import("stb.zig");
     const Source = struct {
         image: Image,
         reused: []value.Pixel,
@@ -535,10 +531,7 @@ test "strips copy a staged row that its source reuses" {
     try png_format.writeHeader(zlib.chunk, &out.writer, width, height, .rgba);
     try encodeStrips(null, allocator, image.size(), Source{ .image = image, .reused = &reused }, &out.writer, false, 1 + width * @sizeOf(value.Pixel), 1);
     try zlib.chunk(&out.writer, png_format.iend_type, "");
-    const header = try stb.probe(out.written());
-    const decoded = try decoder.decode(allocator, out.written(), header, value.max_decode_bytes);
-    defer memory.freeBlock(@constCast(decoded.ptr));
-    try std.testing.expectEqualSlices(value.Pixel, image.pixels, decoded);
+    try expectDecodes(allocator, out.written(), image.pixels);
 }
 
 test {
