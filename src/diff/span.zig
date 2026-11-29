@@ -17,13 +17,6 @@ const Raster = yiq.Raster;
 
 const Scratch = mask.Scratch;
 
-/// Bands from row alignment, and the row keys of both images they pair rows
-/// by: before's keys, then after's.
-const Aligned = struct {
-    bands: []const rows.Band,
-    keys: []const u64,
-};
-
 const CompareBuffers = struct {
     mask: []mask.Cell = &.{},
     seeds: []u32 = &.{},
@@ -69,6 +62,8 @@ pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayLis
     const storage = try value.allocUnfilled(u64, allocator, 2 * row_count);
     defer value.freeUnfilled(u64, allocator, storage);
     const keys = storage[0..row_count];
+    const before_keys = keys[0..before.height];
+    const after_keys = keys[before.height..];
     const filtered = storage[row_count..];
     const bands = try value.allocUnfilled(rows.Band, allocator, row_count + 1);
     defer value.freeUnfilled(rows.Band, allocator, bands);
@@ -76,8 +71,8 @@ pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayLis
     var buffers: CompareBuffers = .{};
     defer buffers.deinit(allocator);
     const local_limit_px: usize = collector.localLimit();
-    var aligned = try alignSpan(allocator, scope, scroll_limit_px, local_limit_px, keys, bands, filtered, &buffers.alignment);
-    const ambiguous = if (aligned) |whole| mixedShifts(whole) else true;
+    var aligned = try alignSpan(allocator, scope, scroll_limit_px, local_limit_px, before_keys, after_keys, bands, filtered, &buffers.alignment);
+    const ambiguous = if (aligned) |whole| mixedShifts(whole.bands) else true;
     if (scope.span.width > columns.min_gutter and (ambiguous or hasFlatEdge(scope))) {
         // columns.partition sets every column first.
         const stationary = try value.allocUnfilled(bool, allocator, scope.span.width);
@@ -90,7 +85,7 @@ pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayLis
                 buffers.alignment.deinit(allocator);
                 return compareSpan(allocator, collector, revealed, scope, null, &buffers);
             }
-            const preserved = if (aligned) |global| try allocator.dupe(rows.Band, global) else &.{};
+            const preserved = if (aligned) |global| try allocator.dupe(rows.Band, global.bands) else &.{};
             defer allocator.free(preserved);
             // The parts' alignments overwrite the keys the global bands pair rows by.
             const preserved_keys = if (aligned != null) try allocator.dupe(u64, keys) else &.{};
@@ -108,32 +103,32 @@ pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayLis
                 // A strip as narrow as the replacement gap may be only the
                 // edge of a card. Give it the same positional comparison as
                 // a stationary group unless the whole span explains a move.
-                const local_bands = if (part.span.width <= local_limit_px)
+                const local_aligned = if (part.span.width <= local_limit_px)
                     null
                 else
-                    try alignSpan(allocator, local, scroll_limit_px, local_limit_px, keys, bands, filtered, &buffers.alignment);
-                const column_moved = if (local_bands) |alignment|
-                    try motion.gatherColumnMoves(allocator, moves, local, alignment, keys, scroll_limit_px)
+                    try alignSpan(allocator, local, scroll_limit_px, local_limit_px, before_keys, after_keys, bands, filtered, &buffers.alignment);
+                const column_moved = if (local_aligned) |alignment|
+                    try motion.gatherColumnMoves(allocator, moves, local, alignment, scroll_limit_px)
                 else
                     false;
                 has_movement = has_movement or column_moved;
-                try compareSpan(allocator, collector, revealed, local, if (column_moved) .{ .bands = local_bands.?, .keys = keys } else null, &buffers);
+                try compareSpan(allocator, collector, revealed, local, if (column_moved) local_aligned else null, &buffers);
                 part = parts.next() orelse break;
             }
             if (has_movement) return;
             collector.* = empty;
             moves.clearRetainingCapacity();
             revealed.clearRetainingCapacity();
-            if (aligned != null) {
+            if (aligned) |*global| {
                 @memcpy(bands[0..preserved.len], preserved);
                 @memcpy(keys, preserved_keys);
-                aligned = bands[0..preserved.len];
+                global.bands = bands[0..preserved.len];
             }
         };
     }
     buffers.alignment.deinit(allocator);
-    if (aligned) |alignment| try motion.gatherMoves(allocator, moves, scope, alignment);
-    try compareSpan(allocator, collector, revealed, scope, if (aligned) |alignment| .{ .bands = alignment, .keys = keys } else null, &buffers);
+    if (aligned) |alignment| try motion.gatherMoves(allocator, moves, scope, alignment.bands);
+    try compareSpan(allocator, collector, revealed, scope, aligned, &buffers);
 }
 
 fn mixedShifts(bands: []const rows.Band) bool {
@@ -179,9 +174,8 @@ fn hasColumnWiderThanLimit(first: columns.Group, tail: columns.Partition, limit:
     return true;
 }
 
-fn alignSpan(allocator: Allocator, scope: columns.Scope, scroll_limit_px: usize, local_limit_px: usize, keys: []u64, bands: []rows.Band, filtered: []u64, workspace: *rows.Workspace) Allocator.Error!?[]rows.Band {
-    const old_keys = keys[0..scope.pair.before.height];
-    const new_keys = keys[scope.pair.before.height..];
+// Hashes the span's rows into old_keys and new_keys, then aligns them.
+fn alignSpan(allocator: Allocator, scope: columns.Scope, scroll_limit_px: usize, local_limit_px: usize, old_keys: []u64, new_keys: []u64, bands: []rows.Band, filtered: []u64, workspace: *rows.Workspace) Allocator.Error!?rows.Aligned {
     rows.keys(scope.pair.before, scope.span.left, scope.span.width, old_keys);
     rows.keys(scope.pair.after, scope.span.left, scope.span.width, new_keys);
     if (scope.frame != null and (std.mem.allEqual(u64, old_keys, old_keys[0]) or
@@ -194,7 +188,7 @@ fn alignSpan(allocator: Allocator, scope: columns.Scope, scroll_limit_px: usize,
         var end = @min(old_keys.len, new_keys.len);
         const first = std.mem.indexOfDiff(u64, old_keys[0..end], new_keys[0..end]) orelse return null;
         while (end > first and old_keys[end - 1] == new_keys[end - 1]) end -= 1;
-        if (end - first <= local_limit_px) return rows.compactInsertion(old_keys, new_keys, scroll_limit_px, bands);
+        if (end - first <= local_limit_px) return .{ .bands = rows.compactInsertion(old_keys, new_keys, scroll_limit_px, bands) orelse return null, .before = old_keys, .after = new_keys };
     }
     const limits: rows.Limits = .{
         .scroll = scroll_limit_px,
@@ -206,10 +200,10 @@ fn alignSpan(allocator: Allocator, scope: columns.Scope, scroll_limit_px: usize,
     };
     const aligned = try rows.matchBands(allocator, old_keys, new_keys, limits, bands, filtered, workspace) orelse return null;
     rows.refineElements(old_keys, new_keys, limits, aligned);
-    return aligned;
+    return .{ .bands = aligned, .before = old_keys, .after = new_keys };
 }
 
-fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.ArrayList(value.Revealed), scope: columns.Scope, aligned: ?Aligned, buffers: *CompareBuffers) !void {
+fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.ArrayList(value.Revealed), scope: columns.Scope, aligned: ?rows.Aligned, buffers: *CompareBuffers) !void {
     const before = scope.pair.before;
     const after = scope.pair.after;
     const left = scope.span.left;
@@ -358,13 +352,13 @@ fn compareReplacement(collector: *Collector, scope: columns.Scope, band: rows.Ba
 // bands, which the alignment pairs in order. A confirmed band is dropped. A
 // spacing run that differs from its background row is compared as regular
 // rows, and the colliding rows between two bands as a regular band.
-fn pruneMatched(scope: columns.Scope, aligned: Aligned, out: []rows.Band) []rows.Band {
+fn pruneMatched(scope: columns.Scope, aligned: rows.Aligned, out: []rows.Band) []rows.Band {
     std.debug.assert(out.len > 2 * aligned.bands.len);
     const before_height = scope.pair.before.height;
     const after_height = scope.pair.after.height;
     var len: usize = 0;
     for (aligned.bands, 0..) |band, index| {
-        appendCollisions(scope, aligned.keys, rows.gapBefore(aligned.bands, index, before_height, after_height), out, &len);
+        appendCollisions(scope, aligned, rows.gapBefore(aligned.bands, index, before_height, after_height), out, &len);
         var kept = band;
         switch (band.mode) {
             .hash_match => if (sameBandPixels(scope, band)) continue,
@@ -377,20 +371,18 @@ fn pruneMatched(scope: columns.Scope, aligned: Aligned, out: []rows.Band) []rows
         out[len] = kept;
         len += 1;
     }
-    appendCollisions(scope, aligned.keys, rows.gapBefore(aligned.bands, aligned.bands.len, before_height, after_height), out, &len);
+    appendCollisions(scope, aligned, rows.gapBefore(aligned.bands, aligned.bands.len, before_height, after_height), out, &len);
     return out[0..len];
 }
 
 // Appends one band over the paired rows of a gap whose keys are equal but
 // whose bytes differ, if any are.
-fn appendCollisions(scope: columns.Scope, keys: []const u64, gap: rows.Band, out: []rows.Band, len: *usize) void {
-    const before_keys = keys[0..scope.pair.before.height];
-    const after_keys = keys[scope.pair.before.height..];
+fn appendCollisions(scope: columns.Scope, aligned: rows.Aligned, gap: rows.Band, out: []rows.Band, len: *usize) void {
     var first: ?usize = null;
     var end: usize = 0;
     for (0..gap.removed) |row| {
         const pair: rows.Band = .{ .before = gap.before + row, .after = gap.after + row, .removed = 1, .added = 1 };
-        if (before_keys[pair.before] != after_keys[pair.after] or sameBandPixels(scope, pair)) continue;
+        if (aligned.before[pair.before] != aligned.after[pair.after] or sameBandPixels(scope, pair)) continue;
         if (first == null) first = row;
         end = row + 1;
     }
@@ -478,7 +470,7 @@ fn CollisionScene(comptime width: usize, comptime before_height: usize, comptime
             defer buffers.deinit(allocator);
             var revealed: std.ArrayList(value.Revealed) = .empty;
             defer revealed.deinit(allocator);
-            try compareSpan(allocator, &collector, &revealed, scope, .{ .bands = aligned, .keys = &self.keys }, &buffers);
+            try compareSpan(allocator, &collector, &revealed, scope, .{ .bands = aligned, .before = before_keys, .after = after_keys }, &buffers);
             const retained = collector.retain();
             var count: usize = 0;
             for (retained.buffer[0..retained.count]) |candidate| {
@@ -553,9 +545,9 @@ test "pruneMatched keeps a hash-matched band whose pixels differ" {
         .{ .before = 0, .after = 0, .removed = 1, .added = 1, .mode = .hash_match },
         .{ .before = 1, .after = 1, .removed = 1, .added = 1, .mode = .hash_match },
     };
-    const keys = [_]u64{ 0, 1, 0, 1 };
+    const keys = [_]u64{ 0, 1 };
     var out: [2 * bands.len + 1]rows.Band = undefined;
-    const kept = pruneMatched(scope, .{ .bands = &bands, .keys = &keys }, &out);
+    const kept = pruneMatched(scope, .{ .bands = &bands, .before = &keys, .after = &keys }, &out);
     try std.testing.expectEqual(@as(usize, 1), kept.len);
     try std.testing.expectEqual(@as(usize, 1), kept[0].before);
 }
@@ -650,7 +642,7 @@ test "a taller button excludes unchanged card borders on unpaired rows" {
     var keys: [2 * height]u64 = undefined;
     rows.keys(scope.pair.before, span.left, span.width, keys[0..height]);
     rows.keys(scope.pair.after, span.left, span.width, keys[height..]);
-    try compareSpan(allocator, &collector, &revealed, scope, .{ .bands = &bands, .keys = &keys }, &buffers);
+    try compareSpan(allocator, &collector, &revealed, scope, .{ .bands = &bands, .before = keys[0..height], .after = keys[height..] }, &buffers);
     const retained = collector.retain();
     try std.testing.expectEqual(@as(usize, 1), retained.count);
     const region = retained.buffer[0].region;

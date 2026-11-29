@@ -19,6 +19,8 @@ const Allocator = std.mem.Allocator;
 pub const Band = band.Band;
 /// Device-pixel limits for identifying small scrolls and replacements.
 pub const Limits = band.Limits;
+/// Bands from row alignment, and the row keys they pair rows by.
+pub const Aligned = band.Aligned;
 /// Matches a compact insertion when the rest of the column shifts exactly.
 pub const compactInsertion = insertion.compactInsertion;
 /// Places a one-sided element at the best boundary among equivalent row matches.

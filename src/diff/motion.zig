@@ -10,12 +10,12 @@ const min_column_motion_rows = 4;
 const column_motion_scroll_factor = 2;
 
 /// Keeps only column moves with enough displaced content.
-pub fn gatherColumnMoves(allocator: Allocator, moves: *std.ArrayList(value.Move), scope: Scope, bands: []const rows.Band, keys: []const u64, limit: usize) Allocator.Error!bool {
+pub fn gatherColumnMoves(allocator: Allocator, moves: *std.ArrayList(value.Move), scope: Scope, aligned: rows.Aligned, limit: usize) Allocator.Error!bool {
     const first = moves.items.len;
-    try gatherMoves(allocator, moves, scope, bands);
+    try gatherMoves(allocator, moves, scope, aligned.bands);
     var kept = first;
     for (moves.items[first..]) |move| {
-        if (move.shift() <= limit or !columnMotion(scope, keys, move, limit)) continue;
+        if (move.shift() <= limit or !columnMotion(scope, aligned, move, limit)) continue;
         moves.items[kept] = move;
         kept += 1;
     }
@@ -67,11 +67,11 @@ pub fn gatherMoves(allocator: Allocator, moves: *std.ArrayList(value.Move), scop
     moves.items.len = kept;
 }
 
-fn columnMotion(scope: Scope, keys: []const u64, move: value.Move, scroll_limit_px: usize) bool {
+fn columnMotion(scope: Scope, aligned: rows.Aligned, move: value.Move, scroll_limit_px: usize) bool {
     // A matching edge that remains at its old position gives no evidence
     // that the column moved. Require several content rows at the new offset.
-    const before = keys[0..scope.pair.before.height];
-    const after = keys[scope.pair.before.height..];
+    const before = aligned.before;
+    const after = aligned.after;
     const minimum: usize = @max(min_column_motion_rows, column_motion_scroll_factor * scroll_limit_px);
     var supported: usize = 0;
     for (0..move.before.height) |i| {

@@ -48,6 +48,13 @@ pub const Match = struct {
 /// Borrowed row hashes in image order.
 pub const Keys = []const u64;
 
+/// Bands from row alignment, and the row keys of both images they pair rows by.
+pub const Aligned = struct {
+    bands: []const Band,
+    before: Keys,
+    after: Keys,
+};
+
 /// One AES state.
 const State = @Vector(state_bytes, u8);
 
