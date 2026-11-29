@@ -86,8 +86,8 @@ pub const Pair = struct {
         return .{ .width = @max(self.before.width, self.after.width), .height = @max(self.before.height, self.after.height) };
     }
 
-    /// Returns the shared part: the smaller width and height of the two images.
-    pub fn overlap(self: Pair) Size {
+    /// Returns the common part: the smaller width and height of the two images.
+    pub fn common(self: Pair) Size {
         return .{ .width = @min(self.before.width, self.after.width), .height = @min(self.before.height, self.after.height) };
     }
 
@@ -140,12 +140,12 @@ test "samePixel compares every channel" {
     try std.testing.expect(!samePixel(.{ 1, 2, 3, 4 }, .{ 1, 2, 3, 5 }));
 }
 
-test "the pair's overlap and taller side" {
+test "the pair's common part and taller side" {
     const pixels: [6]Pixel = @splat(.{ 0, 0, 0, 255 });
     const wide: Image = .{ .width = 3, .height = 1, .pixels = pixels[0..3] };
     const tall: Image = .{ .width = 1, .height = 2, .pixels = pixels[0..2] };
     const pair: Pair = .{ .before = wide, .after = tall };
-    try std.testing.expectEqual(Size{ .width = 1, .height = 1 }, pair.overlap());
+    try std.testing.expectEqual(Size{ .width = 1, .height = 1 }, pair.common());
     try std.testing.expectEqual(geometry.Side.after, pair.taller());
     try std.testing.expectEqual(geometry.Side.before, reversePair(pair).taller());
     try std.testing.expectEqual(geometry.Side.after, (Pair{ .before = wide, .after = wide }).taller());

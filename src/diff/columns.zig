@@ -102,7 +102,7 @@ pub fn span(pair: value.Pair, width: usize) Span {
 /// Finds stationary gutters across common rows and any unchanged extension.
 pub fn partition(pair: value.Pair, bounds: Span, stationary: []bool) Partition {
     @memset(stationary, true);
-    const common = pair.overlap().height;
+    const common = pair.common().height;
     for (0..common) |y| {
         markChanged(stationary, pair.before.rowSegment(y, bounds.left, bounds.width), pair.after.rowSegment(y, bounds.left, bounds.width));
         if ((y + 1) % gutter_check_rows == 0 and !hasGutter(stationary)) {
@@ -115,7 +115,7 @@ pub fn partition(pair: value.Pair, bounds: Span, stationary: []bool) Partition {
         // A column with new content in the extension is still compared.
         markChanged(stationary, edge, tall.rowSegment(y, bounds.left, bounds.width));
     }
-    return .{ .left = bounds.left, .stationary = stationary, .extent = pair.overlap().width };
+    return .{ .left = bounds.left, .stationary = stationary, .extent = pair.common().width };
 }
 
 /// Reports whether the span has the same horizontal paint on every row.

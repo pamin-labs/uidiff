@@ -84,8 +84,8 @@ pub fn compareChecked(allocator: Allocator, pair: value.Pair, options: Checked) 
     const max_gap_px: f64 = @floatFromInt(@max(width, height));
     const gap_px = @min(options.scale.devicePixels(regions.merge_gap), max_gap_px);
     const scroll_limit_px = regions.scrollLimit(options.scale, max_gap_px);
-    const overlap_width = pair.overlap().width;
-    const changed = columns.span(pair, overlap_width);
+    const common_width = pair.common().width;
+    const changed = columns.span(pair, common_width);
     if (changed.width == 0 and before.width == after.width) {
         return .{ .regions = &.{}, .width = width, .height = height };
     }
@@ -100,12 +100,12 @@ pub fn compareChecked(allocator: Allocator, pair: value.Pair, options: Checked) 
     var revealed: std.ArrayList(value.Revealed) = .empty;
     defer revealed.deinit(allocator);
     if (changed.width != 0) {
-        const scope: columns.Scope = .{ .pair = pair, .span = changed, .bounds = .{ .left = 0, .width = overlap_width } };
+        const scope: columns.Scope = .{ .pair = pair, .span = changed, .bounds = .{ .left = 0, .width = common_width } };
         try span.collect(allocator, &collector, &moves, &revealed, scope, scroll_limit_px);
     }
     if (before.width != after.width) {
         const old = before.width > after.width;
-        const box = Box.fromPixels(overlap_width, 0, width - overlap_width, if (old) before.height else after.height);
+        const box = Box.fromPixels(common_width, 0, width - common_width, if (old) before.height else after.height);
         collector.addOn(if (old) .before else .after, box);
     }
     const out = try regions.resolve(allocator, &collector, &moves, pair, options.scale, scroll_limit_px);

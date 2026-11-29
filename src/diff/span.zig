@@ -188,7 +188,7 @@ fn alignSpan(allocator: Allocator, scope: columns.Scope, scroll_limit_px: usize,
         .replacement = 2 * local_limit_px,
         // Unchanged columns on the same rows are additional evidence of a
         // local overwrite, especially when repeating lines can match at a pitch.
-        .narrow_edit = scope.span.width <= scope.pair.overlap().width / 2,
+        .narrow_edit = scope.span.width <= scope.pair.common().width / 2,
         .sample = &.{ .pair = scope.pair, .columns = scope.span },
     };
     const aligned = try rows.matchBands(allocator, old_keys, new_keys, limits, bands, filtered, workspace) orelse return null;
@@ -201,10 +201,10 @@ fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.Array
     const after = scope.pair.after;
     const left = scope.span.left;
     const width = scope.span.width;
-    const overlap = scope.pair.overlap().height;
-    const changes: []const rows.Band = if (aligned) |bands| pruneMatched(scope, bands) else &.{.{ .before = 0, .after = 0, .removed = overlap, .added = overlap }};
+    const common = scope.pair.common().height;
+    const changes: []const rows.Band = if (aligned) |bands| pruneMatched(scope, bands) else &.{.{ .before = 0, .after = 0, .removed = common, .added = common }};
 
-    const extension = @max(before.height, after.height) - overlap;
+    const extension = @max(before.height, after.height) - common;
     var max_rows: usize = if (scope.frame != null and aligned == null) extension else 0;
     for (changes) |band| max_rows = @max(max_rows, band.removed, band.added);
     // Each band lies within at least one validated image, so its area fits the pixel cap.
@@ -272,12 +272,12 @@ fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.Array
             const short = scope.pair.get(tall.other());
             unpaired.collect(collector, scope, scratch, .{
                 .side = tall,
-                .y = overlap,
+                .y = common,
                 .count = extension,
-                .background = short.row(overlap - 1),
+                .background = short.row(common - 1),
             });
         } else {
-            const box = Box.fromPixels(scope.bounds.left, overlap, scope.bounds.width, extension);
+            const box = Box.fromPixels(scope.bounds.left, common, scope.bounds.width, extension);
             collector.addOn(tall, box);
         }
     }
