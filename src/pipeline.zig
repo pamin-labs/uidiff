@@ -187,7 +187,7 @@ pub fn readsSheet(io: Io, paths: Paths, sheet: []const u8) bool {
 pub fn encodeSheet(io: Io, allocator: Allocator, pair: value.Pair, findings: value.Findings, output: *Io.Writer) EncodeSheetError!void {
     const sheet = try annotate.SheetRows.init(allocator, pair, findings);
     defer sheet.deinit(allocator);
-    try codec.encodePngRowsWithIo(io, allocator, sheet.size(), sheet, output);
+    try codec.encodePngRows(io, allocator, sheet.size(), sheet, output);
 }
 
 /// Opens both inputs once, for the sheet's preflight and the decode. With a
