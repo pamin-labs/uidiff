@@ -97,7 +97,7 @@ pub const Rows = struct {
         return self.plan.isOpaque();
     }
 
-    /// Paints one output row into storage supplied by the encoder.
+    /// Draws one output row into storage supplied by the encoder.
     pub noinline fn row(self: Rows, y: usize, pixels: []Pixel) []const Pixel {
         const sheet_plan = &self.plan;
         const line: Line = .{ .pixels = pixels, .y = y };
