@@ -82,6 +82,8 @@ test "short scrolling clips blank space behind the fixed header" {
     defer result.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 0), result.regions.len);
     try std.testing.expect(result.moves.len != 0);
+    // The tail scrolled into view is blank backdrop already on the page.
+    try std.testing.expectEqual(@as(usize, 0), result.revealed.len);
 }
 
 test "an interior divider does not hide a shortened spacer" {

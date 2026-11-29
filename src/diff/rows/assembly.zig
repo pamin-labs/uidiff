@@ -4,7 +4,6 @@ const std = @import("std");
 const band = @import("band.zig");
 const search = @import("search.zig");
 const chrome = @import("chrome.zig");
-const columns = @import("../columns.zig");
 const refinement = @import("refinement.zig");
 
 const Anchors = struct {
@@ -35,7 +34,6 @@ pub fn assembleBands(before: band.Keys, after: band.Keys, limits: band.Limits, a
     var len: usize = 0;
     var old_y: usize = 0;
     var new_y: usize = 0;
-    var clipped_scroll: usize = 0;
     var i: usize = 0;
     while (i <= count) : (i += 1) {
         if (i != 0 and i + 1 < count and (old_y != new_y or viewport) and
@@ -63,7 +61,6 @@ pub fn assembleBands(before: band.Keys, after: band.Keys, limits: band.Limits, a
             removed > added and shift <= leading_scroll_multiplier * limit and
             chrome.inHeaderZone(old_y, before.len) and chrome.scrollPersists(content[0..footer], i) and
             chrome.fixedHeaderPadding(limits, old_y, m.before);
-        if (blank_leading) clipped_scroll = shift;
         // A leading scroll remains in the displacement until the viewport
         // ends. A later insertion can add to that displacement.
         const leading = blank_leading or (viewport and (i == 0 and shift <= limit or under_header) and
@@ -91,12 +88,9 @@ pub fn assembleBands(before: band.Keys, after: band.Keys, limits: band.Limits, a
                 .added = visible,
             });
             if ((end or i == footer) and added > paired) {
-                const start = new_y + paired;
-                // A new solid band still counts if its paint differs from the backdrop.
-                const flat_tail = clipped_scroll != 0 and old_y -| new_y == clipped_scroll and
-                    (after[start] == new_background or after[start] == after[start -| 1]) and
-                    if (limits.sample) |sample| columns.blankBand(sample.pair.after, start, m.after - start, sample.columns) else false;
-                if (!flat_tail) reveal(bands, &len, after[0..m.after], old_y + paired, start, new_background);
+                // A blank tail of paint already shown is dropped by the span's
+                // compare, which owns that rule; every tail is revealed here.
+                reveal(bands, &len, after[0..m.after], old_y + paired, new_y + paired, new_background);
             }
         } else {
             const first_band = len;
@@ -156,7 +150,7 @@ fn replacementEnd(anchors: []const band.Match, old_y: usize, new_y: usize, limit
     return null;
 }
 
-test "fixed-header scroll reveals content and skips flat paint" {
+test "fixed-header scroll reveals its tail, blank or new paint" {
     const value = @import("../../value.zig");
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
     const width = 40;
@@ -200,14 +194,12 @@ test "fixed-header scroll reveals content and skips flat paint" {
             .first_offset = 0,
             .background = .{ a[header], b[header] },
         }, &frontier, &raw, &bands);
-        try std.testing.expectEqual(@as(usize, if (has_content) 4 else 3), result.len);
+        try std.testing.expectEqual(@as(usize, 4), result.len);
         for (result[0..3]) |row_band| try std.testing.expectEqual(row_band.removed, row_band.added);
         try std.testing.expectEqual(@as(usize, scroll), result[2].before - result[2].after);
-        if (has_content) {
-            try std.testing.expectEqual(@as(usize, height - scroll), result[3].after);
-            try std.testing.expectEqual(@as(usize, scroll), result[3].added);
-            try std.testing.expect(result[3].mode == .revealed);
-        }
+        try std.testing.expectEqual(@as(usize, height - scroll), result[3].after);
+        try std.testing.expectEqual(@as(usize, scroll), result[3].added);
+        try std.testing.expect(result[3].mode == .revealed);
     }
 }
 
