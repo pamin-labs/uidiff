@@ -6,7 +6,7 @@ Follow the public pamin-labs/skills engineering rules in [core](.agents/skills/p
 
 ## Rules
 
-- Prioritize performance, then memory, CPU, and disk use. Size buffers once from the image, keep allocations out of pixel and row loops, and use SIMD on the pixel kernel. Report before and after measurements and the `zig build bench` method for performance claims.
+- Prioritize performance, then memory, CPU, and disk use. Size buffers once from the image, keep allocations out of pixel and row loops, and use SIMD on the pixel kernel. Report before and after measurements of the CLI, by the method in `bench/README.md`, for performance claims; `zig build bench` shows the stages.
 - Keep runtime safety enabled throughout uidiff. The source gate enforces this in `src/`. The build accepts Debug and ReleaseSafe for Zig code.
 - Write uidiff code in Zig. A C file is reserved for a C library implementation unit or an ABI operation that Zig cannot supply. Each such file documents why it exists.
 - Use the Zig version and dependency hashes pinned in `build.zig.zon`. Upgrade the toolchain separately.
