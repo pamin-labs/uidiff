@@ -49,12 +49,7 @@ const rgb_samples = png_format.Colour.rgb.samples();
 /// Encodes a valid image. Allocates the compressor and its row buffers.
 pub fn write(allocator: Allocator, image: Image, output: *Writer) EncodeError!void {
     if (!image.valid()) return error.InvalidImage;
-    return writeRows(allocator, image.size(), BorrowedRows{ .image = image }, output);
-}
-
-/// Encodes a PNG from a row source. See writeRowsWithIo for the source contract.
-pub fn writeRows(allocator: Allocator, size: value.Size, source: anytype, output: *Writer) EncodeError!void {
-    return writeRowsWithIo(null, allocator, size, source, output);
+    return writeRowsWithIo(null, allocator, image.size(), BorrowedRows{ .image = image }, output);
 }
 
 /// Encodes PNG rows, optionally using parallel compression. A row source
@@ -413,7 +408,7 @@ test "staged PNG rows preserve the predictor across two strip boundaries and a t
         defer streamed.deinit();
         var borrowed: Writer.Allocating = .init(allocator);
         defer borrowed.deinit();
-        try writeRows(allocator, image.size(), Source{ .image = image }, &streamed.writer);
+        try writeRowsWithIo(null, allocator, image.size(), Source{ .image = image }, &streamed.writer);
         try write(allocator, image, &borrowed.writer);
         try std.testing.expectEqualSlices(u8, borrowed.written(), streamed.written());
         const header = try stb.probe(streamed.written());
