@@ -47,9 +47,9 @@ const filter_switch_margin = 4;
 const rgb_samples = png_format.Colour.rgb.samples();
 
 /// Encodes a valid image. Allocates the compressor and its row buffers.
-pub fn write(allocator: Allocator, image: Image, output: *Writer) EncodeError!void {
+pub fn encode(allocator: Allocator, image: Image, output: *Writer) EncodeError!void {
     if (!image.valid()) return error.InvalidImage;
-    return writeRowsWithIo(null, allocator, image.size(), BorrowedRows{ .image = image }, output);
+    return encodeRows(null, allocator, image.size(), BorrowedRows{ .image = image }, output);
 }
 
 /// Encodes PNG rows, optionally using parallel compression. A row source
@@ -58,7 +58,7 @@ pub fn write(allocator: Allocator, image: Image, output: *Writer) EncodeError!vo
 /// selects serial buffering. A staged source can return scratch or a row
 /// to copy immediately. A borrowed source receives empty scratch in serial
 /// mode and keeps each row readable through the next source call.
-pub fn writeRowsWithIo(io: ?Io, allocator: Allocator, size: value.Size, source: anytype, output: *Writer) EncodeError!void {
+pub fn encodeRows(io: ?Io, allocator: Allocator, size: value.Size, source: anytype, output: *Writer) EncodeError!void {
     const Source = @TypeOf(source);
     if (!@hasDecl(Source, "row"))
         @compileError("a PNG row source must provide row(y, scratch) returning []const Pixel");
@@ -80,14 +80,14 @@ pub fn writeRowsWithIo(io: ?Io, allocator: Allocator, size: value.Size, source: 
         // each strip in turn.
         const workers = if (io != null) @min(max_strip_workers, std.Thread.getCpuCount() catch 1) else 1;
         // One worker gains nothing from handing each strip to a thread.
-        try writeStrips(if (workers > 1) io else null, allocator, size, source, output, rgb_only, encoded_row_bytes, workers);
+        try encodeStrips(if (workers > 1) io else null, allocator, size, source, output, rgb_only, encoded_row_bytes, workers);
     } else {
-        try writeSerial(allocator, size, source, output, rgb_only, encoded_row_bytes);
+        try encodeSerial(allocator, size, source, output, rgb_only, encoded_row_bytes);
     }
     try zlib.chunk(output, png_format.iend_type, "");
 }
 
-fn writeSerial(allocator: Allocator, size: value.Size, source: anytype, output: *Writer, rgb_only: bool, encoded_row_bytes: usize) EncodeError!void {
+fn encodeSerial(allocator: Allocator, size: value.Size, source: anytype, output: *Writer, rgb_only: bool, encoded_row_bytes: usize) EncodeError!void {
     const row_bytes = size.width * @sizeOf(value.Pixel);
     const staged_rows: usize = if (@TypeOf(source).staged) strip_rows + 1 else 0;
     const buffer_bytes = zlib.chunk_bytes + row_bytes + staged_rows * row_bytes;
@@ -126,7 +126,7 @@ fn writeSerial(allocator: Allocator, size: value.Size, source: anytype, output: 
     try compress.finish();
 }
 
-fn writeStrips(io: ?Io, allocator: Allocator, size: value.Size, source: anytype, output: *Writer, rgb_only: bool, encoded_row_bytes: usize, workers: usize) EncodeError!void {
+fn encodeStrips(io: ?Io, allocator: Allocator, size: value.Size, source: anytype, output: *Writer, rgb_only: bool, encoded_row_bytes: usize, workers: usize) EncodeError!void {
     const rows_per_strip = @max(1, target_strip_bytes / encoded_row_bytes);
     const strip_bytes = rows_per_strip * encoded_row_bytes;
     const compressed_bytes = zlib.Strip.outputBound(strip_bytes);
@@ -341,7 +341,7 @@ test "an encoded image starts with the PNG signature and ends with IEND" {
     const pixels = [_]value.Pixel{ .{ 1, 2, 3, 255 }, .{ 4, 5, 6, 128 } };
     var out: Writer.Allocating = .init(std.testing.allocator);
     defer out.deinit();
-    try write(std.testing.allocator, .{ .width = 2, .height = 1, .pixels = &pixels }, &out.writer);
+    try encode(std.testing.allocator, .{ .width = 2, .height = 1, .pixels = &pixels }, &out.writer);
     try std.testing.expect(std.mem.startsWith(u8, out.written(), png_format.signature));
     try std.testing.expect(std.mem.endsWith(u8, out.written(), png_format.iend_type ++ "\xae\x42\x60\x82"));
 }
@@ -351,7 +351,7 @@ test "each emitted chunk carries the PNG checksum" {
     const pixels = [_]value.Pixel{ .{ 32, 22, 8, 255 }, .{ 44, 27, 12, 70 } };
     var out: Writer.Allocating = .init(allocator);
     defer out.deinit();
-    try write(allocator, .{ .width = 2, .height = 1, .pixels = &pixels }, &out.writer);
+    try encode(allocator, .{ .width = 2, .height = 1, .pixels = &pixels }, &out.writer);
     var chunks: png_format.Chunks = .{ .remaining = out.written()[png_format.signature.len..] };
     while (chunks.nextChecksums()) |checksums| {
         try std.testing.expectEqual(checksums.computed, checksums.stored);
@@ -360,11 +360,11 @@ test "each emitted chunk carries the PNG checksum" {
 }
 
 test "encoding releases each allocation on failure" {
-    const encode = struct {
+    const attempt = struct {
         fn once(allocator: Allocator, image: Image) !void {
             var out: Writer.Allocating = .init(allocator);
             defer out.deinit();
-            write(allocator, image, &out.writer) catch |err| switch (err) {
+            encode(allocator, image, &out.writer) catch |err| switch (err) {
                 // The allocating writer reports its own allocation failure as a write failure.
                 error.WriteFailed => return error.OutOfMemory,
                 else => |other| return other,
@@ -372,7 +372,7 @@ test "encoding releases each allocation on failure" {
         }
     };
     const pixels: [4 * 4]value.Pixel = @splat(.{ 1, 2, 3, 255 });
-    try std.testing.checkAllAllocationFailures(std.testing.allocator, encode.once, .{Image{ .width = 4, .height = 4, .pixels = &pixels }});
+    try std.testing.checkAllAllocationFailures(std.testing.allocator, attempt.once, .{Image{ .width = 4, .height = 4, .pixels = &pixels }});
 }
 
 test "staged PNG rows preserve the predictor across two strip boundaries and a tail" {
@@ -408,8 +408,8 @@ test "staged PNG rows preserve the predictor across two strip boundaries and a t
         defer streamed.deinit();
         var borrowed: Writer.Allocating = .init(allocator);
         defer borrowed.deinit();
-        try writeRowsWithIo(null, allocator, image.size(), Source{ .image = image }, &streamed.writer);
-        try write(allocator, image, &borrowed.writer);
+        try encodeRows(null, allocator, image.size(), Source{ .image = image }, &streamed.writer);
+        try encode(allocator, image, &borrowed.writer);
         try std.testing.expectEqualSlices(u8, borrowed.written(), streamed.written());
         const header = try stb.probe(streamed.written());
         const decoded = try decoder.decode(allocator, streamed.written(), header, value.max_decode_bytes);
@@ -445,8 +445,8 @@ test "sheets below the parallel threshold use the serial encoder" {
     defer streamed.deinit();
     var serial: Writer.Allocating = .init(allocator);
     defer serial.deinit();
-    try writeRowsWithIo(std.testing.io, allocator, image.size(), Source{ .image = image }, &streamed.writer);
-    try write(allocator, image, &serial.writer);
+    try encodeRows(std.testing.io, allocator, image.size(), Source{ .image = image }, &streamed.writer);
+    try encode(allocator, image, &serial.writer);
     try std.testing.expectEqualSlices(u8, serial.written(), streamed.written());
 }
 
@@ -460,8 +460,8 @@ test "a sheet above the strip threshold has the same bytes with or without an Io
     const image: Image = .{ .width = width, .height = height, .pixels = pixels };
     var outputs: [2]Writer.Allocating = .{ .init(allocator), .init(allocator) };
     defer for (&outputs) |*output| output.deinit();
-    try writeRowsWithIo(std.testing.io, allocator, image.size(), BorrowedRows{ .image = image }, &outputs[0].writer);
-    try writeRowsWithIo(null, allocator, image.size(), BorrowedRows{ .image = image }, &outputs[1].writer);
+    try encodeRows(std.testing.io, allocator, image.size(), BorrowedRows{ .image = image }, &outputs[0].writer);
+    try encodeRows(null, allocator, image.size(), BorrowedRows{ .image = image }, &outputs[1].writer);
     try std.testing.expectEqualSlices(u8, outputs[0].written(), outputs[1].written());
 }
 
@@ -476,7 +476,7 @@ test "a failing writer stops parallel strips and releases every buffer" {
     // Room for the header and part of the first strip only.
     var buffer: [64 * 1024]u8 = undefined;
     var output: Writer = .fixed(&buffer);
-    try std.testing.expectError(error.WriteFailed, writeRowsWithIo(std.testing.io, allocator, image.size(), BorrowedRows{ .image = image }, &output));
+    try std.testing.expectError(error.WriteFailed, encodeRows(std.testing.io, allocator, image.size(), BorrowedRows{ .image = image }, &output));
 }
 
 test "overlapped strip compression reconstructs RGBA and RGB rows across worker reuse" {
@@ -493,7 +493,7 @@ test "overlapped strip compression reconstructs RGBA and RGB rows across worker 
             pixel.* = .{ @intCast(i % 251), @intCast(i / width % 199), @intCast(i % 149), alpha };
         }
         output.clearRetainingCapacity();
-        try writeRowsWithIo(std.testing.io, allocator, image.size(), BorrowedRows{ .image = image }, &output.writer);
+        try encodeRows(std.testing.io, allocator, image.size(), BorrowedRows{ .image = image }, &output.writer);
         const header = try stb.probe(output.written());
         const decoded = try decoder.decode(allocator, output.written(), header, value.max_decode_bytes);
         defer memory.freeBlock(@constCast(decoded.ptr));
@@ -527,7 +527,7 @@ test "strips copy a staged row that its source reuses" {
     var out: Writer.Allocating = .init(allocator);
     defer out.deinit();
     try png_format.writeHeader(zlib.chunk, &out.writer, width, height, .rgba);
-    try writeStrips(null, allocator, image.size(), Source{ .image = image, .reused = &reused }, &out.writer, false, 1 + width * @sizeOf(value.Pixel), 1);
+    try encodeStrips(null, allocator, image.size(), Source{ .image = image, .reused = &reused }, &out.writer, false, 1 + width * @sizeOf(value.Pixel), 1);
     try zlib.chunk(&out.writer, png_format.iend_type, "");
     const header = try stb.probe(out.written());
     const decoded = try decoder.decode(allocator, out.written(), header, value.max_decode_bytes);

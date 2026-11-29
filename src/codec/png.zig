@@ -18,9 +18,9 @@ pub const EncodeError = encoder.EncodeError;
 /// Decodes the probed dimensions through the scanline or legacy decoder.
 pub const decode = decoder.decode;
 /// Encodes a valid image. Allocates the compressor's window and one filtered row.
-pub const write = encoder.write;
+pub const encode = encoder.encode;
 /// Encodes PNG from a row source with optional I/O concurrency.
-pub const writeRowsWithIo = encoder.writeRowsWithIo;
+pub const encodeRows = encoder.encodeRows;
 
 /// Probes the dimensions and channel depth.
 pub const probe = stb.probe;
@@ -43,7 +43,7 @@ test "streaming PNG matches procedural RGBA across dictionary wraps" {
     }
     var output: Io.Writer.Allocating = .init(allocator);
     defer output.deinit();
-    try write(allocator, .{ .width = width, .height = height, .pixels = pixels }, &output.writer);
+    try encode(allocator, .{ .width = width, .height = height, .pixels = pixels }, &output.writer);
     const header = try probe(output.written());
     const streamed = (try decoder.loadStreaming(allocator, output.written(), header, value.max_decode_bytes)) orelse return error.TestUnexpectedResult;
     defer memory.freeBlock(@constCast(streamed.ptr));
@@ -60,7 +60,7 @@ test "RGB8 streaming preserves opaque partial rows" {
     }
     var output: Io.Writer.Allocating = .init(allocator);
     defer output.deinit();
-    try write(allocator, .{ .width = width, .height = height, .pixels = &pixels }, &output.writer);
+    try encode(allocator, .{ .width = width, .height = height, .pixels = &pixels }, &output.writer);
     const probed = try probe(output.written());
     const streamed = (try decoder.loadStreaming(allocator, output.written(), probed, value.max_decode_bytes)) orelse return error.TestUnexpectedResult;
     const legacy = try stb.loadLegacy(allocator, output.written(), probed, value.max_decode_bytes);

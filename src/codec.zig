@@ -11,10 +11,10 @@ const Pixel = value.Pixel;
 const Size = value.Size;
 const Io = std.Io;
 
-/// Writes a valid image as PNG.
-pub const encodePng = png.write;
+/// Encodes a valid image as PNG.
+pub const encodePng = png.encode;
 /// Encodes PNG rows, with optional I/O concurrency for compression.
-pub const encodePngRowsWithIo = png.writeRowsWithIo;
+pub const encodePngRows = png.encodeRows;
 /// Allocation, invalid image or output failures while encoding.
 pub const EncodeError = png.EncodeError;
 /// The largest encoded input file or byte stream accepted, in bytes.
