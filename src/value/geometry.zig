@@ -65,10 +65,9 @@ pub const Box = struct {
         return dx * dx + dy * dy;
     }
 
-    /// Converts a box that passed Region.check to whole pixels.
+    /// Converts a box with whole, non-negative coordinates within max_extent
+    /// to whole pixels; the conversion is exact for such a box.
     pub fn wholePixels(self: Self) PixelRect {
-        // Region.check accepts only whole, non-negative coordinates within
-        // max_extent, so each conversion is exact and in range.
         return .{ .x = @intFromFloat(self.x), .y = @intFromFloat(self.y), .width = @intFromFloat(self.width), .height = @intFromFloat(self.height) };
     }
 };
