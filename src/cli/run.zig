@@ -6,218 +6,27 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const uidiff = @import("uidiff");
-const request = @import("request.zig");
+const syntax = @import("syntax.zig");
 const reuse = @import("reuse.zig");
+const sources = @import("run/sources.zig");
 const Status = @import("status.zig").Status;
 const Io = std.Io;
-const Allocator = std.mem.Allocator;
-const Request = request.Request;
+const Request = syntax.Request;
+const Job = @import("run/job.zig").Job;
+const Answers = @import("run/answers.zig").Answers;
 
-/// JSON already written by the report module, echoed unchanged so its bytes
-/// equal `uidiff.report.write`'s.
-const RawJson = struct {
-    json: []const u8,
-
-    pub fn jsonStringify(self: RawJson, writer: *std.json.Stringify) std.Io.Writer.Error!void {
-        try writer.beginWriteRaw();
-        try writer.writer.writeAll(self.json);
-        writer.endWriteRaw();
-    }
-};
-
-/// A compared pair and its report.
-const Reported = struct {
-    status: u8,
-    report: RawJson,
-};
-
-/// A request that failed; `error` is the library's or the request line's
-/// error name.
-const Failed = struct {
-    status: u8 = @backingInt(Status.failed),
-    @"error": []const u8,
-    /// The input or sheet path that caused the failure, if one did.
-    path: ?[]const u8 = null,
-};
-
-/// Why one request failed before or during its comparison.
-const RequestError = uidiff.FileCompareError || uidiff.report.WriteError || request.ParseError || error{LineTooLong};
+/// The longest input line, without its newline; a longer one is answered
+/// with `LineTooLong` and skipped.
+pub const max_line_bytes = sources.max_line_bytes;
 
 /// Failures that end a run of input lines: reading the input or writing
 /// the output. A run of listed requests fails only on output.
 pub const Error = error{ReadFailed} || Io.Writer.Error;
 
-/// One request on its way through the loop: its strings, its parse, its
-/// diagnostics and, once loaded, its decoded pair. It must not move once
-/// its load starts.
-const Job = struct {
-    /// Request strings and the scanner's nesting stack, until the request is
-    /// answered. A fresh arena per request costs one allocation and less code
-    /// than reset.
-    strings: std.heap.ArenaAllocator,
-    parsed: RequestError!Request,
-    diagnostics: uidiff.Diagnostics = .{},
-    /// Holds the decoded pair once outcome is .loaded.
-    loaded: uidiff.command.Loaded = undefined,
-    outcome: Outcome = .pending,
-
-    const Outcome = union(enum) {
-        pending,
-        loaded,
-        failed: RequestError,
-    };
-
-    fn init(strings: std.heap.ArenaAllocator, parsed: RequestError!Request) Job {
-        return .{ .strings = strings, .parsed = parsed };
-    }
-
-    fn deinit(self: *Job) void {
-        if (self.outcome == .loaded) self.loaded.deinit();
-        self.strings.deinit();
-        self.* = undefined;
-    }
-
-    /// Loads the parsed request's pair, recording the outcome.
-    fn load(self: *Job, io: Io, allocator: Allocator) void {
-        std.debug.assert(self.outcome == .pending);
-        const item = self.parsed catch |err| {
-            self.outcome = .{ .failed = err };
-            return;
-        };
-        self.loaded.load(io, allocator, item.paths, item.options, &self.diagnostics) catch |err| {
-            self.outcome = .{ .failed = err };
-            return;
-        };
-        self.outcome = .loaded;
-    }
-
-    /// Whether this request may read the sheet the earlier one writes, so it
-    /// must not load until that one is answered.
-    fn readsSheetOf(self: *const Job, io: Io, earlier: *const Job) bool {
-        const item = self.parsed catch return false;
-        const earlier_item = earlier.parsed catch return false;
-        const sheet = earlier_item.paths.sheet orelse return false;
-        return uidiff.command.readsSheet(io, item.paths, sheet);
-    }
-};
-
-/// The requests given on the command line, taken in order.
-const Listed = struct {
-    list: []const Request,
-    taken: usize = 0,
-
-    /// A listed request is always at hand.
-    fn ready(_: *Listed) bool {
-        return true;
-    }
-
-    /// Takes the next request into job, or returns false when none is left.
-    fn take(self: *Listed, blocks: *reuse.LargeBlocks, job: *Job) error{}!bool {
-        if (self.taken == self.list.len) return false;
-        job.* = .init(.init(blocks.allocator()), self.list[self.taken]);
-        self.taken += 1;
-        return true;
-    }
-};
-
-/// The request lines of an input file. Its buffer must hold a line of
-/// max_line_bytes and its newline.
-const Lines = struct {
-    file: *Io.File.Reader,
-
-    /// Whether the next line can be taken without reading: a whole line is
-    /// buffered, or one read that returns at once completes it or meets the
-    /// end. An over-long line and a failed read are not ready, so taking
-    /// them, which may wait or fail, comes after the current answer.
-    fn ready(self: *Lines) bool {
-        const input = &self.file.interface;
-        if (hasLine(input)) return true;
-        if (input.bufferedLen() == input.buffer.len or !readable(self.file)) return false;
-        input.fillMore() catch |err| return err == error.EndOfStream;
-        return hasLine(input);
-    }
-
-    /// Reads and parses the next line into job, or returns false at the end
-    /// of input.
-    fn take(self: *Lines, blocks: *reuse.LargeBlocks, job: *Job) Error!bool {
-        const input = &self.file.interface;
-        const line: RequestError![]const u8 = if (input.takeDelimiter('\n')) |taken| taken orelse return false else |err| switch (err) {
-            error.ReadFailed => return error.ReadFailed,
-            error.StreamTooLong => skipped: {
-                try skipLine(input);
-                break :skipped error.LineTooLong;
-            },
-        };
-        var strings: std.heap.ArenaAllocator = .init(blocks.allocator());
-        const parsed: RequestError!Request = if (line) |text| parsed: {
-            if (text.len > max_line_bytes) break :parsed error.LineTooLong;
-            break :parsed request.parseLine(strings.allocator(), text);
-        } else |err| err;
-        job.* = .init(strings, parsed);
-        return true;
-    }
-};
-
-/// Writes one line per request and keeps the worst status. Its report
-/// buffer is reused from request to request.
-const Answers = struct {
-    allocator: Allocator,
-    output: *Io.Writer,
-    report: Io.Writer.Allocating,
-    worst: Status = .unchanged,
-
-    fn init(allocator: Allocator, output: *Io.Writer) Answers {
-        return .{ .allocator = allocator, .output = output, .report = .init(allocator) };
-    }
-
-    fn deinit(self: *Answers) void {
-        self.report.deinit();
-    }
-
-    /// Compares a loaded request, or reports why it has nothing to compare,
-    /// and writes its line.
-    fn answer(self: *Answers, job: *Job) Io.Writer.Error!void {
-        self.report.clearRetainingCapacity();
-        const status = if (self.compare(job)) |status| reported: {
-            try writeReported(self.output, status, self.report.written());
-            break :reported status;
-        } else |err| failed: {
-            try writeFailed(self.output, err, job.diagnostics.path);
-            break :failed .failed;
-        };
-        try self.output.flush();
-        self.worst = self.worst.worst(status);
-    }
-
-    /// Compares a loaded request's pair and writes its report to the report buffer.
-    fn compare(self: *Answers, job: *Job) RequestError!Status {
-        switch (job.outcome) {
-            // The loop loads every request before answering it.
-            .pending => unreachable,
-            .failed => |err| return err,
-            .loaded => {},
-        }
-        const result = try job.loaded.compare(&job.diagnostics);
-        defer result.deinit(self.allocator);
-        uidiff.report.write(result.findings(), result.canvas(), &self.report.writer) catch |err| switch (err) {
-            // The report buffer fails only when it cannot grow.
-            error.WriteFailed => return error.OutOfMemory,
-            error.InvalidRegionBox, error.InvalidRegionNumber, error.InvalidMove, error.InvalidRevealed => |invalid| return invalid,
-        };
-        return Status.of(result);
-    }
-};
-
-/// The longest input line, without its newline; a longer one is answered
-/// with `LineTooLong` and skipped.
-pub const max_line_bytes = 64 * 1024;
-
-const output_options: std.json.Stringify.Options = .{ .emit_null_optional_fields = false };
-
 /// Answers every request on output, comparing through blocks, and returns
 /// the worst status.
 pub fn requests(io: Io, blocks: *reuse.LargeBlocks, list: []const Request, output: *Io.Writer) Io.Writer.Error!Status {
-    var source: Listed = .{ .list = list };
+    var source: sources.Listed = .{ .list = list };
     return answerAll(io, blocks, &source, output);
 }
 
@@ -226,17 +35,23 @@ pub fn requests(io: Io, blocks: *reuse.LargeBlocks, list: []const Request, outpu
 /// max_line_bytes and its newline.
 pub fn lines(io: Io, blocks: *reuse.LargeBlocks, file: *Io.File.Reader, output: *Io.Writer) Error!Status {
     std.debug.assert(file.interface.buffer.len > max_line_bytes);
-    var source: Lines = .{ .file = file };
+    var source: sources.Lines = .{ .file = file };
     return answerAll(io, blocks, &source, output);
 }
 
-/// Answers each request source takes, in order. source is a *Listed or a
-/// *Lines: ready says whether take would return without waiting on the
-/// caller, and take fills a job or returns false at the end. While one
+/// Answers each request source takes, in order. source is a
+/// *sources.Listed or a *sources.Lines: ready says whether take would return
+/// without waiting on the caller, and take fills a job or returns false at
+/// the end. While one
 /// request is answered, the next is taken if ready and loaded on another
 /// thread, unless it may read the sheet the answered one writes; two job
 /// slots hold them. blocks is thread safe, so both allocate through it.
 fn answerAll(io: Io, blocks: *reuse.LargeBlocks, source: anytype, output: *Io.Writer) !Status {
+    const Source = std.meta.Child(@TypeOf(source));
+    if (!@hasDecl(Source, "ready"))
+        @compileError("a request source must provide ready() returning bool");
+    if (!@hasDecl(Source, "take"))
+        @compileError("a request source must provide take(blocks, job) returning an error union of bool");
     const allocator = blocks.allocator();
     var answers: Answers = .init(allocator, output);
     defer answers.deinit();
@@ -277,68 +92,15 @@ fn answerAll(io: Io, blocks: *reuse.LargeBlocks, source: anytype, output: *Io.Wr
     }
 }
 
-/// Whether reading the file would return at once, with data or its end.
-fn readable(file: *Io.File.Reader) bool {
-    if (builtin.os.tag == .windows) {
-        // A disk file's read returns at once; anything else may wait, and
-        // Windows has no poll to ask.
-        const stat = file.file.stat(file.io) catch return false;
-        return stat.kind == .file;
-    }
-    var fds = [_]std.posix.pollfd{.{ .fd = file.file.handle, .events = std.posix.POLL.IN, .revents = 0 }};
-    // A failed check cannot say the input ended, so more may come.
-    _ = std.posix.poll(&fds, 0) catch return false;
-    // Only data or a hang-up promises a read that returns at once; a device
-    // poll cannot check reports POLLNVAL, and reading it may wait.
-    return fds[0].revents & (std.posix.POLL.IN | std.posix.POLL.HUP) != 0;
-}
-
-fn hasLine(input: *Io.Reader) bool {
-    return std.mem.indexOfScalar(u8, input.buffered(), '\n') != null;
-}
-
-/// Discards the rest of an over-long line.
-fn skipLine(input: *Io.Reader) error{ReadFailed}!void {
-    _ = input.discardDelimiterInclusive('\n') catch |err| switch (err) {
-        error.EndOfStream => return,
-        error.ReadFailed => return error.ReadFailed,
-    };
-}
-
-fn writeReported(output: *Io.Writer, status: Status, report: []const u8) Io.Writer.Error!void {
-    // The report ends with a newline; the answer line ends after it.
-    std.debug.assert(std.mem.endsWith(u8, report, "\n"));
-    try std.json.Stringify.value(Reported{ .status = @backingInt(status), .report = .{ .json = report[0 .. report.len - 1] } }, output_options, output);
-    try output.writeByte('\n');
-}
-
-noinline fn writeFailed(output: *Io.Writer, err: RequestError, path: ?[]const u8) Io.Writer.Error!void {
-    @branchHint(.cold);
-    try std.json.Stringify.value(Failed{ .@"error" = @errorName(err), .path = path }, output_options, output);
-    try output.writeByte('\n');
-}
-
-/// Writes one request line for paths, as a caller would.
+/// Writes one request line for paths, as a caller would, leaving out a
+/// missing sheet.
 fn writeRequest(output: *Io.Writer, before: []const u8, after: []const u8, sheet: ?[]const u8) !void {
-    try std.json.Stringify.value(.{ .before = before, .after = after, .annotate = sheet }, output_options, output);
+    try std.json.Stringify.value(.{ .before = before, .after = after, .annotate = sheet }, .{ .emit_null_optional_fields = false }, output);
     try output.writeByte('\n');
 }
 
 fn expectLine(comptime expected: []const u8, line: []const u8) !void {
     try std.testing.expectEqualStrings(expected ++ "\n", line);
-}
-
-test "answer lines carry the status, the raw report or the error and path" {
-    var output: Io.Writer.Allocating = .init(std.testing.allocator);
-    defer output.deinit();
-    try writeReported(&output.writer, .changed, "{\"version\":1}\n");
-    try expectLine("{\"status\":1,\"report\":{\"version\":1}}", output.written());
-    output.clearRetainingCapacity();
-    try writeFailed(&output.writer, error.FileNotFound, "dir/\"a\".png");
-    try expectLine("{\"status\":2,\"error\":\"FileNotFound\",\"path\":\"dir/\\\"a\\\".png\"}", output.written());
-    output.clearRetainingCapacity();
-    try writeFailed(&output.writer, error.InvalidInput, null);
-    try expectLine("{\"status\":2,\"error\":\"InvalidInput\"}", output.written());
 }
 
 test "input lines are answered in order and the worst status wins" {

@@ -1,11 +1,10 @@
 //! Command entry point, argument translation, output and process exit status.
 const std = @import("std");
 const uidiff = @import("uidiff");
-const args = @import("cli/args.zig");
 const pages = @import("cli/pages.zig");
-const request = @import("cli/request.zig");
 const run = @import("cli/run.zig");
 const reuse = @import("cli/reuse.zig");
+const syntax = @import("cli/syntax.zig");
 const Status = @import("cli/status.zig").Status;
 const cli_options = @import("cli_options");
 const Io = std.Io;
@@ -61,7 +60,7 @@ pub fn main(init: std.process.Init.Minimal) MainError!u8 {
 /// Runs the command; on a failed stream, failed_stream names it.
 fn start(io: Io, allocator: Allocator, arena: Allocator, input: std.process.Args, failed_stream: *?[]const u8) StartError!Status {
     const argv = try input.toSlice(arena);
-    const command = switch (try args.parse(arena, argv)) {
+    const command = switch (try syntax.parse(arena, argv)) {
         .command => |command| command,
         .issue => |issue| {
             writeUsageError(io, issue);
@@ -69,7 +68,7 @@ fn start(io: Io, allocator: Allocator, arena: Allocator, input: std.process.Args
         },
     };
     if (command == .stdin and try Io.File.stdin().isTty(io)) {
-        writeUsageError(io, args.no_paths);
+        writeUsageError(io, syntax.no_paths);
         return .failed;
     }
     var output_buffer: [4096]u8 = undefined;
@@ -82,7 +81,7 @@ fn start(io: Io, allocator: Allocator, arena: Allocator, input: std.process.Args
     var blocks: reuse.LargeBlocks = .{ .io = io, .backing = allocator };
     defer blocks.deinit();
     const result = switch (command) {
-        .help => writeMessage(&stdout.interface, args.usage),
+        .help => writeMessage(&stdout.interface, syntax.usage),
         .version => writeMessage(&stdout.interface, cli_options.version ++ "\n"),
         .compare => |list| run.requests(io, &blocks, list, &stdout.interface),
         .stdin => lines: {
@@ -108,32 +107,24 @@ fn writeMessage(output: *Io.Writer, message: []const u8) Io.Writer.Error!Status 
     return .unchanged;
 }
 
-noinline fn writeUsageError(io: Io, issue: args.Issue) void {
+noinline fn writeUsageError(io: Io, issue: syntax.Issue) void {
     @branchHint(.cold);
     var stderr = Io.File.stderr().writerStreaming(io, &.{});
     const separator: []const u8 = if (issue.argument.len == 0) "" else ": ";
-    var message = [_][]const u8{ "uidiff: ", issue.message(), separator, issue.argument, "\n", args.usage };
+    var message = [_][]const u8{ "uidiff: ", issue.message(), separator, issue.argument, "\n", syntax.usage };
     // A failing stderr leaves nowhere to report the failure; the exit status still says 2.
     stderr.interface.writeVecAll(&message) catch {};
 }
 
-// The fuzzer runs one fuzz test per test binary, so the CLI's argument and
-// request line parsers share this target.
-fn fuzzInput(_: void, smith: *std.testing.Smith) !void {
-    if (smith.value(bool)) return args.fuzzParse({}, smith);
-    return request.fuzzParseLine({}, smith);
-}
-
 test "fuzz command arguments and request lines" {
-    try std.testing.fuzz({}, fuzzInput, .{});
+    try std.testing.fuzz({}, syntax.fuzz, .{});
 }
 
 test {
-    std.testing.refAllDecls(args);
     std.testing.refAllDecls(pages);
-    std.testing.refAllDecls(request);
     std.testing.refAllDecls(run);
     std.testing.refAllDecls(reuse);
+    std.testing.refAllDecls(syntax);
     std.testing.refAllDecls(@import("cli/status.zig"));
 }
 
