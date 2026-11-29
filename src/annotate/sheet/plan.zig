@@ -24,7 +24,7 @@ const Focus = focus.Focus;
 const Detail = @import("../detail.zig").Detail;
 const DetailView = @import("../detail.zig").View;
 const CloseUps = @import("../detail.zig").CloseUps;
-const detail_gap = focus.detail_gap;
+const detail_gap = geometry.detail_gap;
 const focusWindow = focus.focusWindow;
 const layoutFocus = focus.layoutFocus;
 const cropPair = crops.cropPair;
@@ -597,7 +597,7 @@ test "panoramic sheets use bounded overviews and merge overlapping focus crops" 
     try std.testing.expect(after.to.x > before.to.right());
     try std.testing.expectEqualStrings(copy.before ++ " | x 250-1180", first.captions.get(.before).bytes());
     const shrunk = plan.focuses[2].crops.get(.after).?;
-    try std.testing.expectEqual(@as(usize, focus.focus_slot_width), shrunk.to.width);
+    try std.testing.expectEqual(@as(usize, geometry.focus_slot_width), shrunk.to.width);
     try std.testing.expect(shrunk.to.height < shrunk.from.height);
     for (plan.details) |detail| {
         if (detail.badges.get(.after).position()) |b| try std.testing.expect(!b.overlaps(detail.marks.get(.after).?));

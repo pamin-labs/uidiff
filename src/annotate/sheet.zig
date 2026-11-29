@@ -8,7 +8,6 @@ const geometry = @import("geometry.zig");
 const palette = drawing.palette;
 const text = drawing.text;
 const canvas = drawing.canvas;
-const focus = @import("focus.zig");
 const crops = @import("crops.zig");
 const badges = @import("badges.zig");
 const ribbons = @import("ribbons.zig");
@@ -26,8 +25,8 @@ const stationary = palette.stationary;
 const moved_band = palette.moved_band;
 const insert_band = palette.insert_band;
 const Line = canvas.Line;
-const focus_caption_height = focus.focus_caption_height;
-const focusColumn = focus.focusColumn;
+const focus_caption_height = geometry.focus_caption_height;
+const focusColumn = geometry.focusColumn;
 const Pane = geometry.Pane;
 const paneRect = geometry.paneRect;
 const roundSpan = canvas.roundSpan;
@@ -370,7 +369,7 @@ test "panoramic focus rows close the crop outline and mark frames below the crop
     try std.testing.expectEqual(page, rows.row(crop.bottom() + focus_reach_below, storage)[middle]);
     // drawFocus paints only the first window a row falls in, so the reach
     // below one window must not meet the next window's badges above it.
-    try std.testing.expect(focusHeaderReach(rows.plan.pane_layout) -| focus_caption_height + focus_reach_below <= focus.detail_gap);
+    try std.testing.expect(focusHeaderReach(rows.plan.pane_layout) -| focus_caption_height + focus_reach_below <= geometry.detail_gap);
 }
 
 test "the pane shadow's last row is drawn when its scaled parts round up" {

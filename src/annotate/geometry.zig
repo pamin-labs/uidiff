@@ -181,9 +181,25 @@ pub const min_preview_side = 320;
 /// Vertical separation between stacked panoramic panes.
 pub const overview_caption_gap = 64;
 
+const focus_gap = 40;
+
+/// Width reserved for one pane of a panoramic focus row.
+pub const focus_slot_width = (overview_width - focus_gap) / 2;
+
+/// Space reserved above a focus crop for its caption.
+pub const focus_caption_height = 36;
+
+/// Vertical space between consecutive detail rows.
+pub const detail_gap = 30;
+
 /// Creates a sheet rectangle at the supplied position and size.
 pub fn paneRect(x: usize, y: usize, size: Size) Rect {
     return .{ .x = x, .y = y, .width = size.width, .height = size.height };
+}
+
+/// Returns the left sheet coordinate for a focus column.
+pub fn focusColumn(side: value.Side) usize {
+    return margin + @as(usize, @backingInt(side)) * (focus_slot_width + focus_gap);
 }
 
 /// Projects a source rectangle onto a pane showing the complete image.

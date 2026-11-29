@@ -7,8 +7,10 @@ const geometry = @import("geometry.zig");
 const text = drawing.text;
 const crops = @import("crops.zig");
 const SourceRect = geometry.SourceRect;
-const margin = geometry.margin;
-const overview_width = geometry.overview_width;
+const focus_slot_width = geometry.focus_slot_width;
+const focus_caption_height = geometry.focus_caption_height;
+const detail_gap = geometry.detail_gap;
+const focusColumn = geometry.focusColumn;
 const sourceRect = geometry.sourceRect;
 const mapMark = geometry.mapMark;
 const Text = text.Text;
@@ -26,21 +28,11 @@ pub const Focus = struct {
     height: usize = 0,
 };
 
-const focus_gap = 40;
 const horizontal_context = 200;
 const vertical_context = 120;
 const full_height_limit = 480;
 /// Least height of a focus row's crop area, kept when neither side shows a crop.
 const min_focus_height = 32;
-
-/// Space reserved above a focus crop for its caption.
-pub const focus_caption_height = 36;
-
-/// Width reserved for one pane of a panoramic focus row.
-pub const focus_slot_width = (overview_width - focus_gap) / 2;
-
-/// Vertical space between consecutive detail rows.
-pub const detail_gap = 30;
 
 /// Finds a source window with context around a reported region.
 pub fn focusWindow(box: ?SourceRect, size: Size) ?SourceRect {
@@ -50,11 +42,6 @@ pub fn focusWindow(box: ?SourceRect, size: Size) ?SourceRect {
     if (x >= size.width or y >= size.height) return null;
     const bottom = if (size.height <= full_height_limit) size.height else @min(size.height, source.bottom() + vertical_context);
     return .{ .x = x, .y = y, .width = @min(size.width, source.right() + horizontal_context) - x, .height = bottom - y };
-}
-
-/// Returns the left sheet coordinate for a focus column.
-pub fn focusColumn(side: value.Side) usize {
-    return margin + @as(usize, @backingInt(side)) * (focus_slot_width + focus_gap);
 }
 
 /// Groups overlapping source windows and lays out the focus rows. Asserts
