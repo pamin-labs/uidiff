@@ -22,7 +22,7 @@ Follow the public pamin-labs/skills engineering rules in [core](.agents/skills/p
 Zig source files use snake_case identifiers as basenames. `tests/source/order.zig` checks that a direct Zig file import binds to its basename without `.zig`. Named build modules and declarations selected from an import keep their own names.
 
 - `build.zig` names the build steps and wires the products and checks. `build/codecs.zig` compiles, patches and translates the vendored C libraries.
-- `src/root.zig` exposes the public library. It imports only module roots, the files beside each layer directory, the `library_options` build module and its test declaration's `src/testing/required.zig`. Its `command` namespace shows the file pipeline's load and finish steps to the CLI only: the published `uidiff` module builds it empty.
+- `src/root.zig` exposes the public library. It imports only module roots, the files beside each layer directory, the `library_options` build module and its test declaration's `src/testing/required.zig`. Its `command` namespace shows the file pipeline's load and compare steps to the CLI only: the published `uidiff` module builds it empty.
 - `src/testing.zig` is the private `uidiff_testing` module created for repository test runners. It exposes procedural RGBA canvases and painters, assertions over public comparison results, and bounded RGBA inputs for fuzzing.
 - `src/value.zig` and `src/value/` hold shared values and the image and memory bounds. Value modules depend only on other values and the standard library. `src/value/geometry.zig` holds sizes, sides, rectangles, row ranges and the bounds on an image's dimensions; `src/value/findings.zig` holds what a comparison found and the checks a caller-built finding passes. Packed pixel SIMD lanes and the byte bounds are owned by `src/value/image.zig`.
 - `src/codec.zig` and `src/codec/` handle format detection, bounded file reads, dimension and memory-budget checks, decoding and PNG encoding. `src/codec/types.zig` holds the shared decoder header type, and `src/codec/memory.zig` and `src/codec/memory.h` hold the C allocation hooks. Only `src/codec/png/stb.zig` imports the translated stb_image header, only `src/codec/jpeg.zig` the translated libjpeg-turbo bridge under `src/codec/jpeg/`, and only `src/codec/webp.zig` the translated libwebp decoder header; the encoder headers are translated separately for the fixture generator, so the shipped library never includes them. `src/codec/png.zig` exposes PNG registration, decoding and encoding through the bounded streams in `src/codec/png/`. The PNG byte vector widths live in `src/codec/png/simd.zig`. `src/codec/png/streams.zig` writes the PNG decoder tests' synthetic streams; only test declarations import it.
@@ -30,7 +30,7 @@ Zig source files use snake_case identifiers as basenames. `tests/source/order.zi
 - `src/annotate/sheet/` plans the overview, ribbons and details for the row compositor in `src/annotate/sheet.zig`.
 - `src/annotate/drawing/` owns row painting, sheet copy, palette, bitmap text and the font atlas behind `src/annotate/drawing.zig`.
 - `src/annotate/badges/` owns badge placement, routing and painting behind `src/annotate/badges.zig`.
-- `src/pipeline.zig` is the file pipeline: it checks the options once, decodes both files, compares them and writes the sheet atomically. The CLI calls it and only translates.
+- `src/pipeline.zig` is the file pipeline: it checks the options once, decodes both files, compares them and writes the sheet atomically. The CLI calls it and only translates. `src/pipeline/` holds its parts apart from that sequence: the paths and diagnostics both share (`src/pipeline/types.zig`), opening, preflighting and decoding the inputs (`src/pipeline/inputs.zig`), encoding and writing the sheet (`src/pipeline/sheet.zig`), keeping the sheet from replacing an input (`src/pipeline/destination.zig`), and the allocator the decode worker shares (`src/pipeline/shared_allocator.zig`).
 - `src/cli.zig` is the CLI entry and `src/cli/` its argument syntax and usage text (`src/cli/args.zig`), the request and its JSON line syntax (`src/cli/request.zig`), the one loop that runs each request and writes its output line, loading the next request while it answers the current one (`src/cli/run.zig`), exit statuses (`src/cli/status.zig`), the block-reusing allocator the loop compares through (`src/cli/reuse.zig`) and the CLI's allocator that maps large blocks on their own pages (`src/cli/pages.zig`).
 - `bench/` measures the public API. `tools/fixtures/` generates the committed fixtures and `tools/size.zig` checks the CLI binary size.
 - `npm/` contains the JavaScript launcher. The release tooling stages its manifest and the scoped launcher and its native platform packages from the build version and target list.
@@ -50,7 +50,7 @@ Zig source files use snake_case identifiers as basenames. `tests/source/order.zi
 | diff | `src/diff.zig` `src/diff/` | value |
 | annotate | `src/annotate.zig` `src/annotate/` | value |
 | report | `src/report.zig` | value |
-| pipeline | `src/pipeline.zig` | value, codec, diff, annotate |
+| pipeline | `src/pipeline.zig` `src/pipeline/` | value, codec, diff, annotate |
 | testing | `src/testing.zig` `src/testing/` | uidiff |
 | api | `src/root.zig` | value, codec, diff, annotate, report, pipeline |
 | cli | `src/cli.zig` `src/cli/` | `uidiff` |

@@ -197,7 +197,7 @@ const Answers = struct {
             .failed => |err| return err,
             .loaded => {},
         }
-        const result = try job.loaded.finish(&job.diagnostics);
+        const result = try job.loaded.compare(&job.diagnostics);
         defer result.deinit(self.allocator);
         uidiff.report.write(result.findings(), result.canvas(), &self.report.writer) catch |err| switch (err) {
             // The report buffer fails only when it cannot grow.
