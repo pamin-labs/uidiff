@@ -19,15 +19,9 @@ const Allocator = std.mem.Allocator;
 const Image = value.Image;
 const Crop = geometry.Crop;
 
-/// Draws the outward halo and assigned badge on one sheet row.
 pub const drawMark = paint.drawMark;
-/// Draws a mark's tinted frame and halo without a badge.
 pub const drawFrame = paint.drawFrame;
-
-/// Rows a mark's frame and halo paint beyond its rectangle on each side.
 pub const mark_overhang = paint.mark_overhang;
-
-/// Paints the visible row of a numbered badge.
 pub const badge = paint.badge;
 
 /// Whether the gutter carries an alignment ribbon.
