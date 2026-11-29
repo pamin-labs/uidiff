@@ -88,9 +88,12 @@ pub fn keys(source: Image, left: usize, width: usize, output: []u64) void {
 /// Hashes one row segment into a 64-bit key that alignment compares only for
 /// equality, so the hash may differ by target: AES rounds where the target CPU
 /// has the Armv8 AES instructions, Wyhash elsewhere. Equal bytes give equal
-/// keys. Each 16 bytes pass two full rounds before their chain absorbs the
-/// next 16 or folds, so a difference meets another only after two rounds,
-/// which by AES's branch number have at least five active S-boxes.
+/// keys. Different keys for different rows are likely, not guaranteed: on a
+/// collision the alignment, and so the report, may differ between targets.
+/// Each 16 bytes pass two rounds before their chain absorbs the next 16 or
+/// folds, which separates accidental differences such as one flipped bit.
+/// The rounds use fixed public keys, so the hash does not resist crafted
+/// input, as Wyhash at seed 0 does not.
 pub fn rowKey(bytes: []const u8) u64 {
     if (comptime !has_aes) return std.hash.Wyhash.hash(0, bytes);
     const key: State = @bitCast(round_key);
