@@ -103,8 +103,11 @@ The line's `report` (version 2) carries the same numbers. This excerpt shows two
 A region's absent side is `null`. A move's signed offset is
 `after.y - before.y` (positive moves down). `revealed` lists content a
 scroll brought into view, each with its `after` box: it was on the page
-before, off screen, so it is not a region and not a change to explain. Version 1 reported it
-as an `inserted` region. Check `version` before relying on the shape.
+before, off screen, so it is not a region and not a change to explain.
+It can appear without a move: a shifted run that is blank, shorter than
+4 CSS px or inside a reported change is not listed as a move. Version 1
+reported revealed content as an `inserted` region. Check `version` before
+relying on the shape.
 
 Connected changes smaller than four pixels are treated as noise. If the
 smaller capture has at most 1024 pixels, single-pixel regions can be reported.
