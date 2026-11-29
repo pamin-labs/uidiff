@@ -7,6 +7,7 @@ const diff = @import("diff.zig");
 const annotate = @import("annotate.zig");
 const types = @import("pipeline/types.zig");
 const inputs = @import("pipeline/inputs.zig");
+const destination = @import("pipeline/destination.zig");
 const sheet_file = @import("pipeline/sheet_file.zig");
 const SharedAllocator = @import("pipeline/shared_allocator.zig").SharedAllocator;
 const Io = std.Io;
@@ -110,7 +111,7 @@ pub fn compareFiles(io: Io, allocator: Allocator, paths: Paths, options: FileCom
 /// sheet may then become. The library's root shows it only to the uidiff
 /// command.
 pub fn readsSheet(io: Io, paths: Paths, sheet: []const u8) bool {
-    return sheet_file.readsSheetIn(io, .cwd(), paths, sheet);
+    return destination.readsSheetIn(io, .cwd(), paths, sheet);
 }
 
 test "an empty sheet path is refused before any input is read" {

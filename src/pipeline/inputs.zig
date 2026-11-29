@@ -4,7 +4,7 @@ const std = @import("std");
 const codec = @import("../codec.zig");
 const annotate = @import("../annotate.zig");
 const types = @import("types.zig");
-const sheet_file = @import("sheet_file.zig");
+const destination = @import("destination.zig");
 const SharedAllocator = @import("shared_allocator.zig").SharedAllocator;
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
@@ -29,7 +29,7 @@ pub const Opened = struct {
 };
 
 /// Failures opening both inputs and preflighting the sheet.
-pub const OpenError = codec.ReadError || codec.DecodeError || sheet_file.DestinationError || error{ EmptySheetPath, SheetTooLarge };
+pub const OpenError = codec.ReadError || codec.DecodeError || destination.DestinationError || error{ EmptySheetPath, SheetTooLarge };
 
 /// Failures reading or decoding either input.
 pub const DecodeError = codec.ReadError || codec.DecodeError;
@@ -41,7 +41,7 @@ pub fn open(io: Io, allocator: Allocator, paths: Paths, cap: usize, diagnostics:
         // An empty path names no file, so diagnostics stays null.
         if (path.len == 0) return error.EmptySheetPath;
         diagnostics.path = path;
-        try sheet_file.checkDestination(io, .cwd(), paths, path);
+        try destination.checkDestination(io, .cwd(), paths, path);
     }
     diagnostics.path = paths.before;
     const before = try codec.FileInput.open(io, paths.before);
