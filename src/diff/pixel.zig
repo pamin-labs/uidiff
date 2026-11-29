@@ -57,10 +57,11 @@ pub fn sameRows(image: Image, y: usize, count: usize, span: Span, expected: []co
     return true;
 }
 
-/// Reports whether rows [y, y + count) of a valid image all repeat row y
-/// across the span. Requires count of at least one.
-pub fn uniformRows(image: Image, y: usize, count: usize, span: Span) bool {
-    return sameRows(image, y + 1, count - 1, span, span.of(image, y));
+/// Reports whether every row of a valid image repeats its first row across
+/// the span. Asserts the image has a row.
+pub fn uniformRows(image: Image, span: Span) bool {
+    std.debug.assert(image.height > 0);
+    return sameRows(image, 1, image.height - 1, span, span.of(image, 0));
 }
 
 /// Compares one vector step of packed pixels, already loaded as words, with
@@ -118,9 +119,9 @@ test "row views compare only their span and rows" {
     const image: Image = .{ .width = 4, .height = 3, .pixels = &pixels };
     const left: Span = .{ .left = 0, .width = 3 };
     const right: Span = .{ .left = 1, .width = 3 };
-    try std.testing.expect(uniformRows(image, 0, 3, left));
-    try std.testing.expect(uniformRows(image, 0, 2, right));
-    try std.testing.expect(!uniformRows(image, 0, 3, right));
+    try std.testing.expect(uniformRows(image, left));
+    try std.testing.expect(!uniformRows(image, right));
+    try std.testing.expect(sameRows(image, 1, 1, right, right.of(image, 0)));
     try std.testing.expect(!sameRows(image, 1, 2, right, right.of(image, 0)));
 }
 

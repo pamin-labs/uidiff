@@ -154,7 +154,7 @@ fn hasFlatEdge(scope: columns.Scope) bool {
     const right: pixel.Span = .{ .left = scope.span.left + scope.span.width - 1, .width = 1 };
     for ([_]pixel.Span{ left, right }) |edge| {
         for ([_]value.Image{ scope.pair.before, scope.pair.after }) |image| {
-            if (pixel.uniformRows(image, 0, image.height, edge)) return true;
+            if (pixel.uniformRows(image, edge)) return true;
         }
     }
     return false;
@@ -166,8 +166,7 @@ fn hasFlatColumn(pair: value.Pair, first: columns.Group, trailing: columns.Parti
     var group = first;
     var rest = trailing;
     while (true) {
-        if (pixel.uniformRows(pair.before, 0, pair.before.height, group.span) or
-            pixel.uniformRows(pair.after, 0, pair.after.height, group.span)) return true;
+        if (pixel.uniformRows(pair.before, group.span) or pixel.uniformRows(pair.after, group.span)) return true;
         group = rest.next() orelse return false;
     }
 }
