@@ -133,9 +133,9 @@ pub const Rows = struct {
         if (y + badge_reach >= a.y and y < sheet_plan.pane_end + badge_reach) {
             // Revealed content sits under the regions' marks.
             for (sheet_plan.revealed) |frame| drawFrame(line, frame, .revealed, pane_layout);
-            for (sheet_plan.details) |*entry| {
-                for (&entry.marks.values, &entry.badges.values) |mark, location| {
-                    drawMark(line, mark, location, entry.mark(), &entry.number, pane_layout);
+            for (sheet_plan.details) |*region_detail| {
+                for (&region_detail.marks.values, &region_detail.badges.values) |mark, location| {
+                    drawMark(line, mark, location, region_detail.mark(), &region_detail.number, pane_layout);
                 }
             }
         }
@@ -149,14 +149,14 @@ pub const Rows = struct {
                 self.drawFocus(line);
                 return pixels;
             }
-            for (sheet_plan.details) |*entry| {
-                const close_ups = &entry.view.side_by_side;
+            for (sheet_plan.details) |*region_detail| {
+                const close_ups = &region_detail.view.side_by_side;
                 if (y < close_ups.top or y >= close_ups.top + close_ups.height) continue;
                 const diameter = labels.detail_badge;
-                badge(line, .{ .x = left_x, .y = close_ups.top, .width = diameter, .height = diameter }, entry.mark(), entry.number.bytes(), pane_layout);
-                line.text(labels.detail_kind_x, close_ups.top + labels.detail_kind_offset, entry.mark().name(), .regular, labels.body_size, secondary);
+                badge(line, .{ .x = left_x, .y = close_ups.top, .width = diameter, .height = diameter }, region_detail.mark(), region_detail.number.bytes(), pane_layout);
+                line.text(labels.detail_kind_x, close_ups.top + labels.detail_kind_offset, region_detail.mark().name(), .regular, labels.body_size, secondary);
                 for (&close_ups.crops.values, &sheet_plan.sources.values, &sheet_plan.detail_x.values) |crop, *source, x| {
-                    drawDetail(line, crop, source.image, x, sheet_plan.detail_slot_width, close_ups.top, close_ups.height, entry.mark(), pane_layout);
+                    drawDetail(line, crop, source.image, x, sheet_plan.detail_slot_width, close_ups.top, close_ups.height, region_detail.mark(), pane_layout);
                 }
                 break;
             }
@@ -183,11 +183,11 @@ pub const Rows = struct {
                     line.text(x, window.top + focus_caption_height, copy.not_on_side, .regular, text.caption_size, muted);
                 }
             }
-            for (sheet_plan.details) |*entry| {
-                const shown = &entry.view.panoramic;
+            for (sheet_plan.details) |*region_detail| {
+                const shown = &region_detail.view.panoramic;
                 if (shown.focus != index) continue;
                 for (shown.marks.values, shown.badges.values) |mark, location| {
-                    drawMark(line, mark, location, entry.mark(), &entry.number, sheet_plan.pane_layout);
+                    drawMark(line, mark, location, region_detail.mark(), &region_detail.number, sheet_plan.pane_layout);
                 }
             }
             return;

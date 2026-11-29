@@ -138,7 +138,7 @@ pub const Plan = struct {
         const revealed = try planRevealed(allocator, findings.revealed, panes.get(.after), pair.after.size());
         errdefer allocator.free(revealed);
         var shown: std.EnumSet(Mark) = .empty;
-        for (details) |*entry| shown.insert(entry.mark());
+        for (details) |*region_detail| shown.insert(region_detail.mark());
         if (revealed.len != 0) shown.insert(.revealed);
         return .{
             .sources = .init(.{ .before = before_pane, .after = after_pane }),
@@ -221,7 +221,7 @@ fn planDetails(allocator: Allocator, pair: value.Pair, regions: []const Region, 
     var top = placement.top;
     const focuses = try allocator.alloc(Focus, if (pane_layout.arrangement == .panoramic) regions.len else 0);
     errdefer allocator.free(focuses);
-    for (regions, details, 0..) |region, *entry, index| {
+    for (regions, details, 0..) |region, *region_detail, index| {
         const old = sourceRect(region.before);
         const new = sourceRect(region.after);
         const before_mark = offsetMark(old, panes.get(.before), pair.before.size());
@@ -240,7 +240,7 @@ fn planDetails(allocator: Allocator, pair: value.Pair, regions: []const Region, 
                 break :shown .{ .panoramic = .{ .focus = index } };
             },
         };
-        entry.* = .{
+        region_detail.* = .{
             .region = region,
             .marks = .init(.{ .before = before_mark, .after = after_mark }),
             .number = try Text.format(copy.number_format, .{region.number}),
@@ -438,9 +438,9 @@ test "two stacked badges stay level with their own marks" {
     };
     const plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &regions });
     defer plan.deinit(allocator);
-    for (plan.details) |entry| {
-        const badge = entry.badges.get(.after).position() orelse return error.TestUnexpectedResult;
-        const mark = entry.marks.get(.after) orelse return error.TestUnexpectedResult;
+    for (plan.details) |region_detail| {
+        const badge = region_detail.badges.get(.after).position() orelse return error.TestUnexpectedResult;
+        const mark = region_detail.marks.get(.after) orelse return error.TestUnexpectedResult;
         try std.testing.expectEqual(mark.y + mark.height / 2, badge.y + badge.height / 2);
     }
 }
@@ -468,9 +468,9 @@ test {
     const region: Region = .{ .number = 1, .after = value.Box.fromPixels(400, 0, 12, 12) };
     const plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{region} });
     defer plan.deinit(allocator);
-    const entry = plan.details[0];
-    const overview = entry.badges.get(.after).position().?;
-    const focus_badge = entry.view.panoramic.badges.get(.after).position().?;
+    const region_detail = plan.details[0];
+    const overview = region_detail.badges.get(.after).position().?;
+    const focus_badge = region_detail.view.panoramic.badges.get(.after).position().?;
     const pane_layout = PaneLayout.init(image.size(), image.size());
     try std.testing.expectEqual(overviewDiameter(pane_layout), overview.width);
     try std.testing.expectEqual(@as(usize, 59), focus_badge.width);
@@ -510,9 +510,9 @@ test "edge badges stay near their numbered boxes and avoid all other marks" {
     for (&regions, boxes, 1..) |*r, box, i| r.* = .{ .number = i, .before = box, .after = box };
     const plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &regions });
     defer plan.deinit(allocator);
-    for (plan.details, 0..) |entry, i| {
-        const marker = entry.badges.get(.after).position().?;
-        try std.testing.expect(marker.distanceSquared(entry.marks.get(.after).?) <= 144);
+    for (plan.details, 0..) |region_detail, i| {
+        const marker = region_detail.badges.get(.after).position().?;
+        try std.testing.expect(marker.distanceSquared(region_detail.marks.get(.after).?) <= 144);
         for (plan.details, 0..) |other, j| {
             try std.testing.expect(!marker.overlaps(other.marks.get(.after).?));
             if (i != j) try std.testing.expect(!marker.overlaps(other.badges.get(.after).position().?));
@@ -599,9 +599,9 @@ test "panoramic sheets use bounded overviews and merge overlapping focus crops" 
     const shrunk = plan.focuses[2].crops.get(.after).?;
     try std.testing.expectEqual(@as(usize, geometry.focus_slot_width), shrunk.target.width);
     try std.testing.expect(shrunk.target.height < shrunk.source.height);
-    for (plan.details) |entry| {
-        if (entry.badges.get(.after).position()) |b| try std.testing.expect(!b.overlaps(entry.marks.get(.after).?));
-        if (entry.view.panoramic.badges.get(.after).position()) |b| try std.testing.expect(!b.overlaps(entry.view.panoramic.marks.get(.after).?));
+    for (plan.details) |region_detail| {
+        if (region_detail.badges.get(.after).position()) |b| try std.testing.expect(!b.overlaps(region_detail.marks.get(.after).?));
+        if (region_detail.view.panoramic.badges.get(.after).position()) |b| try std.testing.expect(!b.overlaps(region_detail.view.panoramic.marks.get(.after).?));
     }
 }
 
