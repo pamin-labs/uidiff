@@ -23,6 +23,8 @@ pub const Limits = band.Limits;
 pub const compactInsertion = insertion.compactInsertion;
 /// Places a one-sided element at the best boundary among equivalent row matches.
 pub const refineElements = refinement.refineElements;
+/// Gives the rows between two bands that alignment pairs in order.
+pub const gapBefore = band.gapBefore;
 /// Hashes a column span in each image row.
 pub const keys = band.keys;
 

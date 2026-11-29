@@ -360,14 +360,11 @@ fn compareReplacement(collector: *Collector, scope: columns.Scope, band: rows.Ba
 // rows, and the colliding rows between two bands as a regular band.
 fn pruneMatched(scope: columns.Scope, aligned: Aligned, out: []rows.Band) []rows.Band {
     std.debug.assert(out.len > 2 * aligned.bands.len);
+    const before_height = scope.pair.before.height;
+    const after_height = scope.pair.after.height;
     var len: usize = 0;
-    var before_end: usize = 0;
-    var after_end: usize = 0;
-    for (aligned.bands) |band| {
-        const gap: rows.Band = .{ .before = before_end, .after = after_end, .removed = band.before -| before_end, .added = band.after -| after_end };
-        appendCollisions(scope, aligned.keys, gap, out, &len);
-        before_end = band.before + band.removed;
-        after_end = band.after + band.added;
+    for (aligned.bands, 0..) |band, index| {
+        appendCollisions(scope, aligned.keys, rows.gapBefore(aligned.bands, index, before_height, after_height), out, &len);
         var kept = band;
         switch (band.mode) {
             .hash_match => if (sameBandPixels(scope, band)) continue,
@@ -380,19 +377,18 @@ fn pruneMatched(scope: columns.Scope, aligned: Aligned, out: []rows.Band) []rows
         out[len] = kept;
         len += 1;
     }
-    const tail: rows.Band = .{ .before = before_end, .after = after_end, .removed = scope.pair.before.height -| before_end, .added = scope.pair.after.height -| after_end };
-    appendCollisions(scope, aligned.keys, tail, out, &len);
+    appendCollisions(scope, aligned.keys, rows.gapBefore(aligned.bands, aligned.bands.len, before_height, after_height), out, &len);
     return out[0..len];
 }
 
-// Appends one band over the rows of a gap that pair in order with equal keys
-// but different bytes, if any do.
+// Appends one band over the paired rows of a gap whose keys are equal but
+// whose bytes differ, if any are.
 fn appendCollisions(scope: columns.Scope, keys: []const u64, gap: rows.Band, out: []rows.Band, len: *usize) void {
     const before_keys = keys[0..scope.pair.before.height];
     const after_keys = keys[scope.pair.before.height..];
     var first: ?usize = null;
     var end: usize = 0;
-    for (0..@min(gap.removed, gap.added)) |row| {
+    for (0..gap.removed) |row| {
         const pair: rows.Band = .{ .before = gap.before + row, .after = gap.after + row, .removed = 1, .added = 1 };
         if (before_keys[pair.before] != after_keys[pair.after] or sameBandPixels(scope, pair)) continue;
         if (first == null) first = row;

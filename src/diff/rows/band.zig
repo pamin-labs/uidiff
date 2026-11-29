@@ -73,6 +73,18 @@ pub fn append(bands: []Band, len: *usize, band: Band) void {
     len.* += 1;
 }
 
+/// Gives the rows between bands[index - 1] and bands[index], counting the
+/// images' edges as the ends of the list, that alignment pairs in order: as
+/// many as both sides hold, so removed == added.
+pub fn gapBefore(bands: []const Band, index: usize, before_len: usize, after_len: usize) Band {
+    const before_y = if (index == 0) 0 else bands[index - 1].before + bands[index - 1].removed;
+    const after_y = if (index == 0) 0 else bands[index - 1].after + bands[index - 1].added;
+    const before_end = if (index == bands.len) before_len else bands[index].before;
+    const after_end = if (index == bands.len) after_len else bands[index].after;
+    const count = @min(before_end -| before_y, after_end -| after_y);
+    return .{ .before = before_y, .after = after_y, .removed = count, .added = count };
+}
+
 /// Finds the exclusive end after skipping stationary keys in the supplied range.
 pub fn changedEnd(before: Keys, after: Keys, first: usize, limit: usize) usize {
     var end = limit;
@@ -169,6 +181,16 @@ test "row keys separate every one-bit change and every length" {
     var copy: [length + 1]u8 = undefined;
     @memcpy(copy[1..], &row);
     try std.testing.expectEqual(rowKey(&row), rowKey(copy[1..]));
+}
+
+test "the gap before a band pairs as many rows as both sides hold" {
+    const bands = [_]Band{
+        .{ .before = 2, .after = 2, .removed = 3, .added = 3 },
+        .{ .before = 9, .after = 6, .removed = 0, .added = 4 },
+    };
+    try std.testing.expectEqual(Band{ .before = 0, .after = 0, .removed = 2, .added = 2 }, gapBefore(&bands, 0, 20, 20));
+    try std.testing.expectEqual(Band{ .before = 5, .after = 5, .removed = 1, .added = 1 }, gapBefore(&bands, 1, 20, 20));
+    try std.testing.expectEqual(Band{ .before = 9, .after = 10, .removed = 10, .added = 10 }, gapBefore(&bands, 2, 19, 25));
 }
 
 test "trailing equal keys do not consume rows below the search floor" {

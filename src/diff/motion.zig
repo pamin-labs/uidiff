@@ -34,10 +34,7 @@ pub fn gatherMoves(allocator: Allocator, moves: *std.ArrayList(value.Move), scop
             previous = null;
             continue;
         }
-        if (i + 1 < bands.len) {
-            const next = bands[i + 1];
-            height += @min(next.before -| (band.before + band.removed), next.after -| (band.after + band.added));
-        }
+        if (i + 1 < bands.len) height += rows.gapBefore(bands, i + 1, scope.pair.before.height, scope.pair.after.height).removed;
         if (previous) |index| {
             const move = &moves.items[index];
             if (move.before.y + move.before.height == band.before and move.after.y + move.after.height == band.after) {
