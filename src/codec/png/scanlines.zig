@@ -57,22 +57,35 @@ const Samples = struct {
     }
 };
 
-const Expansion = union(enum) { rgba, rgb: []u8, samples: Samples };
+/// The samples of a profile that the row path expands into RGBA pixels.
+const RowSamples = union(enum) { rgb, gray, indexed: []const value.Pixel };
 
+const Expansion = union(enum) { rgb: []u8, samples: Samples };
+
+/// Inflates into scratch, then unfilters and expands each row into the pixels.
 const Rows = struct {
     pixels: []u8,
+    inflated: []u8,
     partial: []u8,
     expansion: Expansion,
     stride: usize,
     used: usize = 0,
     written: usize = 0,
 
+    pub fn output(self: *const Rows) []u8 {
+        return self.inflated;
+    }
+
+    pub fn accept(self: *Rows, len: usize) bool {
+        return self.consume(self.inflated[0..len]);
+    }
+
     pub fn complete(self: *const Rows) bool {
         return self.written == self.pixels.len and self.used == 0;
     }
 
-    pub fn consume(self: *Rows, output: []const u8) bool {
-        var raw = output;
+    fn consume(self: *Rows, inflated: []const u8) bool {
+        var raw = inflated;
         while (raw.len != 0) {
             if (self.used == 0 and raw.len >= self.partial.len) {
                 if (!self.write(raw[0..self.partial.len])) return false;
@@ -98,7 +111,6 @@ const Rows = struct {
         const above = if (self.written == 0) null else self.pixels[self.written - self.stride ..][0..self.stride];
         const residue = raw[1..];
         switch (self.expansion) {
-            .rgba => unfilter(channels, dst, residue, above, filter),
             .rgb => |expanded| {
                 expandRgb(expanded, residue);
                 unfilter(channels, dst, expanded, above, filter);
@@ -115,6 +127,46 @@ const Rows = struct {
     }
 };
 
+/// Inflates RGBA8 rows straight into the pixel buffer and unfilters each row
+/// in place once inflate has written all of it. Row y's filtered bytes start
+/// y + 1 bytes after its pixels, past one filter byte per row up to its own,
+/// so unfiltering forward overwrites only bytes it has already read.
+const InPlace = struct {
+    /// The filtered rows and one spare byte.
+    buffer: []u8,
+    stride: usize,
+    height: usize,
+    /// Filtered bytes inflate has written.
+    inflated: usize = 0,
+    /// Rows unfiltered into pixels.
+    unfiltered: usize = 0,
+
+    pub fn output(self: *const InPlace) []u8 {
+        const rest = self.buffer[self.inflated..];
+        return rest[0..@min(in_place_step, rest.len)];
+    }
+
+    pub fn accept(self: *InPlace, len: usize) bool {
+        self.inflated += len;
+        const row_bytes = self.stride + 1;
+        if (self.inflated > self.height * row_bytes) return false;
+        const ready = self.inflated / row_bytes;
+        while (self.unfiltered < ready) : (self.unfiltered += 1) {
+            const y = self.unfiltered;
+            const at = y * row_bytes;
+            const filter = std.enums.fromInt(Filter, self.buffer[at]) orelse return false;
+            const above: ?[]const u8 = if (y == 0) null else self.buffer[(y - 1) * self.stride ..][0..self.stride];
+            unfilter(channels, self.buffer[y * self.stride ..][0..self.stride], self.buffer[at + 1 ..][0..self.stride], above, filter);
+        }
+        return true;
+    }
+
+    pub fn complete(self: *const InPlace) bool {
+        // accept refuses past the last row, so every row means every byte.
+        return self.unfiltered == self.height;
+    }
+};
+
 const channels = @sizeOf(value.Pixel);
 const rgb_samples = format.Colour.rgb.samples();
 // A PLTE entry is one red, green and blue byte.
@@ -122,6 +174,12 @@ const palette_entry_bytes = 3;
 const rgb_block_bytes = scanline_bytes / channels * rgb_samples;
 // The larger span amortizes dictionary updates on Apple silicon.
 const inflate_bytes = if (builtin.os.tag == .macos and builtin.cpu.arch == .aarch64) 64 * 1024 else 32 * 1024;
+/// Inflate output per call when inflating in place. Larger steps update
+/// zlib's window less often; smaller ones unfilter rows sooner after inflate
+/// writes them, while they are more likely still in cache. The cache side is
+/// not measured: this step was measured faster than one unbounded call, and
+/// no other step size was measured.
+pub const in_place_step = 256 * 1024;
 
 /// Recognizes a noninterlaced 8-bit profile from its IHDR fields.
 pub fn streamingProfile(header: format.Ihdr) ?Profile {
@@ -139,16 +197,38 @@ pub fn decode(bytes: []const u8, size: value.Size) memory.Error!?[]value.Pixel {
     // it measured smaller on aarch64-linux-musl and aarch64-windows than
     // automatic inlining. Re-measure on a Zig upgrade.
     const chunks = @call(if (builtin.cpu.arch == .aarch64) .never_inline else .auto, collectChunks, .{ bytes, profile, &palette }) orelse return null;
+    if (size.width != header.width or size.height != header.height) return null;
+    const idat = bytes[chunks.idat.start..][0..chunks.idat.length];
+    return switch (profile) {
+        .rgba => decodeInPlace(idat, size),
+        .rgb => decodeRows(idat, size, .rgb),
+        .gray => decodeRows(idat, size, .gray),
+        .indexed => decodeRows(idat, size, .{ .indexed = chunks.palette }),
+    };
+}
+
+fn decodeInPlace(idat: []const u8, size: value.Size) memory.Error!?[]value.Pixel {
+    const stride = size.width * channels;
+    // The spare byte keeps the output nonempty once the rows are full, so
+    // the stream's end may still arrive in a later IDAT chunk, while a
+    // longer stream writes into it and is refused. The buffer keeps the
+    // filter bytes and the spare past the pixels until it is freed.
+    const buffer = memory.allocBytes(size.height * (stride + 1) + 1) orelse return memory.failure();
+    var keep = false;
+    defer if (!keep) memory.uidiff_codec_free(buffer.ptr);
+    var rows: InPlace = .{ .buffer = buffer, .stride = stride, .height = size.height };
+    if (!try zlib.inflateRows(idat, &rows)) return null;
+    keep = true;
+    return std.mem.bytesAsSlice(value.Pixel, buffer[0 .. size.height * stride]);
+}
+
+fn decodeRows(idat: []const u8, size: value.Size, samples: RowSamples) memory.Error!?[]value.Pixel {
     const width = size.width;
-    const height = size.height;
-    if (width != header.width or height != header.height) return null;
-    const count = width * height;
+    const count = width * size.height;
     const stride = width * channels;
-    const input_bytes = width * profile.samplesPerPixel() + 1;
-    const expansion_bytes = switch (profile) {
-        .gray, .indexed => 2 * width,
-        .rgb => stride,
-        .rgba => 0,
+    const input_bytes, const expansion_bytes = switch (samples) {
+        .rgb => .{ width * rgb_samples + 1, stride },
+        .gray, .indexed => .{ width + 1, 2 * width },
     };
     // Inflate writes the whole accepted pixel buffer. Scratch is consumed only
     // through rows written by inflate, the split-row copy or the unfilter.
@@ -160,19 +240,16 @@ pub fn decode(bytes: []const u8, size: value.Size) memory.Error!?[]value.Pixel {
     const expansion = scratch[inflate_bytes + input_bytes ..];
     var rows: Rows = .{
         .pixels = pixels,
+        .inflated = scratch[0..inflate_bytes],
         .partial = scratch[inflate_bytes..][0..input_bytes],
-        .expansion = switch (profile) {
-            .rgba => .rgba,
+        .expansion = switch (samples) {
             .rgb => .{ .rgb = expansion },
-            .gray, .indexed => .{ .samples = .{
-                .current = expansion[0..width],
-                .previous = expansion[width..],
-                .colour = if (profile == .gray) .gray else .{ .indexed = chunks.palette },
-            } },
+            .gray => .{ .samples = .{ .current = expansion[0..width], .previous = expansion[width..], .colour = .gray } },
+            .indexed => |palette| .{ .samples = .{ .current = expansion[0..width], .previous = expansion[width..], .colour = .{ .indexed = palette } } },
         },
         .stride = stride,
     };
-    if (!try zlib.inflateRows(bytes[chunks.idat.start..][0..chunks.idat.length], inflate_bytes, scratch[0..inflate_bytes], &rows)) return null;
+    if (!try zlib.inflateRows(idat, &rows)) return null;
     keep = true;
     return std.mem.bytesAsSlice(value.Pixel, pixels);
 }
@@ -224,11 +301,16 @@ fn collectChunks(bytes: []const u8, profile: Profile, palette: *[256]value.Pixel
     return null;
 }
 
+/// Reconstructs one row. dst may overlap src only by starting at or before
+/// it: each step reads its source bytes before it writes the destination
+/// bytes at the same offsets, and never reads a source byte behind them.
+/// above never overlaps dst.
 fn unfilter(comptime lanes: usize, dst: []u8, src: []const u8, above: ?[]const u8, filter: Filter) void {
+    std.debug.assert(@intFromPtr(dst.ptr) <= @intFromPtr(src.ptr) or @intFromPtr(dst.ptr) >= @intFromPtr(src.ptr) + src.len);
     switch (filter) {
-        .none => @memcpy(dst, src),
+        .none => @memmove(dst, src),
         .sub => sub(lanes, dst, src),
-        .up => if (above) |up| addUp(dst, src, up) else @memcpy(dst, src),
+        .up => if (above) |up| addUp(dst, src, up) else @memmove(dst, src),
         .average => average(lanes, dst, src, above),
         .paeth => if (above) |up| paeth(lanes, dst, src, up) else sub(lanes, dst, src),
     }
@@ -379,6 +461,40 @@ fn setOpaque(dst: []u8) void {
     const end = dst.len - dst.len % scanline_bytes;
     for (blocks(dst[0..end])) |*out| out.* = @as(Block, out.*) | alpha;
     for (std.mem.bytesAsSlice(value.Pixel, dst[end..])) |*out| out[3] = 255;
+}
+
+test "RGBA8 rows unfilter in place under every filter as into a separate row" {
+    var prng: std.Random.DefaultPrng = .init(0x1a7e);
+    const random = prng.random();
+    // Widths around the vector block, and shifts below and past it.
+    const max_stride = 3 * scanline_bytes + channels;
+    const max_shift = 2 * scanline_bytes + 1;
+    var above: [max_stride]u8 = undefined;
+    var src: [max_stride]u8 = undefined;
+    var expected: [max_stride]u8 = undefined;
+    var shared: [max_shift + max_stride]u8 = undefined;
+    // A row above that repeats one pixel sends Paeth down its flat-row branch.
+    const Above = enum { none, varied, flat };
+    for ([_]usize{ channels, scanline_bytes, max_stride }) |stride| {
+        for ([_]usize{ 1, channels + 1, max_shift }) |shift| {
+            for (std.enums.values(Filter)) |filter| {
+                for (std.enums.values(Above)) |kind| {
+                    random.bytes(&src);
+                    switch (kind) {
+                        .none, .varied => random.bytes(&above),
+                        .flat => for (std.mem.bytesAsSlice([channels]u8, &above)) |*pixel| {
+                            pixel.* = .{ 9, 80, 151, 222 };
+                        },
+                    }
+                    const up: ?[]const u8 = if (kind == .none) null else above[0..stride];
+                    unfilter(channels, expected[0..stride], src[0..stride], up, filter);
+                    @memcpy(shared[shift..][0..stride], src[0..stride]);
+                    unfilter(channels, shared[0..stride], shared[shift..][0..stride], up, filter);
+                    try std.testing.expectEqualSlices(u8, expected[0..stride], shared[0..stride]);
+                }
+            }
+        }
+    }
 }
 
 test {

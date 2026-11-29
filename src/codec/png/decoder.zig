@@ -91,6 +91,88 @@ test "RGB8 accepts every legal IDAT split and refuses a truncated DEFLATE body" 
     try std.testing.expectError(error.ImageTooLarge, decode(allocator, encoded.written(), streams.single_rgb_header, @sizeOf(value.Pixel)));
 }
 
+test "RGBA8 rows that straddle the in-place inflate steps reconstruct the source" {
+    const streams = @import("streams.zig");
+    const allocator = std.testing.allocator;
+    const channels = 4;
+    // A row length that divides no step, over more than two steps.
+    const size: value.Size = .{ .width = 1000, .height = 160 };
+    const row_bytes = size.width * channels;
+    comptime std.debug.assert(scanlines.in_place_step % (row_bytes + 1) != 0);
+    comptime std.debug.assert(size.height * (row_bytes + 1) > 2 * scanlines.in_place_step);
+    const raw = try allocator.alloc(u8, size.height * row_bytes);
+    defer allocator.free(raw);
+    const filtered = try allocator.alloc(u8, size.height * (row_bytes + 1));
+    defer allocator.free(filtered);
+    var prng: std.Random.DefaultPrng = .init(0x57ad);
+    const random = prng.random();
+    // Few distinct values keep the stream compressible, as screenshots are.
+    for (raw) |*byte| byte.* = 16 * random.uintLessThan(u8, 4);
+    var filters: [size.height]u8 = undefined;
+    for (&filters, 0..) |*filter, y| filter.* = @intCast(y % (@backingInt(png_format.Filter.paeth) + 1));
+    streams.filterRows(channels, size.width, &filters, raw, filtered);
+    var encoded: Writer.Allocating = .init(allocator);
+    defer encoded.deinit();
+    try streams.writePng(allocator, &encoded.writer, size, .rgba, filtered);
+    const header = try stb.probe(encoded.written());
+    const streamed = (try loadStreaming(allocator, encoded.written(), header, value.max_decode_bytes)) orelse return error.TestUnexpectedResult;
+    defer memory.freeBlock(@constCast(streamed.ptr));
+    try std.testing.expectEqualSlices(u8, raw, std.mem.sliceAsBytes(streamed));
+}
+
+test "RGBA8 accepts every legal IDAT split and refuses short, long and corrupt streams" {
+    const streams = @import("streams.zig");
+    const allocator = std.testing.allocator;
+    const size: value.Size = .{ .width = 3, .height = 2 };
+    const row_bytes = 1 + size.width * comptime Profile.rgba.samplesPerPixel();
+    var filtered: [size.height * row_bytes + 1]u8 = undefined;
+    for (&filtered, 0..) |*byte, i| byte.* = if (i % row_bytes == 0) @backingInt(png_format.Filter.paeth) else @intCast(i * 29 % 256);
+    const exact = filtered[0 .. size.height * row_bytes];
+    const header: stb.Header = .{ .size = size, .sample_bytes = 1 };
+
+    var encoded: Writer.Allocating = .init(allocator);
+    defer encoded.deinit();
+    try streams.writePng(allocator, &encoded.writer, size, .rgba, exact);
+    const expected = try stb.loadLegacy(allocator, encoded.written(), header, value.max_decode_bytes);
+    defer memory.freeBlock(@constCast(expected.ptr));
+    const payload = streams.firstIdat(encoded.written()[streams.header_end..]);
+    var rebuilt: Writer.Allocating = .init(allocator);
+    defer rebuilt.deinit();
+    for (0..payload.len + 1) |at| {
+        rebuilt.clearRetainingCapacity();
+        try streams.splitIdat(&rebuilt.writer, encoded.written()[0..streams.header_end], payload, at);
+        const found = try decode(allocator, rebuilt.written(), header, value.max_decode_bytes);
+        defer memory.freeBlock(@constCast(found.ptr));
+        try std.testing.expectEqualSlices(value.Pixel, expected, found);
+        // A split inside the zlib header or checksum is left to stb.
+        if (at < 2 or at > payload.len - 4) continue;
+        const streamed = (try loadStreaming(allocator, rebuilt.written(), header, value.max_decode_bytes)) orelse return error.TestUnexpectedResult;
+        defer memory.freeBlock(@constCast(streamed.ptr));
+        try std.testing.expectEqualSlices(value.Pixel, expected, streamed);
+    }
+    // A stream one byte short of the rows, or one byte past them.
+    for ([_][]const u8{ exact[0 .. exact.len - 1], &filtered }) |rows| {
+        var wrong: Writer.Allocating = .init(allocator);
+        defer wrong.deinit();
+        try streams.writePng(allocator, &wrong.writer, size, .rgba, rows);
+        try std.testing.expectEqual(@as(?[]value.Pixel, null), try loadStreaming(allocator, wrong.written(), header, value.max_decode_bytes));
+    }
+    // A truncated DEFLATE body, and one whose first block has the reserved type.
+    rebuilt.clearRetainingCapacity();
+    try streams.splitIdat(&rebuilt.writer, encoded.written()[0..streams.header_end], payload[0..3], 1);
+    try std.testing.expectEqual(@as(?[]value.Pixel, null), try loadStreaming(allocator, rebuilt.written(), header, value.max_decode_bytes));
+    try std.testing.expectError(error.InvalidImage, decode(allocator, rebuilt.written(), header, value.max_decode_bytes));
+    const corrupt = try allocator.dupe(u8, payload);
+    defer allocator.free(corrupt);
+    // The block header follows the two zlib header bytes: BFINAL, then BTYPE 3.
+    corrupt[2] |= 0b111;
+    rebuilt.clearRetainingCapacity();
+    try streams.splitIdat(&rebuilt.writer, encoded.written()[0..streams.header_end], corrupt, corrupt.len);
+    try std.testing.expectEqual(@as(?[]value.Pixel, null), try loadStreaming(allocator, rebuilt.written(), header, value.max_decode_bytes));
+    // The filter bytes are charged with the pixels.
+    try std.testing.expectError(error.ImageTooLarge, loadStreaming(allocator, encoded.written(), header, expected.len * @sizeOf(value.Pixel)));
+}
+
 test "scanline decoding needs only its own memory and stb keeps its worst-case budget" {
     const streams = @import("streams.zig");
     const allocator = std.testing.allocator;
