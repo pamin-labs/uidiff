@@ -14,7 +14,6 @@ const Io = std.Io;
 const Request = syntax.Request;
 const Job = @import("run/job.zig").Job;
 const Answers = @import("run/answers.zig").Answers;
-const output_options = @import("run/answers.zig").output_options;
 
 /// The longest input line, without its newline; a longer one is answered
 /// with `LineTooLong` and skipped.
@@ -40,14 +39,14 @@ pub fn lines(io: Io, blocks: *reuse.LargeBlocks, file: *Io.File.Reader, output: 
     return answerAll(io, blocks, &source, output);
 }
 
-/// Answers each request source takes, in order. source is a *Listed or a
-/// *Lines: ready says whether take would return without waiting on the
+/// Answers each request source takes, in order. source is a
+/// *sources.Listed or a *sources.Lines: ready says whether take would return without waiting on the
 /// caller, and take fills a job or returns false at the end. While one
 /// request is answered, the next is taken if ready and loaded on another
 /// thread, unless it may read the sheet the answered one writes; two job
 /// slots hold them. blocks is thread safe, so both allocate through it.
 fn answerAll(io: Io, blocks: *reuse.LargeBlocks, source: anytype, output: *Io.Writer) !Status {
-    const Source = @typeInfo(@TypeOf(source)).pointer.child;
+    const Source = std.meta.Child(@TypeOf(source));
     if (!@hasDecl(Source, "ready"))
         @compileError("a request source must provide ready() returning bool");
     if (!@hasDecl(Source, "take"))
@@ -92,9 +91,10 @@ fn answerAll(io: Io, blocks: *reuse.LargeBlocks, source: anytype, output: *Io.Wr
     }
 }
 
-/// Writes one request line for paths, as a caller would.
+/// Writes one request line for paths, as a caller would, leaving out a
+/// missing sheet.
 fn writeRequest(output: *Io.Writer, before: []const u8, after: []const u8, sheet: ?[]const u8) !void {
-    try std.json.Stringify.value(.{ .before = before, .after = after, .annotate = sheet }, output_options, output);
+    try std.json.Stringify.value(.{ .before = before, .after = after, .annotate = sheet }, .{ .emit_null_optional_fields = false }, output);
     try output.writeByte('\n');
 }
 

@@ -88,7 +88,7 @@ pub const Answers = struct {
 };
 
 /// Leaves out null fields, as every line the command writes does.
-pub const output_options: std.json.Stringify.Options = .{ .emit_null_optional_fields = false };
+const output_options: std.json.Stringify.Options = .{ .emit_null_optional_fields = false };
 fn writeReported(output: *Io.Writer, status: Status, report: []const u8) Io.Writer.Error!void {
     // The report ends with a newline; the answer line ends after it.
     std.debug.assert(std.mem.endsWith(u8, report, "\n"));
