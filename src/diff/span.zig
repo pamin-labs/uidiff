@@ -351,12 +351,14 @@ fn compareReplacement(collector: *Collector, scope: columns.Scope, band: rows.Ba
     });
 }
 
-// Alignment pairs rows on equal keys alone, and keys can collide, so every
-// such pairing is confirmed by its bytes before it counts as unchanged: a
+// Alignment pairs rows on equal keys alone, and keys can collide, so a key
+// pairing is confirmed by its bytes before it counts as unchanged: a
 // hash-matched band, a spacing run, and rows with equal keys between two
 // bands, which the alignment pairs in order. A confirmed band is dropped. A
 // spacing run that differs from its background row is compared as regular
-// rows, and the colliding rows between two bands as a regular band.
+// rows, and the colliding rows between two bands as a regular band. Not yet
+// confirmed: the stationary footer rows assembleBands trims from a band,
+// which it pairs at the same index, not in the band's order.
 fn pruneMatched(scope: columns.Scope, aligned: rows.Aligned, out: []rows.Band) []rows.Band {
     std.debug.assert(out.len > 2 * aligned.bands.len);
     const before_height = scope.pair.before.height;
