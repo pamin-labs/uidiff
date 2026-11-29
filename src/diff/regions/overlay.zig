@@ -127,7 +127,7 @@ noinline fn fitScrim(pair: value.Pair) ?scrim.Scrim {
         while (x < pair.before.width) : (x += scrim_fit_pitch) {
             const a: Channels = source[x];
             const b: Channels = dimmed[x];
-            if (a[3] != 255 or b[3] != 255) return null;
+            if (!value.bothOpaque(a, b)) return null;
             bright_overlay = @select(u8, a >= brightest, b, bright_overlay);
             dark_overlay = @select(u8, a <= darkest, b, dark_overlay);
             brightest = @max(a, brightest);

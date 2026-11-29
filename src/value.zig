@@ -18,6 +18,10 @@ pub const pixel_lanes = image.pixel_lanes;
 pub const laneBits = image.laneBits;
 /// Compares all four channels of two pixels at once.
 pub const samePixel = image.samePixel;
+/// Reports whether a pixel has full alpha coverage.
+pub const isOpaquePixel = image.isOpaquePixel;
+/// Reports whether both pixels have full alpha coverage.
+pub const bothOpaque = image.bothOpaque;
 /// Source dimensions in device pixels.
 pub const Size = geometry.Size;
 /// Rectangle in device pixels.

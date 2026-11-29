@@ -250,7 +250,7 @@ noinline fn writeChangedLanes(a: SampledRaster, b: SampledRaster, x: usize, y: u
 fn recolouredStroke(old: []const Pixel, new: []const Pixel, x: usize) ?[2]usize {
     const before = old[x];
     const after = new[x];
-    if (before[3] != 255 or after[3] != 255 or channelDelta(before, after) <= faint_speck_delta) return null;
+    if (!value.bothOpaque(before, after) or channelDelta(before, after) <= faint_speck_delta) return null;
     var left = x;
     while (left > 0 and value.samePixel(old[left - 1], before) and value.samePixel(new[left - 1], after)) left -= 1;
     var right = x + 1;
@@ -278,7 +278,7 @@ inline fn sameLanesInRow(center: @Vector(lanes, u32), row: []const Pixel, x: usi
 fn redistributedCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize) bool {
     const old = a.at(x, y);
     const new = b.at(x, y);
-    if (old[3] != 255 or new[3] != 255) return false;
+    if (!value.bothOpaque(old, new)) return false;
 
     const highest_delta = channelDelta(old, new);
     if (highest_delta * coverage_divisor > @max(edgeContrast(a, x, y), edgeContrast(b, x, y)) or
@@ -298,7 +298,7 @@ fn redistributedCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize)
         const ar = a.row(ny);
         const br = b.row(ny);
         for (ar[x0..x1], br[x0..x1]) |p, q| {
-            if (p[3] != 255 or q[3] != 255) continue;
+            if (!value.bothOpaque(p, q)) continue;
             if (!value.samePixel(p, q)) {
                 const difference = brightness(q) - brightness(p);
                 gained += @max(0, difference);
@@ -408,7 +408,7 @@ fn markChange(a: SampledRaster, b: SampledRaster, x: usize, y: usize, policy: Ed
     if (policy == .stationary) {
         const old = a.at(x, y);
         const new = b.at(x, y);
-        if (old[3] == 255 and new[3] == 255) {
+        if (value.bothOpaque(old, new)) {
             const delta_max = channelDelta(old, new);
             // Isolated changes at the edge of the colour threshold are
             // speck noise even on a flat field.
@@ -444,7 +444,7 @@ fn betweenNeighbours(a: SampledRaster, x: usize, y: usize, color: Pixel) bool {
     for (cy -| 1..@min(cy + 2, a.image.height)) |ny| {
         for (cx -| 1..@min(cx + 2, a.image.width)) |nx| {
             const neighbour = a.sample(nx, ny);
-            if (neighbour[3] != 255) continue;
+            if (!value.isOpaquePixel(neighbour)) continue;
             const level = brightness(neighbour);
             darker = darker or level < lightness;
             lighter = lighter or level > lightness;
@@ -466,7 +466,7 @@ fn realChange(a: SampledRaster, b: SampledRaster, x: usize, y: usize) bool {
 
 fn solidPatch(a: SampledRaster, b: SampledRaster, x: usize, y: usize, contrast: i32) bool {
     const color = a.at(x, y);
-    if (color[3] != 255) return false;
+    if (!value.isOpaquePixel(color)) return false;
     const left: usize = if (@min(a.left, b.left) + x != 0) 1 else 0;
     const above: usize = if (@min(a.top, b.top) + y != 0) 1 else 0;
     const right = @intFromBool(x + 1 < @min(a.image.width - a.left, b.image.width - b.left));
@@ -498,13 +498,13 @@ fn straightStroke(a: SampledRaster, x: usize, y: usize) bool {
     const cy = a.top + y;
     if (cy == 0 or cy + 1 == a.image.height) return false;
     const p = a.sample(cx, cy);
-    return p[3] == 255 and (value.samePixel(p, a.sample(cx, cy - 1)) or value.samePixel(p, a.sample(cx, cy + 1)));
+    return value.isOpaquePixel(p) and (value.samePixel(p, a.sample(cx, cy - 1)) or value.samePixel(p, a.sample(cx, cy + 1)));
 }
 
 fn delta(a: Pixel, b: Pixel, index: usize) [3]f64 {
     // RGBA8 channel products fit i32 and the validated crop byte index fits i64.
     var d: [3]f64 = undefined;
-    if (a[3] == 255 and b[3] == 255) {
+    if (value.bothOpaque(a, b)) {
         inline for (0..3) |i| d[i] = @floatFromInt(@as(i32, a[i]) - b[i]);
     } else {
         // Pixelmatch blends transparent samples over this checkerboard.

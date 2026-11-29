@@ -41,7 +41,7 @@ pub const Image = struct {
             const rgba: Words = @bitCast(self.pixels[i..][0..block].*);
             if (@reduce(.And, rgba) & alpha != alpha) return false;
         }
-        for (self.pixels[i..]) |p| if (p[3] != 255) return false;
+        for (self.pixels[i..]) |p| if (!isOpaquePixel(p)) return false;
         return true;
     }
 
@@ -117,6 +117,16 @@ pub fn reversePair(pair: Pair) Pair {
 /// Compares all four channels of two pixels at once.
 pub fn samePixel(a: Pixel, b: Pixel) bool {
     return @as(u32, @bitCast(a)) == @as(u32, @bitCast(b));
+}
+
+/// Reports whether a pixel has full alpha coverage.
+pub fn isOpaquePixel(p: Pixel) bool {
+    return p[3] == 255;
+}
+
+/// Reports whether both pixels have full alpha coverage.
+pub fn bothOpaque(a: Pixel, b: Pixel) bool {
+    return isOpaquePixel(a) and isOpaquePixel(b);
 }
 
 /// Packs a lane mask into an integer whose bit i is lane i, on either byte order.
