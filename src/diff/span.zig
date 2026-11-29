@@ -310,10 +310,7 @@ fn compareReplacement(collector: *Collector, scope: columns.Scope, band: rows.Ba
     const first_old = band.before - top;
     const first_new = band.after - top;
     const height = top + rows_replaced + bottom;
-    var min_x = width;
-    var max_x: usize = 0;
-    var min_y = height;
-    var max_y: usize = 0;
+    var changed: value.PixelBounds = .empty;
     var pixels_changed: usize = 0;
     var inside = false;
     for (0..height) |y| {
@@ -324,18 +321,17 @@ fn compareReplacement(collector: *Collector, scope: columns.Scope, band: rows.Ba
             if (!yiq.aboveThreshold(old, new, yiq.checkerboardIndex(scope.pair.before, left + x, first_old + y))) continue;
             inside = inside or (y >= top and y < top + rows_replaced);
             pixels_changed += 1;
-            min_x = @min(min_x, x);
-            max_x = @max(max_x, x + 1);
-            min_y = @min(min_y, y);
-            max_y = @max(max_y, y + 1);
+            changed.includeRun(x, x + 1, y);
         }
     }
     if (!inside or !collector.supports(pixels_changed)) return;
+    // Inside means at least one changed pixel was included.
+    const found = changed.rect().?;
     // Edge filtering can leave a thin stroke split into several groups.
-    if (evidence == .single_row and max_y - min_y != 1) return;
+    if (evidence == .single_row and found.height != 1) return;
     collector.add(.{
-        .before = Box.fromPixels(left + min_x, first_old + min_y, max_x - min_x, max_y - min_y),
-        .after = Box.fromPixels(left + min_x, first_new + min_y, max_x - min_x, max_y - min_y),
+        .before = Box.fromPixels(left + found.x, first_old + found.y, found.width, found.height),
+        .after = Box.fromPixels(left + found.x, first_new + found.y, found.width, found.height),
     });
 }
 

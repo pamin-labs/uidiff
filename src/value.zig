@@ -24,6 +24,8 @@ pub const Size = geometry.Size;
 pub const Box = geometry.Box;
 /// Whole-pixel rectangle in device coordinates.
 pub const PixelRect = geometry.PixelRect;
+/// Accumulates the rectangle enclosing whole-pixel runs.
+pub const PixelBounds = geometry.PixelBounds;
 /// Whole-pixel rectangle in the rendered sheet.
 pub const SheetRect = geometry.SheetRect;
 /// Device pixels per CSS pixel.

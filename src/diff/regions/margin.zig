@@ -40,10 +40,7 @@ fn shadeMargin(pair: value.Pair, area: value.PixelRect, extent: usize, edge: bou
     const center = area.x + width / 2;
     const max_mark_width = width / shade_mark_width_divisor;
     const min_support = width / shade_support_divisor;
-    var left = area_right;
-    var right = area.x;
-    var top = area_bottom;
-    var bottom = area.y;
+    var mark: value.PixelBounds = .empty;
     var evidence: usize = 0;
     var strongest: f32 = 0;
     // A margin must reach a stronger change. A page-wide tint alone does
@@ -75,17 +72,16 @@ fn shadeMargin(pair: value.Pair, area: value.PixelRect, extent: usize, edge: bou
         }
         if (support < min_support or line_right -| line_left > max_mark_width) break;
         if (line_right > line_left) {
-            left = @min(left, line_left);
-            right = @max(right, line_right);
-            top = @min(top, y);
-            bottom = @max(bottom, y + 1);
+            mark.includeRun(line_left, line_right, y);
             evidence += count;
-            if (right - left > max_mark_width) return null;
+            if (mark.rect().?.width > max_mark_width) return null;
         }
     } else return null;
     if (evidence < grouping.min_region_pixels or strongest < shade_mark_residual) return null;
-    const mark = Box.fromPixels(left, top, right - left, bottom - top);
-    return .{ .region = .{ .before = mark, .after = mark }, .pixels = evidence };
+    // Evidence comes only from included runs, so the mark is not empty.
+    const found = mark.rect().?;
+    const box = Box.fromPixels(found.x, found.y, found.width, found.height);
+    return .{ .region = .{ .before = box, .after = box }, .pixels = evidence };
 }
 
 test "faint shadow variation at the margin is not a separate colour edit" {

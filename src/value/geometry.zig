@@ -77,6 +77,37 @@ pub const Box = struct {
     }
 };
 
+/// Accumulates the rectangle enclosing whole-pixel runs, one row at a time.
+pub const PixelBounds = struct {
+    /// Smallest column of any run.
+    x: usize,
+    /// Smallest row of any run.
+    y: usize,
+    /// Largest exclusive column end of any run.
+    right: usize,
+    /// One past the largest row of any run.
+    bottom: usize,
+
+    /// Bounds that enclose nothing yet.
+    pub const empty: PixelBounds = .{ .x = std.math.maxInt(usize), .y = std.math.maxInt(usize), .right = 0, .bottom = 0 };
+
+    /// Adds the columns [x, end) of row y. Asserts the run is not empty.
+    pub fn includeRun(self: *PixelBounds, x: usize, end: usize, y: usize) void {
+        std.debug.assert(x < end);
+        self.x = @min(self.x, x);
+        self.right = @max(self.right, end);
+        self.y = @min(self.y, y);
+        self.bottom = @max(self.bottom, y + 1);
+    }
+
+    /// Returns the rectangle enclosing every run, or null before the first.
+    pub fn rect(self: PixelBounds) ?PixelRect {
+        // A run is never empty, so right is positive once one is included.
+        if (self.right == 0) return null;
+        return .{ .x = self.x, .y = self.y, .width = self.right - self.x, .height = self.bottom - self.y };
+    }
+};
+
 /// Selects the source image for a region or annotation. Exhaustive: a
 /// comparison has exactly two images.
 pub const Side = enum { before, after };
@@ -174,6 +205,15 @@ test "pixel count accepts a 4K tall page and rejects overflow or empty axes" {
     try std.testing.expectEqual(@as(?usize, max_pixels), (Size{ .width = 4096, .height = max_pixels / 4096 }).pixelCount());
     try std.testing.expectEqual(@as(?usize, null), (Size{ .width = max_extent, .height = max_extent }).pixelCount());
     try std.testing.expectEqual(@as(?usize, null), (Size{ .width = 0, .height = 1 }).pixelCount());
+}
+
+test "pixel bounds enclose every run with exclusive ends" {
+    var bounds: PixelBounds = .empty;
+    try std.testing.expectEqual(@as(?PixelRect, null), bounds.rect());
+    bounds.includeRun(4, 5, 7);
+    try std.testing.expectEqual(PixelRect{ .x = 4, .y = 7, .width = 1, .height = 1 }, bounds.rect().?);
+    bounds.includeRun(1, 3, 2);
+    try std.testing.expectEqual(PixelRect{ .x = 1, .y = 2, .width = 4, .height = 6 }, bounds.rect().?);
 }
 
 test "unite encloses both rectangles or keeps the one present" {
