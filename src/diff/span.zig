@@ -204,7 +204,7 @@ fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.Array
     const common = scope.pair.common().height;
     const changes: []const rows.Band = if (aligned) |bands| pruneMatched(scope, bands) else &.{.{ .before = 0, .after = 0, .removed = common, .added = common }};
 
-    const extension = @max(before.height, after.height) - common;
+    const extension = scope.pair.canvas().height - common;
     var max_rows: usize = if (scope.frame != null and aligned == null) extension else 0;
     for (changes) |band| max_rows = @max(max_rows, band.removed, band.added);
     // Each band lies within at least one validated image, so its area fits the pixel cap.
