@@ -239,6 +239,8 @@ fn unlockStderr(userdata: ?*anyopaque) void {
     }
 }
 
+// Raw std.c calls: std has no helper for a test that expects a panic, so a
+// forked child takes it while the parent reads its stderr.
 test "an operation the command does not implement panics" {
     if (builtin.os.tag == .windows) return error.SkipZigTest;
     var pipe: [2]std.c.fd_t = undefined;
@@ -252,15 +254,20 @@ test "an operation the command does not implement panics" {
     }
     _ = std.c.close(pipe[1]);
     defer _ = std.c.close(pipe[0]);
+    // Read to the end before waiting, so a trace longer than the pipe's
+    // buffer cannot block the child; text past the buffer is dropped.
+    var message: [4096]u8 = undefined;
+    var len: usize = 0;
+    var discard: [4096]u8 = undefined;
+    while (true) {
+        const room = message[len..];
+        const target = if (room.len > 0) room else &discard;
+        const n = std.c.read(pipe[0], target.ptr, target.len);
+        if (n <= 0) break;
+        if (room.len > 0) len += @intCast(n);
+    }
     var status: c_int = undefined;
     try std.testing.expectEqual(child, std.c.waitpid(child, &status, 0));
     try std.testing.expect(std.posix.W.IFSIGNALED(@bitCast(status)));
-    var message: [4096]u8 = undefined;
-    var len: usize = 0;
-    while (len < message.len) {
-        const n = std.c.read(pipe[0], message[len..].ptr, message.len - len);
-        if (n <= 0) break;
-        len += @intCast(n);
-    }
     try std.testing.expect(std.mem.indexOf(u8, message[0..len], "Io operation it does not implement: now") != null);
 }
