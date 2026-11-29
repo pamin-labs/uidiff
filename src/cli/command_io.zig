@@ -1,7 +1,8 @@
 //! The command's Io: std.Io.Threaded's thread pool, files and futexes for the
 //! operations the command performs, and a trap for every other operation, so
 //! this vtable names no implementation of them (process spawning, sockets,
-//! links, owners, permissions, timestamps, locks, memory maps and the rest).
+//! links, owners, permissions, timestamps, locks, memory maps and the rest;
+//! a Debug build also names Threaded's processExecutablePath, for its traces).
 //! Atomic file creation and the standard error lock are written here, through
 //! this Io, because Threaded's versions call `Threaded.io`, whose vtable names
 //! every implementation.
@@ -85,8 +86,11 @@ const vtable: Io.VTable = table: {
     // Comptime only: the binary keeps the implementations named here.
     const threaded = Threaded.io(undefined).vtable;
     for (threaded_operations) |operation| @field(table, @tagName(operation)) = @field(threaded, @tagName(operation));
-    // A Debug build's stack traces read the executable's path for its debug
-    // info (std.debug.SelfInfo on ELF); release builds print none and trap it.
+    // A Debug build's segfault handler and unexpected-errno traces
+    // (std.posix.unexpectedErrno under std.options.unexpected_error_tracing)
+    // read the executable's path for its debug info (std.debug.SelfInfo on
+    // ELF). Panics print no trace (cli.zig's simple_panic), and release builds
+    // are stripped, so they never read it and it traps there.
     if (builtin.mode == .debug) table.processExecutablePath = threaded.processExecutablePath;
     table.dirCreateFileAtomic = createFileAtomic;
     table.lockStderr = lockStderr;
