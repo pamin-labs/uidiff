@@ -116,23 +116,10 @@ pub fn partition(pair: value.Pair, bounds: Span, stationary: []bool) Partition {
     return .{ .left = bounds.left, .stationary = stationary, .extent = pair.common().width };
 }
 
-/// Reports whether the span has the same horizontal paint on every row.
-pub fn sameRows(image: Image, bounds: Span) bool {
-    const first = bounds.of(image, 0);
-    for (1..image.height) |y| {
-        if (!pixel.sameRun(first, bounds.of(image, y))) return false;
-    }
-    return true;
-}
-
 /// Checks whether an entire band is filled with the same paint.
 pub fn blankBand(source: Image, first: usize, rows: usize, bounds: Span) bool {
     const head = bounds.of(source, first);
-    if (!pixel.sameRun(head[1..], head[0 .. head.len - 1])) return false;
-    for (first + 1..first + rows) |y| {
-        if (!pixel.sameRun(head, bounds.of(source, y))) return false;
-    }
-    return true;
+    return pixel.sameRun(head[1..], head[0 .. head.len - 1]) and pixel.sameRows(source, first + 1, rows - 1, bounds, head);
 }
 
 /// Finds changed columns within a shared, validated rectangle.

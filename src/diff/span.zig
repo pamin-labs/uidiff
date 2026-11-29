@@ -152,8 +152,12 @@ fn mixedShifts(bands: []const rows.Band) bool {
 fn hasFlatEdge(scope: columns.Scope) bool {
     const left: pixel.Span = .{ .left = scope.span.left, .width = 1 };
     const right: pixel.Span = .{ .left = scope.span.left + scope.span.width - 1, .width = 1 };
-    return columns.sameRows(scope.pair.before, left) or columns.sameRows(scope.pair.after, left) or
-        columns.sameRows(scope.pair.before, right) or columns.sameRows(scope.pair.after, right);
+    for ([_]pixel.Span{ left, right }) |edge| {
+        for ([_]value.Image{ scope.pair.before, scope.pair.after }) |image| {
+            if (pixel.uniformRows(image, 0, image.height, edge)) return true;
+        }
+    }
+    return false;
 }
 
 // A group with the same row throughout one image supplies no evidence of
@@ -162,7 +166,8 @@ fn hasFlatColumn(pair: value.Pair, first: columns.Group, trailing: columns.Parti
     var group = first;
     var rest = trailing;
     while (true) {
-        if (columns.sameRows(pair.before, group.span) or columns.sameRows(pair.after, group.span)) return true;
+        if (pixel.uniformRows(pair.before, 0, pair.before.height, group.span) or
+            pixel.uniformRows(pair.after, 0, pair.after.height, group.span)) return true;
         group = rest.next() orelse return false;
     }
 }
@@ -401,11 +406,7 @@ fn sameSpacing(scope: columns.Scope, band: rows.Band, background_y: usize) bool 
     const side: value.Side = if (band.added != 0) .after else .before;
     const image = scope.pair.get(side);
     const first = if (side == .after) band.after else band.before;
-    const background = scope.span.of(image, background_y);
-    for (first..first + band.removed + band.added) |y| {
-        if (!pixel.sameRun(scope.span.of(image, y), background)) return false;
-    }
-    return true;
+    return pixel.sameRows(image, first, band.removed + band.added, scope.span, scope.span.of(image, background_y));
 }
 
 fn sameBandPixels(scope: columns.Scope, band: rows.Band) bool {

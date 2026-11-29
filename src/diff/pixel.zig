@@ -28,6 +28,19 @@ pub noinline fn sameRun(a: []const Pixel, b: []const Pixel) bool {
     return std.mem.eql(u8, std.mem.sliceAsBytes(a[end..]), std.mem.sliceAsBytes(b[end..]));
 }
 
+/// Reports whether rows [y, y + count) of a valid image all show `expected`
+/// across the span.
+pub fn sameRows(image: Image, y: usize, count: usize, span: Span, expected: []const Pixel) bool {
+    for (y..y + count) |row| if (!sameRun(span.of(image, row), expected)) return false;
+    return true;
+}
+
+/// Reports whether rows [y, y + count) of a valid image all repeat row y
+/// across the span. Requires count of at least one.
+pub fn uniformRows(image: Image, y: usize, count: usize, span: Span) bool {
+    return sameRows(image, y + 1, count - 1, span, span.of(image, y));
+}
+
 /// Compares one block of packed pixels with a single reduction.
 pub inline fn sameBlock(a: *const [block_pixels]Pixel, b: *const [block_pixels]Pixel) bool {
     const va: @Vector(block_pixels, u32) = @bitCast(a.*);
@@ -52,6 +65,18 @@ test "sameLanes compares every lane" {
     var other = block;
     other[value.pixel_lanes - 1][0] = 8;
     try std.testing.expect(!sameLanes(load(&block), &other));
+}
+
+test "row views compare only their span and rows" {
+    var pixels: [4 * 3]Pixel = @splat(.{ 1, 2, 3, 255 });
+    pixels[2 * 4 + 3] = .{ 9, 9, 9, 255 };
+    const image: Image = .{ .width = 4, .height = 3, .pixels = &pixels };
+    const left: Span = .{ .left = 0, .width = 3 };
+    const right: Span = .{ .left = 1, .width = 3 };
+    try std.testing.expect(uniformRows(image, 0, 3, left));
+    try std.testing.expect(uniformRows(image, 0, 2, right));
+    try std.testing.expect(!uniformRows(image, 0, 3, right));
+    try std.testing.expect(!sameRows(image, 1, 2, right, right.of(image, 0)));
 }
 
 test "block and tail comparisons find differences in every lane" {
