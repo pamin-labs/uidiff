@@ -30,6 +30,12 @@ pub const Move = struct {
     /// rows or columns outside either image.
     pub const CheckError = error{InvalidMove};
 
+    /// Returns the signed vertical displacement in source pixels, positive
+    /// when the block moved down.
+    pub fn displacement(self: Move) isize {
+        return geometry.displacement(self.before.y, self.after.y);
+    }
+
     /// Returns the absolute vertical displacement in source pixels.
     pub fn shift(self: Move) usize {
         return @max(self.before.y, self.after.y) - @min(self.before.y, self.after.y);
@@ -143,6 +149,14 @@ fn fits(box: Box, size: Size) bool {
     const height: f64 = @floatFromInt(@min(size.height, max_extent));
     return @reduce(.And, edges >= zero) and @reduce(.And, @floor(edges) == edges) and
         box.width > 0 and box.height > 0 and box.right() <= width and box.bottom() <= height;
+}
+
+test "a move's displacement is signed and its shift absolute" {
+    const down: Move = .{ .before = .{ .y = 10, .height = 4 }, .after = .{ .y = 16, .height = 4 }, .x = 0, .width = 8 };
+    const up: Move = .{ .before = down.after, .after = down.before, .x = 0, .width = 8 };
+    try std.testing.expectEqual(@as(isize, 6), down.displacement());
+    try std.testing.expectEqual(@as(isize, -6), up.displacement());
+    try std.testing.expectEqual(@as(usize, 6), up.shift());
 }
 
 test "region selects its side, derives its kind, and edge-touching boxes do not overlap" {

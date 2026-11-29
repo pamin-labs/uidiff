@@ -41,7 +41,7 @@ pub const Image = struct {
             const rgba: Words = @bitCast(self.pixels[i..][0..block].*);
             if (@reduce(.And, rgba) & alpha != alpha) return false;
         }
-        for (self.pixels[i..]) |p| if (p[3] != 255) return false;
+        for (self.pixels[i..]) |p| if (!isOpaquePixel(p)) return false;
         return true;
     }
 
@@ -85,6 +85,16 @@ pub const Pair = struct {
     pub fn canvas(self: Pair) Size {
         return .{ .width = @max(self.before.width, self.after.width), .height = @max(self.before.height, self.after.height) };
     }
+
+    /// Returns the common part: the smaller width and height of the two images.
+    pub fn common(self: Pair) Size {
+        return .{ .width = @min(self.before.width, self.after.width), .height = @min(self.before.height, self.after.height) };
+    }
+
+    /// Returns the side with more rows, after when both have as many.
+    pub fn taller(self: Pair) geometry.Side {
+        return if (self.before.height > self.after.height) .before else .after;
+    }
 };
 
 /// Packed RGBA8 lanes are 4 on SSE2 and NEON, and 8 on AVX2. Without SIMD the compiler splits the 4-lane fallback into scalars.
@@ -109,6 +119,16 @@ pub fn samePixel(a: Pixel, b: Pixel) bool {
     return @as(u32, @bitCast(a)) == @as(u32, @bitCast(b));
 }
 
+/// Reports whether a pixel has full alpha coverage.
+pub fn isOpaquePixel(p: Pixel) bool {
+    return p[3] == 255;
+}
+
+/// Reports whether both pixels have full alpha coverage.
+pub fn bothOpaque(a: Pixel, b: Pixel) bool {
+    return isOpaquePixel(a) and isOpaquePixel(b);
+}
+
 /// Packs a lane mask into an integer whose bit i is lane i, on either byte order.
 pub fn laneBits(comptime count: usize, mask: @Vector(count, bool)) @Int(.unsigned, count) {
     const bits: @Int(.unsigned, count) = @bitCast(mask);
@@ -118,6 +138,23 @@ pub fn laneBits(comptime count: usize, mask: @Vector(count, bool)) @Int(.unsigne
 test "samePixel compares every channel" {
     try std.testing.expect(samePixel(.{ 1, 2, 3, 4 }, .{ 1, 2, 3, 4 }));
     try std.testing.expect(!samePixel(.{ 1, 2, 3, 4 }, .{ 1, 2, 3, 5 }));
+}
+
+test "the pair's common part and taller side" {
+    const pixels: [6]Pixel = @splat(.{ 0, 0, 0, 255 });
+    const wide: Image = .{ .width = 3, .height = 1, .pixels = pixels[0..3] };
+    const tall: Image = .{ .width = 1, .height = 2, .pixels = pixels[0..2] };
+    const pair: Pair = .{ .before = wide, .after = tall };
+    try std.testing.expectEqual(Size{ .width = 1, .height = 1 }, pair.common());
+    try std.testing.expectEqual(geometry.Side.after, pair.taller());
+    try std.testing.expectEqual(geometry.Side.before, reversePair(pair).taller());
+    try std.testing.expectEqual(geometry.Side.after, (Pair{ .before = wide, .after = wide }).taller());
+}
+
+test "bothOpaque needs full alpha on both pixels" {
+    try std.testing.expect(bothOpaque(.{ 1, 2, 3, 255 }, .{ 4, 5, 6, 255 }));
+    try std.testing.expect(!bothOpaque(.{ 1, 2, 3, 254 }, .{ 4, 5, 6, 255 }));
+    try std.testing.expect(!bothOpaque(.{ 1, 2, 3, 255 }, .{ 4, 5, 6, 0 }));
 }
 
 test "rows use the packed stride" {

@@ -128,8 +128,8 @@ pub const Collector = struct {
             const supported_gap = if (box.pixels < self.min_pixels or other.pixels < self.min_pixels) @min(self.gap_px, evidence_gap) else self.gap_px;
             const gap_px = if (!same_kind and !self.expanding) @min(supported_gap, self.gap_px / 2) else supported_gap;
             if (nearby(box.region.before, other.region.before, gap_px) or nearby(box.region.after, other.region.after, gap_px)) {
-                box.region.before = candidate.unite(box.region.before, other.region.before);
-                box.region.after = candidate.unite(box.region.after, other.region.after);
+                box.region.before = Box.unite(box.region.before, other.region.before);
+                box.region.after = Box.unite(box.region.after, other.region.after);
                 box.pixels = @min(self.min_pixels, box.pixels + other.pixels);
                 self.len -= 1;
                 std.mem.copyForwards(candidate.Candidate, self.boxes[i..self.len], self.boxes[i + 1 .. self.len + 1]);
@@ -288,20 +288,15 @@ pub fn group(collector: *Collector, change_cells: Mask, seeds: []u32, at: Placem
         next = start + 1;
         fill.push(start);
         var count: usize = 0;
-        var min_x = change_cells.width;
-        var max_x: usize = 0;
-        var min_y = change_cells.cells.len / change_cells.width;
-        var max_y: usize = 0;
+        var extent: value.PixelBounds = .empty;
         while (fill.pop()) |index| {
             const columns = fill.run(index) orelse continue;
-            const y = index / change_cells.width;
             count += columns.last + 1 - columns.first;
-            min_x = @min(min_x, columns.first);
-            max_x = @max(max_x, columns.last + 1);
-            min_y = @min(min_y, y);
-            max_y = @max(max_y, y);
+            extent.includeRun(columns.first, columns.last + 1, index / change_cells.width);
         }
-        const box = Box.fromPixels(at.left + min_x, min_y, max_x - min_x, max_y - min_y + 1);
+        // The start cell is changed, so its run is included.
+        const found = extent.rect().?;
+        const box = Box.fromPixels(at.left + found.x, found.y, found.width, found.height);
         if (collector.addPixels(at.place(box), count)) {
             result = .kept;
         } else if (result == .empty) {

@@ -130,7 +130,7 @@ fn mixedShifts(bands: []const rows.Band) bool {
     for (bands) |band| {
         const length = @min(band.removed, band.added);
         if (length == 0 or band.before == band.after) continue;
-        const offset = @as(isize, @intCast(band.after)) - @as(isize, @intCast(band.before));
+        const offset = value.displacement(band.before, band.after);
         if (shift == null) shift = offset;
         different = different or offset != shift.?;
         brief = brief or length < short_shift_rows;
@@ -188,7 +188,7 @@ fn alignSpan(allocator: Allocator, scope: columns.Scope, scroll_limit_px: usize,
         .replacement = 2 * local_limit_px,
         // Unchanged columns on the same rows are additional evidence of a
         // local overwrite, especially when repeating lines can match at a pitch.
-        .narrow_edit = scope.span.width <= @min(scope.pair.before.width, scope.pair.after.width) / 2,
+        .narrow_edit = scope.span.width <= scope.pair.common().width / 2,
         .sample = &.{ .pair = scope.pair, .columns = scope.span },
     };
     const aligned = try rows.matchBands(allocator, old_keys, new_keys, limits, bands, filtered, workspace) orelse return null;
@@ -201,10 +201,10 @@ fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.Array
     const after = scope.pair.after;
     const left = scope.span.left;
     const width = scope.span.width;
-    const overlap = @min(before.height, after.height);
-    const changes: []const rows.Band = if (aligned) |bands| pruneMatched(scope, bands) else &.{.{ .before = 0, .after = 0, .removed = overlap, .added = overlap }};
+    const common = scope.pair.common().height;
+    const changes: []const rows.Band = if (aligned) |bands| pruneMatched(scope, bands) else &.{.{ .before = 0, .after = 0, .removed = common, .added = common }};
 
-    const extension = @max(before.height, after.height) - overlap;
+    const extension = scope.pair.canvas().height - common;
     var max_rows: usize = if (scope.frame != null and aligned == null) extension else 0;
     for (changes) |band| max_rows = @max(max_rows, band.removed, band.added);
     // Each band lies within at least one validated image, so its area fits the pixel cap.
@@ -267,18 +267,18 @@ fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.Array
         unpaired.collect(collector, scope, scratch, .{ .side = .after, .y = new_tail, .count = band.added - paired, .background = background, .element = band.mode == .element });
     }
     if (aligned == null and extension != 0) {
-        const old_is_taller = before.height > after.height;
+        const tall = scope.pair.taller();
         if (scope.frame != null) {
-            const short = if (old_is_taller) after else before;
+            const short = scope.pair.get(tall.other());
             unpaired.collect(collector, scope, scratch, .{
-                .side = if (old_is_taller) .before else .after,
-                .y = overlap,
+                .side = tall,
+                .y = common,
                 .count = extension,
-                .background = short.row(overlap - 1),
+                .background = short.row(common - 1),
             });
         } else {
-            const box = Box.fromPixels(scope.bounds.left, overlap, scope.bounds.width, extension);
-            collector.addOn(if (old_is_taller) .before else .after, box);
+            const box = Box.fromPixels(scope.bounds.left, common, scope.bounds.width, extension);
+            collector.addOn(tall, box);
         }
     }
 }
@@ -310,10 +310,7 @@ fn compareReplacement(collector: *Collector, scope: columns.Scope, band: rows.Ba
     const first_old = band.before - top;
     const first_new = band.after - top;
     const height = top + rows_replaced + bottom;
-    var min_x = width;
-    var max_x: usize = 0;
-    var min_y = height;
-    var max_y: usize = 0;
+    var changed: value.PixelBounds = .empty;
     var pixels_changed: usize = 0;
     var inside = false;
     for (0..height) |y| {
@@ -324,18 +321,17 @@ fn compareReplacement(collector: *Collector, scope: columns.Scope, band: rows.Ba
             if (!yiq.aboveThreshold(old, new, yiq.checkerboardIndex(scope.pair.before, left + x, first_old + y))) continue;
             inside = inside or (y >= top and y < top + rows_replaced);
             pixels_changed += 1;
-            min_x = @min(min_x, x);
-            max_x = @max(max_x, x + 1);
-            min_y = @min(min_y, y);
-            max_y = @max(max_y, y + 1);
+            changed.includeRun(x, x + 1, y);
         }
     }
     if (!inside or !collector.supports(pixels_changed)) return;
+    // Inside means at least one changed pixel was included.
+    const found = changed.rect().?;
     // Edge filtering can leave a thin stroke split into several groups.
-    if (evidence == .single_row and max_y - min_y != 1) return;
+    if (evidence == .single_row and found.height != 1) return;
     collector.add(.{
-        .before = Box.fromPixels(left + min_x, first_old + min_y, max_x - min_x, max_y - min_y),
-        .after = Box.fromPixels(left + min_x, first_new + min_y, max_x - min_x, max_y - min_y),
+        .before = Box.fromPixels(left + found.x, first_old + found.y, found.width, found.height),
+        .after = Box.fromPixels(left + found.x, first_new + found.y, found.width, found.height),
     });
 }
 

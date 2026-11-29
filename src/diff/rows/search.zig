@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const band = @import("band.zig");
+const value = @import("../../value.zig");
 
 const Coordinate = struct { x: u32 = 0, y: u32 = 0 };
 
@@ -110,7 +111,7 @@ fn search(comptime track_middle: bool, a: band.Keys, b: band.Keys, budget: usize
         const end = center + d;
         var index = start;
         while (index <= end) : (index += 2) {
-            const k = @as(isize, @intCast(index)) - @as(isize, @intCast(center));
+            const k = value.displacement(center, index);
             const insert_x = if (index < end) frontier[index + 1].x else missing;
             const remove_x = if (index > start) frontier[index - 1].x else missing;
             const insert_y = @as(i64, insert_x) - k;

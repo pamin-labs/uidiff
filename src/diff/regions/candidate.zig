@@ -18,8 +18,8 @@ pub const padding = value.CssPx.init(4);
 
 /// Merges two candidates and removes the second from the active slice.
 pub fn join(boxes: []Candidate, len: usize, i: usize, j: usize) usize {
-    boxes[i].region.before = unite(boxes[i].region.before, boxes[j].region.before);
-    boxes[i].region.after = unite(boxes[i].region.after, boxes[j].region.after);
+    boxes[i].region.before = Box.unite(boxes[i].region.before, boxes[j].region.before);
+    boxes[i].region.after = Box.unite(boxes[i].region.after, boxes[j].region.after);
     std.mem.copyForwards(Candidate, boxes[j .. len - 1], boxes[j + 1 .. len]);
     return len - 1;
 }
@@ -43,15 +43,6 @@ pub fn stationaryBox(region: Region) ?Box {
     const before = region.before orelse return null;
     const after = region.after orelse return null;
     return if (std.meta.eql(before, after)) before else null;
-}
-
-/// Returns the enclosing box when either side has a box.
-pub fn unite(a: ?Box, b: ?Box) ?Box {
-    const p = a orelse return b;
-    const q = b orelse return a;
-    const x = @min(p.x, q.x);
-    const y = @min(p.y, q.y);
-    return .{ .x = x, .y = y, .width = @max(p.right(), q.right()) - x, .height = @max(p.bottom(), q.bottom()) - y };
 }
 
 test {

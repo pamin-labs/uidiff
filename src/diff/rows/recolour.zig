@@ -37,7 +37,7 @@ pub fn positionalPaintBands(before: band.Keys, after: band.Keys, first: usize, l
     const sample = limits.sample orelse return null;
     const max_rows = @max(paint_cluster_rows, limits.replacement);
     const bounds: columns.Span = sample.columns;
-    const max_width = @min(sample.pair.before.width, sample.pair.after.width) / narrow_paint_width_divisor;
+    const max_width = sample.pair.common().width / narrow_paint_width_divisor;
     var len: usize = 0;
     var start = first;
     var interrupted_ink = false;
@@ -57,7 +57,7 @@ pub fn positionalPaintBands(before: band.Keys, after: band.Keys, first: usize, l
         // Two distant overpaints can overlap vertically. In that case the
         // bounding rectangle includes paint and untouched space between them.
         if (!old_flat and !new_flat and !flatChanges(sample.pair, span, start, bottom) and
-            (span.width > @min(sample.pair.before.width, sample.pair.after.width) / repeated_badge_width_divisor or bottom - start > limits.replacement / repeated_badge_height_divisor or
+            (span.width > sample.pair.common().width / repeated_badge_width_divisor or bottom - start > limits.replacement / repeated_badge_height_divisor or
                 !stationaryContour(sample.pair, span, start, bottom))) return null;
         interrupted_ink = interrupted_ink or !(old_flat and new_flat);
         band.append(bands, &len, .{ .before = start, .after = start, .removed = bottom - start, .added = bottom - start });
@@ -87,7 +87,7 @@ pub fn localEditCost(before: band.Keys, after: band.Keys, first: usize, limits: 
 
 fn stationaryContour(pair: value.Pair, span: columns.Span, top: usize, bottom: usize) bool {
     const right = span.left + span.width;
-    if (span.left == 0 or right >= @min(pair.before.width, pair.after.width)) return false;
+    if (span.left == 0 or right >= pair.common().width) return false;
     for (top..bottom) |y| {
         const old = pair.before.row(y);
         const new = pair.after.row(y);

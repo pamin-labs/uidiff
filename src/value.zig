@@ -18,12 +18,18 @@ pub const pixel_lanes = image.pixel_lanes;
 pub const laneBits = image.laneBits;
 /// Compares all four channels of two pixels at once.
 pub const samePixel = image.samePixel;
+/// Reports whether a pixel has full alpha coverage.
+pub const isOpaquePixel = image.isOpaquePixel;
+/// Reports whether both pixels have full alpha coverage.
+pub const bothOpaque = image.bothOpaque;
 /// Source dimensions in device pixels.
 pub const Size = geometry.Size;
 /// Rectangle in device pixels.
 pub const Box = geometry.Box;
 /// Whole-pixel rectangle in device coordinates.
 pub const PixelRect = geometry.PixelRect;
+/// Accumulates the rectangle enclosing whole-pixel runs.
+pub const PixelBounds = geometry.PixelBounds;
 /// Whole-pixel rectangle in the rendered sheet.
 pub const SheetRect = geometry.SheetRect;
 /// Device pixels per CSS pixel.
@@ -59,6 +65,8 @@ pub const max_encoded_bytes = image.max_encoded_bytes;
 /// The most memory one decode may hold, in bytes.
 pub const max_decode_bytes = image.max_decode_bytes;
 
+/// Returns the signed displacement from a before row to an after row.
+pub const displacement = geometry.displacement;
 /// Returns the same borrowed images with their sides exchanged.
 pub const reversePair = image.reversePair;
 

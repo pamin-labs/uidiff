@@ -37,9 +37,9 @@ pub const Match = struct {
     after: usize,
     length: usize = 1,
 
-    /// Gives the signed after-to-before displacement of the run.
+    /// Gives the signed displacement of the run: after minus before.
     pub fn offset(self: Match) isize {
-        return @as(isize, @intCast(self.after)) - @as(isize, @intCast(self.before));
+        return value.displacement(self.before, self.after);
     }
 };
 

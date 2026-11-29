@@ -58,6 +58,11 @@ pub const Box = struct {
             @max(0, @min(self.bottom(), other.bottom()) - @max(self.y, other.y));
     }
 
+    /// Returns the smallest box enclosing both, or whichever is present.
+    pub fn unite(a: ?Self, b: ?Self) ?Self {
+        return uniteRects(Self, a, b);
+    }
+
     /// Returns the squared gap between two rectangles.
     pub fn distanceSquared(self: Self, other: Self) f64 {
         const dx = @max(0, other.x - self.right(), self.x - other.right());
@@ -65,16 +70,63 @@ pub const Box = struct {
         return dx * dx + dy * dy;
     }
 
-    /// Converts a box with whole, non-negative coordinates within max_extent
-    /// to whole pixels; the conversion is exact for such a box.
+    /// Converts a box with non-negative edges within max_extent to whole
+    /// pixels, truncating each edge; the conversion is exact for a box with
+    /// whole coordinates.
     pub fn wholePixels(self: Self) PixelRect {
-        return .{ .x = @intFromFloat(self.x), .y = @intFromFloat(self.y), .width = @intFromFloat(self.width), .height = @intFromFloat(self.height) };
+        const x: usize = @intFromFloat(self.x);
+        const y: usize = @intFromFloat(self.y);
+        const right_edge: usize = @intFromFloat(self.right());
+        const bottom_edge: usize = @intFromFloat(self.bottom());
+        return .{ .x = x, .y = y, .width = right_edge - x, .height = bottom_edge - y };
+    }
+};
+
+/// Accumulates the rectangle enclosing whole-pixel runs, one row at a time.
+pub const PixelBounds = struct {
+    /// Smallest column of any run.
+    x: usize,
+    /// Smallest row of any run.
+    y: usize,
+    /// Largest exclusive column end of any run.
+    right: usize,
+    /// One past the largest row of any run.
+    bottom: usize,
+
+    /// Bounds that enclose nothing yet.
+    pub const empty: PixelBounds = .{ .x = std.math.maxInt(usize), .y = std.math.maxInt(usize), .right = 0, .bottom = 0 };
+
+    /// Adds the columns [x, right) of row y. Asserts the run is not empty.
+    pub fn includeRun(self: *PixelBounds, x: usize, right: usize, y: usize) void {
+        std.debug.assert(x < right);
+        self.x = @min(self.x, x);
+        self.right = @max(self.right, right);
+        self.y = @min(self.y, y);
+        self.bottom = @max(self.bottom, y + 1);
+    }
+
+    /// Returns the rectangle enclosing every run, or null before the first.
+    pub fn rect(self: PixelBounds) ?PixelRect {
+        // A run is never empty, so right is positive once one is included.
+        if (self.right == 0) return null;
+        return .{ .x = self.x, .y = self.y, .width = self.right - self.x, .height = self.bottom - self.y };
     }
 };
 
 /// Selects the source image for a region or annotation. Exhaustive: a
 /// comparison has exactly two images.
-pub const Side = enum { before, after };
+pub const Side = enum {
+    before,
+    after,
+
+    /// Returns the opposite side.
+    pub fn other(self: Side) Side {
+        return switch (self) {
+            .before => .after,
+            .after => .before,
+        };
+    }
+};
 
 /// Source dimensions per side, which caller-built regions and moves are checked against.
 pub const Sizes = std.EnumArray(Side, Size);
@@ -89,6 +141,12 @@ pub const max_pixels = 128 * 1024 * 1024;
 
 /// Allows very tall pages while bounding scratch storage that scales with one axis.
 pub const max_extent = 2 * (max_pixels / 4096);
+
+/// Returns the signed displacement from a before row to an after row, positive
+/// downward. Asserts both rows fit isize, as rows within max_extent do.
+pub fn displacement(before: usize, after: usize) isize {
+    return @as(isize, @intCast(after)) - @as(isize, @intCast(before));
+}
 
 fn PixelRows(comptime _: PixelSpace) type {
     return struct {
@@ -141,6 +199,11 @@ fn PixelRectFor(comptime _: PixelSpace) type {
             return self.x < other.right() and other.x < self.right() and self.y < other.bottom() and other.y < self.bottom();
         }
 
+        /// Returns the smallest rectangle enclosing both, or whichever is present.
+        pub fn unite(a: ?Self, b: ?Self) ?Self {
+            return uniteRects(Self, a, b);
+        }
+
         /// Returns the squared gap in pixels between rectangles.
         pub fn distanceSquared(self: Self, other: Self) usize {
             const dx = @max(self.x -| other.right(), other.x -| self.right());
@@ -150,10 +213,55 @@ fn PixelRectFor(comptime _: PixelSpace) type {
     };
 }
 
+/// The one union of two optional rectangles, over any type with x, y, width,
+/// height, right and bottom in one numeric type.
+fn uniteRects(comptime Rect: type, a: ?Rect, b: ?Rect) ?Rect {
+    const p = a orelse return b;
+    const q = b orelse return a;
+    const x = @min(p.x, q.x);
+    const y = @min(p.y, q.y);
+    return .{ .x = x, .y = y, .width = @max(p.right(), q.right()) - x, .height = @max(p.bottom(), q.bottom()) - y };
+}
+
 test "pixel count accepts a 4K tall page and rejects overflow or empty axes" {
     try std.testing.expectEqual(@as(?usize, max_pixels), (Size{ .width = 4096, .height = max_pixels / 4096 }).pixelCount());
     try std.testing.expectEqual(@as(?usize, null), (Size{ .width = max_extent, .height = max_extent }).pixelCount());
     try std.testing.expectEqual(@as(?usize, null), (Size{ .width = 0, .height = 1 }).pixelCount());
+}
+
+test "pixel bounds enclose every run with exclusive ends" {
+    var bounds: PixelBounds = .empty;
+    try std.testing.expectEqual(@as(?PixelRect, null), bounds.rect());
+    bounds.includeRun(4, 5, 7);
+    try std.testing.expectEqual(PixelRect{ .x = 4, .y = 7, .width = 1, .height = 1 }, bounds.rect().?);
+    bounds.includeRun(1, 3, 2);
+    try std.testing.expectEqual(PixelRect{ .x = 1, .y = 2, .width = 4, .height = 6 }, bounds.rect().?);
+}
+
+test "whole pixels truncate each edge" {
+    const exact = Box.fromPixels(3, 4, 5, 6);
+    try std.testing.expectEqual(PixelRect{ .x = 3, .y = 4, .width = 5, .height = 6 }, exact.wholePixels());
+    const fractional: Box = .{ .x = 1.5, .y = 0.25, .width = 2, .height = 1.5 };
+    try std.testing.expectEqual(PixelRect{ .x = 1, .y = 0, .width = 2, .height = 1 }, fractional.wholePixels());
+}
+
+test "displacement is after minus before" {
+    try std.testing.expectEqual(@as(isize, 3), displacement(2, 5));
+    try std.testing.expectEqual(@as(isize, -4), displacement(9, 5));
+    try std.testing.expectEqual(@as(isize, 0), displacement(7, 7));
+}
+
+test "other names the opposite side" {
+    try std.testing.expectEqual(Side.after, Side.before.other());
+    try std.testing.expectEqual(Side.before, Side.after.other());
+}
+
+test "unite encloses both rectangles or keeps the one present" {
+    const a: PixelRect = .{ .x = 2, .y = 5, .width = 3, .height = 1 };
+    const b: PixelRect = .{ .x = 4, .y = 1, .width = 6, .height = 2 };
+    try std.testing.expectEqual(PixelRect{ .x = 2, .y = 1, .width = 8, .height = 5 }, PixelRect.unite(a, b).?);
+    try std.testing.expectEqual(a, PixelRect.unite(a, null).?);
+    try std.testing.expectEqual(@as(?Box, null), Box.unite(null, null));
 }
 
 test {
