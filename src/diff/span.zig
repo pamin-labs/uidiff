@@ -397,6 +397,27 @@ test "mask growth releases the old mask if remapping and allocation fail" {
     try std.testing.expectEqual(small_area * @sizeOf(mask.Cell), counting.freed_bytes);
 }
 
+test "pruneMatched keeps a hash-matched band whose pixels differ" {
+    var before_pixels = [_]Pixel{ .{ 1, 2, 3, 255 }, .{ 4, 5, 6, 255 } };
+    var after_pixels = before_pixels;
+    after_pixels[1][0] = 7;
+    const pair: value.Pair = .{
+        .before = .{ .width = 1, .height = 2, .pixels = &before_pixels },
+        .after = .{ .width = 1, .height = 2, .pixels = &after_pixels },
+    };
+    const span: columns.Span = .{ .left = 0, .width = 1 };
+    const scope: columns.Scope = .{ .pair = pair, .span = span, .bounds = span };
+    // Alignment marks a band a hash match on equal keys alone, so a collision
+    // looks like this to pruneMatched.
+    var bands = [_]rows.Band{
+        .{ .before = 0, .after = 0, .removed = 1, .added = 1, .mode = .hash_match },
+        .{ .before = 1, .after = 1, .removed = 1, .added = 1, .mode = .hash_match },
+    };
+    const kept = pruneMatched(scope, &bands);
+    try std.testing.expectEqual(@as(usize, 1), kept.len);
+    try std.testing.expectEqual(@as(usize, 1), kept[0].before);
+}
+
 test "a taller button excludes unchanged card borders on unpaired rows" {
     const allocator = std.testing.allocator;
     const width = 360;
