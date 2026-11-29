@@ -42,7 +42,7 @@ const Size = value.Size;
 const Region = value.Region;
 const Move = value.Move;
 
-/// Invalid images, regions or moves, more than max_regions regions, a sheet
+/// Invalid images, regions, moves or revealed content, more than max_regions regions, a sheet
 /// past the pixel cap, or an allocation failure.
 pub const RenderError = Allocator.Error || Image.Invalid || value.Findings.CheckError || error{ SheetTooLarge, TooManyRegions };
 
@@ -85,6 +85,8 @@ pub const Plan = struct {
     details: []Detail,
     focuses: []Focus,
     ribbons: []Ribbon,
+    /// Frames of revealed content on the after overview.
+    revealed: []Rect,
     size: Size,
     pane_layout: PaneLayout,
     panes: geometry.SideRects,
@@ -134,11 +136,17 @@ pub const Plan = struct {
 
         const planned_ribbons = try planRibbons(allocator, moves, details, pane_layout);
         errdefer allocator.free(planned_ribbons);
+        const revealed = try planRevealed(allocator, findings.revealed, panes.get(.after), pair.after.size());
+        errdefer allocator.free(revealed);
+        var shown: std.EnumSet(Mark) = .empty;
+        for (details) |*detail| shown.insert(detail.mark());
+        if (revealed.len != 0) shown.insert(.revealed);
         return .{
             .sources = .init(.{ .before = before_pane, .after = after_pane }),
             .details = details,
             .focuses = focuses,
             .ribbons = planned_ribbons,
+            .revealed = revealed,
             .size = size,
             .pane_layout = pane_layout,
             .panes = panes,
@@ -146,7 +154,7 @@ pub const Plan = struct {
             .detail_slot_width = slot,
             .detail_x = .init(.{ .before = detail_x, .after = after_detail_x }),
             .captions = captions,
-            .labels = layoutLabels(pane_layout, panes.get(.before).x, pane_end, details),
+            .labels = layoutLabels(pane_layout, panes.get(.before).x, pane_end, shown),
             .heading = try layoutHeading(regions.len, moves),
         };
     }
@@ -156,6 +164,7 @@ pub const Plan = struct {
         self.sources.get(.after).deinit(allocator);
         self.sources.get(.before).deinit(allocator);
         allocator.free(self.ribbons);
+        allocator.free(self.revealed);
         allocator.free(self.details);
         allocator.free(self.focuses);
     }
@@ -280,6 +289,17 @@ fn planRibbons(allocator: Allocator, moves: []const Move, details: []const Detai
     return planned_ribbons;
 }
 
+fn planRevealed(allocator: Allocator, revealed: []const value.Revealed, pane: Rect, size: Size) Allocator.Error![]Rect {
+    const frames = try allocator.alloc(Rect, revealed.len);
+    errdefer allocator.free(frames);
+    var count: usize = 0;
+    for (revealed) |content| {
+        frames[count] = offsetMark(content.after, pane, size) orelse continue;
+        count += 1;
+    }
+    return allocator.realloc(frames, count);
+}
+
 fn layoutHeading(region_count: usize, moves: []const Move) RenderError!Text {
     var down: usize = 0;
     for (moves) |move| if (displacement(move) > 0) {
@@ -291,7 +311,7 @@ fn layoutHeading(region_count: usize, moves: []const Move) RenderError!Text {
     return if (moves.len == 0) Text.format(copy.heading_format, .{ region_count, changes }) else Text.format(copy.moved_heading_format, .{ region_count, changes, moves.len, blocks, direction });
 }
 
-fn layoutLabels(pane_layout: PaneLayout, left: usize, pane_end: usize, details: []const Detail) Labels {
+fn layoutLabels(pane_layout: PaneLayout, left: usize, pane_end: usize, shown: std.EnumSet(Mark)) Labels {
     const body = pane_layout.px(body_size);
     const mark = badges.badgeDiameter(pane_layout);
     var labels: Labels = .{
@@ -305,8 +325,6 @@ fn layoutLabels(pane_layout: PaneLayout, left: usize, pane_end: usize, details: 
     };
     var x = left;
     const swatch = pane_layout.px(swatch_size);
-    var shown: std.EnumSet(Mark) = .empty;
-    for (details) |*detail| shown.insert(detail.mark());
     for (legend_marks, &labels.legend) |legend_mark, *entry| {
         if (!shown.contains(legend_mark)) continue;
         entry.* = .{

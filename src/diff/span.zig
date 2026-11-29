@@ -49,8 +49,8 @@ const short_shift_rows = 16;
 /// Rows on each side of a replacement that may hold part of a split edit.
 const replacement_context_rows = 4;
 
-/// Collects changed bands and moves across the changed columns.
-pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayList(value.Move), scope: columns.Scope, scroll_limit_px: usize) Allocator.Error!void {
+/// Collects changed bands, moves and revealed content across the changed columns.
+pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayList(value.Move), revealed: *std.ArrayList(value.Revealed), scope: columns.Scope, scroll_limit_px: usize) Allocator.Error!void {
     const before = scope.pair.before;
     const after = scope.pair.after;
     const row_count = before.height + after.height;
@@ -78,7 +78,7 @@ pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayLis
         {
             if (before.height == after.height and !hasColumnWiderThanLimit(first, parts, local_limit_px)) {
                 buffers.alignment.deinit(allocator);
-                return compareSpan(allocator, collector, scope, null, &buffers);
+                return compareSpan(allocator, collector, revealed, scope, null, &buffers);
             }
             const preserved = if (aligned) |global| try allocator.dupe(rows.Band, global) else &.{};
             defer allocator.free(preserved);
@@ -99,12 +99,13 @@ pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayLis
                 else
                     false;
                 has_movement = has_movement or column_moved;
-                try compareSpan(allocator, collector, local, if (column_moved) local_bands else null, &buffers);
+                try compareSpan(allocator, collector, revealed, local, if (column_moved) local_bands else null, &buffers);
                 part = parts.next() orelse break;
             }
             if (has_movement) return;
             collector.* = empty;
             moves.clearRetainingCapacity();
+            revealed.clearRetainingCapacity();
             if (aligned != null) {
                 @memcpy(bands[0..preserved.len], preserved);
                 aligned = bands[0..preserved.len];
@@ -113,7 +114,7 @@ pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayLis
     }
     buffers.alignment.deinit(allocator);
     if (aligned) |alignment| try motion.gatherMoves(allocator, moves, scope, alignment);
-    try compareSpan(allocator, collector, scope, aligned, &buffers);
+    try compareSpan(allocator, collector, revealed, scope, aligned, &buffers);
 }
 
 fn mixedShifts(bands: []const rows.Band) bool {
@@ -189,7 +190,7 @@ fn alignSpan(allocator: Allocator, scope: columns.Scope, scroll_limit_px: usize,
     return aligned;
 }
 
-fn compareSpan(allocator: Allocator, collector: *Collector, scope: columns.Scope, aligned: ?[]rows.Band, buffers: *CompareBuffers) !void {
+fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.ArrayList(value.Revealed), scope: columns.Scope, aligned: ?[]rows.Band, buffers: *CompareBuffers) !void {
     const before = scope.pair.before;
     const after = scope.pair.after;
     const left = scope.span.left;
@@ -238,9 +239,14 @@ fn compareSpan(allocator: Allocator, collector: *Collector, scope: columns.Scope
             else
                 null,
         });
-        if (band.mode == .revealed and knownPaint(after, new_tail, band.added - paired, scope.span)) continue;
+        if (band.mode == .revealed) {
+            const count = band.added - paired;
+            if (knownPaint(after, new_tail, count, scope.span)) continue;
+            const content = unpaired.revealed(scope, scratch, new_tail, count, after.row(band.mode.revealed), collector.min_pixels) orelse continue;
+            try revealed.append(allocator, .{ .after = content });
+            continue;
+        }
         const background = switch (band.mode) {
-            .revealed => |row| after.row(row),
             .regular => if (grouped and band.added > paired)
                 unpaired.sharedBackdrop(scope, old_tail, band.after + band.added)
             else
@@ -413,7 +419,9 @@ test "a taller button excludes unchanged card borders on unpaired rows" {
     var buffers: CompareBuffers = .{};
     defer buffers.deinit(allocator);
     var bands = [_]rows.Band{.{ .before = 107, .after = 107, .removed = 26, .added = 40 }};
-    try compareSpan(allocator, &collector, scope, &bands, &buffers);
+    var revealed: std.ArrayList(value.Revealed) = .empty;
+    defer revealed.deinit(allocator);
+    try compareSpan(allocator, &collector, &revealed, scope, &bands, &buffers);
     const retained = collector.retain();
     try std.testing.expectEqual(@as(usize, 1), retained.count);
     const region = retained.buffer[0].region;

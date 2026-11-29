@@ -39,7 +39,7 @@ irm https://uidiff.paminlabs.com/install.ps1 | iex
 
 ### The sheet
 
-`--annotate sheet.png` draws the before and after panes with numbered boxes: amber for changed, green for inserted, red for removed. The gutter between them shows which rows stayed and which shifted, and by how much. Each change gets a close-up of both sides below the panes.
+`--annotate sheet.png` draws the before and after panes with numbered boxes: amber for changed, green for inserted, red for removed. Content a scroll brought into view gets an unnumbered slate frame, labelled revealed. The gutter between them shows which rows stayed and which shifted, and by how much. Each change gets a close-up of both sides below the panes.
 
 <table>
   <tr>
@@ -69,11 +69,12 @@ Each comparison prints one JSON line for scripts, CI and agents: `{"status":1,"r
   "moves": [
     {"before": {"y": 968, "height": 366}, "after": {"y": 778, "height": 366}, "x": 860, "width": 1520},
     {"before": {"y": 1334, "height": 99}, "after": {"y": 1252, "height": 99}, "x": 860, "width": 1520}
-  ]
+  ],
+  "revealed": []
 }
 ```
 
-Boxes are in device pixels. A region has a box on each side where it exists. A move's offset is its after `y` minus its before `y`, here −190 px and −82 px.
+Boxes are in device pixels. A region has a box on each side where it exists. A move's offset is its after `y` minus its before `y`, here −190 px and −82 px. `revealed` lists content a scroll brought into view, such as the rows that rise above a fixed footer when an item is deleted, each with its `after` box. That content was on the page before, off screen, so it is never a region.
 
 ## How it compares
 
@@ -118,11 +119,11 @@ uidiff a1.png b1.png --annotate s1.png a2.png b2.png --scale 3 --annotate s2.png
 Each comparison prints one line on stdout, in order and flushed as it is written:
 
 ```text
-{"status":1,"report":{"version":1,"regions":[...],"width":1170,"height":2532,"moves":[]}}
+{"status":1,"report":{"version":1,"regions":[...],"width":1170,"height":2532,"moves":[],"revealed":[]}}
 {"status":2,"error":"FileNotFound","path":"missing.png"}
 ```
 
-`status` is `0` for no change regions, `1` when regions were found and `2` when the comparison failed. A failed comparison gives its error name and, when a file caused it, `path`, and the next comparison still runs. `SheetIsInput` means the sheet path names either input, including through a link, and `EmptySheetPath` that it is empty.
+`status` is `0` for no change regions, `1` when regions were found and `2` when the comparison failed. Moves and revealed content alone leave it at `0`. A failed comparison gives its error name and, when a file caused it, `path`, and the next comparison still runs. `SheetIsInput` means the sheet path names either input, including through a link, and `EmptySheetPath` that it is empty.
 
 | Exit code | Meaning |
 | --- | --- |

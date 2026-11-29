@@ -33,14 +33,18 @@ pub const mark_overhang = frame_outset + halo;
 pub noinline fn drawMark(line: Line, box: ?Rect, route: Badge, mark: Mark, number: *const text.Text, pane_layout: PaneLayout) void {
     const rect = box orelse return;
     if (route == .linked) drawLeader(line, rect, route.linked, mark.tint());
+    drawFrame(line, rect, mark, pane_layout);
+    if (route.position()) |where| badge(line, where, mark, number.bytes(), pane_layout);
+}
+
+/// Draws the tinted frame and its white halo around a mark on one sheet row.
+pub noinline fn drawFrame(line: Line, rect: Rect, mark: Mark, pane_layout: PaneLayout) void {
     const width = 2;
     const frame = rect.outset(frame_outset);
-    if (line.y >= frame.y -| halo and line.y < frame.y + frame.height + halo) {
-        const r = pane_layout.px(6);
-        strokeOutside(line, frame.outset(halo), r + halo, halo, white, rect);
-        strokeOutside(line, frame, r, width, mark.tint(), rect);
-    }
-    if (route.position()) |where| badge(line, where, mark, number.bytes(), pane_layout);
+    if (line.y < frame.y -| halo or line.y >= frame.y + frame.height + halo) return;
+    const r = pane_layout.px(6);
+    strokeOutside(line, frame.outset(halo), r + halo, halo, white, rect);
+    strokeOutside(line, frame, r, width, mark.tint(), rect);
 }
 
 /// Paints the visible row of a numbered badge.

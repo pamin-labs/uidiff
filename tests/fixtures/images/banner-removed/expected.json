@@ -11,17 +11,6 @@
         "height": 48
       },
       "after": null
-    },
-    {
-      "number": 2,
-      "kind": "inserted",
-      "before": null,
-      "after": {
-        "x": 120,
-        "y": 600,
-        "width": 64,
-        "height": 32
-      }
     }
   ],
   "width": 780,
@@ -38,6 +27,16 @@
       },
       "x": 0,
       "width": 780
+    }
+  ],
+  "revealed": [
+    {
+      "after": {
+        "x": 128,
+        "y": 608,
+        "width": 48,
+        "height": 16
+      }
     }
   ]
 }

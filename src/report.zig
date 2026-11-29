@@ -15,7 +15,10 @@ pub const Box = struct {
 
     /// Converts a box that passed Region.check to its wire form.
     fn convert(box: ?value.Box) ?Box {
-        const rect = (box orelse return null).wholePixels();
+        return .fromRect((box orelse return null).wholePixels());
+    }
+
+    fn fromRect(rect: value.PixelRect) Box {
         return .{ .x = rect.x, .y = rect.y, .width = rect.width, .height = rect.height };
     }
 };
@@ -67,6 +70,17 @@ pub const Move = struct {
     }
 };
 
+/// Version-one content scrolled into view, which is not a region.
+pub const Revealed = struct {
+    /// Box on the after image.
+    after: Box,
+
+    /// Converts revealed content that passed Revealed.check to its wire form.
+    pub fn convert(revealed: value.Revealed) Revealed {
+        return .{ .after = .fromRect(revealed.after) };
+    }
+};
+
 /// Versioned response envelope with the combined canvas dimensions.
 pub const Report = struct {
     /// Version of the wire schema.
@@ -79,16 +93,20 @@ pub const Report = struct {
     height: usize,
     /// Aligned blocks detected at different vertical positions.
     moves: []const Move = &.{},
+    /// Content a scroll brought into view on the after image. Status and
+    /// exit codes count regions only.
+    revealed: []const Revealed = &.{},
 };
 
-/// Output failures, or a region or move that fails its check.
+/// Output failures, or a region, move or revealed box that fails its check.
 pub const WriteError = std.Io.Writer.Error || value.Findings.CheckError;
 
 /// Schema version emitted with each report.
 pub const version: u32 = 1;
 
 /// Writes a comparison's whole-pixel boxes without linking float formatting.
-/// Checks every region and move first, so a failed check writes nothing.
+/// Checks every region, move and revealed box first, so a failed check
+/// writes nothing.
 /// The caller owns the writer and its flush.
 pub fn write(findings: value.Findings, canvas: value.Size, output: *std.Io.Writer) WriteError!void {
     // Keep invalid geometry from producing a partial report. The report
@@ -112,6 +130,11 @@ pub fn write(findings: value.Findings, canvas: value.Size, output: *std.Io.Write
                 for (findings.moves) |move| try json.write(Move.convert(move));
                 try json.endArray();
             },
+            .revealed => {
+                try json.beginArray();
+                for (findings.revealed) |revealed| try json.write(Revealed.convert(revealed));
+                try json.endArray();
+            },
         }
     }
     try json.endObject();
@@ -132,6 +155,25 @@ test "version one writes inserted geometry and a null before box" {
     try std.testing.expectEqualSlices(Region, &.{
         .{ .number = 1, .kind = .inserted, .before = null, .after = .{ .x = 11, .y = 20, .width = 28, .height = 14 } },
     }, parsed.value.regions);
+}
+
+test "version one lists revealed content beside the regions and checks it first" {
+    const allocator = std.testing.allocator;
+    const canvas: value.Size = .{ .width = 64, .height = 64 };
+    const shown: value.Revealed = .{ .after = .{ .x = 4, .y = 40, .width = 30, .height = 24 } };
+    var output = std.Io.Writer.Allocating.init(allocator);
+    defer output.deinit();
+    try write(.{ .regions = &.{}, .revealed = &.{shown} }, canvas, &output.writer);
+    const parsed = try std.json.parseFromSlice(Report, allocator, output.written(), .{ .ignore_unknown_fields = true });
+    defer parsed.deinit();
+    try std.testing.expectEqual(@as(usize, 0), parsed.value.regions.len);
+    try std.testing.expectEqualSlices(Revealed, &.{.{ .after = .{ .x = 4, .y = 40, .width = 30, .height = 24 } }}, parsed.value.revealed);
+    var outside = shown;
+    outside.after.y = 41;
+    var refused: std.Io.Writer.Allocating = .init(allocator);
+    defer refused.deinit();
+    try std.testing.expectError(error.InvalidRevealed, write(.{ .regions = &.{}, .revealed = &.{outside} }, canvas, &refused.writer));
+    try std.testing.expectEqual(@as(usize, 0), refused.written().len);
 }
 
 test "whole-pixel reports reject fractional geometry before writing" {

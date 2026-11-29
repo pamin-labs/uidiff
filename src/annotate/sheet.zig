@@ -36,6 +36,7 @@ const paintCrop = crops.paintCrop;
 const focusHeaderReach = badges.focusHeaderReach;
 const badge = badges.badge;
 const drawMark = badges.drawMark;
+const drawFrame = badges.drawFrame;
 const mark_overhang = badges.mark_overhang;
 const overviewReach = badges.overviewReach;
 const Allocator = std.mem.Allocator;
@@ -131,6 +132,8 @@ pub const Rows = struct {
         }
         const badge_reach = overviewReach(pane_layout);
         if (y + badge_reach >= a.y and y < sheet_plan.pane_end + badge_reach) {
+            // Revealed content sits under the regions' marks.
+            for (sheet_plan.revealed) |frame| drawFrame(line, frame, .revealed, pane_layout);
             for (sheet_plan.details) |*detail| {
                 for (&detail.marks.values, &detail.badges.values) |mark, location| {
                     drawMark(line, mark, location, detail.mark(), &detail.number, pane_layout);
@@ -291,6 +294,33 @@ test "the streaming gutter connects shifted rows and shows the insertion wedge" 
     try std.testing.expectEqual(insert_band, in_wedge[x + gap - 10]);
     const fixed = rows.row(rows.plan.panes.get(.before).y + rows.plan.pane_layout.position(125), storage);
     try std.testing.expectEqual(stationary, fixed[x + gap / 2]);
+}
+
+test "revealed content gets a neutral frame on the after pane and a legend entry" {
+    const Mark = palette.Mark;
+    const allocator = std.testing.allocator;
+    const pixels: [64 * 128]Pixel = @splat(white);
+    const image: Image = .{ .width = 64, .height = 128, .pixels = &pixels };
+    const shown: value.Revealed = .{ .after = .{ .x = 8, .y = 96, .width = 40, .height = 24 } };
+    const rows = try Rows.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{}, .revealed = &.{shown} });
+    defer rows.deinit(allocator);
+    try std.testing.expectEqual(@as(usize, 1), rows.plan.revealed.len);
+    const frame = rows.plan.revealed[0];
+    const after = rows.plan.panes.get(.after);
+    try std.testing.expect(frame.x >= after.x and frame.bottom() <= after.bottom());
+    const legend = rows.plan.labels.legend[@backingInt(Mark.revealed)] orelse return error.TestExpectedEqual;
+    try std.testing.expectEqual(Mark.revealed, legend.mark);
+    for (rows.plan.labels.legend, 0..) |entry, index| {
+        if (index != @backingInt(Mark.revealed)) try std.testing.expectEqual(null, entry);
+    }
+    const storage = try allocator.alloc(Pixel, rows.plan.size.width);
+    defer allocator.free(storage);
+    // The frame's left stroke crosses the middle row of the marked rows.
+    const line = rows.row(frame.y + frame.height / 2, storage);
+    const tint = Mark.revealed.tint();
+    var found = false;
+    for (line[after.x .. frame.x + 1]) |pixel| found = found or std.meta.eql(pixel, tint);
+    try std.testing.expect(found);
 }
 
 test "panoramic overviews reserve no alignment strip even when rows move" {

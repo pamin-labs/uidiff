@@ -46,6 +46,15 @@ pub fn check(before: Canvas, after: Canvas, scale: f64, expected: []const uidiff
     try checkRegions(actual.regions, expected);
 }
 
+/// Checks the reported regions and the revealed content against the
+/// expected findings. Moves are not checked.
+pub fn checkFindings(before: Canvas, after: Canvas, scale: f64, expected: uidiff.Findings) CompareCheckError!void {
+    const actual = try compareCanvases(before, after, scale);
+    defer actual.deinit(std.testing.allocator);
+    try checkRegions(actual.regions, expected.regions);
+    try std.testing.expectEqualSlices(uidiff.Revealed, expected.revealed, actual.revealed);
+}
+
 /// Checks an insertion and its matching deletion when reversed.
 pub fn checkInsertion(before: Canvas, after: Canvas, expected: uidiff.Box) CompareCheckError!void {
     try check(before, after, 1, &.{.{ .after = expected }});

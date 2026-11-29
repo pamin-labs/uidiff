@@ -308,23 +308,8 @@ pub fn group(collector: *Collector, change_cells: Mask, seeds: []u32, at: Placem
 
 /// Reports the full extent of one aligned inserted or removed row band.
 pub fn groupElement(collector: *Collector, change_cells: Mask, at: Placement) bool {
-    var left = change_cells.width;
-    var right: usize = 0;
-    var top = change_cells.cells.len / change_cells.width;
-    var bottom: usize = 0;
-    var count: usize = 0;
-    for (0..top) |y| {
-        const row = change_cells.cells[y * change_cells.width ..][0..change_cells.width];
-        const first = mask.nextCell(row, 0, .changed) orelse continue;
-        const last = std.mem.lastIndexOfScalar(u8, std.mem.sliceAsBytes(row[first..]), @backingInt(Cell.changed)) orelse 0;
-        left = @min(left, first);
-        right = @max(right, first + last + 1);
-        top = @min(top, y);
-        bottom = y + 1;
-        if (count < collector.min_pixels) count += std.mem.count(u8, std.mem.sliceAsBytes(row[first..][0 .. last + 1]), &.{@backingInt(Cell.changed)});
-    }
-    if (count < collector.min_pixels) return false;
-    const box = Box.fromPixels(at.left + left, top, right - left, bottom - top);
+    const found = mask.extent(change_cells, collector.min_pixels) orelse return false;
+    const box = Box.fromPixels(at.left + found.x, found.y, found.width, found.height);
     collector.add(at.place(box));
     return true;
 }

@@ -122,6 +122,26 @@ pub const Move = struct {
     }
 };
 
+/// Content a scroll brought into view on the after image. It was on the
+/// page before, off screen, so it is not a change region.
+pub const Revealed = struct {
+    /// The revealed content's bounds on the after image.
+    after: PixelRect,
+
+    /// A box that is empty or outside the after image.
+    pub const CheckError = error{InvalidRevealed};
+
+    /// Checks caller-built revealed content against the after image's size.
+    /// A comparison's revealed content always passes.
+    pub fn check(self: Revealed, sizes: Sizes) CheckError!void {
+        const size = sizes.get(.after);
+        const box = self.after;
+        if (box.width == 0 or box.height == 0) return error.InvalidRevealed;
+        if (box.x > size.width or box.width > size.width - box.x) return error.InvalidRevealed;
+        if (box.y > size.height or box.height > size.height - box.y) return error.InvalidRevealed;
+    }
+};
+
 /// A numbered difference, with one box per affected side.
 pub const Region = struct {
     /// One-based position in the comparison's reading order; zero until numbered.
@@ -164,19 +184,22 @@ pub const Region = struct {
     }
 };
 
-/// Borrows what a comparison found: its numbered regions and its moves.
+/// Borrows what a comparison found: its numbered regions, its moves and the
+/// content its scrolls revealed.
 pub const Findings = struct {
-    regions: []const Region,
+    regions: []const Region = &.{},
     moves: []const Move = &.{},
+    revealed: []const Revealed = &.{},
 
-    /// A region or move that fails its check.
-    pub const CheckError = Region.CheckError || Move.CheckError;
+    /// A region, move or revealed box that fails its check.
+    pub const CheckError = Region.CheckError || Move.CheckError || Revealed.CheckError;
 
     /// Checks caller-built findings against the per-side image sizes. A
     /// comparison's findings always pass.
     pub fn check(self: Findings, sizes: Sizes) CheckError!void {
         for (self.regions) |region| try region.check(sizes);
         for (self.moves) |move| try move.check(sizes);
+        for (self.revealed) |revealed| try revealed.check(sizes);
     }
 };
 
@@ -289,6 +312,18 @@ test "caller moves need equal displaced rows within both images" {
     invalid[5].before.height = 0;
     invalid[5].after.height = 0;
     for (invalid) |move| try std.testing.expectError(error.InvalidMove, move.check(sizes));
+}
+
+test "caller revealed content needs a non-empty box inside the after image" {
+    const sizes: Sizes = .init(.{ .before = .{ .width = 100, .height = 100 }, .after = .{ .width = 10, .height = 20 } });
+    const valid: Revealed = .{ .after = .{ .x = 2, .y = 5, .width = 8, .height = 15 } };
+    try valid.check(sizes);
+    var invalid: [4]Revealed = @splat(valid);
+    invalid[0].after.width = 0;
+    invalid[1].after.height = 0;
+    invalid[2].after.x = 3;
+    invalid[3].after.y = 6;
+    for (invalid) |revealed| try std.testing.expectError(error.InvalidRevealed, revealed.check(sizes));
 }
 
 test {
