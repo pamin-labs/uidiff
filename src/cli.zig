@@ -77,8 +77,8 @@ fn start(io: Io, allocator: Allocator, arena: Allocator, input: std.process.Args
     // Given a buffer only when requests come on standard input.
     var stdin = Io.File.stdin().readerStreaming(io, &.{});
     // Keeps freed large blocks for the next request, holding the process near
-    // one request's memory; it allocates nothing until a comparison does, and
-    // the run marks its last request.
+    // the memory of the requests in flight; it allocates nothing until a
+    // comparison does.
     var blocks: reuse.LargeBlocks = .{ .io = io, .backing = allocator };
     defer blocks.deinit();
     const result = switch (command) {

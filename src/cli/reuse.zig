@@ -14,16 +14,13 @@ const Alignment = std.mem.Alignment;
 pub const LargeBlocks = struct {
     io: Io,
     backing: Allocator,
-    /// Guards lent, idle and last.
+    /// Guards lent and idle.
     mutex: Io.Mutex = .init,
     /// Blocks handed out, found again by address on free. A lent block is
     /// never resized below `min_bytes`, so a smaller block is never lent.
     lent: [slots]Block = @splat(.{}),
     /// Freed blocks kept for reuse.
     idle: [slots]Block = @splat(.{}),
-    /// Set once the caller has started its last request; from then on a kept
-    /// block has no later request to serve.
-    last: bool = false,
 
     const Block = struct { ptr: ?[*]u8 = null, capacity: usize = 0 };
 
@@ -33,13 +30,6 @@ pub const LargeBlocks = struct {
     pub fn deinit(self: *LargeBlocks) void {
         self.releaseIdle(@returnAddress());
         self.* = undefined;
-    }
-
-    /// Marks the start of the caller's last request.
-    pub fn startLast(self: *LargeBlocks) void {
-        self.mutex.lockUncancelable(self.io);
-        defer self.mutex.unlock(self.io);
-        self.last = true;
     }
 
     /// Returns the allocator over self.

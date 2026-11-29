@@ -57,9 +57,6 @@ const Job = struct {
     strings: std.heap.ArenaAllocator,
     parsed: RequestError!Request,
     diagnostics: uidiff.Diagnostics = .{},
-    /// Whether this is the run's last request, which blocks is told when
-    /// the request starts loading in turn or is answered.
-    last: bool = false,
     /// Holds the decoded pair once outcome is .loaded.
     loaded: uidiff.command.Loaded = undefined,
     outcome: Outcome = .pending,
@@ -114,13 +111,11 @@ const Listed = struct {
         return true;
     }
 
-    /// Takes the next request into job, noting whether it is the last, or
-    /// returns false when none is left.
+    /// Takes the next request into job, or returns false when none is left.
     fn take(self: *Listed, blocks: *reuse.LargeBlocks, job: *Job) error{}!bool {
         if (self.taken == self.list.len) return false;
         job.* = .init(.init(blocks.allocator()), self.list[self.taken]);
         self.taken += 1;
-        job.last = self.taken == self.list.len;
         return true;
     }
 };
@@ -142,8 +137,8 @@ const Lines = struct {
         return hasLine(input);
     }
 
-    /// Reads and parses the next line into job, noting whether it is the
-    /// last, or returns false at the end of input.
+    /// Reads and parses the next line into job, or returns false at the end
+    /// of input.
     fn take(self: *Lines, blocks: *reuse.LargeBlocks, job: *Job) Error!bool {
         const input = &self.file.interface;
         const line: RequestError![]const u8 = if (input.takeDelimiter('\n')) |taken| taken orelse return false else |err| switch (err) {
@@ -159,8 +154,6 @@ const Lines = struct {
             break :parsed request.parseLine(strings.allocator(), text);
         } else |err| err;
         job.* = .init(strings, parsed);
-        // The request does not borrow the line, so probing may refill the buffer.
-        job.last = atEnd(self.file);
         return true;
     }
 };
@@ -242,9 +235,7 @@ pub fn lines(io: Io, blocks: *reuse.LargeBlocks, file: *Io.File.Reader, output: 
 /// caller, and take fills a job or returns false at the end. While one
 /// request is answered, the next is taken if ready and loaded on another
 /// thread, unless it may read the sheet the answered one writes; two job
-/// slots hold them. blocks is thread safe, so both allocate through it; it
-/// is told of the last request when that request loads in turn or, if it
-/// loaded early, when it is answered.
+/// slots hold them. blocks is thread safe, so both allocate through it.
 fn answerAll(io: Io, blocks: *reuse.LargeBlocks, source: anytype, output: *Io.Writer) !Status {
     const allocator = blocks.allocator();
     var answers: Answers = .init(allocator, output);
@@ -252,7 +243,7 @@ fn answerAll(io: Io, blocks: *reuse.LargeBlocks, source: anytype, output: *Io.Wr
     var jobs: [2]Job = undefined;
     var current = &jobs[0];
     if (!try source.take(blocks, current)) return answers.worst;
-    loadInTurn(io, blocks, current);
+    current.load(io, allocator);
     while (true) {
         const spare = if (current == &jobs[0]) &jobs[1] else &jobs[0];
         var next: ?*Job = null;
@@ -273,7 +264,6 @@ fn answerAll(io: Io, blocks: *reuse.LargeBlocks, source: anytype, output: *Io.Wr
                 if (!spare.readsSheetOf(io, current)) loading = io.concurrent(Job.load, .{ spare, io, allocator }) catch null;
             } else ended = true;
         }
-        if (current.last) blocks.startLast();
         const answered = answers.answer(current);
         current.deinit();
         if (loading) |*future| future.await(io);
@@ -283,25 +273,8 @@ fn answerAll(io: Io, blocks: *reuse.LargeBlocks, source: anytype, output: *Io.Wr
         };
         if (next == null and !ended and try source.take(blocks, spare)) next = spare;
         current = next orelse return answers.worst;
-        if (loading == null) loadInTurn(io, blocks, current);
+        if (loading == null) current.load(io, allocator);
     }
-}
-
-/// Loads job on this thread, telling blocks first when it is the last request.
-fn loadInTurn(io: Io, blocks: *reuse.LargeBlocks, job: *Job) void {
-    if (job.last) blocks.startLast();
-    job.load(io, blocks.allocator());
-}
-
-/// Whether input has no line left, known without waiting: nothing is
-/// buffered, the file is ready to read, and reading it gives its end. A pipe
-/// still open with nothing written counts as more to come, as does a pipe on
-/// Windows, where readiness is not checked. A failed read counts as more to
-/// come too: the next line's read meets the failure and reports it.
-fn atEnd(file: *Io.File.Reader) bool {
-    if (file.interface.bufferedLen() != 0 or !readable(file)) return false;
-    file.interface.fillMore() catch |err| return err == error.EndOfStream;
-    return false;
 }
 
 /// Whether reading the file would return at once, with data or its end.
@@ -368,7 +341,7 @@ test "answer lines carry the status, the raw report or the error and path" {
     try expectLine("{\"status\":2,\"error\":\"InvalidInput\"}", output.written());
 }
 
-test "input lines are answered in order, the worst status wins and the last line is marked" {
+test "input lines are answered in order and the worst status wins" {
     const io = std.testing.io;
     const long: [max_line_bytes + 1]u8 = @splat('x');
     // The first long line and its newline overflow the buffer; the last one,
@@ -387,7 +360,6 @@ test "input lines are answered in order, the worst status wins and the last line
     defer output.deinit();
     const status = try lines(io, &blocks, &input, &output.writer);
     try std.testing.expectEqual(Status.failed, status);
-    try std.testing.expect(blocks.last);
     try expectLine(
         \\{"status":2,"error":"FileNotFound","path":"missing-before.png"}
         \\{"status":2,"error":"LineTooLong"}
@@ -397,22 +369,7 @@ test "input lines are answered in order, the worst status wins and the last line
     , output.written());
 }
 
-test "input is at its end only once the last line is taken" {
-    const io = std.testing.io;
-    var tmp = std.testing.tmpDir(.{});
-    defer tmp.cleanup();
-    try tmp.dir.writeFile(io, .{ .sub_path = "lines", .data = "a\nb" });
-    const file = try tmp.dir.openFile(io, "lines", .{});
-    defer file.close(io);
-    var buffer: [16]u8 = undefined;
-    var input = file.readerStreaming(io, &buffer);
-    try std.testing.expectEqualStrings("a", (try input.interface.takeDelimiter('\n')).?);
-    try std.testing.expect(!atEnd(&input));
-    try std.testing.expectEqualStrings("b", (try input.interface.takeDelimiter('\n')).?);
-    try std.testing.expect(atEnd(&input));
-}
-
-test "command line requests are answered in order and the last is marked" {
+test "command line requests are answered in order" {
     var blocks: reuse.LargeBlocks = .{ .io = std.testing.io, .backing = std.testing.allocator };
     defer blocks.deinit();
     var output: Io.Writer.Allocating = .init(std.testing.allocator);
@@ -423,7 +380,6 @@ test "command line requests are answered in order and the last is marked" {
     };
     const status = try requests(std.testing.io, &blocks, &list, &output.writer);
     try std.testing.expectEqual(Status.failed, status);
-    try std.testing.expect(blocks.last);
     try expectLine(
         \\{"status":2,"error":"FileNotFound","path":"missing-a.png"}
         \\{"status":2,"error":"FileNotFound","path":"missing-c.png"}
