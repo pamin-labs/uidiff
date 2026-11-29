@@ -84,7 +84,7 @@ pub fn compareChecked(allocator: Allocator, pair: value.Pair, options: Checked) 
     const max_gap_px: f64 = @floatFromInt(@max(width, height));
     const gap_px = @min(options.scale.devicePixels(regions.merge_gap), max_gap_px);
     const scroll_limit_px = regions.scrollLimit(options.scale, max_gap_px);
-    const overlap_width = @min(before.width, after.width);
+    const overlap_width = pair.overlap().width;
     const changed = columns.span(pair, overlap_width);
     if (changed.width == 0 and before.width == after.width) {
         return .{ .regions = &.{}, .width = width, .height = height };

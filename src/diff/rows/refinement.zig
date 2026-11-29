@@ -161,8 +161,9 @@ fn shapeKeepsOffset(sample: band.Sample, scroll: usize, gap: band.Band) bool {
     const shift = @max(gap.removed, gap.added) - count;
     if (shift <= scroll or count < min_silhouette_band) return false;
     const inserted = gap.added > gap.removed;
-    const short = sample.pair.get(if (inserted) .before else .after);
-    const long = sample.pair.get(if (inserted) .after else .before);
+    const long_side: value.Side = if (inserted) .after else .before;
+    const short = sample.pair.get(long_side.other());
+    const long = sample.pair.get(long_side);
     const short_y = if (inserted) gap.before else gap.after;
     const long_y = if (inserted) gap.after else gap.before;
     const backdrop = short.rowSegment(short_y - 1, sample.columns.left, sample.columns.width);

@@ -110,7 +110,18 @@ pub const PixelBounds = struct {
 
 /// Selects the source image for a region or annotation. Exhaustive: a
 /// comparison has exactly two images.
-pub const Side = enum { before, after };
+pub const Side = enum {
+    before,
+    after,
+
+    /// Returns the opposite side.
+    pub fn other(self: Side) Side {
+        return switch (self) {
+            .before => .after,
+            .after => .before,
+        };
+    }
+};
 
 /// Source dimensions per side, which caller-built regions and moves are checked against.
 pub const Sizes = std.EnumArray(Side, Size);

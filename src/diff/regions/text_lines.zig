@@ -35,7 +35,7 @@ fn betweenDividers(pair: value.Pair, p: Box, q: Box, r: Box, s: Box) bool {
     if (left >= right) return false;
     const top: usize = bounds.deviceIndex(@min(p.y, q.y, r.y, s.y));
     const bottom: usize = bounds.deviceIndex(@max(p.bottom(), q.bottom(), r.bottom(), s.bottom()));
-    const height = @min(pair.before.height, pair.after.height);
+    const height = pair.overlap().height;
     if (top < divider_context or bottom + divider_context >= height) return false;
     const samples = [_]usize{ top - divider_context, (top + bottom) / 2, bottom + divider_context };
     for (left..right) |x| {

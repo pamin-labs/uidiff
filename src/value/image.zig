@@ -85,6 +85,16 @@ pub const Pair = struct {
     pub fn canvas(self: Pair) Size {
         return .{ .width = @max(self.before.width, self.after.width), .height = @max(self.before.height, self.after.height) };
     }
+
+    /// Returns the shared part: the smaller width and height of the two images.
+    pub fn overlap(self: Pair) Size {
+        return .{ .width = @min(self.before.width, self.after.width), .height = @min(self.before.height, self.after.height) };
+    }
+
+    /// Returns the side with more rows, after when both have as many.
+    pub fn taller(self: Pair) geometry.Side {
+        return if (self.before.height > self.after.height) .before else .after;
+    }
 };
 
 /// Packed RGBA8 lanes are 4 on SSE2 and NEON, and 8 on AVX2. Without SIMD the compiler splits the 4-lane fallback into scalars.
@@ -118,6 +128,17 @@ pub fn laneBits(comptime count: usize, mask: @Vector(count, bool)) @Int(.unsigne
 test "samePixel compares every channel" {
     try std.testing.expect(samePixel(.{ 1, 2, 3, 4 }, .{ 1, 2, 3, 4 }));
     try std.testing.expect(!samePixel(.{ 1, 2, 3, 4 }, .{ 1, 2, 3, 5 }));
+}
+
+test "the pair's overlap and taller side" {
+    const pixels: [6]Pixel = @splat(.{ 0, 0, 0, 255 });
+    const wide: Image = .{ .width = 3, .height = 1, .pixels = pixels[0..3] };
+    const tall: Image = .{ .width = 1, .height = 2, .pixels = pixels[0..2] };
+    const pair: Pair = .{ .before = wide, .after = tall };
+    try std.testing.expectEqual(Size{ .width = 1, .height = 1 }, pair.overlap());
+    try std.testing.expectEqual(geometry.Side.after, pair.taller());
+    try std.testing.expectEqual(geometry.Side.before, reversePair(pair).taller());
+    try std.testing.expectEqual(geometry.Side.after, (Pair{ .before = wide, .after = wide }).taller());
 }
 
 test "rows use the packed stride" {

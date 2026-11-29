@@ -153,10 +153,10 @@ noinline fn shiftedSideways(a: Region, b: Region, pair: value.Pair) bool {
     if (@abs(p.y - q.y) > 1 or @abs(p.bottom() - q.bottom()) > 1 or p.y != pa.y or q.y != qa.y) return false;
     // The collector has already bounded these whole pixel boxes to their image.
     const left: usize = bounds.deviceIndex(@min(p.x, q.x));
-    const right: usize = bounds.deviceIndex(@min(@max(p.right(), q.right()), @as(f64, @floatFromInt(@min(pair.before.width, pair.after.width)))));
+    const right: usize = bounds.deviceIndex(@min(@max(p.right(), q.right()), @as(f64, @floatFromInt(pair.overlap().width))));
     const top: usize = bounds.deviceIndex(@min(p.y, q.y));
     const height: usize = bounds.deviceIndex(@max(p.bottom(), q.bottom()) - @as(f64, @floatFromInt(top)));
-    if (right <= left + 2 or height == 0 or top + height > @min(pair.before.height, pair.after.height)) return false;
+    if (right <= left + 2 or height == 0 or top + height > pair.overlap().height) return false;
     const reach: usize = bounds.deviceIndex(@min(max_sideways_shift, @max(p.width, q.width)));
     const count: usize = @min(shift_samples, height);
     for (1..reach + 1) |distance| {
