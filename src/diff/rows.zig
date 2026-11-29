@@ -27,6 +27,7 @@ pub const compactInsertion = insertion.compactInsertion;
 pub const refineElements = refinement.refineElements;
 /// Gives the rows between two bands that alignment pairs in order.
 pub const gapBefore = band.gapBefore;
+pub const stationaryGap = band.stationaryGap;
 /// Hashes a column span in each image row.
 pub const keys = band.keys;
 
