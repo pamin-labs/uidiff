@@ -119,7 +119,7 @@ pub const command = if (library_options.command) struct {
 /// Compares borrowed RGBA8 images. Release the result with Comparison.deinit
 /// and the supplied allocator.
 pub fn compare(allocator: std.mem.Allocator, pair: Pair, options: CompareOptions) CompareError!Comparison {
-    return diff.compare(allocator, pair.before, pair.after, options);
+    return diff.compare(allocator, pair, options);
 }
 
 test "module roots expose their API" {

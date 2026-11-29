@@ -58,15 +58,16 @@ pub fn checkOptions(options: Options) ScaleError!Checked {
 }
 
 /// Compares packed RGBA8 images. The caller owns the returned comparison.
-pub fn compare(allocator: Allocator, before: Image, after: Image, options: Options) CompareError!Comparison {
-    return compareChecked(allocator, before, after, try checkOptions(options));
+pub fn compare(allocator: Allocator, pair: value.Pair, options: Options) CompareError!Comparison {
+    return compareChecked(allocator, pair, try checkOptions(options));
 }
 
 /// Compares packed RGBA8 images with options already checked. The caller
 /// owns the returned comparison.
-pub fn compareChecked(allocator: Allocator, before: Image, after: Image, options: Checked) CompareError!Comparison {
+pub fn compareChecked(allocator: Allocator, pair: value.Pair, options: Checked) CompareError!Comparison {
+    const before = pair.before;
+    const after = pair.after;
     if (!before.valid() or !after.valid()) return error.InvalidImage;
-    const pair: value.Pair = .{ .before = before, .after = after };
     const combined = pair.canvas();
     const width = combined.width;
     const height = combined.height;
@@ -103,14 +104,14 @@ pub fn compareChecked(allocator: Allocator, before: Image, after: Image, options
 test "invalid borrowed shapes and non-finite scales fail at the comparison boundary" {
     const one: Image = .{ .width = 1, .height = 1, .pixels = &.{@splat(255)} };
     const wrong: Image = .{ .width = std.math.maxInt(usize), .height = 2, .pixels = one.pixels };
-    try std.testing.expectError(error.InvalidImage, compare(std.testing.allocator, wrong, one, .{}));
-    try std.testing.expectError(error.InvalidScale, compare(std.testing.allocator, one, one, .{ .scale = .{ .factor = std.math.nan(f64) } }));
+    try std.testing.expectError(error.InvalidImage, compare(std.testing.allocator, .{ .before = wrong, .after = one }, .{}));
+    try std.testing.expectError(error.InvalidScale, compare(std.testing.allocator, .{ .before = one, .after = one }, .{ .scale = .{ .factor = std.math.nan(f64) } }));
 }
 
 test "comparison releases each allocation on failure" {
     const fixture = struct {
         fn comparePair(allocator: Allocator, before: Image, after: Image) !void {
-            const result = try compare(allocator, before, after, .{});
+            const result = try compare(allocator, .{ .before = before, .after = after }, .{});
             defer result.deinit(allocator);
             try std.testing.expectEqual(@as(usize, 1), result.regions.len);
             try std.testing.expectEqual(value.Kind.inserted, result.regions[0].kind());
