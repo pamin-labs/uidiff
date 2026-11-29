@@ -116,10 +116,10 @@ The diff and annotate internals use tiers. Within a layer, a unit imports anothe
 | 1 | `src/diff/yiq.zig` | YIQ colour distance, antialiasing and writing the change mask |
 | 0 | `src/diff/mask.zig` | Change mask cells, band scratch and byte search |
 | 0 | `src/diff/pixel.zig` | Run and block equality kernels |
-| 5 | `src/annotate/sheet.zig` `src/annotate/sheet/` | Sheet planning and row composition |
-| 4 | `src/annotate/badges.zig` `src/annotate/badges/` | Badge placement, routing and painting |
-| 4 | `src/annotate/ribbons.zig` | Gutter ribbons for aligned rows |
-| 3 | `src/annotate/detail.zig` `src/annotate/detail/` | A numbered region's detail: its marks, badges, close-ups and focus windows |
+| 4 | `src/annotate/sheet.zig` `src/annotate/sheet/` | Sheet planning and row composition |
+| 3 | `src/annotate/badges.zig` `src/annotate/badges/` | Badge placement, routing and painting |
+| 3 | `src/annotate/ribbons.zig` | Gutter ribbons for aligned rows |
+| 2 | `src/annotate/detail.zig` `src/annotate/detail/` | A numbered region's detail: its marks, badges, close-ups and focus windows |
 | 1 | `src/annotate/drawing.zig` `src/annotate/drawing/` | Row painting, text, copy and palette |
 | 0 | `src/annotate/geometry.zig` | Source and sheet rectangles, pane arrangement and previews; the pane and focus-row metrics and the gap between detail rows |
 

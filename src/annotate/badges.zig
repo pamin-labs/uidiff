@@ -90,8 +90,8 @@ fn placeOverview(details: []Detail, storage: []SheetRect, panes: geometry.SideRe
         storage[len] = caption;
         len += 1;
     }
-    for (details) |d| {
-        for (d.marks.values) |maybe| if (maybe) |mark| {
+    for (details) |region_detail| {
+        for (region_detail.marks.values) |maybe| if (maybe) |mark| {
             storage[len] = mark;
             len += 1;
         };
@@ -109,8 +109,8 @@ fn placeOverview(details: []Detail, storage: []SheetRect, panes: geometry.SideRe
             .{ .x = left_edge, .y = pane.y, .width = inner_left -| left_edge, .height = pane.height },
             .{ .x = pane.x, .y = pane.bottom(), .width = pane.width, .height = lower_edge -| pane.bottom() },
         };
-        for (details) |*d| {
-            const mark = d.marks.get(side) orelse continue;
+        for (details) |*region_detail| {
+            const mark = region_detail.marks.get(side) orelse continue;
             const used = storage[0..len];
             const lanes = switch (gutter) {
                 .plain => outside[1..3],
@@ -124,7 +124,7 @@ fn placeOverview(details: []Detail, storage: []SheetRect, panes: geometry.SideRe
                 .source = .{ .x = 0, .y = 0, .width = image.width, .height = image.height },
                 .target = pane,
             }, diameter, used);
-            d.badges.set(side, route);
+            region_detail.badges.set(side, route);
             if (route.position()) |pos| {
                 storage[len] = pos;
                 len += 1;
@@ -169,9 +169,9 @@ fn placeFocus(details: []Detail, storage: []SheetRect, image: Image, crop: Crop,
     const reach = focusHeaderReach(pane_layout);
     storage[0] = SheetRect{ .x = pane.x, .y = pane.y -| reach, .width = caption_width, .height = reach };
     var len: usize = 1;
-    for (details) |d| {
-        if (d.view.panoramic.focus != group) continue;
-        if (d.view.panoramic.marks.get(side)) |r| {
+    for (details) |region_detail| {
+        if (region_detail.view.panoramic.focus != group) continue;
+        if (region_detail.view.panoramic.marks.get(side)) |r| {
             storage[len] = r;
             len += 1;
         }
@@ -179,8 +179,8 @@ fn placeFocus(details: []Detail, storage: []SheetRect, image: Image, crop: Crop,
     const header: SheetRect = .{ .x = pane.x, .y = pane.y -| reach, .width = focus_slot_width, .height = reach };
     const beside: SheetRect = .{ .x = pane.right(), .y = pane.y, .width = focus_slot_width - pane.width, .height = pane.height };
     const below: SheetRect = .{ .x = pane.x, .y = pane.bottom(), .width = pane.width, .height = row_bottom - pane.bottom() };
-    for (details) |*d| {
-        const shown = &d.view.panoramic;
+    for (details) |*region_detail| {
+        const shown = &region_detail.view.panoramic;
         if (shown.focus != group) continue;
         const mark = shown.marks.get(side) orelse continue;
         const used = storage[0..len];

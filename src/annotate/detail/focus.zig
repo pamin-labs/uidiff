@@ -57,15 +57,15 @@ pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize) error{Shee
             details[@max(a, b)].view.panoramic.focus = @min(a, b);
         }
     }
-    for (details, 0..) |*detail, i| {
+    for (details, 0..) |*region_detail, i| {
         const root = focusRoot(details, i);
-        detail.view.panoramic.focus = root;
+        region_detail.view.panoramic.focus = root;
         if (root == i) continue;
         for (&focuses[root].windows.values, focuses[i].windows.values) |*to, from| to.* = PixelRect.unite(to.*, from);
     }
     var top = start;
-    for (focuses, details, 0..) |*focus, detail, index| {
-        if (detail.view.panoramic.focus != index) continue;
+    for (focuses, details, 0..) |*focus, region_detail, index| {
+        if (region_detail.view.panoramic.focus != index) continue;
         focus.top = top;
         var height: usize = min_focus_height;
         var zoom: Zoom = .{ .numerator = 1 };
@@ -90,12 +90,12 @@ pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize) error{Shee
         top += focus.height + detail_gap;
         if (top > value.max_extent) return error.SheetTooLarge;
     }
-    for (details) |*detail| {
-        const shown = &detail.view.panoramic;
+    for (details) |*region_detail| {
+        const shown = &region_detail.view.panoramic;
         const focus_crops = focuses[shown.focus].crops;
         for (focus_crops.values, &shown.marks.values, std.enums.values(value.Side)) |maybe_crop, *mark, side| {
             const crop = maybe_crop orelse continue;
-            const source = sourceRect(detail.region.boxOn(side)) orelse continue;
+            const source = sourceRect(region_detail.region.boxOn(side)) orelse continue;
             mark.* = mapMark(source, crop.source, crop.target);
         }
     }
