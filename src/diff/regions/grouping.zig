@@ -19,6 +19,10 @@ pub const Collector = struct {
     len: usize = 0,
     /// Current merging distance in device pixels.
     gap_px: f64,
+    /// The merging distance collection started at, in whole device pixels;
+    /// expand never changes it, so rules that read it do not depend on how
+    /// many regions came first.
+    merge_gap_px: usize,
     /// The gap at which every box on a side merges.
     max_gap_px: f64,
     /// Minimum changed pixels in a merged region, from minPixels.
@@ -27,7 +31,8 @@ pub const Collector = struct {
 
     /// Initializes collection over caller-owned storage and validated image dimensions.
     pub fn init(storage: []candidate.Candidate, before: Size, after: Size, gap_px: f64, max_gap_px: f64) Collector {
-        return .{ .boxes = storage, .gap_px = gap_px, .max_gap_px = max_gap_px, .min_pixels = minPixels(before, after) };
+        // gap_px is clamped by the caller to the validated image dimensions.
+        return .{ .boxes = storage, .gap_px = gap_px, .merge_gap_px = @intFromFloat(gap_px), .max_gap_px = max_gap_px, .min_pixels = minPixels(before, after) };
     }
 
     /// Returns scratch capacity for the two validated image sizes.
@@ -380,7 +385,7 @@ fn translated(box: Box, top: usize) Box {
 
 test "a gap between an insertion and a recolour separates their boxes" {
     var boxes: [4]candidate.Candidate = undefined;
-    var collector: Collector = .{ .boxes = &boxes, .gap_px = @floatFromInt(candidate.merge_gap.count()), .max_gap_px = 100 };
+    var collector: Collector = .{ .boxes = &boxes, .gap_px = @floatFromInt(candidate.merge_gap.count()), .merge_gap_px = candidate.merge_gap.count(), .max_gap_px = 100 };
     const insertion = Box.fromPixels(10, 10, 30, 10);
     const recolour = Box.fromPixels(12, 32, 26, 5);
     collector.add(.{ .after = insertion });
@@ -391,7 +396,7 @@ test "a gap between an insertion and a recolour separates their boxes" {
 
 test "a full pending buffer expands and accepts another distinct box" {
     var storage: [max_pending_regions]candidate.Candidate = undefined;
-    var collector: Collector = .{ .boxes = &storage, .gap_px = @floatFromInt(candidate.merge_gap.count()), .max_gap_px = 65_536 };
+    var collector: Collector = .{ .boxes = &storage, .gap_px = @floatFromInt(candidate.merge_gap.count()), .merge_gap_px = candidate.merge_gap.count(), .max_gap_px = 65_536 };
     for (0..storage.len + 1) |i| collector.add(.{ .after = Box.fromPixels(i * 15, 0, 1, 1) });
     collector.growGap();
     try std.testing.expectEqual(@as(usize, 1), collector.len);
@@ -400,7 +405,7 @@ test "a full pending buffer expands and accepts another distinct box" {
 
 test "a full buffer of one-sided boxes takes a paired box at the widest gap" {
     var storage: [2]candidate.Candidate = undefined;
-    var collector: Collector = .{ .boxes = &storage, .gap_px = 12, .max_gap_px = 13, .min_pixels = 1 };
+    var collector: Collector = .{ .boxes = &storage, .gap_px = 12, .merge_gap_px = 12, .max_gap_px = 13, .min_pixels = 1 };
     collector.add(.{ .before = Box.fromPixels(0, 0, 2, 2) });
     collector.add(.{ .after = Box.fromPixels(11, 0, 2, 2) });
     collector.add(.{ .before = Box.fromPixels(0, 11, 2, 2), .after = Box.fromPixels(0, 11, 2, 2) });
@@ -411,7 +416,7 @@ test "a full buffer of one-sided boxes takes a paired box at the widest gap" {
 
 test "a full buffer of one-sided boxes drops a sparse paired box at the widest gap" {
     var storage: [2]candidate.Candidate = undefined;
-    var collector: Collector = .{ .boxes = &storage, .gap_px = 12, .max_gap_px = 13, .min_pixels = 4 };
+    var collector: Collector = .{ .boxes = &storage, .gap_px = 12, .merge_gap_px = 12, .max_gap_px = 13, .min_pixels = 4 };
     collector.add(.{ .before = Box.fromPixels(0, 0, 2, 2) });
     collector.add(.{ .after = Box.fromPixels(11, 0, 2, 2) });
     try std.testing.expect(!collector.addPixels(.{ .before = Box.fromPixels(0, 11, 2, 2), .after = Box.fromPixels(0, 11, 2, 2) }, 1));
@@ -432,7 +437,7 @@ test "a serpentine larger than the seed stack is one component" {
         }
     }
     var storage: [4]candidate.Candidate = undefined;
-    var collector: Collector = .{ .boxes = &storage, .gap_px = 0, .max_gap_px = width };
+    var collector: Collector = .{ .boxes = &storage, .gap_px = 0, .merge_gap_px = 0, .max_gap_px = width };
     var seeds: [2]u32 = undefined;
     try std.testing.expectEqual(GroupResult.kept, group(&collector, .{ .cells = &cells, .width = width }, &seeds, .{ .left = 3, .rows = .{ .before = 5 } }));
     try std.testing.expectEqual(@as(usize, 1), collector.len);

@@ -364,10 +364,10 @@ test "a banner added at the top of a fixed viewport is boxed and its removal lis
     after.red(10, 12, 30, 6, 0);
     const banner_box = expect.paddedBox(10, 12, 30, 6);
     try expect.check(before, after, 1, &.{.{ .after = banner_box }});
-    // The two blocks that scroll into view are one revealed band.
+    // The two blocks that scroll into view in one band are listed apart.
     try expect.checkFindings(after, before, 1, .{
         .regions = &.{.{ .before = banner_box }},
-        .revealed = &.{.{ .after = .{ .x = 8, .y = 80, .width = 48, .height = 32 } }},
+        .revealed = &.{ .{ .after = .{ .x = 20, .y = 80, .width = 36, .height = 1 } }, .{ .after = .{ .x = 8, .y = 104, .width = 30, .height = 8 } } },
     });
 }
 

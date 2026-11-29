@@ -16,6 +16,20 @@ const Scope = columns.Scope;
 /// Rows one side has and the other does not.
 pub const Rows = struct { side: value.Side, y: usize, count: usize, background: ?[]const Pixel = null, element: bool = false, opposite: ?usize = null };
 
+/// The rows scrolled into view that `revealed` bounds, and its limits.
+pub const RevealedRows = struct {
+    /// First row on the after side.
+    y: usize,
+    /// Rows scrolled into view.
+    count: usize,
+    /// The backdrop row the paint is compared against.
+    background: []const Pixel,
+    /// More consecutive backdrop rows than this end a block.
+    gap_px: usize,
+    /// Fewest differing pixels a block needs to be listed.
+    min_pixels: usize,
+};
+
 const min_bar_rows = 2;
 
 /// Collects changes for rows aligned to a gap.
@@ -72,17 +86,39 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
     collector.addOn(rows.side, box);
 }
 
-/// Bounds the paint in rows scrolled into view on the after side that
-/// differs from their backdrop row, or returns null when fewer than
-/// `min_pixels` pixels do.
-pub fn revealed(scope: Scope, scratch: mask.Scratch, y: usize, count: usize, background: []const Pixel, min_pixels: usize) ?value.PixelRect {
-    if (count == 0) return null;
+/// In rows scrolled into view on the after side, appends one box per block
+/// of paint that differs from the backdrop row. Blocks are separated by more
+/// than `gap_px` backdrop rows, and a block with fewer than `min_pixels`
+/// differing pixels is left out.
+pub fn revealed(allocator: std.mem.Allocator, list: *std.ArrayList(value.Revealed), scope: Scope, scratch: mask.Scratch, rows: RevealedRows) std.mem.Allocator.Error!void {
+    const y = rows.y;
+    const count = rows.count;
+    if (count == 0) return;
     const width = scope.span.width;
     const a: Raster = .{ .image = scope.pair.after, .left = scope.span.left, .top = y, .width = width, .height = count };
-    const cells: mask.Mask = .{ .cells = scratch.cells[0 .. width * count], .width = width };
-    if (!yiq.writeMask(a, againstRow(a, background), 0, count, cells.cells)) return null;
-    const found = mask.extent(cells, min_pixels) orelse return null;
-    return .{ .x = scope.span.left + found.x, .y = y + found.y, .width = found.width, .height = found.height };
+    const cells = scratch.cells[0 .. width * count];
+    if (!yiq.writeMask(a, againstRow(a, rows.background), 0, count, cells)) return;
+    var top: usize = 0;
+    while (top < count) {
+        while (top < count and clearRow(cells, width, top)) top += 1;
+        if (top == count) break;
+        var bottom = top;
+        var clear: usize = 0;
+        for (top..count) |row| {
+            if (!clearRow(cells, width, row)) {
+                bottom = row + 1;
+                clear = 0;
+            } else {
+                clear += 1;
+                if (clear > rows.gap_px) break;
+            }
+        }
+        const block: mask.Mask = .{ .cells = cells[top * width .. bottom * width], .width = width };
+        if (mask.extent(block, rows.min_pixels)) |found| {
+            try list.append(allocator, .{ .after = .{ .x = scope.span.left + found.x, .y = y + top + found.y, .width = found.width, .height = found.height } });
+        }
+        top = bottom;
+    }
 }
 
 /// A resized edit can leave an unpaired tail against an unchanged background.
@@ -112,6 +148,10 @@ fn againstRow(rows: Raster, background: []const Pixel) Raster {
     backdrop.image.pixels = rows.image.pixels[0 .. backdrop.image.width * rows.image.height];
     backdrop.background = .{ .row = background };
     return backdrop;
+}
+
+fn clearRow(cells: []const mask.Cell, width: usize, y: usize) bool {
+    return mask.nextCell(cells[y * width ..][0..width], 0, .changed) == null;
 }
 
 fn unchangedBlank(scope: Scope, bounds: columns.Span, y: usize, opposite: usize, rows: usize) bool {
@@ -207,7 +247,7 @@ test "blank space above a fixed input bar does not inherit unrelated sidebar pai
     }
     const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = .{ .left = 24, .width = 96 }, .bounds = .{ .left = 0, .width = 144 } };
     var boxes: [2]regions.Candidate = undefined;
-    var collector: Collector = .{ .boxes = &boxes, .gap_px = 0, .max_gap_px = 144 };
+    var collector: Collector = .{ .boxes = &boxes, .gap_px = 0, .merge_gap_px = 0, .max_gap_px = 144 };
     var mask_cells: [96 * 20]mask.Cell = undefined;
     var seeds: [20]u32 = undefined;
     collect(&collector, scope, .{ .cells = &mask_cells, .seeds = &seeds }, .{ .side = .before, .y = 110, .count = 20, .opposite = 130 });
@@ -230,7 +270,7 @@ test "an equal unpaired bottom margin does not produce a removal" {
             .bounds = .{ .left = 0, .width = 64 },
         };
         var boxes: [2]regions.Candidate = undefined;
-        var collector: Collector = .{ .boxes = &boxes, .gap_px = 0, .max_gap_px = 64 };
+        var collector: Collector = .{ .boxes = &boxes, .gap_px = 0, .merge_gap_px = 0, .max_gap_px = 64 };
         var mask_cells: [64 * 6]mask.Cell = undefined;
         var seeds: [6]u32 = undefined;
         const margin: Rows = .{ .side = .before, .y = 34, .count = 6, .opposite = 44 };
