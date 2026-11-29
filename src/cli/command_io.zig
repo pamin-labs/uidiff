@@ -256,13 +256,16 @@ fn unlockStderr(userdata: ?*anyopaque) void {
 // forked child takes it while the parent reads its stderr.
 test "an operation the command does not implement panics" {
     if (builtin.os.tag == .windows) return error.SkipZigTest;
+    // The child calls this operation and the parent looks for its name.
+    const trapped: Operation = .now;
     var pipe: [2]std.c.fd_t = undefined;
     try std.testing.expectEqual(0, std.c.pipe(&pipe));
     const child = std.c.fork();
     try std.testing.expect(child >= 0);
     if (child == 0) {
         _ = std.c.dup2(pipe[1], std.posix.STDERR_FILENO);
-        _ = Io.Clock.awake.now(io(Threaded.global_single_threaded));
+        const command = io(Threaded.global_single_threaded);
+        _ = @field(command.vtable, @tagName(trapped))(command.userdata, .awake);
         std.c._exit(0);
     }
     _ = std.c.close(pipe[1]);
@@ -276,11 +279,12 @@ test "an operation the command does not implement panics" {
         const room = message[len..];
         const target = if (room.len > 0) room else &discard;
         const n = std.c.read(pipe[0], target.ptr, target.len);
+        if (n < 0 and std.posix.errno(n) == .INTR) continue;
         if (n <= 0) break;
         if (room.len > 0) len += @intCast(n);
     }
     var status: c_int = undefined;
     try std.testing.expectEqual(child, std.c.waitpid(child, &status, 0));
     try std.testing.expect(std.posix.W.IFSIGNALED(@bitCast(status)));
-    try std.testing.expect(std.mem.indexOf(u8, message[0..len], "Io operation it does not implement: now") != null);
+    try std.testing.expect(std.mem.indexOf(u8, message[0..len], "Io operation it does not implement: " ++ @tagName(trapped)) != null);
 }
