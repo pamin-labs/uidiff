@@ -1,6 +1,6 @@
 //! Image dimensions and borrowed RGBA8 pixels shared across layers.
 const std = @import("std");
-const region = @import("region.zig");
+const geometry = @import("geometry.zig");
 
 /// Red, green, blue and alpha channels in byte order.
 pub const Pixel = [4]u8;
@@ -82,7 +82,7 @@ pub const Pair = struct {
     after: Image,
 
     /// Returns the borrowed image for the selected side.
-    pub fn get(self: Pair, side: region.Side) Image {
+    pub fn get(self: Pair, side: geometry.Side) Image {
         return switch (side) {
             .before => self.before,
             .after => self.after,
@@ -90,7 +90,7 @@ pub const Pair = struct {
     }
 
     /// Returns the dimensions of each side.
-    pub fn sizes(self: Pair) region.Sizes {
+    pub fn sizes(self: Pair) geometry.Sizes {
         return .init(.{ .before = self.before.size(), .after = self.after.size() });
     }
 
