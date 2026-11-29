@@ -47,6 +47,11 @@ pub fn lines(io: Io, blocks: *reuse.LargeBlocks, file: *Io.File.Reader, output: 
 /// thread, unless it may read the sheet the answered one writes; two job
 /// slots hold them. blocks is thread safe, so both allocate through it.
 fn answerAll(io: Io, blocks: *reuse.LargeBlocks, source: anytype, output: *Io.Writer) !Status {
+    const Source = @typeInfo(@TypeOf(source)).pointer.child;
+    if (!@hasDecl(Source, "ready"))
+        @compileError("a request source must provide ready() returning bool");
+    if (!@hasDecl(Source, "take"))
+        @compileError("a request source must provide take(blocks, job) returning an error union of bool");
     const allocator = blocks.allocator();
     var answers: Answers = .init(allocator, output);
     defer answers.deinit();
