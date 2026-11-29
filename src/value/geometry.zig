@@ -96,11 +96,11 @@ pub const PixelBounds = struct {
     /// Bounds that enclose nothing yet.
     pub const empty: PixelBounds = .{ .x = std.math.maxInt(usize), .y = std.math.maxInt(usize), .right = 0, .bottom = 0 };
 
-    /// Adds the columns [x, end) of row y. Asserts the run is not empty.
-    pub fn includeRun(self: *PixelBounds, x: usize, end: usize, y: usize) void {
-        std.debug.assert(x < end);
+    /// Adds the columns [x, right) of row y. Asserts the run is not empty.
+    pub fn includeRun(self: *PixelBounds, x: usize, right: usize, y: usize) void {
+        std.debug.assert(x < right);
         self.x = @min(self.x, x);
-        self.right = @max(self.right, end);
+        self.right = @max(self.right, right);
         self.y = @min(self.y, y);
         self.bottom = @max(self.bottom, y + 1);
     }
