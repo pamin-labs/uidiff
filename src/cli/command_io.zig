@@ -61,10 +61,15 @@ const threaded_operations = [_]Operation{
     .random,
 };
 
+const longest_operation_name = longest: {
+    var len = 0;
+    for (std.enums.values(Operation)) |operation| len = @max(len, @tagName(operation).len);
+    break :longest len;
+};
+
 const vtable: Io.VTable = table: {
     var table: Io.VTable = undefined;
-    const fields = @typeInfo(Io.VTable).@"struct";
-    for (fields.field_names, fields.field_types) |name, Pointer| @field(table, name) = trapOf(Pointer);
+    for (std.enums.values(Operation)) |operation| @field(table, @tagName(operation)) = trapOf(operation);
     // Comptime only: the binary keeps the implementations named here.
     const threaded = Threaded.io(undefined).vtable;
     for (threaded_operations) |operation| @field(table, @tagName(operation)) = @field(threaded, @tagName(operation));
@@ -88,55 +93,61 @@ pub fn io(threaded: *Threaded) Io {
     return .{ .userdata = threaded, .vtable = &vtable };
 }
 
-/// A function of type `Pointer` that panics, ignoring its arguments.
-fn trapOf(comptime Pointer: type) Pointer {
-    const info = @typeInfo(@typeInfo(Pointer).pointer.child).@"fn";
+/// A stub for operation that panics naming it, ignoring its arguments.
+fn trapOf(comptime operation: Operation) @FieldType(Io.VTable, @tagName(operation)) {
+    const info = @typeInfo(@typeInfo(@FieldType(Io.VTable, @tagName(operation))).pointer.child).@"fn";
     const R = info.return_type.?;
     const P = info.param_types;
     return switch (P.len) {
         1 => &struct {
             fn f(_: P[0].?) R {
-                unimplemented();
+                unimplemented(operation);
             }
         }.f,
         2 => &struct {
             fn f(_: P[0].?, _: P[1].?) R {
-                unimplemented();
+                unimplemented(operation);
             }
         }.f,
         3 => &struct {
             fn f(_: P[0].?, _: P[1].?, _: P[2].?) R {
-                unimplemented();
+                unimplemented(operation);
             }
         }.f,
         4 => &struct {
             fn f(_: P[0].?, _: P[1].?, _: P[2].?, _: P[3].?) R {
-                unimplemented();
+                unimplemented(operation);
             }
         }.f,
         5 => &struct {
             fn f(_: P[0].?, _: P[1].?, _: P[2].?, _: P[3].?, _: P[4].?) R {
-                unimplemented();
+                unimplemented(operation);
             }
         }.f,
         6 => &struct {
             fn f(_: P[0].?, _: P[1].?, _: P[2].?, _: P[3].?, _: P[4].?, _: P[5].?) R {
-                unimplemented();
+                unimplemented(operation);
             }
         }.f,
         else => @compileError("add a trap for this many parameters"),
     };
 }
 
-fn unimplemented() noreturn {
+/// Shared by every stub, so each adds only a call.
+noinline fn unimplemented(operation: Operation) noreturn {
     @branchHint(.cold);
-    @panic("uidiff called an Io operation it does not implement");
+    const prefix = "uidiff called an Io operation it does not implement: ";
+    const name = @tagName(operation);
+    var message: [prefix.len + longest_operation_name]u8 = undefined;
+    @memcpy(message[0..prefix.len], prefix);
+    @memcpy(message[prefix.len..][0..name.len], name);
+    @panic(message[0 .. prefix.len + name.len]);
 }
 
 /// Threaded's atomic file for the one form the command asks for: replacing
 /// the destination, in a directory that exists.
 fn createFileAtomic(userdata: ?*anyopaque, dir: Io.Dir, dest_path: []const u8, options: Io.Dir.CreateFileAtomicOptions) Io.Dir.CreateFileAtomicError!Io.File.Atomic {
-    if (options.make_path or !options.replace) unimplemented();
+    if (options.make_path or !options.replace) unimplemented(.dirCreateFileAtomic);
     const self = io(@ptrCast(@alignCast(userdata)));
     const dirname = Io.Dir.path.dirname(dest_path);
     const target = if (dirname) |path| try dir.openDir(self, path, .{}) else dir;
@@ -235,5 +246,5 @@ test "an operation the command does not implement panics" {
         if (n <= 0) break;
         len += @intCast(n);
     }
-    try std.testing.expect(std.mem.indexOf(u8, message[0..len], "Io operation it does not implement") != null);
+    try std.testing.expect(std.mem.indexOf(u8, message[0..len], "Io operation it does not implement: now") != null);
 }
