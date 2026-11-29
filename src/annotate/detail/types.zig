@@ -33,7 +33,7 @@ pub const CloseUps = struct {
 };
 
 /// A region's marks and badges on the focus window that shows it.
-pub const FocusMarks = struct {
+const FocusMarks = struct {
     /// The region's own index until layoutFocus merges windows, then the
     /// index of the focus that shows it.
     focus: usize,
