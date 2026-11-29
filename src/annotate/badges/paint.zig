@@ -1,4 +1,4 @@
-//! Paints badge faces, outlines and leaders onto one sheet row.
+//! Draws badge faces, outlines and leaders onto one sheet row.
 
 const std = @import("std");
 const drawing = @import("../drawing.zig");
@@ -50,7 +50,7 @@ pub noinline fn drawFrame(line: Line, rect: SheetRect, mark: Mark, pane_layout: 
     strokeOutside(line, frame, r, width, mark.tint(), rect);
 }
 
-/// Paints the visible row of a numbered badge.
+/// Draws the visible row of a numbered badge.
 pub noinline fn badge(line: Line, bounds: SheetRect, mark: Mark, number: []const u8, pane_layout: PaneLayout) void {
     if (!bounds.containsRow(line.y)) return;
     const outer = bounds.width / 2;

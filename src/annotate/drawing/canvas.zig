@@ -13,20 +13,20 @@ pub const Line = struct {
     pixels: []Pixel,
     y: usize,
 
-    /// Paints a span clipped to this row.
+    /// Draws a span clipped to this row.
     pub fn fill(self: Line, first: usize, last: usize, color: Pixel) void {
         const a = @min(first, self.pixels.len);
         const b = @min(last, self.pixels.len);
         if (a < b) @memset(self.pixels[a..b], color);
     }
 
-    /// Paints one row of a rounded rectangle.
+    /// Draws one row of a rounded rectangle.
     pub fn rounded(self: Line, rect: SheetRect, radius: usize, color: Pixel) void {
         const span = roundSpan(rect, radius, self.y) orelse return;
         self.fill(span[0], span[1], color);
     }
 
-    /// Paints one row of a rounded outline.
+    /// Draws one row of a rounded outline.
     pub fn stroke(self: Line, rect: SheetRect, radius: usize, thickness: usize, color: Pixel) void {
         const outer = roundSpan(rect, radius, self.y) orelse return;
         if (roundSpan(rect.inset(thickness), radius -| thickness, self.y)) |inner| {
@@ -35,7 +35,7 @@ pub const Line = struct {
         } else self.fill(outer[0], outer[1], color);
     }
 
-    /// Paints the visible part of a sheet label on this row.
+    /// Draws the visible part of a sheet label on this row.
     pub noinline fn text(self: Line, x: usize, top: usize, label: []const u8, face: Face, size: usize, color: Pixel) void {
         if (self.y < top or self.y - top >= face.height(size)) return;
         const em = face.em();

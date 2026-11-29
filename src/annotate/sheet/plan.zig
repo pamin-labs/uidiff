@@ -315,9 +315,9 @@ fn layoutLabels(pane_layout: PaneLayout, left: usize, pane_end: usize, shown: st
     const body = pane_layout.px(body_size);
     const mark = badges.badgeDiameter(pane_layout);
     var labels: Labels = .{
-        .title = makeLabel(left, pane_layout.px(title_top), pane_layout.px(title_size), .bold),
+        .title = buildLabel(left, pane_layout.px(title_top), pane_layout.px(title_size), .bold),
         .legend = @splat(null),
-        .details = makeLabel(if (pane_layout.arrangement == .panoramic) pane_layout.px(margin) else left, pane_end + pane_layout.px(detail_title_gap), pane_layout.px(detail_title_size), .bold),
+        .details = buildLabel(if (pane_layout.arrangement == .panoramic) pane_layout.px(margin) else left, pane_end + pane_layout.px(detail_title_gap), pane_layout.px(detail_title_size), .bold),
         .detail_kind_x = left + pane_layout.px(detail_kind_gap),
         .detail_kind_offset = mark / 2 - text.Face.regular.height(body) / 2,
         .detail_badge = mark,
@@ -331,14 +331,14 @@ fn layoutLabels(pane_layout: PaneLayout, left: usize, pane_end: usize, shown: st
             .mark = legend_mark,
             .box = .{ .x = x, .y = pane_layout.px(swatch_top), .width = swatch, .height = swatch },
             .radius = pane_layout.px(swatch_rounding),
-            .label = makeLabel(x + pane_layout.px(legend_text_x), pane_layout.px(legend_top), body, .regular),
+            .label = buildLabel(x + pane_layout.px(legend_text_x), pane_layout.px(legend_top), body, .regular),
         };
         x += pane_layout.px(legend_spacing) + textWidth(.regular, body, legend_mark.name());
     }
     return labels;
 }
 
-fn makeLabel(x: usize, y: usize, size: usize, face: text.Face) Label {
+fn buildLabel(x: usize, y: usize, size: usize, face: text.Face) Label {
     return .{ .x = x, .y = y, .size = size, .height = face.height(size) };
 }
 
