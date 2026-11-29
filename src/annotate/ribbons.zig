@@ -26,6 +26,11 @@ const PreviewMove = struct { before: value.SheetRowRange, after: value.SheetRowR
 /// One projected move, its label, and the optional inserted or removed wedge.
 pub const Ribbon = struct { move: PreviewMove, label: Text, wedge_top: ?usize };
 
+/// Ribbon label text size at the base sheet scale.
+const label_size = 20;
+/// Space kept clear on either side of a ribbon label.
+const label_margin = 8;
+
 /// Returns the signed displacement in source device pixels.
 pub fn displacement(move: Move) isize {
     return @as(isize, @intCast(move.after.y)) - @as(isize, @intCast(move.before.y));
@@ -96,7 +101,7 @@ pub fn drawGutter(line: Line, y: usize, pane_layout: PaneLayout, panes: geometry
             ribbonSpan(line, x, edgeColumn(low - y, low - top, width), width, down, width, if (down) insert_band else remove_band);
         }
         // A single signed value leaves space on either side of the ribbon.
-        const body = pane_layout.px(20);
+        const body = pane_layout.px(label_size);
         const line_h = Face.bold.height(body);
         if (m.before.height >= line_h) {
             const top = low + (delta + m.before.height - line_h) / 2;
@@ -105,7 +110,7 @@ pub fn drawGutter(line: Line, y: usize, pane_layout: PaneLayout, panes: geometry
                 const last = edgeColumn(top - low + 1, delta, width);
                 const label = ribbon.label.bytes();
                 const needed = textWidth(.bold, body, label);
-                if (last >= first + needed + 2 * pane_layout.px(8)) {
+                if (last >= first + needed + 2 * pane_layout.px(label_margin)) {
                     const offset = if (down) first else width - last;
                     const label_x = x + offset + (last - first - needed) / 2;
                     line.text(label_x, panes.get(.before).y + top, label, .bold, body, blue);
@@ -162,7 +167,7 @@ test "a three-digit shift label leaves space at both gutter edges" {
         for (pixels, 0..) |pixel, x| {
             if (!std.meta.eql(pixel, blue)) continue;
             painted = true;
-            try std.testing.expect(x >= panes.get(.before).right() + pane_layout.px(8) and x < panes.get(.after).x - pane_layout.px(8));
+            try std.testing.expect(x >= panes.get(.before).right() + pane_layout.px(label_margin) and x < panes.get(.after).x - pane_layout.px(label_margin));
         }
     }
     try std.testing.expect(painted);

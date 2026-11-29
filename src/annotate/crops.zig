@@ -107,6 +107,11 @@ pub const max_crop_width = 360;
 const max_crop_h = 220;
 const detail_inset_px = 3;
 const detail_border_px = 3;
+const detail_radius_px = 8;
+const absent_radius_px = 12;
+const absent_border_px = 2;
+/// Sheet pixels of the absent-side slot kept free around its label.
+const absent_label_room = 8;
 const detail_zoom_target_px = 120;
 const base_context_px = 20;
 const edge_trim_divisor = 32;
@@ -155,12 +160,12 @@ pub noinline fn drawDetail(line: Line, patch: ?Crop, image: Image, x: usize, slo
         const rect = p.to.outset(border);
         if (!rect.containsRow(line.y)) return;
         paintCrop(line, p, image);
-        line.stroke(rect, pane_layout.px(8), border, mark.tint());
+        line.stroke(rect, pane_layout.px(detail_radius_px), border, mark.tint());
     } else {
         const rect: Rect = .{ .x = x, .y = top, .width = slot, .height = height };
-        line.stroke(rect, pane_layout.px(12), pane_layout.px(2), outline_gray);
+        line.stroke(rect, pane_layout.px(absent_radius_px), pane_layout.px(absent_border_px), outline_gray);
         const label = copy.not_on_side;
-        const size = @max(1, @min(pane_layout.px(text.caption_size), text.caption_size * (rect.width -| 8) / textWidth(.regular, text.caption_size, label)));
+        const size = @max(1, @min(pane_layout.px(text.caption_size), text.caption_size * (rect.width -| absent_label_room) / textWidth(.regular, text.caption_size, label)));
         line.text(x + (rect.width -| textWidth(.regular, size, label)) / 2, top + (height - Face.regular.height(size)) / 2, label, .regular, size, muted);
     }
 }
