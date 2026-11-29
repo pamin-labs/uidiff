@@ -4,7 +4,6 @@ const std = @import("std");
 const value = @import("../value.zig");
 const Pixel = value.Pixel;
 const Io = std.Io;
-const zlib = @import("png/zlib.zig");
 const encoder = @import("png/encoder.zig");
 const decoder = @import("png/decoder.zig");
 const png_format = @import("png_format");

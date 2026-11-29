@@ -2,11 +2,8 @@
 
 const std = @import("std");
 const zlib = @import("zlib.zig");
-const decoder = @import("decoder.zig");
 const value = @import("../../value.zig");
 const png_format = @import("png_format");
-const memory = @import("codec_memory");
-const stb = @import("stb.zig");
 const simd = @import("simd.zig");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
@@ -376,6 +373,9 @@ test "encoding releases each allocation on failure" {
 }
 
 test "staged PNG rows preserve the predictor across two strip boundaries and a tail" {
+    const decoder = @import("decoder.zig");
+    const memory = @import("codec_memory");
+    const stb = @import("stb.zig");
     const Source = struct {
         image: Image,
 
@@ -480,6 +480,9 @@ test "a failing writer stops parallel strips and releases every buffer" {
 }
 
 test "overlapped strip compression reconstructs RGBA and RGB rows across worker reuse" {
+    const decoder = @import("decoder.zig");
+    const memory = @import("codec_memory");
+    const stb = @import("stb.zig");
     const allocator = std.testing.allocator;
     const width = 1291;
     const height = 1633;
@@ -502,6 +505,9 @@ test "overlapped strip compression reconstructs RGBA and RGB rows across worker 
 }
 
 test "strips copy a staged row that its source reuses" {
+    const decoder = @import("decoder.zig");
+    const memory = @import("codec_memory");
+    const stb = @import("stb.zig");
     const Source = struct {
         image: Image,
         reused: []value.Pixel,
