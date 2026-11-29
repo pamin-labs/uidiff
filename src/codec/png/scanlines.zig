@@ -59,20 +59,30 @@ const Samples = struct {
 
 const Expansion = union(enum) { rgba, rgb: []u8, samples: Samples };
 
+/// Inflates into scratch, then unfilters and expands each row into the pixels.
 const Rows = struct {
     pixels: []u8,
+    inflated: []u8,
     partial: []u8,
     expansion: Expansion,
     stride: usize,
     used: usize = 0,
     written: usize = 0,
 
+    pub fn output(self: *const Rows) []u8 {
+        return self.inflated;
+    }
+
+    pub fn accept(self: *Rows, len: usize) bool {
+        return self.consume(self.inflated[0..len]);
+    }
+
     pub fn complete(self: *const Rows) bool {
         return self.written == self.pixels.len and self.used == 0;
     }
 
-    pub fn consume(self: *Rows, output: []const u8) bool {
-        var raw = output;
+    fn consume(self: *Rows, inflated: []const u8) bool {
+        var raw = inflated;
         while (raw.len != 0) {
             if (self.used == 0 and raw.len >= self.partial.len) {
                 if (!self.write(raw[0..self.partial.len])) return false;
@@ -160,6 +170,7 @@ pub fn decode(bytes: []const u8, size: value.Size) memory.Error!?[]value.Pixel {
     const expansion = scratch[inflate_bytes + input_bytes ..];
     var rows: Rows = .{
         .pixels = pixels,
+        .inflated = scratch[0..inflate_bytes],
         .partial = scratch[inflate_bytes..][0..input_bytes],
         .expansion = switch (profile) {
             .rgba => .rgba,
@@ -172,7 +183,7 @@ pub fn decode(bytes: []const u8, size: value.Size) memory.Error!?[]value.Pixel {
         },
         .stride = stride,
     };
-    if (!try zlib.inflateRows(bytes[chunks.idat.start..][0..chunks.idat.length], inflate_bytes, scratch[0..inflate_bytes], &rows)) return null;
+    if (!try zlib.inflateRows(bytes[chunks.idat.start..][0..chunks.idat.length], &rows)) return null;
     keep = true;
     return std.mem.bytesAsSlice(value.Pixel, pixels);
 }
