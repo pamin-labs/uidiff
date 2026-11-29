@@ -245,6 +245,17 @@ test "whole pixels truncate each edge" {
     try std.testing.expectEqual(PixelRect{ .x = 1, .y = 0, .width = 2, .height = 1 }, fractional.wholePixels());
 }
 
+test "displacement is after minus before" {
+    try std.testing.expectEqual(@as(isize, 3), displacement(2, 5));
+    try std.testing.expectEqual(@as(isize, -4), displacement(9, 5));
+    try std.testing.expectEqual(@as(isize, 0), displacement(7, 7));
+}
+
+test "other names the opposite side" {
+    try std.testing.expectEqual(Side.after, Side.before.other());
+    try std.testing.expectEqual(Side.before, Side.after.other());
+}
+
 test "unite encloses both rectangles or keeps the one present" {
     const a: PixelRect = .{ .x = 2, .y = 5, .width = 3, .height = 1 };
     const b: PixelRect = .{ .x = 4, .y = 1, .width = 6, .height = 2 };

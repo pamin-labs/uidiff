@@ -151,6 +151,12 @@ test "the pair's common part and taller side" {
     try std.testing.expectEqual(geometry.Side.after, (Pair{ .before = wide, .after = wide }).taller());
 }
 
+test "bothOpaque needs full alpha on both pixels" {
+    try std.testing.expect(bothOpaque(.{ 1, 2, 3, 255 }, .{ 4, 5, 6, 255 }));
+    try std.testing.expect(!bothOpaque(.{ 1, 2, 3, 254 }, .{ 4, 5, 6, 255 }));
+    try std.testing.expect(!bothOpaque(.{ 1, 2, 3, 255 }, .{ 4, 5, 6, 0 }));
+}
+
 test "rows use the packed stride" {
     const pixels = [_]Pixel{ .{ 1, 0, 0, 255 }, .{ 2, 0, 0, 255 }, .{ 3, 0, 0, 255 }, .{ 4, 0, 0, 255 } };
     const image: Image = .{ .width = 2, .height = 2, .pixels = &pixels };

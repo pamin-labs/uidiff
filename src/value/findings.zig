@@ -151,6 +151,14 @@ fn fits(box: Box, size: Size) bool {
         box.width > 0 and box.height > 0 and box.right() <= width and box.bottom() <= height;
 }
 
+test "a move's displacement is signed and its shift absolute" {
+    const down: Move = .{ .before = .{ .y = 10, .height = 4 }, .after = .{ .y = 16, .height = 4 }, .x = 0, .width = 8 };
+    const up: Move = .{ .before = down.after, .after = down.before, .x = 0, .width = 8 };
+    try std.testing.expectEqual(@as(isize, 6), down.displacement());
+    try std.testing.expectEqual(@as(isize, -6), up.displacement());
+    try std.testing.expectEqual(@as(usize, 6), up.shift());
+}
+
 test "region selects its side, derives its kind, and edge-touching boxes do not overlap" {
     const here = Box.fromPixels(1, 2, 3, 4);
     const next = Box.fromPixels(4, 2, 2, 4);
