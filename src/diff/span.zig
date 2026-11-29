@@ -50,7 +50,7 @@ const short_shift_rows = 16;
 const replacement_context_rows = 4;
 
 /// Collects changed bands, moves and revealed content across the changed
-/// columns. Asserts the collector and moves start empty.
+/// columns. Asserts the collector, moves and revealed start empty.
 pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayList(value.Move), revealed: *std.ArrayList(value.Revealed), scope: columns.Scope, scroll_limit_px: usize) Allocator.Error!void {
     const before = scope.pair.before;
     const after = scope.pair.after;
@@ -87,6 +87,7 @@ pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayLis
             // which holds only while collect starts from nothing.
             std.debug.assert(collector.len == 0);
             std.debug.assert(moves.items.len == 0);
+            std.debug.assert(revealed.items.len == 0);
             const empty = collector.*;
             var has_movement = false;
             var part = first;
