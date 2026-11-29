@@ -49,11 +49,14 @@ const Rules = struct {
         return false;
     }
 
-    /// The unit holding a path, or null outside the tiered directories.
+    /// The unit holding a path, or null outside the tiered directories:
+    /// those holding a unit's file or directory.
     fn unitOf(self: Rules, path: []const u8) !?*const Unit {
-        if (!files.inDirectory(path, diff_directory) and !files.inDirectory(path, annotate_directory)) return null;
         for (self.units) |*unit| if (covered(unit.paths, path)) return unit;
-        return error.UntieredSource;
+        for (self.units) |unit| for (unit.paths) |named| {
+            if (files.inDirectory(path, parentDirectory(named))) return error.UntieredSource;
+        };
+        return null;
     }
 };
 
@@ -68,8 +71,6 @@ const testing_root = "src/testing.zig";
 const library_test_files = [_][]const u8{ "src/testing/jpeg.zig", "src/testing/required.zig" };
 /// Files in a production layer that only its test declarations import.
 const test_only_files = [_][]const u8{"src/codec/png/streams.zig"};
-const diff_directory = "src/diff/";
-const annotate_directory = "src/annotate/";
 
 const sample_agents =
     \\## Layout
@@ -222,6 +223,12 @@ fn covered(named: []const []const u8, path: []const u8) bool {
         if (files.inDirectory(path, prefix)) return true;
     }
     return false;
+}
+
+/// The directory holding a file or a directory, with its trailing slash.
+fn parentDirectory(path: []const u8) []const u8 {
+    const slash = std.mem.lastIndexOfScalar(u8, path[0 .. path.len - 1], '/') orelse return "";
+    return path[0 .. slash + 1];
 }
 
 fn contains(list: []const []const u8, item: []const u8) bool {
@@ -451,6 +458,7 @@ test "diff units only import lower tiers and fixtures stay in test scope" {
     try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/regions/logical.zig", "test { _ = @import(\"../rows.zig\"); }"));
     try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/mask.zig", "const pixel = @import(\"pixel.zig\");"));
     try testing.expectError(error.UntieredSource, checkWithText("src/diff/extra.zig", "const pixel = @import(\"pixel.zig\");"));
+    try checkWithText("src/value/extra.zig", "");
     try checkWithText("src/diff/yiq.zig", "const mask = @import(\"mask.zig\");");
     try checkWithText("src/diff/rows/band.zig", "const search = @import(\"search.zig\");");
 }
