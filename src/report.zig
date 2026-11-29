@@ -102,7 +102,7 @@ pub const Report = struct {
 pub const WriteError = std.Io.Writer.Error || value.Findings.CheckError;
 
 /// Schema version emitted with each report.
-pub const version: u32 = 1;
+pub const version: u32 = 2;
 
 /// Writes a comparison's whole-pixel boxes without linking float formatting.
 /// Checks every region, move and revealed box first, so a failed check
@@ -141,7 +141,7 @@ pub fn write(findings: value.Findings, canvas: value.Size, output: *std.Io.Write
     try output.writeByte('\n');
 }
 
-test "version one writes inserted geometry and a null before box" {
+test "a report writes inserted geometry and a null before box" {
     const allocator = std.testing.allocator;
     const after = value.Box.fromPixels(11, 20, 28, 14);
     var output = std.Io.Writer.Allocating.init(allocator);
@@ -157,7 +157,7 @@ test "version one writes inserted geometry and a null before box" {
     }, parsed.value.regions);
 }
 
-test "version one lists revealed content beside the regions and checks it first" {
+test "a report lists revealed content beside the regions and checks it first" {
     const allocator = std.testing.allocator;
     const canvas: value.Size = .{ .width = 64, .height = 64 };
     const shown: value.Revealed = .{ .after = .{ .x = 4, .y = 40, .width = 30, .height = 24 } };

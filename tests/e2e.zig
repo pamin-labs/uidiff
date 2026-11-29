@@ -184,7 +184,7 @@ test "annotation refuses input paths and preserves both captures" {
     }
 }
 
-test "JSON includes moved device-pixel rows without changing version one" {
+test "JSON includes moved device-pixel rows at the current version" {
     const spec = fixtures.all[0];
     const result = try run(.inherit, 4, .{ spec.path(.before, .png), spec.path(.after, .png), "--scale", scale });
     defer free(result);

@@ -87,10 +87,10 @@ content a scroll brought into view (revealed). The gutter between them shows
 which rows stayed and which shifted, with the offset. Below, each numbered
 change has a close-up of both sides.
 
-The line's `report` (version 1) carries the same numbers. This excerpt shows two regions and one move.
+The line's `report` (version 2) carries the same numbers. This excerpt shows two regions and one move.
 
 ```json
-{ "version": 1,
+{ "version": 2,
   "regions": [
     { "number": 1, "kind": "removed", "before": { "x": 1531, "y": 787, "width": 857, "height": 165 }, "after": null },
     { "number": 2, "kind": "changed", "before": { "x": 1746, "y": 1114, "width": 642, "height": 204 },
@@ -103,8 +103,8 @@ The line's `report` (version 1) carries the same numbers. This excerpt shows two
 A region's absent side is `null`. A move's signed offset is
 `after.y - before.y` (positive moves down). `revealed` lists content a
 scroll brought into view, each with its `after` box: it was on the page
-before, off screen, so it is not a region and not a change to explain. Check
-`version` before relying on the shape.
+before, off screen, so it is not a region and not a change to explain. Version 1 reported it
+as an `inserted` region. Check `version` before relying on the shape.
 
 Connected changes smaller than four pixels are treated as noise. If the
 smaller capture has at most 1024 pixels, single-pixel regions can be reported.

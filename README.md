@@ -58,7 +58,7 @@ Each comparison prints one JSON line for scripts, CI and agents: `{"status":1,"r
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "regions": [
     {"number": 1, "kind": "removed", "before": {"x": 1531, "y": 787, "width": 857, "height": 165}, "after": null},
     {"number": 2, "kind": "changed", "before": {"x": 1746, "y": 1114, "width": 642, "height": 204}, "after": {"x": 1746, "y": 924, "width": 642, "height": 204}},
@@ -74,7 +74,7 @@ Each comparison prints one JSON line for scripts, CI and agents: `{"status":1,"r
 }
 ```
 
-Boxes are in device pixels. A region has a box on each side where it exists. A move's offset is its after `y` minus its before `y`, here −190 px and −82 px. `revealed` lists content a scroll brought into view, such as the rows that rise above a fixed footer when an item is deleted, each with its `after` box. That content was on the page before, off screen, so it is never a region.
+Boxes are in device pixels. A region has a box on each side where it exists. A move's offset is its after `y` minus its before `y`, here −190 px and −82 px. `revealed` lists content a scroll brought into view, such as the rows that rise above a fixed footer when an item is deleted, each with its `after` box. That content was on the page before, off screen, so it is never a region. Version 2 added `revealed`; version 1 reported such content as an `inserted` region.
 
 ## How it compares
 
@@ -119,7 +119,7 @@ uidiff a1.png b1.png --annotate s1.png a2.png b2.png --scale 3 --annotate s2.png
 Each comparison prints one line on stdout, in order and flushed as it is written:
 
 ```text
-{"status":1,"report":{"version":1,"regions":[...],"width":1170,"height":2532,"moves":[],"revealed":[]}}
+{"status":1,"report":{"version":2,"regions":[...],"width":1170,"height":2532,"moves":[],"revealed":[]}}
 {"status":2,"error":"FileNotFound","path":"missing.png"}
 ```
 
