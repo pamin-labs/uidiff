@@ -1,6 +1,7 @@
 //! Matched rows, comparison bands, and alignment bounds.
 
 const std = @import("std");
+const builtin = @import("builtin");
 const value = @import("../../value.zig");
 const columns = @import("../columns.zig");
 const Image = value.Image;
@@ -46,6 +47,23 @@ pub const Match = struct {
 /// Borrowed row hashes in image order.
 pub const Keys = []const u64;
 
+/// One AES state.
+const State = @Vector(state_bytes, u8);
+
+const state_bytes = 16;
+/// Independent AES chains in a row key, so the next chain's rounds can start
+/// while the last one's are still in flight.
+const key_chains = 8;
+const chunk_bytes = key_chains * state_bytes;
+/// Rounds after the fold, so the chain folded last is mixed before the key is
+/// taken.
+const final_rounds = 2;
+/// The round key of every round that absorbs no row bytes: the first 128
+/// fractional bits of pi.
+const round_key = [2]u64{ 0x243f6a8885a308d3, 0x13198a2e03707344 };
+/// Whether the target CPU has the Armv8 AES instructions, fixed at build time.
+const has_aes = builtin.cpu.has(.aarch64, .aes);
+
 /// Appends a non-empty row band into caller-provided storage.
 pub fn append(bands: []Band, len: *usize, band: Band) void {
     if (band.removed == 0 and band.added == 0) return;
@@ -64,20 +82,89 @@ pub fn changedEnd(before: Keys, after: Keys, first: usize, limit: usize) usize {
 /// Hashes each row of the column span. Asserts output.len equals the image
 /// height and left + width is at most its width.
 pub fn keys(source: Image, left: usize, width: usize, output: []u64) void {
-    for (output, 0..) |*key, y| key.* = std.hash.Wyhash.hash(0, source.rowBytes(y, left, width));
+    for (output, 0..) |*key, y| key.* = rowKey(source.rowBytes(y, left, width));
+}
+
+/// Hashes one row segment into a 64-bit key that alignment compares only for
+/// equality, so the hash may differ by target: AES rounds where the target CPU
+/// has the Armv8 AES instructions, Wyhash elsewhere. Equal bytes give equal
+/// keys. Each 16 bytes pass two full rounds before their chain absorbs the
+/// next 16 or folds, so a difference meets another only after two rounds,
+/// which by AES's branch number have at least five active S-boxes.
+pub fn rowKey(bytes: []const u8) u64 {
+    if (comptime !has_aes) return std.hash.Wyhash.hash(0, bytes);
+    const key: State = @bitCast(round_key);
+    var chains: [key_chains]State = undefined;
+    for (&chains, 0..) |*chain, index| chain.* = wordState(index);
+    var rest = bytes;
+    while (rest.len >= chunk_bytes) : (rest = rest[chunk_bytes..]) {
+        inline for (&chains, 0..) |*chain, index| chain.* = aesRound(aesRound(chain.*, rest[index * state_bytes ..][0..state_bytes].*), key);
+    }
+    while (rest.len >= state_bytes) : (rest = rest[state_bytes..]) chains[0] = aesRound(aesRound(chains[0], rest[0..state_bytes].*), key);
+    if (rest.len != 0) {
+        // Zero padding is unambiguous because the fold starts from the length.
+        var tail: [state_bytes]u8 = @splat(0);
+        @memcpy(tail[0..rest.len], rest);
+        chains[1] = aesRound(aesRound(chains[1], tail), key);
+    }
+    var folded = wordState(bytes.len);
+    for (chains) |chain| folded = aesRound(folded, aesRound(chain, key));
+    for (0..final_rounds) |_| folded = aesRound(folded, key);
+    const words: [2]u64 = @bitCast(folded);
+    return words[0] ^ words[1];
+}
+
+fn wordState(word: u64) State {
+    return @bitCast([2]u64{ word, 0 });
+}
+
+/// One AES round, AESE then AESMC: the data is XORed into the state before
+/// SubBytes. std's Block.encrypt XORs its key after MixColumns instead, which
+/// costs one more instruction per round. Assembly is the only way to name the
+/// instructions; it reads and writes only its operand registers.
+fn aesRound(state: State, data: State) State {
+    comptime std.debug.assert(has_aes);
+    return asm ("aese %[state].16b, %[data].16b\n\taesmc %[state].16b, %[state].16b"
+        : [state] "=w" (-> State),
+        : [_] "0" (state),
+          [data] "w" (data),
+    );
 }
 
 test "row hashes use the validated stride on one-pixel and final cropped rows" {
     const one = [_]value.Pixel{.{ 21, 22, 23, 255 }};
     var key: [1]u64 = undefined;
     keys(.{ .width = 1, .height = 1, .pixels = &one }, 0, 1, &key);
-    try std.testing.expectEqual(std.hash.Wyhash.hash(0, std.mem.sliceAsBytes(&one)), key[0]);
+    try std.testing.expectEqual(rowKey(std.mem.sliceAsBytes(&one)), key[0]);
     var data: [10]value.Pixel = undefined;
     for (&data, 0..) |*pixel, i| pixel.* = .{ @intCast(i), 0, 0, 255 };
     var hashes: [2]u64 = undefined;
     keys(.{ .width = 5, .height = 2, .pixels = &data }, 2, 3, &hashes);
-    try std.testing.expectEqual(std.hash.Wyhash.hash(0, std.mem.sliceAsBytes(data[7..])), hashes[1]);
+    try std.testing.expectEqual(rowKey(std.mem.sliceAsBytes(data[7..])), hashes[1]);
     try std.testing.expect(hashes[0] != hashes[1]);
+}
+
+test "row keys separate every one-bit change and every length" {
+    // Long enough to pass through the chunk, single-state and tail steps.
+    // Flipped rows are compared with each other, not only with the row, so
+    // two differences that cancel where they meet would show.
+    const length = 2 * chunk_bytes + state_bytes + 4;
+    var row: [length]u8 = undefined;
+    for (&row, 0..) |*byte, i| byte.* = @truncate(i *% 37);
+    var seen: [length * 8 + 1 + length]u64 = undefined;
+    seen[0] = rowKey(&row);
+    for (0..length * 8) |bit| {
+        row[bit / 8] ^= @as(u8, 1) << @intCast(bit % 8);
+        seen[1 + bit] = rowKey(&row);
+        row[bit / 8] ^= @as(u8, 1) << @intCast(bit % 8);
+    }
+    const zeros: [length]u8 = @splat(0);
+    for (0..length) |len| seen[1 + length * 8 + len] = rowKey(zeros[0..len]);
+    std.mem.sort(u64, &seen, {}, std.sort.asc(u64));
+    for (seen[1..], seen[0 .. seen.len - 1]) |key, previous| try std.testing.expect(key != previous);
+    var copy: [length + 1]u8 = undefined;
+    @memcpy(copy[1..], &row);
+    try std.testing.expectEqual(rowKey(&row), rowKey(copy[1..]));
 }
 
 test "trailing equal keys do not consume rows below the search floor" {
