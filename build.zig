@@ -82,9 +82,12 @@ pub fn build(b: *Build) void {
         .lto => _ = codecs.linkShippedCodecs(b, cli_library, target, x86_simd, .lto),
     }
 
-    const version = packageVersion(b);
+    const manifest = packageManifest(b);
+    const version = manifest.version;
     const cli_options = b.addOptions();
     cli_options.addOption([]const u8, "version", version);
+    const minimum_zig = std.SemanticVersion.parse(manifest.minimum_zig_version) catch |err| std.process.fatal("build.zig.zon minimum_zig_version: {t}", .{err});
+    cli_options.addOption(std.SemanticVersion, "minimum_zig_version", minimum_zig);
     const cli_config = cli_options.createModule();
     const stripped = optimize != .debug;
     const cli = b.addExecutable(.{
@@ -123,16 +126,18 @@ pub fn build(b: *Build) void {
     fixture_build.dependOn(&generator.step);
 }
 
-fn packageVersion(b: *Build) []const u8 {
+/// The fields of build.zig.zon the build reads.
+const Manifest = struct { version: []const u8, minimum_zig_version: []const u8 };
+
+fn packageManifest(b: *Build) Manifest {
     var diagnostics: std.zon.parse.Diagnostics = undefined;
-    const manifest = std.zon.parse.fromSlice(struct { version: []const u8 }, .{
+    return std.zon.parse.fromSlice(Manifest, .{
         .gpa = b.allocator,
         .arena = b.allocator,
         .source = @embedFile("build.zig.zon"),
         .diagnostics = &diagnostics,
         .ignore_unknown_fields = true,
-    }) catch |err| std.process.fatal("cannot read package version from build.zig.zon: {t}", .{err});
-    return manifest.version;
+    }) catch |err| std.process.fatal("cannot read build.zig.zon: {t}", .{err});
 }
 
 /// The library module's options, without its C decoders.

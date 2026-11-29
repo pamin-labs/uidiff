@@ -4,6 +4,7 @@ const uidiff = @import("uidiff");
 const pages = @import("cli/pages.zig");
 const run = @import("cli/run.zig");
 const reuse = @import("cli/reuse.zig");
+const command_io = @import("cli/command_io.zig");
 const syntax = @import("cli/syntax.zig");
 const Status = @import("cli/status.zig").Status;
 const cli_options = @import("cli_options");
@@ -12,6 +13,10 @@ const Allocator = std.mem.Allocator;
 
 /// Prints the panic message without linking stack-trace formatting.
 pub const panic = std.debug.simple_panic;
+
+/// Panics and logs go through the command's Io rather than std's default,
+/// whose vtable names every Threaded operation.
+pub const std_options_debug_io = command_io.debug;
 
 const StartError = std.process.Args.ToSliceError || Allocator.Error || Io.Cancelable || Io.File.Writer.Error || Io.File.Reader.Error || run.Error;
 
@@ -41,7 +46,7 @@ pub fn main(init: std.process.Init.Minimal) MainError!u8 {
     const allocator = mapped.allocator();
     var threaded: Io.Threaded = .init(allocator, .{ .argv0 = .init(init.args), .environ = init.environ });
     defer threaded.deinit();
-    const io = threaded.io();
+    const io = command_io.io(&threaded);
     // Holds the arguments and the request list for the whole run.
     var arena: std.heap.ArenaAllocator = .init(allocator);
     defer arena.deinit();
@@ -121,6 +126,7 @@ test "fuzz command arguments and request lines" {
 }
 
 test {
+    std.testing.refAllDecls(command_io);
     std.testing.refAllDecls(pages);
     std.testing.refAllDecls(run);
     std.testing.refAllDecls(reuse);

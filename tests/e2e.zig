@@ -83,6 +83,35 @@ fn absolute(path: []const u8) ![:0]u8 {
     return std.Io.Dir.cwd().realPathFileAlloc(testing.io, path, allocator);
 }
 
+/// Checks that dir, opened to iterate, holds exactly the entry name.
+fn expectOnlyEntry(dir: std.Io.Dir, name: []const u8) !void {
+    var entries = dir.iterate();
+    const first = (try entries.next(testing.io)) orelse return error.TestExpectedEntry;
+    try testing.expectEqualStrings(name, first.name);
+    try testing.expectEqual(null, try entries.next(testing.io));
+}
+
+/// Runs a comparison with standard output closed and returns its stderr.
+fn closedStdoutStderr(environ: *const std.process.Environ.Map) ![]u8 {
+    const spec = comptime fixtures.find(.edit);
+    const exe = try std.Io.Dir.cwd().realPathFileAlloc(testing.io, options.executable, allocator);
+    defer allocator.free(exe);
+    var child = try std.process.spawn(testing.io, .{
+        .argv = &.{ exe, spec.path(.before, .png), spec.path(.after, .png) },
+        .environ_map = environ,
+        .stdin = .ignore,
+        .stdout = .close,
+        .stderr = .pipe,
+    });
+    defer child.kill(testing.io);
+    var buffer: [256]u8 = undefined;
+    var reader = child.stderr.?.readerStreaming(testing.io, &buffer);
+    const stderr = try reader.interface.allocRemaining(allocator, budget);
+    errdefer allocator.free(stderr);
+    try testing.expectEqual(std.process.Child.Term{ .exited = 2 }, try child.wait(testing.io));
+    return stderr;
+}
+
 test "generated pairs produce matching versioned reports in every encoding" {
     inline for (fixtures.all) |spec| {
         const bytes = @embedFile(comptime spec.expected()["tests/".len..]);
@@ -152,6 +181,24 @@ test "an annotated sheet is written atomically beside a normal report" {
     const empty = try run(.{ .dir = tmp.dir }, 4, .{ before, after, "--annotate", "" });
     defer free(empty);
     try failure(empty, "EmptySheetPath", null);
+}
+
+test "a sheet written into a subdirectory leaves no temporary file" {
+    const spec = comptime fixtures.find(.edit);
+    var tmp = testing.tmpDir(.{ .iterate = true });
+    defer tmp.cleanup();
+    const before = try absolute(spec.path(.before, .png));
+    defer allocator.free(before);
+    const after = try absolute(spec.path(.after, .png));
+    defer allocator.free(after);
+    var sub = try tmp.dir.createDirPathOpen(testing.io, "sub", .{ .open_options = .{ .iterate = true } });
+    defer sub.close(testing.io);
+    const result = try run(.{ .dir = tmp.dir }, 4, .{ before, after, "--annotate", "sub/sheet.png" });
+    defer free(result);
+    const line = try onlyReport(result, 1);
+    defer line.deinit();
+    try expectOnlyEntry(sub, "sheet.png");
+    try expectOnlyEntry(tmp.dir, "sub");
 }
 
 test "annotation refuses input paths and preserves both captures" {
@@ -351,22 +398,25 @@ test "groups and request lines are answered as one run per pair would be" {
 }
 
 test "a closed standard output is named and exits as a failure" {
-    const spec = comptime fixtures.find(.edit);
-    const exe = try std.Io.Dir.cwd().realPathFileAlloc(testing.io, options.executable, allocator);
-    defer allocator.free(exe);
-    var child = try std.process.spawn(testing.io, .{
-        .argv = &.{ exe, spec.path(.before, .png), spec.path(.after, .png) },
-        .stdin = .ignore,
-        .stdout = .close,
-        .stderr = .pipe,
-    });
-    defer child.kill(testing.io);
-    var buffer: [256]u8 = undefined;
-    var reader = child.stderr.?.readerStreaming(testing.io, &buffer);
-    const stderr = try reader.interface.allocRemaining(allocator, budget);
-    defer allocator.free(stderr);
-    try testing.expectEqual(std.process.Child.Term{ .exited = 2 }, try child.wait(testing.io));
-    try testing.expect(std.mem.startsWith(u8, stderr, "error(uidiff): stdout: "));
+    const plain = "error(uidiff): stdout: ";
+    // The log line's colors follow the environment, as std's default log does
+    // on a pipe: CLICOLOR_FORCE adds escape codes and NO_COLOR wins over it.
+    const cases = [_]struct { set: []const []const u8, starts: []const u8 }{
+        .{ .set = &.{}, .starts = plain },
+        .{ .set = &.{"CLICOLOR_FORCE"}, .starts = "\x1b[" },
+        .{ .set = &.{ "CLICOLOR_FORCE", "NO_COLOR" }, .starts = plain },
+    };
+    for (cases) |case| {
+        var environ = try testing.environ.createMap(allocator);
+        defer environ.deinit();
+        _ = environ.swapRemove("CLICOLOR_FORCE");
+        _ = environ.swapRemove("NO_COLOR");
+        for (case.set) |name| try environ.put(name, "1");
+        const stderr = try closedStdoutStderr(&environ);
+        defer allocator.free(stderr);
+        try testing.expect(std.mem.startsWith(u8, stderr, case.starts));
+        try testing.expect(std.mem.indexOf(u8, stderr, "stdout: ") != null);
+    }
 }
 
 test "unsupported file identifies just the failing path and error" {
