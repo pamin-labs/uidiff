@@ -243,6 +243,7 @@ fn compareSpan(allocator: Allocator, collector: *Collector, scope: columns.Scope
             else
                 null,
         });
+        if (band.mode == .revealed and knownPaint(after, new_tail, band.added - paired, scope.span)) continue;
         const background = switch (band.mode) {
             .revealed => |row| after.row(row),
             .regular => if (grouped and band.added > paired)
@@ -268,6 +269,18 @@ fn compareSpan(allocator: Allocator, collector: *Collector, scope: columns.Scope
             collector.addOn(if (old_is_taller) .before else .after, box);
         }
     }
+}
+
+// A uniform tail scrolled into view in paint already shown above it, such
+// as page backdrop below the last card, brings nothing new into view. A
+// tail of new paint is still compared against the band's backdrop row.
+fn knownPaint(image: value.Image, first: usize, count: usize, bounds: columns.Span) bool {
+    if (count == 0 or !columns.blankBand(image, first, count, bounds)) return false;
+    const paint = image.rowSegment(first, bounds.left, bounds.width);
+    for (0..first) |y| {
+        if (pixel.sameRun(image.rowSegment(y, bounds.left, bounds.width), paint)) return true;
+    }
+    return false;
 }
 
 // Edge filtering can hide pieces of a replacement stroke. Recover the

@@ -11,6 +11,12 @@ const Box = uidiff.Box;
 const Pixel = uidiff.Pixel;
 const Kind = uidiff.Kind;
 const region_padding = uidiff.region_padding;
+/// The page behind the cards of the revealed-tail fixture.
+const backdrop: Pixel = .{ 236, 238, 242, 255 };
+/// The first row of the revealed-tail fixture's fixed footer.
+const card_footer = 350;
+/// The first row the card deletion scrolls into view.
+const revealed_tail = card_footer - 68;
 
 fn checkTallInsertion(height: usize, inserted: usize, viewport: enum { fixed, growing }) !void {
     const at = 64;
@@ -37,6 +43,27 @@ fn checkTallInsertion(height: usize, inserted: usize, viewport: enum { fixed, gr
     try std.testing.expectEqual(@as(usize, 1), result.regions.len);
     try std.testing.expectEqual(uidiff.Kind.inserted, result.regions[0].kind());
     try std.testing.expectEqual(Box.fromPixels(0, at - region_padding, 1, inserted + 2 * region_padding), result.regions[0].after.?);
+}
+
+/// Deletes the second of five cards above a fixed footer. The card fill,
+/// not the backdrop, is the most frequent row, and the last card ends at
+/// the footer, so the rows that scroll into view show only `revealed`.
+fn checkRevealedTail(revealed: Pixel, expected: []const uidiff.Region) !void {
+    const before = try canvas.Canvas.init(200, 400);
+    defer before.deinit();
+    before.fill(0, 0, 200, 400, backdrop);
+    for ([_]usize{ 40, 108, 176, 244, 312 }, 0..) |y, seed| {
+        before.fill(10, y, 180, @min(60, card_footer - y), canvas.white);
+        before.line(20, 180, y + 8, seed, 40);
+    }
+    before.fill(0, card_footer, 200, 400 - card_footer, .{ 60, 60, 60, 255 });
+    const after = try canvas.Canvas.init(200, 400);
+    defer after.deinit();
+    after.copyRows(0, before, 0, 108);
+    after.copyRows(108, before, 176, card_footer);
+    after.fill(0, revealed_tail, 200, card_footer - revealed_tail, revealed);
+    after.copyRows(card_footer, before, card_footer, 400);
+    try expect.check(before, after, 1, expected);
 }
 
 test "short scrolling clips blank space behind the fixed header" {
@@ -302,6 +329,20 @@ test "deleting viewport rows boxes the removed and revealed content" {
         .{ .before = expect.paddedBox(14, 44, 25, 8) },
         .{ .after = Box.fromPixels(4, 108, 25, 12) },
     });
+}
+
+test "a revealed tail of paint already on the page is not boxed" {
+    // Removing rows 116 to 176 is the same edit: card rows repeat.
+    const deleted = expect.paddedBox(10, 116, 180, 60);
+    try checkRevealedTail(backdrop, &.{.{ .before = deleted }});
+}
+
+test "a revealed tail of new solid paint is boxed" {
+    // The new tail no longer matches a card row, so the deletion aligns on
+    // the card itself.
+    const deleted = expect.paddedBox(10, 108, 180, 60);
+    const tail = Box.fromPixels(0, revealed_tail - region_padding, 200, card_footer - revealed_tail + 2 * region_padding);
+    try checkRevealedTail(.{ 200, 40, 40, 255 }, &.{ .{ .before = deleted }, .{ .after = tail } });
 }
 
 test "a banner added or removed at the top of a fixed viewport is boxed" {
