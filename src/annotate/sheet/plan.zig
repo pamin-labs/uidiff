@@ -228,9 +228,9 @@ fn planDetails(allocator: Allocator, pair: value.Pair, regions: []const Region, 
         const after_mark = offsetMark(new, panes.get(.after), pair.after.size());
         const view: DetailView = switch (pane_layout.arrangement) {
             .side_by_side => close_ups: {
-                const patches = cropPair(pair, .init(.{ .before = old, .after = new }), placement.x, top, slot, pane_layout);
-                const height = @max(pane_layout.px(min_slot_h), if (patches.get(.before)) |p| framedHeight(p, pane_layout) else 0, if (patches.get(.after)) |p| framedHeight(p, pane_layout) else 0);
-                const close_ups: CloseUps = .{ .crops = patches, .top = top, .height = height };
+                const crops = cropPair(pair, .init(.{ .before = old, .after = new }), placement.x, top, slot, pane_layout);
+                const height = @max(pane_layout.px(min_slot_h), if (crops.get(.before)) |p| framedHeight(p, pane_layout) else 0, if (crops.get(.after)) |p| framedHeight(p, pane_layout) else 0);
+                const close_ups: CloseUps = .{ .crops = crops, .top = top, .height = height };
                 top = std.math.add(usize, top, height + pane_layout.px(detail_gap)) catch return error.SheetTooLarge;
                 if (top > value.max_extent) return error.SheetTooLarge;
                 break :close_ups .{ .side_by_side = close_ups };
@@ -475,7 +475,7 @@ test {
     try std.testing.expectEqual(overviewDiameter(pane_layout), overview.width);
     try std.testing.expectEqual(@as(usize, 59), focus_badge.width);
     try std.testing.expectEqual(plan.panes.get(.after).y, overview.bottom());
-    try std.testing.expectEqual(plan.focuses[0].crops.get(.after).?.to.y, focus_badge.bottom());
+    try std.testing.expectEqual(plan.focuses[0].crops.get(.after).?.target.y, focus_badge.bottom());
 }
 
 test "plans refuse invalid caller regions and moves before laying out" {
@@ -591,14 +591,14 @@ test "panoramic sheets use bounded overviews and merge overlapping focus crops" 
     const first = plan.focuses[0];
     const before = first.crops.get(.before).?;
     const after = first.crops.get(.after).?;
-    try std.testing.expectEqual(@as(usize, 300), before.from.height);
-    try std.testing.expectEqual(before.from.width, before.to.width);
-    try std.testing.expectEqual(before.from.height, before.to.height);
-    try std.testing.expect(after.to.x > before.to.right());
+    try std.testing.expectEqual(@as(usize, 300), before.source.height);
+    try std.testing.expectEqual(before.source.width, before.target.width);
+    try std.testing.expectEqual(before.source.height, before.target.height);
+    try std.testing.expect(after.target.x > before.target.right());
     try std.testing.expectEqualStrings(copy.before ++ " | x 250-1180", first.captions.get(.before).bytes());
     const shrunk = plan.focuses[2].crops.get(.after).?;
-    try std.testing.expectEqual(@as(usize, geometry.focus_slot_width), shrunk.to.width);
-    try std.testing.expect(shrunk.to.height < shrunk.from.height);
+    try std.testing.expectEqual(@as(usize, geometry.focus_slot_width), shrunk.target.width);
+    try std.testing.expect(shrunk.target.height < shrunk.source.height);
     for (plan.details) |entry| {
         if (entry.badges.get(.after).position()) |b| try std.testing.expect(!b.overlaps(entry.marks.get(.after).?));
         if (entry.view.panoramic.badges.get(.after).position()) |b| try std.testing.expect(!b.overlaps(entry.view.panoramic.marks.get(.after).?));
@@ -638,5 +638,5 @@ test "focus badges use space outside a crop when available" {
     const box = value.Box.fromPixels(1588, 460, 8, 6);
     const plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{.{ .number = 1, .before = box, .after = box }} });
     defer plan.deinit(allocator);
-    try std.testing.expect(!plan.details[0].view.panoramic.badges.get(.before).position().?.overlaps(plan.focuses[0].crops.get(.before).?.to));
+    try std.testing.expect(!plan.details[0].view.panoramic.badges.get(.before).position().?.overlaps(plan.focuses[0].crops.get(.before).?.target));
 }

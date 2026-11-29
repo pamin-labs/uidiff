@@ -13,8 +13,8 @@ pub const SideRects = std.EnumArray(value.Side, SheetRect);
 
 /// Maps a rectangle of source pixels to a rectangle on the sheet.
 pub const Crop = struct {
-    from: PixelRect,
-    to: SheetRect,
+    source: PixelRect,
+    target: SheetRect,
 };
 
 /// How a sheet arranges its panes and details.

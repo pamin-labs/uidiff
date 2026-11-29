@@ -75,8 +75,8 @@ pub fn placeBadges(allocator: Allocator, details: []Detail, focuses: []const Foc
     defer allocator.free(storage);
     placeOverview(details, storage, panes, pair, size, pane_layout, captions, gutter);
     for (focuses, 0..) |window, group| {
-        for (window.crops.values, std.enums.values(value.Side)) |patch, side| {
-            if (patch) |p| placeFocus(details, storage, pair.get(side), p, side, group, textWidth(.regular, text.caption_size, window.captions.get(side).bytes()) + text.caption_padding, window.top + window.height, pane_layout);
+        for (window.crops.values, std.enums.values(value.Side)) |crop, side| {
+            if (crop) |p| placeFocus(details, storage, pair.get(side), p, side, group, textWidth(.regular, text.caption_size, window.captions.get(side).bytes()) + text.caption_padding, window.top + window.height, pane_layout);
         }
     }
 }
@@ -121,8 +121,8 @@ fn placeOverview(details: []Detail, storage: []SheetRect, panes: geometry.SideRe
             else
                 levelWithMark(mark, lanes, diameter, used);
             const route = routing.routeBadge(mark, preferred orelse nearestOutside(mark, &outside, diameter, used), image, .{
-                .from = .{ .x = 0, .y = 0, .width = image.width, .height = image.height },
-                .to = pane,
+                .source = .{ .x = 0, .y = 0, .width = image.width, .height = image.height },
+                .target = pane,
             }, diameter, used);
             d.badges.set(side, route);
             if (route.position()) |pos| {
@@ -163,8 +163,8 @@ fn nearestOutside(mark: SheetRect, bounds: []const SheetRect, diameter: usize, o
     return best;
 }
 
-fn placeFocus(details: []Detail, storage: []SheetRect, image: Image, patch: Crop, side: value.Side, group: usize, caption_width: usize, row_bottom: usize, pane_layout: PaneLayout) void {
-    const pane = patch.to;
+fn placeFocus(details: []Detail, storage: []SheetRect, image: Image, crop: Crop, side: value.Side, group: usize, caption_width: usize, row_bottom: usize, pane_layout: PaneLayout) void {
+    const pane = crop.target;
     const diameter = badgeDiameter(pane_layout);
     const reach = focusHeaderReach(pane_layout);
     storage[0] = SheetRect{ .x = pane.x, .y = pane.y -| reach, .width = caption_width, .height = reach };
@@ -186,7 +186,7 @@ fn placeFocus(details: []Detail, storage: []SheetRect, image: Image, patch: Crop
         const used = storage[0..len];
         const outside = placement.placeOutside(mark, header, diameter, used) orelse placement.placeOutside(mark, beside, diameter, used) orelse
             placement.placeOutside(mark, below, diameter, used);
-        const route = routing.routeBadge(mark, outside, image, patch, diameter, used);
+        const route = routing.routeBadge(mark, outside, image, crop, diameter, used);
         shown.badges.set(side, route);
         if (route.position()) |position| {
             storage[len] = position;

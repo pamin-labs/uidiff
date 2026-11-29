@@ -73,18 +73,18 @@ pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize) error{Shee
             const from = window orelse continue;
             zoom = zoom.fit(from, .{ .width = focus_slot_width, .height = value.max_extent });
         }
-        for (focus.windows.values, &focus.crops.values, &focus.captions.values, copy.side_names.values, std.enums.values(value.Side)) |window, *patch, *caption, name, side| {
+        for (focus.windows.values, &focus.crops.values, &focus.captions.values, copy.side_names.values, std.enums.values(value.Side)) |window, *crop, *caption, name, side| {
             const from = window orelse {
                 caption.* = try Text.format(copy.name_format, .{name});
                 continue;
             };
             const projected = zoom.apply(from, focusColumn(side), top + focus_caption_height);
-            patch.* = projected;
+            crop.* = projected;
             caption.* = if (zoom.numerator == zoom.denominator)
                 try Text.format(copy.focus_format, .{ name, from.x, from.right() })
             else
                 try Text.format(copy.scaled_focus_format, .{ name, from.x, from.right(), @max(1, (100 * zoom.numerator + zoom.denominator / 2) / zoom.denominator) });
-            height = @max(height, projected.to.height);
+            height = @max(height, projected.target.height);
         }
         focus.height = focus_caption_height + height;
         top += focus.height + detail_gap;
@@ -92,11 +92,11 @@ pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize) error{Shee
     }
     for (details) |*detail| {
         const shown = &detail.view.panoramic;
-        const patches = focuses[shown.focus].crops;
-        for (patches.values, &shown.marks.values, std.enums.values(value.Side)) |maybe_patch, *mark, side| {
-            const patch = maybe_patch orelse continue;
+        const focus_crops = focuses[shown.focus].crops;
+        for (focus_crops.values, &shown.marks.values, std.enums.values(value.Side)) |maybe_crop, *mark, side| {
+            const crop = maybe_crop orelse continue;
             const source = sourceRect(detail.region.boxOn(side)) orelse continue;
-            mark.* = mapMark(source, patch.from, patch.to);
+            mark.* = mapMark(source, crop.source, crop.target);
         }
     }
     return top;

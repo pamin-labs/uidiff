@@ -61,24 +61,24 @@ const max_leader_samples = 64 * 1024;
 const diagonal_clearance_px = 32;
 
 /// Chooses a badge position and checks whether its leader crosses ink.
-pub fn routeBadge(mark: SheetRect, outside: ?SheetRect, image: Image, patch: Crop, diameter: usize, obstacles: []const SheetRect) Badge {
+pub fn routeBadge(mark: SheetRect, outside: ?SheetRect, image: Image, crop: Crop, diameter: usize, obstacles: []const SheetRect) Badge {
     if (outside) |position| {
         const aligned = (position.x < mark.right() and mark.x < position.right()) or
             (position.y < mark.bottom() and mark.y < position.bottom());
-        const pane = patch.to;
+        const pane = crop.target;
         const inset = @min(mark.x - pane.x, mark.y - pane.y, pane.right() - mark.right(), pane.bottom() - mark.bottom());
         const near_edge = inset <= diameter / 4;
         if ((aligned or near_edge) and position.distanceSquared(mark) <= diameter * diameter) return .{ .plain = position };
-        const clearance = leaderClearance(mark, position, image, patch, obstacles);
+        const clearance = leaderClearance(mark, position, image, crop, obstacles);
         if (clearance == .clear and (aligned or near_edge)) return .{ .linked = position };
-        if (adjacentOnPaint(mark, image, patch, diameter, obstacles)) |adjacent| return .{ .plain = adjacent };
+        if (adjacentOnPaint(mark, image, crop, diameter, obstacles)) |adjacent| return .{ .plain = adjacent };
         return if (clearance == .clear) .{ .linked = position } else .{ .plain = position };
     }
-    return if (adjacentOnPaint(mark, image, patch, diameter, obstacles)) |position| .{ .plain = position } else .none;
+    return if (adjacentOnPaint(mark, image, crop, diameter, obstacles)) |position| .{ .plain = position } else .none;
 }
 
-fn adjacentOnPaint(mark: SheetRect, image: Image, patch: Crop, diameter: usize, obstacles: []const SheetRect) ?SheetRect {
-    const pane = patch.to;
+fn adjacentOnPaint(mark: SheetRect, image: Image, crop: Crop, diameter: usize, obstacles: []const SheetRect) ?SheetRect {
+    const pane = crop.target;
     const around = [_]SheetRect{
         .{ .x = pane.x, .y = pane.y, .width = pane.width, .height = mark.y - pane.y },
         .{ .x = pane.x, .y = pane.y, .width = mark.x - pane.x, .height = pane.height },
@@ -104,7 +104,7 @@ fn adjacentOnPaint(mark: SheetRect, image: Image, patch: Crop, diameter: usize, 
             if (across_rows) candidate.y = along else candidate.x = along;
             const gap = candidate.distanceSquared(mark);
             if (gap >= distance or gap > diameter * diameter) continue;
-            if (overlapsAny(candidate, obstacles) or !badgeOnPaint(image, patch, candidate)) continue;
+            if (overlapsAny(candidate, obstacles) or !badgeOnPaint(image, crop, candidate)) continue;
             best = candidate;
             distance = gap;
         }
@@ -117,18 +117,18 @@ fn overlapsAny(rect: SheetRect, obstacles: []const SheetRect) bool {
     return false;
 }
 
-fn badgeOnPaint(image: Image, patch: Crop, badge_box: SheetRect) bool {
+fn badgeOnPaint(image: Image, crop: Crop, badge_box: SheetRect) bool {
     var remaining: usize = max_leader_samples;
     var background: ?Pixel = null;
     for (badge_box.y..badge_box.bottom()) |y| {
         const span = roundSpan(badge_box, badge_box.width / 2, y) orelse continue;
         const row: SheetRect = .{ .x = span[0], .y = y, .width = span[1] - span[0], .height = 1 };
-        if (paintClearance(image, patch, row, &remaining, &background) != .clear) return false;
+        if (paintClearance(image, crop, row, &remaining, &background) != .clear) return false;
     }
     return true;
 }
 
-fn leaderClearance(mark: SheetRect, badge_box: SheetRect, image: Image, patch: Crop, obstacles: []const SheetRect) LeaderClearance {
+fn leaderClearance(mark: SheetRect, badge_box: SheetRect, image: Image, crop: Crop, obstacles: []const SheetRect) LeaderClearance {
     const leader = Leader.init(mark, badge_box);
     var remaining: usize = max_leader_samples;
     var background: ?Pixel = null;
@@ -139,31 +139,31 @@ fn leaderClearance(mark: SheetRect, badge_box: SheetRect, image: Image, patch: C
         const span = leader.span(mark, y) orelse continue;
         const line: SheetRect = .{ .x = span[0], .y = y, .width = span[1] - span[0], .height = 1 };
         obstructed = obstructed or overlapsAny(line, obstacles);
-        if (!line.overlaps(patch.to)) continue;
+        if (!line.overlaps(crop.target)) continue;
         var start = span[0] -| padding;
         var end = span[1] + padding;
         if (mark.containsRow(y)) {
             if (span[0] < mark.x) end = @min(end, mark.x) else start = @max(start, mark.right());
         }
-        const top = @max(y -| padding, patch.to.y);
-        const bottom = @min(y + padding + 1, patch.to.bottom());
+        const top = @max(y -| padding, crop.target.y);
+        const bottom = @min(y + padding + 1, crop.target.bottom());
         const guard: SheetRect = .{ .x = start, .y = top, .width = end - start, .height = bottom - top };
-        const clearance = paintClearance(image, patch, guard, &remaining, &background);
+        const clearance = paintClearance(image, crop, guard, &remaining, &background);
         if (clearance != .clear) return clearance;
     }
     return if (obstructed) .obstructed else .clear;
 }
 
-fn paintClearance(image: Image, patch: Crop, area: SheetRect, remaining: *usize, background: *?Pixel) LeaderClearance {
-    if (area.width == 0 or area.height == 0 or !area.overlaps(patch.to)) return .clear;
-    const left = @max(area.x, patch.to.x) - patch.to.x;
-    const right = @min(area.right(), patch.to.right()) - patch.to.x;
-    const top = @max(area.y, patch.to.y) - patch.to.y;
-    const bottom = @min(area.bottom(), patch.to.bottom()) - patch.to.y;
-    const x0 = patch.from.x + left * patch.from.width / patch.to.width;
-    const x1 = patch.from.x + (right * patch.from.width + patch.to.width - 1) / patch.to.width;
-    const y0 = patch.from.y + top * patch.from.height / patch.to.height;
-    const y1 = patch.from.y + (bottom * patch.from.height + patch.to.height - 1) / patch.to.height;
+fn paintClearance(image: Image, crop: Crop, area: SheetRect, remaining: *usize, background: *?Pixel) LeaderClearance {
+    if (area.width == 0 or area.height == 0 or !area.overlaps(crop.target)) return .clear;
+    const left = @max(area.x, crop.target.x) - crop.target.x;
+    const right = @min(area.right(), crop.target.right()) - crop.target.x;
+    const top = @max(area.y, crop.target.y) - crop.target.y;
+    const bottom = @min(area.bottom(), crop.target.bottom()) - crop.target.y;
+    const x0 = crop.source.x + left * crop.source.width / crop.target.width;
+    const x1 = crop.source.x + (right * crop.source.width + crop.target.width - 1) / crop.target.width;
+    const y0 = crop.source.y + top * crop.source.height / crop.target.height;
+    const y1 = crop.source.y + (bottom * crop.source.height + crop.target.height - 1) / crop.target.height;
     const count = (x1 - x0) * (y1 - y0);
     if (count > remaining.*) return .obstructed;
     remaining.* -= count;
@@ -181,18 +181,18 @@ test "overview leaders move a blocked badge near the edited box" {
     const height = 200;
     var pixels: [width * height]Pixel = @splat(white);
     const image: Image = .{ .width = width, .height = height, .pixels = &pixels };
-    const patch: Crop = .{
-        .from = .{ .x = 0, .y = 0, .width = width, .height = height },
-        .to = .{ .x = 60, .y = 0, .width = width, .height = height },
+    const crop: Crop = .{
+        .source = .{ .x = 0, .y = 0, .width = width, .height = height },
+        .target = .{ .x = 60, .y = 0, .width = width, .height = height },
     };
     const mark: SheetRect = .{ .x = 330, .y = 70, .width = 20, .height = 20 };
     const aligned: SheetRect = .{ .x = 0, .y = 60, .width = 40, .height = 40 };
     const diagonal: SheetRect = .{ .x = 0, .y = 39, .width = 40, .height = 40 };
-    try std.testing.expect(routeBadge(mark, aligned, image, patch, 40, &.{}) == .linked);
+    try std.testing.expect(routeBadge(mark, aligned, image, crop, 40, &.{}) == .linked);
     for (78..83) |y| @memset(pixels[y * width + 20 ..][0..15], palette.ink);
     for (60..69) |y| @memset(pixels[y * width + 95 ..][0..18], palette.ink);
     for ([_]SheetRect{ aligned, diagonal }) |outside| {
-        const route = routeBadge(mark, outside, image, patch, 40, &.{});
+        const route = routeBadge(mark, outside, image, crop, 40, &.{});
         try std.testing.expect(route != .linked);
         try std.testing.expect(!std.meta.eql(route.position().?, outside));
         try std.testing.expect(route.position().?.distanceSquared(mark) <= 40 * 40);
@@ -204,9 +204,9 @@ test "an in-pane badge avoids text directly above the edited box" {
     const height = 180;
     var pixels: [width * height]Pixel = @splat(white);
     const image: Image = .{ .width = width, .height = height, .pixels = &pixels };
-    const patch: Crop = .{
-        .from = .{ .x = 0, .y = 0, .width = width, .height = height },
-        .to = .{ .x = 0, .y = 0, .width = width, .height = height },
+    const crop: Crop = .{
+        .source = .{ .x = 0, .y = 0, .width = width, .height = height },
+        .target = .{ .x = 0, .y = 0, .width = width, .height = height },
     };
     const mark: SheetRect = .{ .x = 20, .y = 104, .width = 80, .height = 30 };
     for (90..100) |y| @memset(pixels[y * width + 22 ..][0..84], palette.ink);
@@ -214,11 +214,11 @@ test "an in-pane badge avoids text directly above the edited box" {
     const diameter = 40;
     const diagonal: SheetRect = .{ .x = width, .y = 54, .width = diameter, .height = diameter };
     for ([_]?SheetRect{ null, diagonal }) |outside| {
-        const badge = routeBadge(mark, outside, image, patch, diameter, &.{});
+        const badge = routeBadge(mark, outside, image, crop, diameter, &.{});
         try std.testing.expect(badge == .plain);
         try std.testing.expect(badge.plain.x >= mark.right());
         try std.testing.expectEqual(mark.y + mark.height / 2, badge.plain.y + diameter / 2);
-        try std.testing.expect(badgeOnPaint(image, patch, badge.plain));
+        try std.testing.expect(badgeOnPaint(image, crop, badge.plain));
     }
 }
 

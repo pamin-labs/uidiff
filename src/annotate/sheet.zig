@@ -155,8 +155,8 @@ pub const Rows = struct {
                 const diameter = labels.detail_badge;
                 badge(line, .{ .x = left_x, .y = close_ups.top, .width = diameter, .height = diameter }, entry.mark(), entry.number.bytes(), pane_layout);
                 line.text(labels.detail_kind_x, close_ups.top + labels.detail_kind_offset, entry.mark().name(), .regular, labels.body_size, secondary);
-                for (&close_ups.crops.values, &sheet_plan.sources.values, &sheet_plan.detail_x.values) |patch, *source, x| {
-                    drawDetail(line, patch, source.image, x, sheet_plan.detail_slot_width, close_ups.top, close_ups.height, entry.mark(), pane_layout);
+                for (&close_ups.crops.values, &sheet_plan.sources.values, &sheet_plan.detail_x.values) |crop, *source, x| {
+                    drawDetail(line, crop, source.image, x, sheet_plan.detail_slot_width, close_ups.top, close_ups.height, entry.mark(), pane_layout);
                 }
                 break;
             }
@@ -176,9 +176,9 @@ pub const Rows = struct {
                 const x = focusColumn(side);
                 const caption = window.captions.getPtrConst(side);
                 line.text(x, window.top, caption.bytes(), .regular, text.caption_size, secondary);
-                if (window.crops.get(side)) |patch| {
-                    paintCrop(line, patch, sheet_plan.sources.getPtrConst(side).image);
-                    line.stroke(patch.to.outset(crop_outline_outset), 2, crop_outline_outset, outline_gray);
+                if (window.crops.get(side)) |crop| {
+                    paintCrop(line, crop, sheet_plan.sources.getPtrConst(side).image);
+                    line.stroke(crop.target.outset(crop_outline_outset), 2, crop_outline_outset, outline_gray);
                 } else {
                     line.text(x, window.top + focus_caption_height, copy.not_on_side, .regular, text.caption_size, muted);
                 }
@@ -360,7 +360,7 @@ test "panoramic focus rows close the crop outline and mark frames below the crop
     defer rows.deinit(allocator);
     const storage = try allocator.alloc(Pixel, rows.plan.size.width);
     defer allocator.free(storage);
-    const crop = rows.plan.focuses[0].crops.get(.after).?.to;
+    const crop = rows.plan.focuses[0].crops.get(.after).?.target;
     const mark = rows.plan.details[0].view.panoramic.marks.get(.after).?;
     try std.testing.expectEqual(crop.bottom(), mark.bottom());
     try std.testing.expectEqual(outline_gray, rows.row(crop.bottom(), storage)[crop.x + 10]);
