@@ -14,15 +14,15 @@ const Diagnostics = types.Diagnostics;
 /// Both decoded images; each owns its pixels.
 pub const DecodedPair = struct { before: codec.Decoded, after: codec.Decoded };
 
-/// The opened inputs of one comparison; the caller of openInputs closes them.
+/// The opened inputs of one comparison; the caller of open closes them.
 /// after is null when no sheet was requested and after failed to open;
 /// decodeInOrder then reports that failure after any failure of before.
-pub const Inputs = struct {
+pub const Opened = struct {
     before: codec.FileInput,
     after: ?codec.FileInput,
 
     /// Closes both handles.
-    pub fn close(self: Inputs, io: Io) void {
+    pub fn close(self: Opened, io: Io) void {
         self.before.close(io);
         if (self.after) |after| after.close(io);
     }
@@ -36,12 +36,12 @@ pub const DecodeError = codec.ReadError || codec.DecodeError;
 
 /// Opens both inputs once, for the sheet's preflight and the decode. With a
 /// sheet, checks its destination and both headers before any pixels are read.
-pub fn openInputs(io: Io, allocator: Allocator, paths: Paths, cap: usize, diagnostics: *Diagnostics) OpenError!Inputs {
+pub fn open(io: Io, allocator: Allocator, paths: Paths, cap: usize, diagnostics: *Diagnostics) OpenError!Opened {
     if (paths.sheet) |path| {
         // An empty path names no file, so diagnostics stays null.
         if (path.len == 0) return error.EmptySheetPath;
         diagnostics.path = path;
-        try sheet_file.checkSheetDestination(io, .cwd(), paths, path);
+        try sheet_file.checkDestination(io, .cwd(), paths, path);
     }
     diagnostics.path = paths.before;
     const before = try codec.FileInput.open(io, paths.before);
@@ -59,11 +59,11 @@ pub fn openInputs(io: Io, allocator: Allocator, paths: Paths, cap: usize, diagno
 
 /// Decodes both inputs through shared, before on the caller while one
 /// worker decodes after, and reports a failure of before first.
-pub fn loadPair(io: Io, shared: *SharedAllocator, inputs: Inputs, paths: Paths, cap: usize, diagnostics: *Diagnostics) DecodeError!DecodedPair {
+pub fn decode(io: Io, shared: *SharedAllocator, opened: Opened, paths: Paths, cap: usize, diagnostics: *Diagnostics) DecodeError!DecodedPair {
     const allocator = shared.backing;
     diagnostics.path = paths.before;
-    const first = inputs.before;
-    const second = inputs.after orelse
+    const first = opened.before;
+    const second = opened.after orelse
         return decodeInOrder(io, allocator, first, null, paths, cap, diagnostics);
     // The caller decodes before while one worker decodes after. Keep the
     // shared allocator and both handles alive until the task has completed.

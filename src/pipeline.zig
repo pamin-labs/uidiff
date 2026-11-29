@@ -24,7 +24,7 @@ pub const EncodeSheetError = sheet_file.EncodeError;
 /// Streams a comparison sheet as PNG into a caller-supplied writer,
 /// compressing a large sheet's strips concurrently through io as
 /// compareFiles does, so both give the same bytes.
-pub const encodeSheet = sheet_file.encodeSheet;
+pub const encodeSheet = sheet_file.encode;
 
 /// Configures the comparison and limits each file decode.
 pub const FileCompareOptions = struct {
@@ -37,11 +37,11 @@ pub const FileCompareOptions = struct {
 /// File, codec, comparison and sheet failures.
 pub const FileCompareError = inputs.OpenError || diff.CompareError || sheet_file.WriteError;
 
-/// One comparison between loading and finishing: its checked options, its
+/// One comparison between loading and comparing: its checked options, its
 /// paths and its decoded pair. It must not move once loaded, because the
 /// decoded images free their blocks through its shared allocator. The
 /// library's root shows it only to the uidiff command, which loads one
-/// request while it finishes the one before.
+/// request while it compares the one before.
 pub const Loaded = struct {
     checked: diff.Checked,
     paths: Paths,
@@ -65,15 +65,15 @@ pub const Loaded = struct {
         self.checked = try diff.checkOptions(options.compare);
         self.paths = paths;
         self.shared = .{ .io = io, .backing = allocator };
-        const opened = try inputs.openInputs(io, allocator, paths, options.max_decode_bytes, diagnostics);
+        const opened = try inputs.open(io, allocator, paths, options.max_decode_bytes, diagnostics);
         defer opened.close(io);
-        self.decoded = try inputs.loadPair(io, &self.shared, opened, paths, options.max_decode_bytes, diagnostics);
+        self.decoded = try inputs.decode(io, &self.shared, opened, paths, options.max_decode_bytes, diagnostics);
     }
 
     /// Compares the loaded pair and writes the sheet when paths.sheet is set.
     /// On failure, diagnostics names the file concerned, or null when no file
     /// is. The caller owns the comparison, allocated from load's allocator.
-    pub fn finish(self: *const Loaded, diagnostics: *Diagnostics) FileCompareError!diff.Comparison {
+    pub fn compare(self: *const Loaded, diagnostics: *Diagnostics) FileCompareError!diff.Comparison {
         const io = self.shared.io;
         const allocator = self.shared.backing;
         const pair: value.Pair = .{ .before = self.decoded.before.image, .after = self.decoded.after.image };
@@ -87,7 +87,7 @@ pub const Loaded = struct {
         errdefer result.deinit(allocator);
         if (self.paths.sheet) |path| {
             diagnostics.path = path;
-            try sheet_file.writeSheet(io, allocator, path, pair, result);
+            try sheet_file.write(io, allocator, path, pair, result);
             diagnostics.path = null;
         }
         return result;
@@ -101,7 +101,7 @@ pub fn compareFiles(io: Io, allocator: Allocator, paths: Paths, options: FileCom
     var loaded: Loaded = undefined;
     try loaded.load(io, allocator, paths, options, diagnostics);
     defer loaded.deinit();
-    return loaded.finish(diagnostics);
+    return loaded.compare(diagnostics);
 }
 
 /// Reports whether loading paths may read the file that writing a sheet to

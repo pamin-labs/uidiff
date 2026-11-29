@@ -115,7 +115,7 @@ pub const compareFiles = pipeline.compareFiles;
 /// The file pipeline's steps, which only the uidiff command sees; they are
 /// not part of the library's API, and the published module leaves this empty.
 pub const command = if (library_options.command) struct {
-    /// One comparison between loading and finishing.
+    /// One comparison between loading and comparing.
     pub const Loaded = pipeline.Loaded;
     /// Whether loading paths may read the sheet another comparison writes.
     pub const readsSheet = pipeline.readsSheet;
