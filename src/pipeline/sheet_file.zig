@@ -25,21 +25,21 @@ const write_buffer_bytes = 64 * 1024;
 /// Streams a comparison sheet as PNG into a caller-supplied writer,
 /// compressing a large sheet's strips concurrently through io as
 /// compareFiles does, so both give the same bytes.
-pub fn encodeSheet(io: Io, allocator: Allocator, pair: value.Pair, findings: value.Findings, output: *Io.Writer) EncodeError!void {
+pub fn encode(io: Io, allocator: Allocator, pair: value.Pair, findings: value.Findings, output: *Io.Writer) EncodeError!void {
     const sheet = try annotate.SheetRows.init(allocator, pair, findings);
     defer sheet.deinit(allocator);
     try codec.encodePngRows(io, allocator, sheet.size(), sheet, output);
 }
 
 /// Renders the sheet of result into a file that replaces path once complete.
-pub fn writeSheet(io: Io, allocator: Allocator, path: []const u8, pair: value.Pair, result: diff.Comparison) WriteError!void {
+pub fn write(io: Io, allocator: Allocator, path: []const u8, pair: value.Pair, result: diff.Comparison) WriteError!void {
     var file = try Io.Dir.cwd().createFileAtomic(io, path, .{ .replace = true });
     defer file.deinit(io);
     // The file writer reads only bytes it has buffered.
     const buffer = try value.allocUnfilled(u8, allocator, write_buffer_bytes);
     defer value.freeUnfilled(u8, allocator, buffer);
     var writer = file.file.writer(io, buffer);
-    encodeSheet(io, allocator, pair, result.findings(), &writer.interface) catch |err| switch (err) {
+    encode(io, allocator, pair, result.findings(), &writer.interface) catch |err| switch (err) {
         error.WriteFailed => return writer.err orelse err,
         else => |other| return other,
     };
@@ -51,7 +51,7 @@ pub fn writeSheet(io: Io, allocator: Allocator, path: []const u8, pair: value.Pa
 /// only as Unexpected), and a sheet path naming an input would replace that
 /// capture, so both are refused before anything is read or written. A link to
 /// an input is refused too: the user named an input, almost surely by mistake.
-pub fn checkSheetDestination(io: Io, dir: Io.Dir, paths: Paths, path: []const u8) DestinationError!void {
+pub fn checkDestination(io: Io, dir: Io.Dir, paths: Paths, path: []const u8) DestinationError!void {
     const sheet = dir.statFile(io, path, .{}) catch |err| switch (err) {
         error.FileNotFound => return,
         else => |other| return other,
@@ -101,14 +101,14 @@ test "sheet destination refuses both inputs and their hard links" {
     try tmp.dir.writeFile(io, .{ .sub_path = paths.before, .data = "" });
     try tmp.dir.writeFile(io, .{ .sub_path = paths.after, .data = "" });
     for ([_][]const u8{ paths.before, paths.after }) |path| {
-        try std.testing.expectError(error.SheetIsInput, checkSheetDestination(io, tmp.dir, paths, path));
+        try std.testing.expectError(error.SheetIsInput, checkDestination(io, tmp.dir, paths, path));
     }
     // Zig's Windows I/O backend does not implement hard-link creation yet.
     if (builtin.os.tag != .windows) {
         try tmp.dir.hardLink(paths.after, tmp.dir, "hard-link", io, .{});
-        try std.testing.expectError(error.SheetIsInput, checkSheetDestination(io, tmp.dir, paths, "hard-link"));
+        try std.testing.expectError(error.SheetIsInput, checkDestination(io, tmp.dir, paths, "hard-link"));
     }
-    try checkSheetDestination(io, tmp.dir, paths, "new-sheet");
+    try checkDestination(io, tmp.dir, paths, "new-sheet");
 }
 
 test "a later load reads a sheet under any spelling or link, and maybe one not yet written" {
