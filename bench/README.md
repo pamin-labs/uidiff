@@ -9,6 +9,15 @@ change regions and, for 56 moved cases, their vertical offsets.
 - The exact-count row counts pairs with the expected number of boxes. A
   spurious box marks content with no ground-truth change. The move score counts cases where the tool finds the expected
   displacement. A tool without displacement output has no move score.
+- Some ground-truth pairs mark areas as "don't care", such as rows a scroll
+  brings into view above a fixed footer, which are neither a change nor an
+  error. A box touching one is not
+  counted as spurious, for every tool. Until v0.0.5 the scorer applied this
+  only to the mask tools' boxes; it now applies it to uidiff's regions too,
+  so one rule scores every tool. Rescoring every tool's stored output under
+  the one rule changed only uidiff's spurious count, from 4 to 0 on the code
+  before v0.0.5's revealed list; no tool's pair count or move score changed.
+  The revealed list then raised uidiff's pair count from 111 to 115.
 - Tools that produce pixel masks are scored after grouping their marked pixels
   and merging nearby groups using uidiff's merge distance at the capture
   scale. uidiff's own regions are scored directly. This gives the tools a
@@ -20,7 +29,7 @@ change regions and, for 56 moved cases, their vertical offsets.
   rounds after one warm-up per command. The uidiff column was refreshed
   independently on the original pair, a real desktop chat capture in the
   light theme with one inserted message, at its recorded scale, alternating fresh ReleaseSafe processes from
-  the current source and v0.0.3. Each binary ran once to warm the file caches.
+  the current source and v0.0.4. Each binary ran once to warm the file caches.
   The competitor measurements and versions come from the original run.
   Elapsed time is measured around process launch and exit. CPU time is
   user plus system time and peak RSS is in MiB, both from child process
