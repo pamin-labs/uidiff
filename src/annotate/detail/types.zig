@@ -1,0 +1,67 @@
+//! The types a detail is planned and drawn with: badges, close-ups, focus
+//! marks and the detail itself.
+const std = @import("std");
+const drawing = @import("../drawing.zig");
+const value = @import("../../value.zig");
+const geometry = @import("../geometry.zig");
+const SheetRect = value.SheetRect;
+const Crop = geometry.Crop;
+const Text = drawing.text.Text;
+const Mark = drawing.palette.Mark;
+const Region = value.Region;
+
+/// A positioned badge, with a leader only when its route is clear.
+pub const Badge = union(enum) {
+    none,
+    plain: SheetRect,
+    linked: SheetRect,
+
+    /// Returns the badge rectangle when placement found room.
+    pub fn position(self: Badge) ?SheetRect {
+        return switch (self) {
+            .none => null,
+            .plain, .linked => |rect| rect,
+        };
+    }
+};
+
+/// A detail row's paired close-up crops and its vertical extent.
+pub const CloseUps = struct {
+    crops: std.EnumArray(value.Side, ?Crop),
+    top: usize,
+    height: usize,
+};
+
+/// A region's marks and badges on the focus window that shows it.
+const FocusMarks = struct {
+    /// The region's own index until layoutFocus merges windows, then the
+    /// index of the focus that shows it.
+    focus: usize,
+    marks: std.EnumArray(value.Side, ?SheetRect) = .initFill(null),
+    badges: std.EnumArray(value.Side, Badge) = .initFill(.none),
+};
+
+/// A detail's own row of close-ups, or its marks on a shared focus window,
+/// following the sheet's arrangement.
+pub const View = union(geometry.Arrangement) {
+    side_by_side: CloseUps,
+    panoramic: FocusMarks,
+};
+
+/// One numbered region's overview marks and badges, and how its detail is shown.
+pub const Detail = struct {
+    region: Region,
+    marks: std.EnumArray(value.Side, ?SheetRect),
+    badges: std.EnumArray(value.Side, Badge) = .initFill(.none),
+    number: Text,
+    view: View,
+
+    /// Returns how the sheet marks this detail's region.
+    pub fn mark(self: *const Detail) Mark {
+        return .of(self.region.kind());
+    }
+};
+
+test {
+    std.testing.refAllDecls(@This());
+}

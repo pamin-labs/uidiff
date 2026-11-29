@@ -26,10 +26,11 @@ Zig source files use snake_case identifiers as basenames. `tests/source/order.zi
 - `src/testing.zig` is the private `uidiff_testing` module created for repository test runners. It exposes procedural RGBA canvases and painters, assertions over public comparison results, and bounded RGBA inputs for fuzzing.
 - `src/value.zig` and `src/value/` hold shared values and the image and memory bounds. Value modules depend only on other values and the standard library. `src/value/geometry.zig` holds sizes, sides, rectangles, row ranges and the bounds on an image's dimensions; `src/value/findings.zig` holds what a comparison found and the checks a caller-built finding passes. Packed pixel SIMD lanes and the byte bounds are owned by `src/value/image.zig`.
 - `src/codec.zig` and `src/codec/` handle format detection, bounded file reads, dimension and memory-budget checks, decoding and PNG encoding. `src/codec/types.zig` holds the shared decoder header type, and `src/codec/memory.zig` and `src/codec/memory.h` hold the C allocation hooks. Only `src/codec/png/stb.zig` imports the translated stb_image header, only `src/codec/jpeg.zig` the translated libjpeg-turbo bridge under `src/codec/jpeg/`, and only `src/codec/webp.zig` the translated libwebp decoder header; the encoder headers are translated separately for the fixture generator, so the shipped library never includes them. `src/codec/png.zig` exposes PNG registration, decoding and encoding through the bounded streams in `src/codec/png/`. The PNG byte vector widths live in `src/codec/png/simd.zig`. `src/codec/png/streams.zig` writes the PNG decoder tests' synthetic streams; only test declarations import it.
-- `src/diff.zig` owns the comparison API and resolves collected regions. The comparison internals in `src/diff/` are named, with their tiers, under Layers. `src/diff/rows/recolour.zig` identifies runs of changed colour within aligned bands. `src/annotate.zig` and `src/annotate/` number and place labels and draw the annotated sheet. `src/annotate/crops.zig` owns close-up geometry and sampling, `src/annotate/detail.zig` the per-region detail types, and `src/annotate/sheet.zig` composes the overview and the detail rows. `src/report.zig` owns the versioned JSON report.
+- `src/diff.zig` owns the comparison API and resolves collected regions. The comparison internals in `src/diff/` are named, with their tiers, under Layers. `src/diff/rows/recolour.zig` identifies runs of changed colour within aligned bands. `src/annotate.zig` and `src/annotate/` number and place labels and draw the annotated sheet. `src/annotate/sheet.zig` composes the overview and the detail rows. `src/report.zig` owns the versioned JSON report.
 - `src/annotate/sheet/` plans the overview, ribbons and details for the row compositor in `src/annotate/sheet.zig`.
 - `src/annotate/drawing/` owns row painting, sheet copy, palette, bitmap text and the font atlas behind `src/annotate/drawing.zig`.
 - `src/annotate/badges/` owns badge placement, routing and painting behind `src/annotate/badges.zig`.
+- `src/annotate/detail/` owns a numbered region's detail behind `src/annotate/detail.zig`: its types (`src/annotate/detail/types.zig`), close-up geometry and sampling (`src/annotate/detail/crops.zig`) and the focus windows of a panoramic sheet (`src/annotate/detail/focus.zig`).
 - `src/pipeline.zig` is the file pipeline: it checks the options once, decodes both files, compares them and writes the sheet atomically. The CLI calls it and only translates. `src/pipeline/` holds its parts apart from that sequence: the paths and diagnostics both share (`src/pipeline/types.zig`), opening, preflighting and decoding the inputs (`src/pipeline/inputs.zig`), encoding and writing the sheet (`src/pipeline/sheet.zig`), keeping the sheet from replacing an input (`src/pipeline/destination.zig`), and the allocator the decode worker shares (`src/pipeline/shared_allocator.zig`).
 - `src/cli.zig` is the CLI entry and `src/cli/` its command syntax behind `src/cli/syntax.zig` (`src/cli/syntax/`: the argument syntax and usage text in `src/cli/syntax/args.zig`, the request and its JSON line syntax in `src/cli/syntax/request.zig`), the one loop that runs each request and writes its output line, loading the next request while it answers the current one (`src/cli/run.zig`), with the request on its way through it, where requests come from and the line each is answered with in `src/cli/run/`, exit statuses (`src/cli/status.zig`), the block-reusing allocator the loop compares through (`src/cli/reuse.zig`) and the CLI's allocator that maps large blocks on their own pages (`src/cli/pages.zig`).
 - `bench/` measures the public API. `tools/fixtures/` generates the committed fixtures and `tools/size.zig` checks the CLI binary size.
@@ -92,6 +93,7 @@ Only a submodule's facade and implementation files may import its implementation
 | `src/diff/regions.zig` | `src/diff/regions/` |
 | `src/diff/rows.zig` | `src/diff/rows/` |
 | `src/annotate/badges.zig` | `src/annotate/badges/` |
+| `src/annotate/detail.zig` | `src/annotate/detail/` |
 | `src/annotate/sheet.zig` | `src/annotate/sheet/` |
 | `src/annotate/drawing.zig` | `src/annotate/drawing/` |
 | `src/cli/syntax.zig` | `src/cli/syntax/` |
@@ -114,12 +116,10 @@ The diff and annotate internals use tiers. Within a layer, a unit imports anothe
 | 1 | `src/diff/yiq.zig` | YIQ colour distance, antialiasing and writing the change mask |
 | 0 | `src/diff/mask.zig` | Change mask cells, band scratch and byte search |
 | 0 | `src/diff/pixel.zig` | Run and block equality kernels |
-| 5 | `src/annotate/sheet.zig` `src/annotate/sheet/` | Sheet planning and row composition |
-| 4 | `src/annotate/badges.zig` `src/annotate/badges/` | Badge placement, routing and painting |
-| 4 | `src/annotate/ribbons.zig` | Gutter ribbons for aligned rows |
-| 3 | `src/annotate/focus.zig` | Groups nearby panoramic details into focus windows |
-| 2 | `src/annotate/crops.zig` | Source windows and sampling |
-| 2 | `src/annotate/detail.zig` | A numbered region's detail: its marks, badges and close-up or focus view |
+| 4 | `src/annotate/sheet.zig` `src/annotate/sheet/` | Sheet planning and row composition |
+| 3 | `src/annotate/badges.zig` `src/annotate/badges/` | Badge placement, routing and painting |
+| 3 | `src/annotate/ribbons.zig` | Gutter ribbons for aligned rows |
+| 2 | `src/annotate/detail.zig` `src/annotate/detail/` | A numbered region's detail: its marks, badges, close-ups and focus windows |
 | 1 | `src/annotate/drawing.zig` `src/annotate/drawing/` | Row painting, text, copy and palette |
 | 0 | `src/annotate/geometry.zig` | Source and sheet rectangles, pane arrangement and previews; the pane and focus-row metrics and the gap between detail rows |
 
@@ -141,7 +141,7 @@ PNG chunk checksums use zlib-ng's CRC-32. On x86_64, zlib-ng detects PCLMULQDQ a
 
 - Focus is a source window in a panoramic sheet. It may cover several nearby changes.
 - Detail is the sheet row for one numbered region.
-- Crop maps a source rectangle to its destination rectangle on the sheet.
+- Crop maps a source rectangle to its target rectangle on the sheet.
 - Zoom is the sampling scale used to construct a crop.
 - Close-up is the reader-facing name for the paired crops of a detail. The sheet introduces them with “Changes up close”.
 

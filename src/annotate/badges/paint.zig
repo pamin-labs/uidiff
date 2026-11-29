@@ -8,7 +8,7 @@ const geometry = @import("../geometry.zig");
 const canvas = drawing.canvas;
 const text = drawing.text;
 const palette = drawing.palette;
-const Rect = geometry.Rect;
+const SheetRect = value.SheetRect;
 const PaneLayout = geometry.PaneLayout;
 const Line = canvas.Line;
 const roundSpan = canvas.roundSpan;
@@ -33,7 +33,7 @@ const frame_radius = 6;
 pub const mark_overhang = frame_outset + halo;
 
 /// Draws the outward halo and assigned badge on one sheet row.
-pub noinline fn drawMark(line: Line, box: ?Rect, route: Badge, mark: Mark, number: *const text.Text, pane_layout: PaneLayout) void {
+pub noinline fn drawMark(line: Line, box: ?SheetRect, route: Badge, mark: Mark, number: *const text.Text, pane_layout: PaneLayout) void {
     const rect = box orelse return;
     if (route == .linked) drawLeader(line, rect, route.linked, mark.tint());
     drawFrame(line, rect, mark, pane_layout);
@@ -41,7 +41,7 @@ pub noinline fn drawMark(line: Line, box: ?Rect, route: Badge, mark: Mark, numbe
 }
 
 /// Draws the tinted frame and its white halo around a mark on one sheet row.
-pub noinline fn drawFrame(line: Line, rect: Rect, mark: Mark, pane_layout: PaneLayout) void {
+pub noinline fn drawFrame(line: Line, rect: SheetRect, mark: Mark, pane_layout: PaneLayout) void {
     const width = 2;
     const frame = rect.outset(frame_outset);
     if (line.y < frame.y -| halo or line.y >= frame.y + frame.height + halo) return;
@@ -51,7 +51,7 @@ pub noinline fn drawFrame(line: Line, rect: Rect, mark: Mark, pane_layout: PaneL
 }
 
 /// Paints the visible row of a numbered badge.
-pub noinline fn badge(line: Line, bounds: Rect, mark: Mark, number: []const u8, pane_layout: PaneLayout) void {
+pub noinline fn badge(line: Line, bounds: SheetRect, mark: Mark, number: []const u8, pane_layout: PaneLayout) void {
     if (!bounds.containsRow(line.y)) return;
     const outer = bounds.width / 2;
     const ring = @min(pane_layout.px(badge_ring), outer / 3);
@@ -61,11 +61,11 @@ pub noinline fn badge(line: Line, bounds: Rect, mark: Mark, number: []const u8, 
     line.badgeText(inner, number, white);
 }
 
-fn drawLeader(line: Line, mark: Rect, badge_box: Rect, color: Pixel) void {
+fn drawLeader(line: Line, mark: SheetRect, badge_box: SheetRect, color: Pixel) void {
     if (routing.Leader.init(mark, badge_box).span(mark, line.y)) |span| line.fill(span[0], span[1], color);
 }
 
-fn strokeOutside(line: Line, frame: Rect, radius: usize, thickness: usize, color: Pixel, protected: Rect) void {
+fn strokeOutside(line: Line, frame: SheetRect, radius: usize, thickness: usize, color: Pixel, protected: SheetRect) void {
     if (!protected.containsRow(line.y)) return line.stroke(frame, radius, thickness, color);
     const outer = roundSpan(frame, radius, line.y) orelse return;
     const inner = roundSpan(frame.inset(thickness), radius -| thickness, line.y) orelse .{ protected.x, protected.x + protected.width };
@@ -77,8 +77,8 @@ test "a distant badge gets a leader outside the marked pixels" {
     const background: Pixel = .{ 41, 55, 70, 255 };
     var pixels: [360]Pixel = @splat(background);
     const line: Line = .{ .pixels = &pixels, .y = 30 };
-    const mark: Rect = .{ .x = 20, .y = 20, .width = 30, .height = 20 };
-    const badge_box: Rect = .{ .x = 258, .y = 10, .width = 40, .height = 40 };
+    const mark: SheetRect = .{ .x = 20, .y = 20, .width = 30, .height = 20 };
+    const badge_box: SheetRect = .{ .x = 258, .y = 10, .width = 40, .height = 40 };
     drawLeader(line, mark, badge_box, white);
     try std.testing.expectEqual(white, pixels[150]);
     try std.testing.expectEqual(background, pixels[49]);

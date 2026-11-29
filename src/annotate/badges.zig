@@ -8,12 +8,12 @@ const value = @import("../value.zig");
 const placement = @import("badges/placement.zig");
 const geometry = @import("geometry.zig");
 const text = drawing.text;
-const focus = @import("focus.zig");
-const Rect = geometry.Rect;
+const detail = @import("detail.zig");
+const SheetRect = value.SheetRect;
 const PaneLayout = geometry.PaneLayout;
 const textWidth = text.textWidth;
-const Detail = @import("detail.zig").Detail;
-const Focus = focus.Focus;
+const Detail = detail.Detail;
+const Focus = detail.Focus;
 const focus_slot_width = geometry.focus_slot_width;
 const Allocator = std.mem.Allocator;
 const Image = value.Image;
@@ -71,17 +71,17 @@ pub fn thinPaneClearance(panes: geometry.SideRects, pane_layout: PaneLayout) usi
 /// Assigns non-overlapping overview and focus badge positions.
 pub fn placeBadges(allocator: Allocator, details: []Detail, focuses: []const Focus, panes: geometry.SideRects, pair: value.Pair, size: value.Size, pane_layout: PaneLayout, captions: geometry.SideRects, gutter: Gutter) Allocator.Error!void {
     if (details.len == 0) return;
-    const storage = try allocator.alloc(Rect, 4 * details.len + panes.values.len);
+    const storage = try allocator.alloc(SheetRect, 4 * details.len + panes.values.len);
     defer allocator.free(storage);
     placeOverview(details, storage, panes, pair, size, pane_layout, captions, gutter);
     for (focuses, 0..) |window, group| {
-        for (window.crops.values, std.enums.values(value.Side)) |patch, side| {
-            if (patch) |p| placeFocus(details, storage, pair.get(side), p, side, group, textWidth(.regular, text.caption_size, window.captions.get(side).bytes()) + text.caption_padding, window.top + window.height, pane_layout);
+        for (window.crops.values, std.enums.values(value.Side)) |crop, side| {
+            if (crop) |p| placeFocus(details, storage, pair.get(side), p, side, group, textWidth(.regular, text.caption_size, window.captions.get(side).bytes()) + text.caption_padding, window.top + window.height, pane_layout);
         }
     }
 }
 
-fn placeOverview(details: []Detail, storage: []Rect, panes: geometry.SideRects, pair: value.Pair, size: value.Size, pane_layout: PaneLayout, captions: geometry.SideRects, gutter: Gutter) void {
+fn placeOverview(details: []Detail, storage: []SheetRect, panes: geometry.SideRects, pair: value.Pair, size: value.Size, pane_layout: PaneLayout, captions: geometry.SideRects, gutter: Gutter) void {
     const diameter = overviewDiameter(pane_layout);
     const reach = overviewReach(pane_layout);
     const clearance = thinPaneClearance(panes, pane_layout);
@@ -90,8 +90,8 @@ fn placeOverview(details: []Detail, storage: []Rect, panes: geometry.SideRects, 
         storage[len] = caption;
         len += 1;
     }
-    for (details) |d| {
-        for (d.marks.values) |maybe| if (maybe) |mark| {
+    for (details) |region_detail| {
+        for (region_detail.marks.values) |maybe| if (maybe) |mark| {
             storage[len] = mark;
             len += 1;
         };
@@ -103,14 +103,14 @@ fn placeOverview(details: []Detail, storage: []Rect, panes: geometry.SideRects, 
         const inner_left = pane.x -| clearance;
         const inner_right = @min(right_edge, pane.right() + clearance);
         const lower_edge = if (pane_layout.arrangement == .panoramic and side == .before) panes.get(.after).y - reach else @max(panes.get(.before).bottom(), panes.get(.after).bottom());
-        const outside: [4]Rect = .{
+        const outside: [4]SheetRect = .{
             .{ .x = left_edge, .y = pane.y - reach, .width = right_edge - left_edge, .height = reach },
             .{ .x = inner_right, .y = pane.y, .width = right_edge - inner_right, .height = pane.height },
             .{ .x = left_edge, .y = pane.y, .width = inner_left -| left_edge, .height = pane.height },
             .{ .x = pane.x, .y = pane.bottom(), .width = pane.width, .height = lower_edge -| pane.bottom() },
         };
-        for (details) |*d| {
-            const mark = d.marks.get(side) orelse continue;
+        for (details) |*region_detail| {
+            const mark = region_detail.marks.get(side) orelse continue;
             const used = storage[0..len];
             const lanes = switch (gutter) {
                 .plain => outside[1..3],
@@ -121,10 +121,10 @@ fn placeOverview(details: []Detail, storage: []Rect, panes: geometry.SideRects, 
             else
                 levelWithMark(mark, lanes, diameter, used);
             const route = routing.routeBadge(mark, preferred orelse nearestOutside(mark, &outside, diameter, used), image, .{
-                .from = .{ .x = 0, .y = 0, .width = image.width, .height = image.height },
-                .to = pane,
+                .source = .{ .x = 0, .y = 0, .width = image.width, .height = image.height },
+                .target = pane,
             }, diameter, used);
-            d.badges.set(side, route);
+            region_detail.badges.set(side, route);
             if (route.position()) |pos| {
                 storage[len] = pos;
                 len += 1;
@@ -133,8 +133,8 @@ fn placeOverview(details: []Detail, storage: []Rect, panes: geometry.SideRects, 
     }
 }
 
-fn levelWithMark(mark: Rect, sides: []const Rect, diameter: usize, obstacles: []const Rect) ?Rect {
-    var level: [2]Rect = undefined;
+fn levelWithMark(mark: SheetRect, sides: []const SheetRect, diameter: usize, obstacles: []const SheetRect) ?SheetRect {
+    var level: [2]SheetRect = undefined;
     for (level[0..sides.len], sides) |*lane, side| {
         if (side.height < diameter) {
             lane.* = side;
@@ -150,8 +150,8 @@ fn levelWithMark(mark: Rect, sides: []const Rect, diameter: usize, obstacles: []
     return nearestOutside(mark, level[0..sides.len], diameter, obstacles);
 }
 
-fn nearestOutside(mark: Rect, bounds: []const Rect, diameter: usize, obstacles: []const Rect) ?Rect {
-    var best: ?Rect = null;
+fn nearestOutside(mark: SheetRect, bounds: []const SheetRect, diameter: usize, obstacles: []const SheetRect) ?SheetRect {
+    var best: ?SheetRect = null;
     var distance: usize = std.math.maxInt(usize);
     for (bounds) |area| {
         const candidate = placement.placeOutside(mark, area, diameter, obstacles) orelse continue;
@@ -163,30 +163,30 @@ fn nearestOutside(mark: Rect, bounds: []const Rect, diameter: usize, obstacles: 
     return best;
 }
 
-fn placeFocus(details: []Detail, storage: []Rect, image: Image, patch: Crop, side: value.Side, group: usize, caption_width: usize, row_bottom: usize, pane_layout: PaneLayout) void {
-    const pane = patch.to;
+fn placeFocus(details: []Detail, storage: []SheetRect, image: Image, crop: Crop, side: value.Side, group: usize, caption_width: usize, row_bottom: usize, pane_layout: PaneLayout) void {
+    const pane = crop.target;
     const diameter = badgeDiameter(pane_layout);
     const reach = focusHeaderReach(pane_layout);
-    storage[0] = Rect{ .x = pane.x, .y = pane.y -| reach, .width = caption_width, .height = reach };
+    storage[0] = SheetRect{ .x = pane.x, .y = pane.y -| reach, .width = caption_width, .height = reach };
     var len: usize = 1;
-    for (details) |d| {
-        if (d.view.panoramic.focus != group) continue;
-        if (d.view.panoramic.marks.get(side)) |r| {
+    for (details) |region_detail| {
+        if (region_detail.view.panoramic.focus != group) continue;
+        if (region_detail.view.panoramic.marks.get(side)) |r| {
             storage[len] = r;
             len += 1;
         }
     }
-    const header: Rect = .{ .x = pane.x, .y = pane.y -| reach, .width = focus_slot_width, .height = reach };
-    const beside: Rect = .{ .x = pane.right(), .y = pane.y, .width = focus_slot_width - pane.width, .height = pane.height };
-    const below: Rect = .{ .x = pane.x, .y = pane.bottom(), .width = pane.width, .height = row_bottom - pane.bottom() };
-    for (details) |*d| {
-        const shown = &d.view.panoramic;
+    const header: SheetRect = .{ .x = pane.x, .y = pane.y -| reach, .width = focus_slot_width, .height = reach };
+    const beside: SheetRect = .{ .x = pane.right(), .y = pane.y, .width = focus_slot_width - pane.width, .height = pane.height };
+    const below: SheetRect = .{ .x = pane.x, .y = pane.bottom(), .width = pane.width, .height = row_bottom - pane.bottom() };
+    for (details) |*region_detail| {
+        const shown = &region_detail.view.panoramic;
         if (shown.focus != group) continue;
         const mark = shown.marks.get(side) orelse continue;
         const used = storage[0..len];
         const outside = placement.placeOutside(mark, header, diameter, used) orelse placement.placeOutside(mark, beside, diameter, used) orelse
             placement.placeOutside(mark, below, diameter, used);
-        const route = routing.routeBadge(mark, outside, image, patch, diameter, used);
+        const route = routing.routeBadge(mark, outside, image, crop, diameter, used);
         shown.badges.set(side, route);
         if (route.position()) |position| {
             storage[len] = position;
@@ -227,7 +227,7 @@ test "badge digits preserve native bold bitmap coverage" {
     const page = palette.page;
     const pane_layout = PaneLayout.init(.{ .width = 900, .height = 12 }, .{ .width = 900, .height = 12 });
     const diameter = overviewDiameter(pane_layout);
-    const bounds: Rect = .{ .x = 0, .y = 0, .width = diameter, .height = diameter };
+    const bounds: SheetRect = .{ .x = 0, .y = 0, .width = diameter, .height = diameter };
     const storage = try std.testing.allocator.alloc(Pixel, diameter);
     defer std.testing.allocator.free(storage);
     const base = palette.Mark.changed.tint();
