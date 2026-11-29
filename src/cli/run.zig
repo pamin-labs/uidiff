@@ -40,8 +40,9 @@ pub fn lines(io: Io, blocks: *reuse.LargeBlocks, file: *Io.File.Reader, output: 
 }
 
 /// Answers each request source takes, in order. source is a
-/// *sources.Listed or a *sources.Lines: ready says whether take would return without waiting on the
-/// caller, and take fills a job or returns false at the end. While one
+/// *sources.Listed or a *sources.Lines: ready says whether take would return
+/// without waiting on the caller, and take fills a job or returns false at
+/// the end. While one
 /// request is answered, the next is taken if ready and loaded on another
 /// thread, unless it may read the sheet the answered one writes; two job
 /// slots hold them. blocks is thread safe, so both allocate through it.

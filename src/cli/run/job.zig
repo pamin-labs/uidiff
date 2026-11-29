@@ -10,9 +10,7 @@ const Request = syntax.Request;
 /// Why one request failed before or during its comparison.
 pub const RequestError = uidiff.FileCompareError || uidiff.report.WriteError || syntax.ParseError || error{LineTooLong};
 
-/// One request on its way through the loop: its strings, its parse, its
-/// diagnostics and, once loaded, its decoded pair. It must not move once
-/// its load starts.
+/// One request; it must not move once its load starts.
 pub const Job = struct {
     /// Request strings and the scanner's nesting stack, until the request is
     /// answered. A fresh arena per request costs one allocation and less code
