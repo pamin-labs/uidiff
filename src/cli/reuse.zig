@@ -1,8 +1,8 @@
 //! The allocator a run of several requests compares through: keeps freed
-//! large blocks for the next comparisons, so the process stays near the
-//! memory of the comparisons in flight (two while the next request loads
-//! beside the current one) instead of growing as each pair's images and
-//! scratch land in fresh pages.
+//! large blocks for the next comparisons, so pairs of one size reuse their
+//! pages, and releases them all when a request does not fit, so the process
+//! stays near the memory of the comparisons in flight (two while the next
+//! request loads beside the current one).
 const std = @import("std");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
@@ -60,28 +60,19 @@ pub const LargeBlocks = struct {
         defer self.mutex.unlock(self.io);
         const slot = find(&self.lent, null) orelse return self.backing.rawAlloc(len, alignment, ra);
         var fit: ?*Block = null;
-        var smallest: ?*Block = null;
         for (&self.idle) |*block| {
             if (block.ptr == null) continue;
             if (block.capacity >= len and (fit == null or block.capacity < fit.?.capacity)) fit = block;
-            if (smallest == null or block.capacity < smallest.?.capacity) smallest = block;
         }
         if (fit) |block| {
             slot.* = block.*;
             block.* = .{};
             return slot.ptr;
         }
-        if (self.last) {
-            // In the last request a miss releases every idle block before the
-            // new one is taken, so backing can reuse their pages.
-            self.releaseIdle(ra);
-        } else if (smallest) |block| {
-            // ponytail: dropping the smallest idle block on a miss keeps the
-            // retained count at most the most blocks one pair held at once; a
-            // byte cap would bound mixed sizes more tightly if ever needed.
-            self.backing.rawFree(block.ptr.?[0..block.capacity], max_alignment, ra);
-            block.* = .{};
-        }
+        // A miss, as when the pairs change size, releases every idle block
+        // before the new one is taken, so backing can reuse their pages and
+        // blocks of an earlier size are not held beside the new ones.
+        self.releaseIdle(ra);
         slot.* = .{ .ptr = self.backing.rawAlloc(len, max_alignment, ra) orelse return null, .capacity = len };
         return slot.ptr;
     }
@@ -151,22 +142,17 @@ const min_bytes = 256 * 1024;
 /// Every kept block is allocated at this alignment so any request up to it fits.
 const max_alignment: Alignment = .@"16";
 
-test "a miss drops one idle block, and every idle block in the last request" {
-    for ([_]usize{ 1, 0 }) |kept| {
-        var blocks: LargeBlocks = .{ .io = std.testing.io, .backing = std.testing.allocator };
-        defer blocks.deinit();
-        const allocator = blocks.allocator();
-        const small = try allocator.alloc(u8, min_bytes);
-        const medium = try allocator.alloc(u8, min_bytes + 1);
-        allocator.free(small);
-        allocator.free(medium);
-        if (kept == 0) blocks.startLast();
-        const larger = try allocator.alloc(u8, min_bytes * 4);
-        defer allocator.free(larger);
-        var idle: usize = 0;
-        for (blocks.idle) |block| idle += @intFromBool(block.ptr != null);
-        try std.testing.expectEqual(kept, idle);
-    }
+test "a miss releases every idle block" {
+    var blocks: LargeBlocks = .{ .io = std.testing.io, .backing = std.testing.allocator };
+    defer blocks.deinit();
+    const allocator = blocks.allocator();
+    const small = try allocator.alloc(u8, min_bytes);
+    const medium = try allocator.alloc(u8, min_bytes + 1);
+    allocator.free(small);
+    allocator.free(medium);
+    const larger = try allocator.alloc(u8, min_bytes * 4);
+    defer allocator.free(larger);
+    for (blocks.idle) |block| try std.testing.expectEqual(null, block.ptr);
 }
 
 test "a freed large block serves the next request and small ones pass through" {
