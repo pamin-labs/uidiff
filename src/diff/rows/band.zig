@@ -80,9 +80,10 @@ pub fn append(bands: []Band, len: *usize, band: Band) void {
     len.* += 1;
 }
 
-/// Gives the rows between bands[index - 1] and bands[index], counting the
-/// images' edges as the ends of the list, that alignment pairs in order: as
-/// many as both sides hold, so removed == added.
+/// Gives the rows alignment pairs in order between bands[index - 1] and
+/// bands[index], where the images' edges stand in for the bands past either
+/// end of the list. It pairs as many rows as both sides hold, so removed ==
+/// added.
 pub fn gapBefore(bands: []const Band, index: usize, before_len: usize, after_len: usize) Band {
     const before_y = if (index == 0) 0 else bands[index - 1].before + bands[index - 1].removed;
     const after_y = if (index == 0) 0 else bands[index - 1].after + bands[index - 1].added;
@@ -198,6 +199,11 @@ test "the gap before a band pairs as many rows as both sides hold" {
     try std.testing.expectEqual(Band{ .before = 0, .after = 0, .removed = 2, .added = 2 }, gapBefore(&bands, 0, 20, 20));
     try std.testing.expectEqual(Band{ .before = 5, .after = 5, .removed = 1, .added = 1 }, gapBefore(&bands, 1, 20, 20));
     try std.testing.expectEqual(Band{ .before = 9, .after = 10, .removed = 10, .added = 10 }, gapBefore(&bands, 2, 19, 25));
+}
+
+test "the gap of an empty band list spans both images" {
+    const gap = gapBefore(&.{}, 0, 5, 3);
+    try std.testing.expectEqual(Band{ .before = 0, .after = 0, .removed = 3, .added = 3 }, gap);
 }
 
 test "trailing equal keys do not consume rows below the search floor" {
