@@ -99,7 +99,7 @@ Only a submodule's facade and implementation files may import its implementation
 | `tests/compare.zig` | `tests/compare/` |
 | `tests/sheet.zig` | `tests/sheet/` |
 
-The diff and annotate internals use tiers. Within a layer, a unit imports another only if that unit's tier is lower. Files inside one unit import each other under the rules above. `src/diff.zig` and `src/annotate.zig` sit above their layers' tiers. Every Zig file under `src/diff/` and `src/annotate/` belongs to a unit in the table.
+The diff and annotate internals use tiers. Within a layer, a unit imports another only if that unit's tier is lower. Files inside one unit import each other under the rules above. `src/diff.zig` and `src/annotate.zig` sit above their layers' tiers. A tier row's path lies inside a layer's directory, and every Zig file under a layer directory that holds one (today `src/diff/` and `src/annotate/`) belongs to a unit in the table.
 
 | Tier | Paths | Holds |
 | --- | --- | --- |
