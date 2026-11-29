@@ -248,8 +248,13 @@ fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.Array
         if (band.mode == .revealed) {
             const count = band.added - paired;
             if (knownPaint(after, new_tail, count, scope.span)) continue;
-            const content = unpaired.revealed(scope, scratch, new_tail, count, after.row(band.mode.revealed), collector.min_pixels) orelse continue;
-            try revealed.append(allocator, .{ .after = content });
+            try unpaired.revealed(allocator, revealed, scope, scratch, .{
+                .y = new_tail,
+                .count = count,
+                .background = after.row(band.mode.revealed),
+                .gap_px = collector.merge_gap_px,
+                .min_pixels = collector.min_pixels,
+            });
             continue;
         }
         const background = switch (band.mode) {
@@ -421,7 +426,7 @@ test "a taller button excludes unchanged card borders on unpaired rows" {
     const span: columns.Span = .{ .left = 24, .width = 298 };
     const scope: columns.Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .bounds = span };
     var storage: [value.max_regions]regions.Candidate = undefined;
-    var collector: Collector = .{ .boxes = &storage, .gap_px = 4, .max_gap_px = 20 };
+    var collector: Collector = .{ .boxes = &storage, .gap_px = 4, .merge_gap_px = 4, .max_gap_px = 20 };
     var buffers: CompareBuffers = .{};
     defer buffers.deinit(allocator);
     var bands = [_]rows.Band{.{ .before = 107, .after = 107, .removed = 26, .added = 40 }};
