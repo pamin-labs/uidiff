@@ -121,7 +121,7 @@ The diff and annotate internals use tiers. Within a layer, a unit imports anothe
 | 2 | `src/annotate/crops.zig` | Source windows and sampling |
 | 2 | `src/annotate/detail.zig` | A numbered region's detail: its marks, badges and close-up or focus view |
 | 1 | `src/annotate/drawing.zig` `src/annotate/drawing/` | Row painting, text, copy and palette |
-| 0 | `src/annotate/geometry.zig` | Source and sheet rectangles, pane arrangement, previews and the sheet metrics other units read |
+| 0 | `src/annotate/geometry.zig` | Source and sheet rectangles, pane arrangement and previews; the pane and focus-row metrics and the gap between detail rows |
 
 ## Decoders
 
