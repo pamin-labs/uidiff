@@ -6,7 +6,6 @@ const bounds = @import("bounds.zig");
 const scrim = @import("scrim.zig");
 const text_lines = @import("text_lines.zig");
 const value = @import("../../value.zig");
-const pixel = @import("../pixel.zig");
 const Scale = value.Scale;
 const Box = value.Box;
 const Region = value.Region;
@@ -103,10 +102,10 @@ fn tracedOutline(pair: value.Pair, top: Box, right: Box, bottom: Box, lower_righ
     const outside = row[left_x -| 1];
     for (top_y..top_end) |y| {
         const ink = pair.before.row(y)[mid_x];
-        if ((pixel.same(ink, above) and pixel.same(ink, outside)) or
+        if ((value.samePixel(ink, above) and value.samePixel(ink, outside)) or
             !hasInk(row[left_x..left_end], ink) or !hasInk(row[right_x..right_end], ink)) continue;
         for (bottom_y..bottom_end) |end| {
-            if (pixel.same(pair.before.row(end)[mid_x], ink)) return true;
+            if (value.samePixel(pair.before.row(end)[mid_x], ink)) return true;
         }
     }
     return false;
@@ -131,7 +130,7 @@ fn rail(pair: value.Pair, start: Box, end: Box, direction: RailDirection, max_ra
     for (first..last) |line| {
         for (rail_start..rail_end) |x| {
             const ink = railPixel(pair.before, direction.axis, line, x);
-            if (!pixel.same(ink, railPixel(pair.after, direction.axis, line, x)) or
+            if (!value.samePixel(ink, railPixel(pair.after, direction.axis, line, x)) or
                 scrim.toneDistance(ink, railPixel(pair.before, direction.axis, outside, x)) < corner_rail_contrast) break;
         } else {
             if (!horizontal) return true;
@@ -184,7 +183,7 @@ fn sameRange(a: f64, b: f64, c: f64, d: f64) bool {
 }
 
 fn hasInk(row: []const value.Pixel, ink: value.Pixel) bool {
-    for (row) |p| if (pixel.same(p, ink)) return true;
+    for (row) |p| if (value.samePixel(p, ink)) return true;
     return false;
 }
 

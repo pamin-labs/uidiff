@@ -1,15 +1,10 @@
-//! Pixel equality kernels: one pixel, a run, a 64-byte block and one vector step.
+//! Pixel equality kernels: a run, a 64-byte block and one vector step.
 const std = @import("std");
 const value = @import("../value.zig");
 const Pixel = value.Pixel;
 
 /// Sixteen packed RGBA pixels are 64 bytes.
 pub const block_pixels = 16;
-
-/// Compares all four channels at once.
-pub fn same(a: Pixel, b: Pixel) bool {
-    return @as(u32, @bitCast(a)) == @as(u32, @bitCast(b));
-}
 
 /// Compares packed RGBA runs without reading past either slice.
 pub noinline fn sameRun(a: []const Pixel, b: []const Pixel) bool {
@@ -38,9 +33,7 @@ pub fn load(block: *const [value.pixel_lanes]Pixel) @Vector(value.pixel_lanes, u
     return @bitCast(block.*);
 }
 
-test "same compares every channel" {
-    try std.testing.expect(same(.{ 1, 2, 3, 4 }, .{ 1, 2, 3, 4 }));
-    try std.testing.expect(!same(.{ 1, 2, 3, 4 }, .{ 1, 2, 3, 5 }));
+test "sameLanes compares every lane" {
     const block: [value.pixel_lanes]Pixel = @splat(.{ 9, 9, 9, 9 });
     try std.testing.expect(sameLanes(load(&block), &block));
     var other = block;

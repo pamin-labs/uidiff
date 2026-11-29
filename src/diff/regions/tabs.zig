@@ -6,7 +6,6 @@ const bounds = @import("bounds.zig");
 const scrim = @import("scrim.zig");
 const text_lines = @import("text_lines.zig");
 const value = @import("../../value.zig");
-const pixel = @import("../pixel.zig");
 const Box = value.Box;
 const Image = value.Image;
 
@@ -42,21 +41,21 @@ fn indicatorTransfer(pair: value.Pair, a: Box, b: Box) ?value.Pixel {
     const y: usize = bounds.deviceIndex(a.y + a.height / 2);
     const old_indicator = pair.before.row(y)[ax];
     const new_indicator = pair.after.row(y)[ax];
-    if (pixel.same(old_indicator, new_indicator) or !pixel.same(old_indicator, pair.after.row(y)[bx]) or
-        !pixel.same(new_indicator, pair.before.row(y)[bx])) return null;
+    if (value.samePixel(old_indicator, new_indicator) or !value.samePixel(old_indicator, pair.after.row(y)[bx]) or
+        !value.samePixel(new_indicator, pair.before.row(y)[bx])) return null;
     const gap: usize = bounds.deviceIndex((a.right() + b.x) / 2);
     const background = pair.before.row(y)[gap];
-    if (!pixel.same(background, pair.after.row(y)[gap]) or
-        (!pixel.same(background, old_indicator) and !pixel.same(background, new_indicator))) return null;
+    if (!value.samePixel(background, pair.after.row(y)[gap]) or
+        (!value.samePixel(background, old_indicator) and !value.samePixel(background, new_indicator))) return null;
     return background;
 }
 
 fn labelTransfer(pair: value.Pair, label: Box, a: Box, b: Box, background: value.Pixel) bool {
     const old_a = labelInk(pair.before, label, a, background);
     const new_a = labelInk(pair.after, label, a, background);
-    if (pixel.same(old_a, new_a) or pixel.same(old_a, background) or pixel.same(new_a, background)) return false;
-    return pixel.same(old_a, labelInk(pair.after, label, b, background)) and
-        pixel.same(new_a, labelInk(pair.before, label, b, background));
+    if (value.samePixel(old_a, new_a) or value.samePixel(old_a, background) or value.samePixel(new_a, background)) return false;
+    return value.samePixel(old_a, labelInk(pair.after, label, b, background)) and
+        value.samePixel(new_a, labelInk(pair.before, label, b, background));
 }
 
 fn labelInk(image: Image, label: Box, indicator: Box, background: value.Pixel) value.Pixel {

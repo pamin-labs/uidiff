@@ -3,7 +3,6 @@
 const std = @import("std");
 const band = @import("band.zig");
 const value = @import("../../value.zig");
-const pixel = @import("../pixel.zig");
 const columns = @import("../columns.zig");
 
 // Narrow paint can extend beyond the length of a normal row replacement.
@@ -93,10 +92,10 @@ fn stationaryContour(pair: value.Pair, span: columns.Span, top: usize, bottom: u
         const old = pair.before.row(y);
         const new = pair.after.row(y);
         const backdrop = old[span.left - 1];
-        if (!pixel.same(backdrop, old[right]) or !pixel.same(backdrop, new[span.left - 1]) or
-            !pixel.same(backdrop, new[right])) return false;
+        if (!value.samePixel(backdrop, old[right]) or !value.samePixel(backdrop, new[span.left - 1]) or
+            !value.samePixel(backdrop, new[right])) return false;
         for (old[span.left..right], new[span.left..right]) |before, after| {
-            if (pixel.same(before, backdrop) != pixel.same(after, backdrop)) return false;
+            if (value.samePixel(before, backdrop) != value.samePixel(after, backdrop)) return false;
         }
     }
     return true;
@@ -110,10 +109,10 @@ fn flatChanges(pair: value.Pair, span: columns.Span, top: usize, bottom: usize) 
         const before = pair.before.rowSegment(y, span.left, span.width);
         const after = pair.after.rowSegment(y, span.left, span.width);
         for (before, after) |old, new| {
-            if (pixel.same(old, new)) continue;
+            if (value.samePixel(old, new)) continue;
             if (colors == null) colors = .{ old, new };
-            old_flat = old_flat and pixel.same(old, colors.?[0]);
-            new_flat = new_flat and pixel.same(new, colors.?[1]);
+            old_flat = old_flat and value.samePixel(old, colors.?[0]);
+            new_flat = new_flat and value.samePixel(new, colors.?[1]);
             if (!old_flat and !new_flat) return false;
         }
     }

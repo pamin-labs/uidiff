@@ -95,11 +95,11 @@ pub fn sharedBackdrop(scope: Scope, old_y: usize, new_y: usize) ?[]const Pixel {
     // across the edit when both sides of the span show the same card edge.
     const edge = new[0];
     const fill = new[new.len / 2];
-    if (pixel.same(edge, fill) or !pixel.same(edge, new[new.len - 1])) return null;
+    if (value.samePixel(edge, fill) or !value.samePixel(edge, new[new.len - 1])) return null;
     var border: usize = 1;
-    while (pixel.same(edge, new[border])) : (border += 1) {}
-    for (new[new.len - border ..]) |p| if (!pixel.same(p, edge)) return null;
-    for (new[border .. new.len - border]) |p| if (!pixel.same(p, fill)) return null;
+    while (value.samePixel(edge, new[border])) : (border += 1) {}
+    for (new[new.len - border ..]) |p| if (!value.samePixel(p, edge)) return null;
+    for (new[border .. new.len - border]) |p| if (!value.samePixel(p, fill)) return null;
     if (!pixel.sameRun(rowRun(scope.pair.before, old_y, span), new)) return null;
     return scope.pair.after.row(new_y);
 }
@@ -152,8 +152,8 @@ fn fixedUpperBar(scope: Scope, bounds: columns.Span, paint: []const Pixel, first
     for (0..first) |y| {
         const a = scope.pair.before.row(y);
         const z = scope.pair.after.row(y);
-        if (!pixel.same(a[left], bar) or !pixel.same(a[right], bar) or
-            !pixel.same(z[left], bar) or !pixel.same(z[right], bar)) return false;
+        if (!value.samePixel(a[left], bar) or !value.samePixel(a[right], bar) or
+            !value.samePixel(z[left], bar) or !value.samePixel(z[right], bar)) return false;
     }
     return true;
 }

@@ -54,7 +54,7 @@ fn shiftedGrid(pair: value.Pair, slots: []const Box, top: usize, bottom: usize) 
     const last: usize = bounds.deviceIndex(slots[slots.len - 1].x);
     const background = pair.after.row(top)[last];
     for (top..bottom) |y| {
-        for (pair.after.rowSegment(y, last, width)) |p| if (!pixel.same(p, background)) return false;
+        for (pair.after.rowSegment(y, last, width)) |p| if (!value.samePixel(p, background)) return false;
     }
     for (slots[1..], slots[0 .. slots.len - 1]) |old, new| {
         const from: usize = bounds.deviceIndex(old.x);

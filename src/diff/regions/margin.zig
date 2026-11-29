@@ -6,7 +6,6 @@ const bounds = @import("bounds.zig");
 const grouping = @import("grouping.zig");
 const scrim = @import("scrim.zig");
 const value = @import("../../value.zig");
-const pixel = @import("../pixel.zig");
 const Box = value.Box;
 const Region = value.Region;
 const Image = value.Image;
@@ -64,7 +63,7 @@ fn shadeMargin(pair: value.Pair, area: value.PixelRect, extent: usize, edge: bou
         var line_right = area.x;
         var count: usize = 0;
         for (area.x..area_right) |x| {
-            if (pixel.same(old[x], new[x])) continue;
+            if (value.samePixel(old[x], new[x])) continue;
             if (shade.matches(old[x], new[x])) {
                 support += 1;
             } else {

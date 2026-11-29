@@ -170,7 +170,7 @@ fn paintClearance(image: Image, patch: Crop, area: Rect, remaining: *usize, back
     for (y0..y1) |source_y| {
         const pixels = image.row(source_y)[x0..x1];
         const paint = background.* orelse pixels[0];
-        for (pixels) |pixel| if (!std.meta.eql(pixel, paint)) return .ink;
+        for (pixels) |pixel| if (!value.samePixel(pixel, paint)) return .ink;
         background.* = paint;
     }
     return .clear;
