@@ -78,7 +78,7 @@ Named build modules, and the only files that may import them. The `export` row n
 | `uidiff_testing` | `tests/compare/` `tests/sheet/` `tests/decode.zig` `tests/e2e.zig` `tests/fuzz/` |
 | `fixtures` | `tests/e2e.zig` `tests/decode.zig` `tests/fuzz/` |
 | `e2e_options` | `tests/e2e.zig` |
-| `cli_options` | `src/cli.zig` |
+| `cli_options` | `src/cli.zig` `src/cli/command_io.zig` |
 | `fixture_cases` | `tools/fixtures/generate.zig` `tools/fixtures/encode.zig` |
 | `fixture_jpeg` | `tools/fixtures/jpeg_generate.zig` |
 | `fixture_options` | `tests/fixtures/fresh.zig` |

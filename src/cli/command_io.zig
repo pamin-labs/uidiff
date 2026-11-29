@@ -7,9 +7,21 @@
 //! every implementation.
 const std = @import("std");
 const builtin = @import("builtin");
+const cli_options = @import("cli_options");
 const Io = std.Io;
 const Threaded = Io.Threaded;
+/// The Zig release whose std.Io.Threaded this file's copies were compared
+/// with: build.zig.zon's minimum_zig_version. Its patch releases pass the
+/// check below, since they fix bugs within one minor release's std interface
+/// and the minimum accepts them; a fix to a copied function there is caught
+/// only by comparing again by hand.
+const compared_zig = cli_options.minimum_zig_version;
 const Operation = std.meta.FieldEnum(Io.VTable);
+
+comptime {
+    if (builtin.zig_version.major != compared_zig.major or builtin.zig_version.minor != compared_zig.minor)
+        @compileError(std.fmt.comptimePrint("Zig {s}: compare src/cli/command_io.zig with this std.Io.Threaded, then raise minimum_zig_version in build.zig.zon", .{builtin.zig_version_string}));
+}
 
 /// The process's standard error writer and its lock, which every Io shares.
 const Stderr = struct {
@@ -61,9 +73,6 @@ const threaded_operations = [_]Operation{
     .random,
 };
 
-/// The Zig release whose std.Io.Threaded the copies below were compared with.
-const compared_zig: std.SemanticVersion = .{ .major = 0, .minor = 17, .patch = 1 };
-
 const longest_operation_name = longest: {
     var len = 0;
     for (std.enums.values(Operation)) |operation| len = @max(len, @tagName(operation).len);
@@ -85,10 +94,6 @@ const vtable: Io.VTable = table: {
     table.unlockStderr = unlockStderr;
     break :table table;
 };
-
-comptime {
-    if (builtin.zig_version.order(compared_zig) != .eq) @compileError("compare src/cli/command_io.zig with this Zig's std.Io.Threaded, then update compared_zig");
-}
 
 /// What std.debug prints panics and logs through: Threaded's process-wide
 /// instance, as std's default is.
