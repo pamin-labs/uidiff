@@ -136,21 +136,23 @@ const InPlace = struct {
     buffer: []u8,
     stride: usize,
     height: usize,
-    written: usize = 0,
-    rows: usize = 0,
+    /// Filtered bytes inflate has written.
+    inflated: usize = 0,
+    /// Rows unfiltered into pixels.
+    unfiltered: usize = 0,
 
     pub fn output(self: *const InPlace) []u8 {
-        const rest = self.buffer[self.written..];
+        const rest = self.buffer[self.inflated..];
         return rest[0..@min(in_place_step, rest.len)];
     }
 
     pub fn accept(self: *InPlace, len: usize) bool {
-        self.written += len;
+        self.inflated += len;
         const row_bytes = self.stride + 1;
-        if (self.written > self.height * row_bytes) return false;
-        const ready = self.written / row_bytes;
-        while (self.rows < ready) : (self.rows += 1) {
-            const y = self.rows;
+        if (self.inflated > self.height * row_bytes) return false;
+        const ready = self.inflated / row_bytes;
+        while (self.unfiltered < ready) : (self.unfiltered += 1) {
+            const y = self.unfiltered;
             const at = y * row_bytes;
             const filter = std.enums.fromInt(Filter, self.buffer[at]) orelse return false;
             const above: ?[]const u8 = if (y == 0) null else self.buffer[(y - 1) * self.stride ..][0..self.stride];
@@ -161,7 +163,7 @@ const InPlace = struct {
 
     pub fn complete(self: *const InPlace) bool {
         // accept refuses past the last row, so every row means every byte.
-        return self.rows == self.height;
+        return self.unfiltered == self.height;
     }
 };
 
