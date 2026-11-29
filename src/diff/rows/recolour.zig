@@ -12,12 +12,9 @@ const narrow_paint_rows = 128;
 // A row cluster can contain two separate overpaints with overlapping heights.
 const paint_cluster_rows = 2 * narrow_paint_rows;
 
-/// Required changed-row proportion numerator.
-// Require three quarters changed rows for one continuous overpaint.
-pub const paint_density_numerator = 3;
-
-/// Required changed-row proportion denominator.
-pub const paint_density_denominator = 4;
+// Three quarters changed rows make one continuous overpaint.
+const paint_density_numerator = 3;
+const paint_density_denominator = 4;
 
 // Separate local edits need an exact stationary run between their rows.
 const paint_anchor_rows = 8;
@@ -28,6 +25,13 @@ const narrow_paint_width_divisor = 2;
 const repeated_badge_width_divisor = 4;
 
 const repeated_badge_height_divisor = 2;
+
+/// Orders the share of part in whole against the three quarters one
+/// continuous overpaint needs. Assumes validated row or pixel counts, so the
+/// products cannot overflow.
+pub fn paintDensity(part: usize, whole: usize) std.math.Order {
+    return std.math.order(paint_density_denominator * part, paint_density_numerator * whole);
+}
 
 /// Keeps separate positional paint edits between stationary rows.
 pub fn positionalPaintBands(before: band.Keys, after: band.Keys, first: usize, limits: band.Limits, bands: []band.Band) ?[]band.Band {
@@ -74,7 +78,7 @@ pub fn localEditCost(before: band.Keys, after: band.Keys, first: usize, limits: 
     // Separated edits are weaker evidence for one overpaint. In particular,
     // a short insertion can move a distant line while leaving the rows in
     // between equal at their original positions.
-    if (paint_density_denominator * replaced < paint_density_numerator * (end - first)) return null;
+    if (paintDensity(replaced, end - first) == .lt) return null;
     if (!limits.narrow_edit) {
         const sample = limits.sample orelse return null;
         if (!columns.blankBand(sample.pair.before, first, end - first, sample.columns) and !columns.blankBand(sample.pair.after, first, end - first, sample.columns)) return null;
@@ -106,10 +110,10 @@ fn flatChanges(pair: value.Pair, span: columns.Span, top: usize, bottom: usize) 
         const before = pair.before.rowSegment(y, span.left, span.width);
         const after = pair.after.rowSegment(y, span.left, span.width);
         for (before, after) |old, new| {
-            if (std.meta.eql(old, new)) continue;
+            if (pixel.same(old, new)) continue;
             if (colors == null) colors = .{ old, new };
-            old_flat = old_flat and std.meta.eql(old, colors.?[0]);
-            new_flat = new_flat and std.meta.eql(new, colors.?[1]);
+            old_flat = old_flat and pixel.same(old, colors.?[0]);
+            new_flat = new_flat and pixel.same(new, colors.?[1]);
             if (!old_flat and !new_flat) return false;
         }
     }

@@ -1,4 +1,4 @@
-//! Pixel equality and the SIMD lane count shared by the column and colour scans.
+//! Pixel equality kernels: one pixel, a run, a 64-byte block and one vector step.
 const std = @import("std");
 const value = @import("../value.zig");
 const Pixel = value.Pixel;
@@ -27,6 +27,12 @@ pub inline fn sameBlock(a: *const [block_pixels]Pixel, b: *const [block_pixels]P
     return @reduce(.And, va == vb);
 }
 
+/// Compares one vector step of packed pixels, already loaded as words, with
+/// a block's pixels.
+pub fn sameLanes(loaded: @Vector(value.pixel_lanes, u32), block: *const [value.pixel_lanes]Pixel) bool {
+    return @reduce(.And, loaded == load(block));
+}
+
 /// Loads one vector step of packed pixels as 32-bit words.
 pub fn load(block: *const [value.pixel_lanes]Pixel) @Vector(value.pixel_lanes, u32) {
     return @bitCast(block.*);
@@ -36,7 +42,10 @@ test "same compares every channel" {
     try std.testing.expect(same(.{ 1, 2, 3, 4 }, .{ 1, 2, 3, 4 }));
     try std.testing.expect(!same(.{ 1, 2, 3, 4 }, .{ 1, 2, 3, 5 }));
     const block: [value.pixel_lanes]Pixel = @splat(.{ 9, 9, 9, 9 });
-    try std.testing.expect(@reduce(.And, load(&block) == load(&block)));
+    try std.testing.expect(sameLanes(load(&block), &block));
+    var other = block;
+    other[value.pixel_lanes - 1][0] = 8;
+    try std.testing.expect(!sameLanes(load(&block), &other));
 }
 
 test "block and tail comparisons find differences in every lane" {

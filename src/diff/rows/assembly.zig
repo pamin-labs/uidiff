@@ -61,7 +61,7 @@ pub fn assembleBands(before: band.Keys, after: band.Keys, limits: band.Limits, a
             (paired < shift or !std.mem.eql(u64, before[old_y..][0..shift], after[new_y..][0..shift]));
         const blank_leading = viewport and i == 1 and first_offset == 0 and old_y == new_y and
             removed > added and shift <= leading_scroll_multiplier * limit and
-            old_y < before.len / chrome.footer_zone_divisor and chrome.scrollPersists(content[0..footer], i) and
+            chrome.inHeaderZone(old_y, before.len) and chrome.scrollPersists(content[0..footer], i) and
             chrome.fixedHeaderPadding(limits, old_y, m.before);
         if (blank_leading) clipped_scroll = shift;
         // A leading scroll remains in the displacement until the viewport
