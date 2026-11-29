@@ -115,7 +115,7 @@ The diff and annotate internals use tiers. Within a layer, a unit imports anothe
 | 1 | `src/diff/columns.zig` | Column analysis, card search and the compared scope |
 | 1 | `src/diff/yiq.zig` | YIQ colour distance, antialiasing and writing the change mask |
 | 0 | `src/diff/mask.zig` | Change mask cells, band scratch and byte search |
-| 0 | `src/diff/pixel.zig` | Column spans and run and block equality kernels |
+| 0 | `src/diff/pixel.zig` | Column spans, row views, and the run equality and difference kernels |
 | 4 | `src/annotate/sheet.zig` `src/annotate/sheet/` | Sheet planning and row composition |
 | 3 | `src/annotate/badges.zig` `src/annotate/badges/` | Badge placement, routing and painting |
 | 3 | `src/annotate/ribbons.zig` | Gutter ribbons for aligned rows |
