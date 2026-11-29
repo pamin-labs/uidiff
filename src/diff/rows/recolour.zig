@@ -4,6 +4,7 @@ const std = @import("std");
 const band = @import("band.zig");
 const value = @import("../../value.zig");
 const columns = @import("../columns.zig");
+const pixel = @import("../pixel.zig");
 
 // Narrow paint can extend beyond the length of a normal row replacement.
 const narrow_paint_rows = 128;
@@ -36,7 +37,7 @@ pub fn paintDensity(part: usize, whole: usize) std.math.Order {
 pub fn positionalPaintBands(before: band.Keys, after: band.Keys, first: usize, limits: band.Limits, bands: []band.Band) ?[]band.Band {
     const sample = limits.sample orelse return null;
     const max_rows = @max(paint_cluster_rows, limits.replacement);
-    const bounds: columns.Span = sample.columns;
+    const bounds: pixel.Span = sample.columns;
     const max_width = sample.pair.common().width / narrow_paint_width_divisor;
     var len: usize = 0;
     var start = first;
@@ -85,7 +86,7 @@ pub fn localEditCost(before: band.Keys, after: band.Keys, first: usize, limits: 
     return .{ .cost = 2 * replaced, .end = end, .limit = limit };
 }
 
-fn stationaryContour(pair: value.Pair, span: columns.Span, top: usize, bottom: usize) bool {
+fn stationaryContour(pair: value.Pair, span: pixel.Span, top: usize, bottom: usize) bool {
     const right = span.left + span.width;
     if (span.left == 0 or right >= pair.common().width) return false;
     for (top..bottom) |y| {
@@ -101,7 +102,7 @@ fn stationaryContour(pair: value.Pair, span: columns.Span, top: usize, bottom: u
     return true;
 }
 
-fn flatChanges(pair: value.Pair, span: columns.Span, top: usize, bottom: usize) bool {
+fn flatChanges(pair: value.Pair, span: pixel.Span, top: usize, bottom: usize) bool {
     var colors: ?[2]value.Pixel = null;
     var old_flat = true;
     var new_flat = true;

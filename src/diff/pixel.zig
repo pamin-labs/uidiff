@@ -3,6 +3,9 @@ const std = @import("std");
 const value = @import("../value.zig");
 const Pixel = value.Pixel;
 
+/// A run of columns in device pixels.
+pub const Span = struct { left: usize, width: usize };
+
 /// Sixteen packed RGBA pixels are 64 bytes.
 pub const block_pixels = 16;
 

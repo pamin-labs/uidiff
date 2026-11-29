@@ -5,9 +5,7 @@ const pixel = @import("pixel.zig");
 const Image = value.Image;
 const Pixel = value.Pixel;
 const lanes = value.pixel_lanes;
-
-/// A run of columns in device pixels.
-pub const Span = struct { left: usize, width: usize };
+const Span = pixel.Span;
 
 /// A changed span and the columns available up to the middle of its gutters.
 pub const Group = struct { span: Span, lane: Span };

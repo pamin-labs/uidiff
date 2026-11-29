@@ -6,6 +6,7 @@ const bounds = @import("bounds.zig");
 const text_lines = @import("text_lines.zig");
 const value = @import("../../value.zig");
 const columns = @import("../columns.zig");
+const pixel = @import("../pixel.zig");
 const Scale = value.Scale;
 const Box = value.Box;
 const Region = value.Region;
@@ -90,7 +91,7 @@ noinline fn commonCard(a: Region, b: Region, pair: value.Pair, scale: value.Scal
     const max_height = scale.devicePixels(compact_card_height);
     const max_width = scale.devicePixels(compact_card_width);
     if (ink.height >= max_height or ink.width >= max_width) return null;
-    const span: columns.Span = .{ .left = bounds.deviceIndex(ink.x), .width = bounds.deviceIndex(ink.width) };
+    const span: pixel.Span = .{ .left = bounds.deviceIndex(ink.x), .width = bounds.deviceIndex(ink.width) };
     const y: usize = bounds.deviceIndex(ink.y);
     const search = columns.CardSearch.compact(span, max_height, scale.devicePixels(card_corner_reach));
     const old_card = columns.enclosingCard(pair.before, span, .{ .left = 0, .width = pair.before.width }, y, search) orelse return null;
