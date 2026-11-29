@@ -70,7 +70,7 @@ pub const Issue = struct {
 };
 
 /// The parsed command or the first usage issue.
-pub const ParseResult = union(enum) { command: Command, issue: Issue };
+const ParseResult = union(enum) { command: Command, issue: Issue };
 
 /// What a bare command is told when standard input is a terminal, where no
 /// request lines are coming.

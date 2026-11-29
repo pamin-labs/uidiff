@@ -116,15 +116,8 @@ noinline fn writeUsageError(io: Io, issue: syntax.Issue) void {
     stderr.interface.writeVecAll(&message) catch {};
 }
 
-// The fuzzer runs one fuzz test per test binary, so the CLI's argument and
-// request line parsers share this target.
-fn fuzzInput(_: void, smith: *std.testing.Smith) !void {
-    if (smith.value(bool)) return syntax.fuzzParse({}, smith);
-    return syntax.fuzzParseLine({}, smith);
-}
-
 test "fuzz command arguments and request lines" {
-    try std.testing.fuzz({}, fuzzInput, .{});
+    try std.testing.fuzz({}, syntax.fuzz, .{});
 }
 
 test {
