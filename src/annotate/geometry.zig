@@ -50,7 +50,7 @@ pub const PaneLayout = struct {
             .{ @min((min_preview_side + shortest - 1) / shortest, limit / source_width, max_preview_height / source_height), 1 };
         const view_width = @max(1, source_width * scale[0] / scale[1]);
         return .{
-            .percent = if (panoramic) 100 else @min(205, @max(100, (view_width * 100 + 390) / 780)),
+            .percent = if (panoramic) 100 else @min(max_ui_percent, @max(100, (view_width * 100 + ui_base_width / 2) / ui_base_width)),
             .numerator = scale[0],
             .denominator = scale[1],
             .arrangement = if (panoramic) .panoramic else .side_by_side,
@@ -168,6 +168,12 @@ pub const overview_width = 2400;
 const overview_max_height = 240;
 
 const max_side_pane_width = 1360;
+
+/// Pane width the base UI lengths are drawn for; a wider pane scales them up.
+const ui_base_width = 780;
+
+/// Largest UI scale, in percent, however wide the pane.
+const max_ui_percent = 205;
 
 /// Shortest preview side targeted by integer enlargement.
 pub const min_preview_side = 320;

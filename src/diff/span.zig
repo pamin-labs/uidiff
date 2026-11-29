@@ -49,7 +49,8 @@ const short_shift_rows = 16;
 /// Rows on each side of a replacement that may hold part of a split edit.
 const replacement_context_rows = 4;
 
-/// Collects changed bands, moves and revealed content across the changed columns.
+/// Collects changed bands, moves and revealed content across the changed
+/// columns. Asserts the collector and moves start empty.
 pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayList(value.Move), revealed: *std.ArrayList(value.Revealed), scope: columns.Scope, scroll_limit_px: usize) Allocator.Error!void {
     const before = scope.pair.before;
     const after = scope.pair.after;
@@ -82,6 +83,10 @@ pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayLis
             }
             const preserved = if (aligned) |global| try allocator.dupe(rows.Band, global) else &.{};
             defer allocator.free(preserved);
+            // Restoring the collector's header drops what the parts add,
+            // which holds only while collect starts from nothing.
+            std.debug.assert(collector.len == 0);
+            std.debug.assert(moves.items.len == 0);
             const empty = collector.*;
             var has_movement = false;
             var part = first;
@@ -414,7 +419,7 @@ test "a taller button excludes unchanged card borders on unpaired rows" {
     }
     const span: columns.Span = .{ .left = 24, .width = 298 };
     const scope: columns.Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .bounds = span };
-    var storage: [regions.max_regions]regions.Candidate = undefined;
+    var storage: [value.max_regions]regions.Candidate = undefined;
     var collector: Collector = .{ .boxes = &storage, .gap_px = 4, .max_gap_px = 20 };
     var buffers: CompareBuffers = .{};
     defer buffers.deinit(allocator);

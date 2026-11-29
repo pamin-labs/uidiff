@@ -26,6 +26,9 @@ const frame_outset = 3;
 /// Width of the white halo outside a mark's frame.
 const halo = 2;
 
+/// Corner radius of a mark's frame at the base sheet scale.
+const frame_radius = 6;
+
 /// Rows a mark's frame and halo paint beyond its rectangle on each side.
 pub const mark_overhang = frame_outset + halo;
 
@@ -42,7 +45,7 @@ pub noinline fn drawFrame(line: Line, rect: Rect, mark: Mark, pane_layout: PaneL
     const width = 2;
     const frame = rect.outset(frame_outset);
     if (line.y < frame.y -| halo or line.y >= frame.y + frame.height + halo) return;
-    const r = pane_layout.px(6);
+    const r = pane_layout.px(frame_radius);
     strokeOutside(line, frame.outset(halo), r + halo, halo, white, rect);
     strokeOutside(line, frame, r, width, mark.tint(), rect);
 }

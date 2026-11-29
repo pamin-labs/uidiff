@@ -38,7 +38,8 @@ pub fn main(init: std.process.Init) BenchError!void {
     if (args.len != 4 and args.len != 5) return error.InvalidArguments;
     var options: uidiff.FileCompareOptions = .{};
     if (args.len == 5) options.compare.scale = uidiff.Scale.parse(args[4]) orelse return error.InvalidArguments;
-    // The CLI's allocator, so the pipeline figure is the command's own.
+    // The C allocator alone, without the CLI's own handling of large blocks,
+    // so its time and peak RSS are not the command's; see bench/README.md.
     const allocator = std.heap.c_allocator;
     const io = init.io;
     const resolution = Io.Clock.cpu_process.resolution(io) catch |err| switch (err) {

@@ -101,8 +101,9 @@ const EdgePolicy = enum { normal, stationary };
 /// threshold, or ones that only differ.
 const Classifier = enum { past_threshold, differing };
 const LaneBits = @Int(.unsigned, lanes);
-const PixelBlock = [lanes]Pixel;
-const MaskBlock = [lanes]mask.Cell;
+/// One vector step of pixels; pixel.zig's blocks are 16 pixels.
+const LanePixels = [lanes]Pixel;
+const LaneCells = [lanes]mask.Cell;
 const ColorLanes = @Vector(lanes, f32);
 
 const threshold = 0.01;
@@ -130,12 +131,12 @@ pub fn writeMask(before: Raster, after: Raster, top: usize, rows: usize, out: []
             continue;
         }
         const end = output.len - output.len % lanes;
-        const old_blocks = std.mem.bytesAsSlice(PixelBlock, std.mem.sliceAsBytes(old[0..end]));
-        const mask_blocks = std.mem.bytesAsSlice(MaskBlock, std.mem.sliceAsBytes(output[0..end]));
+        const old_blocks = std.mem.bytesAsSlice(LanePixels, std.mem.sliceAsBytes(old[0..end]));
+        const mask_blocks = std.mem.bytesAsSlice(LaneCells, std.mem.sliceAsBytes(output[0..end]));
         if (new.len == 1) {
             if (maskBackdrop(a, b, old, new, old_blocks, mask_blocks, y, policy)) found = true;
         } else {
-            const new_blocks = std.mem.bytesAsSlice(PixelBlock, std.mem.sliceAsBytes(new[0..end]));
+            const new_blocks = std.mem.bytesAsSlice(LanePixels, std.mem.sliceAsBytes(new[0..end]));
             for (old_blocks, new_blocks, mask_blocks, 0..) |*old_block, *new_block, *cells, block| {
                 const x = block * lanes;
                 const pa = pixel.load(old_block);
@@ -146,7 +147,7 @@ pub fn writeMask(before: Raster, after: Raster, top: usize, rows: usize, out: []
                     continue;
                 }
 
-                if (changedBlock(a, b, old, new, pa, pb, equal, x, y, policy, cells)) found = true;
+                if (changedLanes(a, b, old, new, pa, pb, equal, x, y, policy, cells)) found = true;
             }
         }
         for (output[end..], end..) |*cell, x| {
@@ -196,7 +197,7 @@ noinline fn aboveColourThreshold(a: Pixel, b: Pixel, byte_offset: usize) bool {
     return yiq(f64, d[0], d[1], d[2]) > max_delta;
 }
 
-noinline fn maskBackdrop(a: SampledRaster, b: SampledRaster, old: []const Pixel, new: []const Pixel, before: []const PixelBlock, out: []MaskBlock, y: usize, policy: EdgePolicy) bool {
+noinline fn maskBackdrop(a: SampledRaster, b: SampledRaster, old: []const Pixel, new: []const Pixel, before: []const LanePixels, out: []LaneCells, y: usize, policy: EdgePolicy) bool {
     const fill: @Vector(lanes, u32) = @splat(@bitCast(new[0]));
     var found = false;
     for (before, out, 0..) |*row, *cells, block| {
@@ -204,19 +205,19 @@ noinline fn maskBackdrop(a: SampledRaster, b: SampledRaster, old: []const Pixel,
         const equal = packed_pixels == fill;
         if (@reduce(.And, equal)) {
             cells.* = @splat(.clear);
-        } else if (changedBlock(a, b, old, new, packed_pixels, fill, equal, block * lanes, y, policy, cells)) found = true;
+        } else if (changedLanes(a, b, old, new, packed_pixels, fill, equal, block * lanes, y, policy, cells)) found = true;
     }
     return found;
 }
 
-noinline fn changedBlock(a: SampledRaster, b: SampledRaster, old: []const Pixel, new: []const Pixel, pa: @Vector(lanes, u32), pb: @Vector(lanes, u32), equal: @Vector(lanes, bool), x: usize, y: usize, policy: EdgePolicy, cells: *MaskBlock) bool {
+noinline fn changedLanes(a: SampledRaster, b: SampledRaster, old: []const Pixel, new: []const Pixel, pa: @Vector(lanes, u32), pb: @Vector(lanes, u32), equal: @Vector(lanes, bool), x: usize, y: usize, policy: EdgePolicy, cells: *LaneCells) bool {
     const fully_opaque = (channelInt(lanes, pa, 3) & channelInt(lanes, pb, 3)) == @as(@Vector(lanes, u32), @splat(255));
     if (@reduce(.And, selectBool(lanes, equal, fully_opaque))) {
         const r = channel(lanes, pa, 0) - channel(lanes, pb, 0);
         const g = channel(lanes, pa, 1) - channel(lanes, pb, 1);
         const blue = channel(lanes, pa, 2) - channel(lanes, pb, 2);
         const candidates = yiq(ColorLanes, r, g, blue) > constant(ColorLanes, max_delta);
-        if (@reduce(.And, candidates) and flatBlock(a, old, pa, x, y) and flatBlock(b, new, pb, x, y)) {
+        if (@reduce(.And, candidates) and flatLanes(a, old, pa, x, y) and flatLanes(b, new, pb, x, y)) {
             cells.* = @splat(.changed);
             return true;
         }
@@ -260,18 +261,19 @@ fn recolouredStroke(old: []const Pixel, new: []const Pixel, x: usize) ?[2]usize 
 
 // Three equal neighbours rule out anti-aliasing. Check all lanes together
 // in the interior of solid fills and leave crop edges to the full check.
-inline fn flatBlock(raster: SampledRaster, row: []const Pixel, center: @Vector(lanes, u32), x: usize, y: usize) bool {
+inline fn flatLanes(raster: SampledRaster, row: []const Pixel, center: @Vector(lanes, u32), x: usize, y: usize) bool {
     if (x == 0 or x + lanes == raster.width) return false;
     if (row.len != 1 and
-        (!@reduce(.And, center == pixel.load(row[x - 1 ..][0..lanes])) or
-            !@reduce(.And, center == pixel.load(row[x + 1 ..][0..lanes])))) return false;
-    return (y > 0 and sameBlock(center, raster.row(y - 1), x)) or
-        (y + 1 < raster.height and sameBlock(center, raster.row(y + 1), x));
+        (!pixel.sameLanes(center, row[x - 1 ..][0..lanes]) or
+            !pixel.sameLanes(center, row[x + 1 ..][0..lanes]))) return false;
+    return (y > 0 and sameLanesInRow(center, raster.row(y - 1), x)) or
+        (y + 1 < raster.height and sameLanesInRow(center, raster.row(y + 1), x));
 }
 
-inline fn sameBlock(center: @Vector(lanes, u32), row: []const Pixel, x: usize) bool {
-    const sample: @Vector(lanes, u32) = if (row.len == 1) @splat(@bitCast(row[0])) else pixel.load(row[x..][0..lanes]);
-    return @reduce(.And, center == sample);
+// A one-pixel row is a virtual backdrop: every lane reads its pixel.
+inline fn sameLanesInRow(center: @Vector(lanes, u32), row: []const Pixel, x: usize) bool {
+    if (row.len == 1) return @reduce(.And, center == @as(@Vector(lanes, u32), @splat(@bitCast(row[0]))));
+    return pixel.sameLanes(center, row[x..][0..lanes]);
 }
 
 fn redistributedCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize) bool {

@@ -107,9 +107,8 @@ const mapping: enum { huge_pages, pages, none } = switch (builtin.os.tag) {
     else => .none,
 };
 const huge_page_bytes = 2 * 1024 * 1024;
-/// Blocks at least this large get their own mapping. On macOS 1 MiB measured
-/// lowest: from 256 KiB, a single phone sheet peaked 0.3 MiB higher than with
-/// malloc.
+/// Blocks at least this large get their own mapping. The macOS threshold is
+/// the one that peaked lowest when measured in PR #19.
 const mapped_bytes = switch (mapping) {
     .huge_pages => huge_page_bytes,
     .pages, .none => 1024 * 1024,

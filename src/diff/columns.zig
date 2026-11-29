@@ -120,10 +120,9 @@ pub fn partition(pair: value.Pair, bounds: Span, stationary: []bool) Partition {
 
 /// Reports whether the span has the same horizontal paint on every row.
 pub fn sameRows(image: Image, bounds: Span) bool {
-    const first = image.rowBytes(0, bounds.left, bounds.width);
+    const first = image.rowSegment(0, bounds.left, bounds.width);
     for (1..image.height) |y| {
-        const row = image.rowBytes(y, bounds.left, bounds.width);
-        if (!std.mem.eql(u8, first, row)) return false;
+        if (!pixel.sameRun(first, image.rowSegment(y, bounds.left, bounds.width))) return false;
     }
     return true;
 }
@@ -149,7 +148,7 @@ pub fn spanRows(pair: value.Pair, bounds: Span, top: usize, bottom: usize) Span 
         const b = pair.after.rowSegment(y, bounds.left, width);
         var x: usize = 0;
         while (x + pixel.block_pixels <= left and pixel.sameBlock(a[x..][0..pixel.block_pixels], b[x..][0..pixel.block_pixels])) x += pixel.block_pixels;
-        while (x + lanes <= left and equalBlock(a[x..][0..lanes], b[x..][0..lanes])) x += lanes;
+        while (x + lanes <= left and pixel.sameLanes(pixel.load(a[x..][0..lanes]), b[x..][0..lanes])) x += lanes;
         while (x < left) : (x += 1) {
             if (!pixel.same(a[x], b[x])) {
                 left = x;
@@ -160,7 +159,7 @@ pub fn spanRows(pair: value.Pair, bounds: Span, top: usize, bottom: usize) Span 
         if (right == 0) continue;
         x = width;
         while (x - right >= pixel.block_pixels and pixel.sameBlock(a[x - pixel.block_pixels ..][0..pixel.block_pixels], b[x - pixel.block_pixels ..][0..pixel.block_pixels])) x -= pixel.block_pixels;
-        while (x - right >= lanes and equalBlock(a[x - lanes ..][0..lanes], b[x - lanes ..][0..lanes])) x -= lanes;
+        while (x - right >= lanes and pixel.sameLanes(pixel.load(a[x - lanes ..][0..lanes]), b[x - lanes ..][0..lanes])) x -= lanes;
         while (x > right) {
             x -= 1;
             if (!pixel.same(a[x], b[x])) {
@@ -294,10 +293,6 @@ fn hasGutter(stationary: []const bool) bool {
         x += changed + 1;
     }
     return false;
-}
-
-fn equalBlock(a: *const [lanes]Pixel, b: *const [lanes]Pixel) bool {
-    return @reduce(.And, pixel.load(a) == pixel.load(b));
 }
 
 test "the last row includes both changed edges around a vector tail" {

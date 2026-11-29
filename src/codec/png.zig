@@ -19,8 +19,6 @@ pub const EncodeError = encoder.EncodeError;
 pub const decode = decoder.decode;
 /// Encodes a valid image. Allocates the compressor's window and one filtered row.
 pub const write = encoder.write;
-/// Encodes PNG from a row source with the encoder's source contract.
-pub const writeRows = encoder.writeRows;
 /// Encodes PNG from a row source with optional I/O concurrency.
 pub const writeRowsWithIo = encoder.writeRowsWithIo;
 
