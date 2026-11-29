@@ -4,7 +4,7 @@ const std = @import("std");
 const drawing = @import("../drawing.zig");
 const value = @import("../../value.zig");
 const geometry = @import("../geometry.zig");
-const Rect = geometry.Rect;
+const SheetRect = value.SheetRect;
 const Crop = geometry.Crop;
 const Text = drawing.text.Text;
 const Mark = drawing.palette.Mark;
@@ -13,11 +13,11 @@ const Region = value.Region;
 /// A positioned badge, with a leader only when its route is clear.
 pub const Badge = union(enum) {
     none,
-    plain: Rect,
-    linked: Rect,
+    plain: SheetRect,
+    linked: SheetRect,
 
     /// Returns the badge rectangle when placement found room.
-    pub fn position(self: Badge) ?Rect {
+    pub fn position(self: Badge) ?SheetRect {
         return switch (self) {
             .none => null,
             .plain, .linked => |rect| rect,
@@ -37,7 +37,7 @@ pub const FocusMarks = struct {
     /// The region's own index until layoutFocus merges windows, then the
     /// index of the focus that shows it.
     focus: usize,
-    marks: std.EnumArray(value.Side, ?Rect) = .initFill(null),
+    marks: std.EnumArray(value.Side, ?SheetRect) = .initFill(null),
     badges: std.EnumArray(value.Side, Badge) = .initFill(.none),
 };
 
@@ -51,7 +51,7 @@ pub const View = union(geometry.Arrangement) {
 /// One numbered region's overview marks and badges, and how its detail is shown.
 pub const Detail = struct {
     region: Region,
-    marks: std.EnumArray(value.Side, ?Rect),
+    marks: std.EnumArray(value.Side, ?SheetRect),
     badges: std.EnumArray(value.Side, Badge) = .initFill(.none),
     number: Text,
     view: View,

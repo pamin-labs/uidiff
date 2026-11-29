@@ -7,8 +7,8 @@ const geometry = @import("../geometry.zig");
 const text = drawing.text;
 const canvas = drawing.canvas;
 const palette = drawing.palette;
-const Rect = geometry.Rect;
-const SourceRect = geometry.SourceRect;
+const SheetRect = value.SheetRect;
+const PixelRect = value.PixelRect;
 const PaneLayout = geometry.PaneLayout;
 const Line = canvas.Line;
 const Face = text.Face;
@@ -25,11 +25,11 @@ pub const Zoom = struct {
     numerator: usize,
     denominator: usize = 1,
 
-    pub fn fit(self: Zoom, source: SourceRect, slot: value.Size) Zoom {
+    pub fn fit(self: Zoom, source: PixelRect, slot: value.Size) Zoom {
         return self.limitedBy(slot.width, source.width).limitedBy(slot.height, source.height);
     }
 
-    pub fn apply(self: Zoom, source: SourceRect, x: usize, y: usize) Crop {
+    pub fn apply(self: Zoom, source: PixelRect, x: usize, y: usize) Crop {
         return .{
             .from = source,
             .to = .{
@@ -66,7 +66,7 @@ const ColumnBatch = struct {
 
     /// Reads the batch that holds column `at`, placed so the search walking
     /// toward `walk` finds the following columns in it, within the image.
-    fn read(image: Image, cut: SourceRect, at: usize, walk: Direction) ColumnBatch {
+    fn read(image: Image, cut: PixelRect, at: usize, walk: Direction) ColumnBatch {
         const count = @min(capacity, image.width);
         const toward = switch (walk) {
             .lower => at -| (capacity - 1),
@@ -95,7 +95,7 @@ const ColumnBatch = struct {
 
     /// Answers whether column `at` of `cut` holds one colour, apart from the
     /// trimmed ends, reading a new batch when `at` lies outside this one.
-    fn uniform(self: *ColumnBatch, image: Image, cut: SourceRect, at: usize, walk: Direction) bool {
+    fn uniform(self: *ColumnBatch, image: Image, cut: PixelRect, at: usize, walk: Direction) bool {
         if (at < self.first or at - self.first >= self.count) self.* = read(image, cut, at, walk);
         return (self.flags >> @intCast(at - self.first)) & 1 != 0;
     }
@@ -125,12 +125,12 @@ const text_column_gap_px = 24;
 const text_column_search_px = max_crop_width;
 
 /// Plans both detail crops at the largest common zoom that fits their slots.
-pub fn cropPair(pair: value.Pair, boxes: std.EnumArray(value.Side, ?SourceRect), x: std.EnumArray(value.Side, usize), y: usize, slot: usize, pane_layout: PaneLayout) std.EnumArray(value.Side, ?Crop) {
+pub fn cropPair(pair: value.Pair, boxes: std.EnumArray(value.Side, ?PixelRect), x: std.EnumArray(value.Side, usize), y: usize, slot: usize, pane_layout: PaneLayout) std.EnumArray(value.Side, ?Crop) {
     const inset = pane_layout.px(detail_inset_px);
     const available: value.Size = .{ .width = slot - 2 * inset, .height = pane_layout.px(max_crop_h) - 2 * inset };
     const target = pane_layout.px(detail_zoom_target_px);
     var zoom: Zoom = .{ .numerator = target };
-    var windows: std.EnumArray(value.Side, ?SourceRect) = .initFill(null);
+    var windows: std.EnumArray(value.Side, ?PixelRect) = .initFill(null);
     for (std.enums.values(value.Side), boxes.values, &windows.values) |side, box, *window| {
         const image = pair.get(side);
         const region = box orelse continue;
@@ -162,7 +162,7 @@ pub noinline fn drawDetail(line: Line, patch: ?Crop, image: Image, x: usize, slo
         paintCrop(line, p, image);
         line.stroke(rect, pane_layout.px(detail_radius_px), border, mark.tint());
     } else {
-        const rect: Rect = .{ .x = x, .y = top, .width = slot, .height = height };
+        const rect: SheetRect = .{ .x = x, .y = top, .width = slot, .height = height };
         line.stroke(rect, pane_layout.px(absent_radius_px), pane_layout.px(absent_border_px), outline_gray);
         const label = copy.not_on_side;
         const size = @max(1, @min(pane_layout.px(text.caption_size), text.caption_size * (rect.width -| absent_label_room) / textWidth(.regular, text.caption_size, label)));
@@ -205,7 +205,7 @@ fn cropRow(c: Crop, image: Image, y: usize, output: []Pixel) void {
 
 // Snap to a nearby band of empty paint, extending first and trimming only
 // when the band can be reached without crossing the edited rectangle.
-fn growContext(image: Image, initial: SourceRect, edit: SourceRect, reach: usize, column_reach: usize) SourceRect {
+fn growContext(image: Image, initial: PixelRect, edit: PixelRect, reach: usize, column_reach: usize) PixelRect {
     var grown = initial;
     setCropRows(image, &grown, initial, edit, reach);
     const left = backgroundEdge(.column, .lower, image, grown, initial.x, edit.x, column_reach);
@@ -217,7 +217,7 @@ fn growContext(image: Image, initial: SourceRect, edit: SourceRect, reach: usize
     return grown;
 }
 
-fn setCropRows(image: Image, crop_: *SourceRect, initial: SourceRect, edit: SourceRect, reach: usize) void {
+fn setCropRows(image: Image, crop_: *PixelRect, initial: PixelRect, edit: PixelRect, reach: usize) void {
     const top = backgroundEdge(.row, .lower, image, crop_.*, initial.y, edit.y, reach);
     const bottom = backgroundEdge(.row, .higher, image, crop_.*, initial.bottom() - 1, edit.bottom() - 1, reach) + 1;
     crop_.y = top;
@@ -225,7 +225,7 @@ fn setCropRows(image: Image, crop_: *SourceRect, initial: SourceRect, edit: Sour
 }
 
 // Share the search between all four edges of the crop.
-noinline fn backgroundEdge(axis: Axis, direction: Direction, image: Image, cut: SourceRect, edge: usize, edit_edge: usize, reach: usize) usize {
+noinline fn backgroundEdge(axis: Axis, direction: Direction, image: Image, cut: PixelRect, edge: usize, edit_edge: usize, reach: usize) usize {
     const extent = if (axis == .row) image.height else image.width;
     const gap: usize = if (axis == .row) text_row_gap_px else text_column_gap_px;
     const lower = direction == .lower;
@@ -249,7 +249,7 @@ noinline fn backgroundEdge(axis: Axis, direction: Direction, image: Image, cut: 
     return edge;
 }
 
-fn uniformRow(image: Image, cut: SourceRect, at: usize) bool {
+fn uniformRow(image: Image, cut: PixelRect, at: usize) bool {
     const trim = @divFloor(cut.width, edge_trim_divisor);
     const pixels = image.row(at)[cut.x + trim .. cut.right() - trim];
     for (pixels[1..]) |pixel| {
@@ -258,7 +258,7 @@ fn uniformRow(image: Image, cut: SourceRect, at: usize) bool {
     return true;
 }
 
-fn cropBounds(image: Image, box: SourceRect, pane_layout: PaneLayout) SourceRect {
+fn cropBounds(image: Image, box: PixelRect, pane_layout: PaneLayout) PixelRect {
     var from = box.outset(pane_layout.px(base_context_px));
     from.width = @min(from.width, image.width - from.x);
     from.height = @min(from.height, image.height - from.y);
@@ -268,7 +268,7 @@ fn cropBounds(image: Image, box: SourceRect, pane_layout: PaneLayout) SourceRect
     return growContext(image, from, box, pane_layout.px(search), pane_layout.px(text_column_search_px));
 }
 
-fn singleCrop(image: Image, box: SourceRect, slot: usize, pane_layout: PaneLayout) Crop {
+fn singleCrop(image: Image, box: PixelRect, slot: usize, pane_layout: PaneLayout) Crop {
     return cropPair(.{ .before = image, .after = image }, .init(.{ .before = box, .after = null }), .initFill(0), 0, slot, pane_layout).get(.before).?;
 }
 
@@ -277,8 +277,8 @@ test "paired close-ups render enlarged content at the same zoom" {
     const height = 130;
     var before_pixels: [width * height]Pixel = @splat(palette.white);
     var after_pixels = before_pixels;
-    const old: SourceRect = .{ .x = 40, .y = 40, .width = 30, .height = 12 };
-    const new: SourceRect = .{ .x = 40, .y = 40, .width = 60, .height = 18 };
+    const old: PixelRect = .{ .x = 40, .y = 40, .width = 30, .height = 12 };
+    const new: PixelRect = .{ .x = 40, .y = 40, .width = 60, .height = 18 };
     for (old.y..old.bottom()) |y| @memset(before_pixels[y * width + old.x ..][0..old.width], palette.ink);
     for (new.y..new.bottom()) |y| @memset(after_pixels[y * width + new.x ..][0..new.width], palette.ink);
     const before: Image = .{ .width = width, .height = height, .pixels = &before_pixels };
@@ -291,7 +291,7 @@ test "paired close-ups render enlarged content at the same zoom" {
     try std.testing.expectEqual(a.to.height * b.from.height, b.to.height * a.from.height);
     var counts: [2]usize = @splat(0);
     var output: [max_crop_width]Pixel = undefined;
-    for ([_]Crop{ a, b }, [_]Image{ before, after }, [_]SourceRect{ old, new }, &counts) |patch, image, box, *count| {
+    for ([_]Crop{ a, b }, [_]Image{ before, after }, [_]PixelRect{ old, new }, &counts) |patch, image, box, *count| {
         const y = (box.y - patch.from.y) * patch.to.height / patch.from.height;
         cropRow(patch, image, y, output[0..patch.to.width]);
         for (output[0..patch.to.width]) |pixel| count.* += @intFromBool(value.samePixel(pixel, palette.ink));
@@ -360,8 +360,8 @@ test "close-up edges do not stop in a gap between characters" {
         for ([_]usize{ 36, 43, 50, 57, 64, 71 }) |x| @memset(pixels[y * width + x ..][0..5], palette.ink);
     }
     const image: Image = .{ .width = width, .height = height, .pixels = &pixels };
-    const initial: SourceRect = .{ .x = 55, .y = 27, .width = 50, .height = 50 };
-    const edit: SourceRect = .{ .x = 75, .y = 48, .width = 12, .height = 8 };
+    const initial: PixelRect = .{ .x = 55, .y = 27, .width = 50, .height = 50 };
+    const edit: PixelRect = .{ .x = 75, .y = 48, .width = 12, .height = 8 };
     const result = growContext(image, initial, edit, context_search_px, text_column_search_px);
     try std.testing.expect(result.x < 36);
     try std.testing.expect(result.y < 20);
@@ -374,8 +374,8 @@ test "close-up trims an unattainable text edge while retaining the edit" {
     // The leading edge starts in ink whose start is beyond the outward reach.
     for (0..64) |y| pixels[y * width + width / 2] = palette.ink;
     const image: Image = .{ .width = width, .height = height, .pixels = &pixels };
-    const initial: SourceRect = .{ .x = 20, .y = 27, .width = 60, .height = 95 };
-    const edit: SourceRect = .{ .x = 40, .y = 80, .width = 20, .height = 8 };
+    const initial: PixelRect = .{ .x = 20, .y = 27, .width = 60, .height = 95 };
+    const edit: PixelRect = .{ .x = 40, .y = 80, .width = 20, .height = 8 };
     const result = growContext(image, initial, edit, 12, 12);
     try std.testing.expectEqual(@as(usize, 64), result.y);
     try std.testing.expect(result.y <= edit.y);
@@ -389,7 +389,7 @@ test "a wide close-up keeps a neighbouring partial line out of its context" {
     for (113..153) |y| pixels[y * width + 180] = palette.ink;
     const image: Image = .{ .width = width, .height = height, .pixels = &pixels };
     const pane_layout: PaneLayout = .{ .arrangement = .side_by_side, .percent = 100, .numerator = 1, .denominator = 1 };
-    const edit: SourceRect = .{ .x = 30, .y = 50, .width = 380, .height = 50 };
+    const edit: PixelRect = .{ .x = 30, .y = 50, .width = 380, .height = 50 };
     const patch = singleCrop(image, edit, max_crop_width, pane_layout);
     try std.testing.expect(patch.from.bottom() >= edit.bottom());
     try std.testing.expect(patch.from.bottom() <= 113);
@@ -405,7 +405,7 @@ test "a column batch agrees with a column-by-column check in both directions" {
     for (0..width) |x| {
         if (random.boolean()) pixels[random.intRangeLessThan(usize, 0, height) * width + x] = palette.ink;
     }
-    const cut: SourceRect = .{ .x = 0, .y = 5, .width = width, .height = 60 };
+    const cut: PixelRect = .{ .x = 0, .y = 5, .width = width, .height = 60 };
     const trim = @divFloor(cut.height, edge_trim_divisor);
     // The narrow image is read pixel by pixel, the wide one as vectors.
     for ([_]usize{ ColumnBatch.capacity - 9, width }) |image_width| {

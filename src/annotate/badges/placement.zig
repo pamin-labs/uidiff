@@ -1,22 +1,23 @@
 //! Finds room for annotation badges around overview and detail marks.
 const std = @import("std");
-const Rect = @import("../geometry.zig").Rect;
+const value = @import("../../value.zig");
+const SheetRect = value.SheetRect;
 
-const Search = struct { result: ?Rect = null, distance: usize };
+const Search = struct { result: ?SheetRect = null, distance: usize };
 const gap = 6;
 
 /// Finds a badge position near its mark within the supplied bounds.
-pub fn place(mark: Rect, bounds: Rect, diameter: usize, obstacles: []const Rect) ?Rect {
+pub fn place(mark: SheetRect, bounds: SheetRect, diameter: usize, obstacles: []const SheetRect) ?SheetRect {
     const reach = 2 * diameter + gap;
     return placeWithin(mark, bounds, diameter, obstacles, reach * reach);
 }
 
 /// Finds an outside spot at any distance, still preferring a nearby badge.
-pub fn placeOutside(mark: Rect, bounds: Rect, diameter: usize, obstacles: []const Rect) ?Rect {
+pub fn placeOutside(mark: SheetRect, bounds: SheetRect, diameter: usize, obstacles: []const SheetRect) ?SheetRect {
     return placeWithin(mark, bounds, diameter, obstacles, std.math.maxInt(usize));
 }
 
-fn placeWithin(mark: Rect, bounds: Rect, diameter: usize, obstacles: []const Rect, limit: usize) ?Rect {
+fn placeWithin(mark: SheetRect, bounds: SheetRect, diameter: usize, obstacles: []const SheetRect, limit: usize) ?SheetRect {
     if (bounds.width < diameter or bounds.height < diameter) return null;
     const d: isize = @intCast(diameter);
     const max_x: isize = @intCast(bounds.right() - diameter);
@@ -66,7 +67,7 @@ fn placeWithin(mark: Rect, bounds: Rect, diameter: usize, obstacles: []const Rec
     return best.result;
 }
 
-fn axisEdge(obstacles: []const Rect, i: usize, min: isize, max: isize, diameter: isize, horizontal: bool) isize {
+fn axisEdge(obstacles: []const SheetRect, i: usize, min: isize, max: isize, diameter: isize, horizontal: bool) isize {
     if (i < 2) return if (i == 0) min else max;
     const box = obstacles[(i - 2) / 2];
     const start: isize = @intCast(if (horizontal) box.x else box.y);
@@ -74,16 +75,16 @@ fn axisEdge(obstacles: []const Rect, i: usize, min: isize, max: isize, diameter:
     return std.math.clamp(if (i % 2 == 0) start - diameter else end, min, max);
 }
 
-fn considerAcross(mark: Rect, bounds: Rect, diameter: usize, vertical: bool, along: isize, at: isize, obstacles: []const Rect, best: *Search) void {
+fn considerAcross(mark: SheetRect, bounds: SheetRect, diameter: usize, vertical: bool, along: isize, at: isize, obstacles: []const SheetRect, best: *Search) void {
     const x, const y = if (vertical) .{ along, at } else .{ at, along };
     consider(mark, bounds, diameter, x, y, obstacles, best);
 }
 
-fn consider(mark: Rect, bounds: Rect, diameter: usize, x: isize, y: isize, obstacles: []const Rect, best: *Search) void {
+fn consider(mark: SheetRect, bounds: SheetRect, diameter: usize, x: isize, y: isize, obstacles: []const SheetRect, best: *Search) void {
     const left = std.math.cast(usize, x) orelse return;
     const top = std.math.cast(usize, y) orelse return;
     if (left < bounds.x or top < bounds.y or left + diameter > bounds.right() or top + diameter > bounds.bottom()) return;
-    const candidate: Rect = .{ .x = left, .y = top, .width = diameter, .height = diameter };
+    const candidate: SheetRect = .{ .x = left, .y = top, .width = diameter, .height = diameter };
     const distance = candidate.distanceSquared(mark);
     if (distance >= best.distance or candidate.overlaps(mark)) return;
     for (obstacles) |obstacle| if (candidate.overlaps(obstacle)) return;
@@ -91,22 +92,22 @@ fn consider(mark: Rect, bounds: Rect, diameter: usize, x: isize, y: isize, obsta
 }
 
 test "blocked badge ties preserve top, left, bottom and right probe order" {
-    const mark: Rect = .{ .x = 10, .y = 10, .width = 6, .height = 6 };
-    const bounds: Rect = .{ .x = 0, .y = 0, .width = 30, .height = 30 };
+    const mark: SheetRect = .{ .x = 10, .y = 10, .width = 6, .height = 6 };
+    const bounds: SheetRect = .{ .x = 0, .y = 0, .width = 30, .height = 30 };
     const diameter = 4;
-    const expected = [_]Rect{
+    const expected = [_]SheetRect{
         .{ .x = 10, .y = 0, .width = diameter, .height = diameter },
         .{ .x = 0, .y = 10, .width = diameter, .height = diameter },
         .{ .x = 10, .y = 22, .width = diameter, .height = diameter },
         .{ .x = 22, .y = 10, .width = diameter, .height = diameter },
     };
-    const blocked = [_]Rect{
+    const blocked = [_]SheetRect{
         .{ .x = 0, .y = 0, .width = bounds.width, .height = diameter },
         .{ .x = 0, .y = 0, .width = diameter, .height = bounds.height },
         .{ .x = 0, .y = 22, .width = bounds.width, .height = bounds.height - 22 },
     };
     for (expected, 0..) |spot, n| {
-        try std.testing.expectEqual(@as(?Rect, spot), place(mark, bounds, diameter, blocked[0..n]));
+        try std.testing.expectEqual(@as(?SheetRect, spot), place(mark, bounds, diameter, blocked[0..n]));
     }
 }
 

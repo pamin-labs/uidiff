@@ -9,7 +9,7 @@ const text = drawing.text;
 const detail = @import("../detail.zig");
 const badges = @import("../badges.zig");
 const ribbons = @import("../ribbons.zig");
-const Rect = geometry.Rect;
+const SheetRect = value.SheetRect;
 const PaneLayout = geometry.PaneLayout;
 const Pane = geometry.Pane;
 const margin = geometry.margin;
@@ -60,7 +60,7 @@ const Label = struct {
 
 const LegendEntry = struct {
     mark: Mark,
-    box: Rect,
+    box: SheetRect,
     radius: usize,
     label: Label,
 };
@@ -85,7 +85,7 @@ pub const Plan = struct {
     focuses: []Focus,
     ribbons: []Ribbon,
     /// Frames of revealed content on the after overview.
-    revealed: []Rect,
+    revealed: []SheetRect,
     size: Size,
     pane_layout: PaneLayout,
     panes: geometry.SideRects,
@@ -289,8 +289,8 @@ fn planRibbons(allocator: Allocator, moves: []const Move, details: []const Detai
     return planned_ribbons;
 }
 
-fn planRevealed(allocator: Allocator, revealed: []const value.Revealed, pane: Rect, size: Size) Allocator.Error![]Rect {
-    const frames = try allocator.alloc(Rect, revealed.len);
+fn planRevealed(allocator: Allocator, revealed: []const value.Revealed, pane: SheetRect, size: Size) Allocator.Error![]SheetRect {
+    const frames = try allocator.alloc(SheetRect, revealed.len);
     errdefer allocator.free(frames);
     var count: usize = 0;
     for (revealed) |content| {
@@ -557,7 +557,7 @@ test "edge badges use the gutter margins and the space above the caption" {
     try std.testing.expect(right.x >= plan.panes.get(.after).right());
     try std.testing.expect(top.bottom() <= plan.panes.get(.after).y);
     const center = plan.details[3].badges.get(.before).position().?;
-    for ([_]Rect{ left, gap, right, top }) |badge_rect| {
+    for ([_]SheetRect{ left, gap, right, top }) |badge_rect| {
         for (plan.panes.values) |pane| try std.testing.expect(!badge_rect.overlaps(pane));
     }
     const center_mark = plan.details[3].marks.get(.before).?;

@@ -123,7 +123,7 @@ pub const Rows = struct {
         }
         const caption = sheet_plan.captions.bounds.get(.after);
         if (caption.containsRow(y)) line.text(caption.x, caption.y, copy.after, .bold, sheet_plan.captions.size, secondary);
-        const both_panes: geometry.Rect = .{ .x = a.x, .y = a.y, .width = 0, .height = sheet_plan.pane_end - a.y };
+        const both_panes: value.SheetRect = .{ .x = a.x, .y = a.y, .width = 0, .height = sheet_plan.pane_end - a.y };
         if (nearPane(y, both_panes, pane_layout)) {
             for (&sheet_plan.sources.values, &sheet_plan.panes.values) |*source, rect| {
                 if (pane_layout.arrangement == .side_by_side or nearPane(y, rect, pane_layout)) drawPane(line, source, rect.x, rect.y, pane_layout);
@@ -222,13 +222,13 @@ pub fn render(allocator: Allocator, pair: value.Pair, findings: value.Findings) 
 
 /// Reports whether a row is within the pane shadow's spread above the pane
 /// or the outermost shadow drawPane paints below it.
-fn nearPane(y: usize, pane: geometry.Rect, pane_layout: PaneLayout) bool {
+fn nearPane(y: usize, pane: value.SheetRect, pane_layout: PaneLayout) bool {
     return y + pane_layout.px(pane_shadow_spreads[0]) >= pane.y and y < paneShadow(pane, pane_shadow_spreads[0], pane_layout).bottom();
 }
 
 /// The rectangle one pane shadow tone covers: the pane spread by spread and
 /// dropped by pane_shadow_drop, each scaled on its own.
-fn paneShadow(pane: geometry.Rect, spread: usize, pane_layout: PaneLayout) geometry.Rect {
+fn paneShadow(pane: value.SheetRect, spread: usize, pane_layout: PaneLayout) value.SheetRect {
     var shadow = pane.outset(pane_layout.px(spread));
     shadow.y += pane_layout.px(pane_shadow_drop);
     return shadow;

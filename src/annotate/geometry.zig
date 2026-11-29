@@ -6,17 +6,15 @@ const Size = value.Size;
 const Pixel = value.Pixel;
 const Allocator = std.mem.Allocator;
 
-/// The annotation layer's name for a rectangle in source device pixels.
-pub const SourceRect = value.PixelRect;
-/// The annotation layer's name for a rectangle in rendered sheet pixels.
-pub const Rect = value.SheetRect;
+const PixelRect = value.PixelRect;
+const SheetRect = value.SheetRect;
 /// Sheet rectangles indexed by source side.
-pub const SideRects = std.EnumArray(value.Side, Rect);
+pub const SideRects = std.EnumArray(value.Side, SheetRect);
 
 /// Maps a rectangle of source pixels to a rectangle on the sheet.
 pub const Crop = struct {
-    from: SourceRect,
-    to: Rect,
+    from: PixelRect,
+    to: SheetRect,
 };
 
 /// How a sheet arranges its panes and details.
@@ -193,7 +191,7 @@ pub const focus_caption_height = 36;
 pub const detail_gap = 30;
 
 /// Creates a sheet rectangle at the supplied position and size.
-pub fn paneRect(x: usize, y: usize, size: Size) Rect {
+pub fn paneRect(x: usize, y: usize, size: Size) SheetRect {
     return .{ .x = x, .y = y, .width = size.width, .height = size.height };
 }
 
@@ -203,13 +201,13 @@ pub fn focusColumn(side: value.Side) usize {
 }
 
 /// Projects a source rectangle onto a pane showing the complete image.
-pub noinline fn offsetMark(box: ?SourceRect, pane: Rect, size: Size) ?Rect {
+pub noinline fn offsetMark(box: ?PixelRect, pane: SheetRect, size: Size) ?SheetRect {
     const source = box orelse return null;
     return mapMark(source, .{ .x = 0, .y = 0, .width = size.width, .height = size.height }, pane);
 }
 
 /// Projects a source rectangle onto the sheet, clipping to the shown window.
-pub fn mapMark(region: SourceRect, source: SourceRect, pane: Rect) ?Rect {
+pub fn mapMark(region: PixelRect, source: PixelRect, pane: SheetRect) ?SheetRect {
     if (!region.overlaps(source)) return null;
     const left = (region.x -| source.x) * pane.width / source.width;
     const top = (region.y -| source.y) * pane.height / source.height;
@@ -224,7 +222,7 @@ pub fn mapMark(region: SourceRect, source: SourceRect, pane: Rect) ?Rect {
 }
 
 /// Converts a box that passed Region.check to whole pixels.
-pub noinline fn sourceRect(box: ?value.Box) ?SourceRect {
+pub noinline fn sourceRect(box: ?value.Box) ?PixelRect {
     return (box orelse return null).wholePixels();
 }
 

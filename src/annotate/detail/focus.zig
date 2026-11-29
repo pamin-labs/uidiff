@@ -6,7 +6,7 @@ const value = @import("../../value.zig");
 const geometry = @import("../geometry.zig");
 const text = drawing.text;
 const crops = @import("crops.zig");
-const SourceRect = geometry.SourceRect;
+const PixelRect = value.PixelRect;
 const focus_slot_width = geometry.focus_slot_width;
 const focus_caption_height = geometry.focus_caption_height;
 const detail_gap = geometry.detail_gap;
@@ -21,7 +21,7 @@ const Size = value.Size;
 
 /// A grouped pair of source windows and their planned sheet crops.
 pub const Focus = struct {
-    windows: std.EnumArray(value.Side, ?SourceRect),
+    windows: std.EnumArray(value.Side, ?PixelRect),
     crops: std.EnumArray(value.Side, ?Crop) = .initFill(null),
     captions: std.EnumArray(value.Side, Text) = .initFill(.{}),
     top: usize = 0,
@@ -35,7 +35,7 @@ const full_height_limit = 480;
 const min_focus_height = 32;
 
 /// Finds a source window with context around a reported region.
-pub fn focusWindow(box: ?SourceRect, size: Size) ?SourceRect {
+pub fn focusWindow(box: ?PixelRect, size: Size) ?PixelRect {
     const source = box orelse return null;
     const x = source.x -| horizontal_context;
     const y = if (size.height <= full_height_limit) 0 else source.y -| vertical_context;
@@ -61,7 +61,7 @@ pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize) error{Shee
         const root = focusRoot(details, i);
         detail.view.panoramic.focus = root;
         if (root == i) continue;
-        for (&focuses[root].windows.values, focuses[i].windows.values) |*to, from| to.* = SourceRect.unite(to.*, from);
+        for (&focuses[root].windows.values, focuses[i].windows.values) |*to, from| to.* = PixelRect.unite(to.*, from);
     }
     var top = start;
     for (focuses, details, 0..) |*focus, detail, index| {
@@ -108,7 +108,7 @@ fn focusRoot(details: []const Detail, index: usize) usize {
     return root;
 }
 
-fn windowsOverlap(a: std.EnumArray(value.Side, ?SourceRect), b: std.EnumArray(value.Side, ?SourceRect)) bool {
+fn windowsOverlap(a: std.EnumArray(value.Side, ?PixelRect), b: std.EnumArray(value.Side, ?PixelRect)) bool {
     for (a.values, b.values) |first, second| {
         if (first != null and second != null and first.?.overlaps(second.?)) return true;
     }

@@ -1,9 +1,8 @@
 //! Rasterizes paint and bitmap text one sheet row at a time.
 const std = @import("std");
 const value = @import("../../value.zig");
-const geometry = @import("../geometry.zig");
 const text = @import("text.zig");
-const Rect = geometry.Rect;
+const SheetRect = value.SheetRect;
 const Pixel = value.Pixel;
 const Face = text.Face;
 const Glyph = text.Glyph;
@@ -22,13 +21,13 @@ pub const Line = struct {
     }
 
     /// Paints one row of a rounded rectangle.
-    pub fn rounded(self: Line, rect: Rect, radius: usize, color: Pixel) void {
+    pub fn rounded(self: Line, rect: SheetRect, radius: usize, color: Pixel) void {
         const span = roundSpan(rect, radius, self.y) orelse return;
         self.fill(span[0], span[1], color);
     }
 
     /// Paints one row of a rounded outline.
-    pub fn stroke(self: Line, rect: Rect, radius: usize, thickness: usize, color: Pixel) void {
+    pub fn stroke(self: Line, rect: SheetRect, radius: usize, thickness: usize, color: Pixel) void {
         const outer = roundSpan(rect, radius, self.y) orelse return;
         if (roundSpan(rect.inset(thickness), radius -| thickness, self.y)) |inner| {
             self.fill(outer[0], inner[0], color);
@@ -52,7 +51,7 @@ pub const Line = struct {
     }
 
     /// Draws centered badge digits clipped to the badge's circle.
-    pub fn badgeText(self: Line, inner: Rect, number: []const u8, color: Pixel) void {
+    pub fn badgeText(self: Line, inner: SheetRect, number: []const u8, color: Pixel) void {
         if (number.len == 0) return;
         const em = Face.bold.em();
         var ink_width = 2 * (number.len - 1);
@@ -103,7 +102,7 @@ pub const Line = struct {
 };
 
 /// Finds the covered sheet columns of a rounded rectangle on one row.
-pub noinline fn roundSpan(rect: Rect, radius: usize, y: usize) ?[2]usize {
+pub noinline fn roundSpan(rect: SheetRect, radius: usize, y: usize) ?[2]usize {
     if (!rect.containsRow(y) or rect.width == 0) return null;
     const r = @min(radius, rect.width / 2, rect.height / 2);
     const distance = @min(y - rect.y, rect.y + rect.height - 1 - y);
