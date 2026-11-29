@@ -1,10 +1,10 @@
 //! The command's Io: std.Io.Threaded's thread pool, files and futexes for the
 //! operations the command performs, and a trap for every other operation, so
-//! this Io links none of their implementations (process spawning, sockets,
+//! this vtable names no implementation of them (process spawning, sockets,
 //! links, owners, permissions, timestamps, locks, memory maps and the rest).
 //! Atomic file creation and the standard error lock are written here, through
-//! this Io, because Threaded's versions build Threaded's own Io, whose vtable
-//! would bring every implementation back.
+//! this Io, because Threaded's versions call `Threaded.io`, whose vtable names
+//! every implementation.
 const std = @import("std");
 const builtin = @import("builtin");
 const Io = std.Io;
@@ -61,6 +61,9 @@ const threaded_operations = [_]Operation{
     .random,
 };
 
+/// The Zig release whose std.Io.Threaded the copies below were compared with.
+const compared_zig: std.SemanticVersion = .{ .major = 0, .minor = 17, .patch = 1 };
+
 const longest_operation_name = longest: {
     var len = 0;
     for (std.enums.values(Operation)) |operation| len = @max(len, @tagName(operation).len);
@@ -82,6 +85,10 @@ const vtable: Io.VTable = table: {
     table.unlockStderr = unlockStderr;
     break :table table;
 };
+
+comptime {
+    if (builtin.zig_version.order(compared_zig) != .eq) @compileError("compare src/cli/command_io.zig with this Zig's std.Io.Threaded, then update compared_zig");
+}
 
 /// What std.debug prints panics and logs through: Threaded's process-wide
 /// instance, as std's default is.
@@ -147,8 +154,9 @@ noinline fn unimplemented(operation: Operation) noreturn {
     @panic(message[0 .. prefix.len + name.len]);
 }
 
-/// Threaded's atomic file for the one form the command asks for: replacing
-/// the destination, in a directory that exists.
+/// A copy of `Threaded.dirCreateFileAtomic` and `Threaded.atomicFileInit`
+/// from the Zig release `compared_zig` names, for the one form the command
+/// asks for: replacing the destination, in a directory that exists.
 fn createFileAtomic(userdata: ?*anyopaque, dir: Io.Dir, dest_path: []const u8, options: Io.Dir.CreateFileAtomicOptions) Io.Dir.CreateFileAtomicError!Io.File.Atomic {
     if (options.make_path or !options.replace) unimplemented(.dirCreateFileAtomic);
     const self = io(@ptrCast(@alignCast(userdata)));
@@ -177,6 +185,9 @@ fn createFileAtomic(userdata: ?*anyopaque, dir: Io.Dir, dest_path: []const u8, o
     }
 }
 
+/// A copy of `Threaded.lockStderr` from the Zig release `compared_zig`
+/// names; tryLockStderr, lockedStderr (`Threaded.initLockedStderr`) and
+/// unlockStderr copy their Threaded counterparts the same way.
 fn lockStderr(userdata: ?*anyopaque, terminal_mode: ?Io.Terminal.Mode) Io.Cancelable!Io.LockedStderr {
     const thread = std.Thread.getCurrentId();
     if (@atomicLoad(std.Thread.Id, &stderr.holder, .unordered) != thread) {

@@ -14,8 +14,8 @@ const Allocator = std.mem.Allocator;
 /// Prints the panic message without linking stack-trace formatting.
 pub const panic = std.debug.simple_panic;
 
-/// Panics and logs go through the command's Io, so no Io with every
-/// operation is linked.
+/// Panics and logs go through the command's Io rather than std's default,
+/// whose vtable names every Threaded operation.
 pub const std_options_debug_io = command_io.debug;
 
 const StartError = std.process.Args.ToSliceError || Allocator.Error || Io.Cancelable || Io.File.Writer.Error || Io.File.Reader.Error || run.Error;
