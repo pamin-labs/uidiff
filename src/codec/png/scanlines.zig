@@ -459,7 +459,7 @@ fn setOpaque(dst: []u8) void {
     for (std.mem.bytesAsSlice(value.Pixel, dst[end..])) |*out| out[3] = 255;
 }
 
-test "every filter unfilters in place as it does into a separate row" {
+test "RGBA8 rows unfilter in place under every filter as into a separate row" {
     var prng: std.Random.DefaultPrng = .init(0x1a7e);
     const random = prng.random();
     // Widths around the vector block, and shifts below and past it.
@@ -468,18 +468,25 @@ test "every filter unfilters in place as it does into a separate row" {
     var above: [max_stride]u8 = undefined;
     var src: [max_stride]u8 = undefined;
     var expected: [max_stride]u8 = undefined;
-    var block: [max_shift + max_stride]u8 = undefined;
+    var shared: [max_shift + max_stride]u8 = undefined;
+    // A row above that repeats one pixel sends Paeth down its flat-row branch.
+    const Above = enum { none, varied, flat };
     for ([_]usize{ channels, scanline_bytes, max_stride }) |stride| {
         for ([_]usize{ 1, channels + 1, max_shift }) |shift| {
             for (std.enums.values(Filter)) |filter| {
-                for ([_]bool{ false, true }) |has_above| {
-                    random.bytes(&above);
+                for (std.enums.values(Above)) |kind| {
                     random.bytes(&src);
-                    const up: ?[]const u8 = if (has_above) above[0..stride] else null;
+                    switch (kind) {
+                        .none, .varied => random.bytes(&above),
+                        .flat => for (std.mem.bytesAsSlice([channels]u8, &above)) |*pixel| {
+                            pixel.* = .{ 9, 80, 151, 222 };
+                        },
+                    }
+                    const up: ?[]const u8 = if (kind == .none) null else above[0..stride];
                     unfilter(channels, expected[0..stride], src[0..stride], up, filter);
-                    @memcpy(block[shift..][0..stride], src[0..stride]);
-                    unfilter(channels, block[0..stride], block[shift..][0..stride], up, filter);
-                    try std.testing.expectEqualSlices(u8, expected[0..stride], block[0..stride]);
+                    @memcpy(shared[shift..][0..stride], src[0..stride]);
+                    unfilter(channels, shared[0..stride], shared[shift..][0..stride], up, filter);
+                    try std.testing.expectEqualSlices(u8, expected[0..stride], shared[0..stride]);
                 }
             }
         }
