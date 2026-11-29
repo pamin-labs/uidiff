@@ -160,9 +160,9 @@ pub fn chunk(output: *Writer, comptime kind: *const [4]u8, data: []const u8) Wri
 
 /// Inflates contiguous IDAT chunks into the output a sink hands out. The
 /// sink provides output(), the nonempty bytes the next inflate call may
-/// write; accept(len), which takes the first len bytes of that output and
-/// returns false to refuse the stream; and complete(), whether the ended
-/// stream filled the image. The caller has entered a decode allocation scope.
+/// write, at most maxInt(c_uint) of them; accept(len), which takes the first
+/// len bytes of that output and returns false to refuse the stream; and
+/// complete(), whether the ended stream filled the image. The caller has entered a decode allocation scope.
 pub fn inflateRows(bytes: []const u8, sink: anytype) memory.Error!bool {
     // Match the legacy checksum policy, leaving unusual header/trailer splits
     // to that decoder. The zlib header bounds the raw dictionary to `window_bytes`.
@@ -201,7 +201,7 @@ fn consumeIdats(chunks: *format.Chunks, first: []const u8, sink: anytype, stream
             const space = sink.output();
             std.debug.assert(space.len != 0);
             stream.next_out = space.ptr;
-            // Sinks bound each output by their inflate step, so it fits avail_out.
+            // The sink contract bounds the output to a c_uint; the cast checks it.
             stream.avail_out = @intCast(space.len);
             const status = @call(inflate_call, inflateBlock, .{stream});
             switch (status) {

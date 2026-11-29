@@ -174,9 +174,11 @@ const palette_entry_bytes = 3;
 const rgb_block_bytes = scanline_bytes / channels * rgb_samples;
 // The larger span amortizes dictionary updates on Apple silicon.
 const inflate_bytes = if (builtin.os.tag == .macos and builtin.cpu.arch == .aarch64) 64 * 1024 else 32 * 1024;
-/// Inflate output per call when inflating in place: large enough that zlib's
-/// window update after each call is rare, small enough that its rows are
-/// still in cache when they are unfiltered.
+/// Inflate output per call when inflating in place. Larger steps update
+/// zlib's window less often; smaller ones unfilter rows sooner after inflate
+/// writes them, while they are more likely still in cache. The cache side is
+/// not measured: this step was measured faster than one unbounded call, and
+/// no other step size was measured.
 pub const in_place_step = 256 * 1024;
 
 /// Recognizes a noninterlaced 8-bit profile from its IHDR fields.
