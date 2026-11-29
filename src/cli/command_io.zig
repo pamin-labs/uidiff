@@ -112,7 +112,7 @@ pub fn io(threaded: *Threaded) Io {
     return .{ .userdata = threaded, .vtable = &vtable };
 }
 
-/// A stub for operation that panics naming it, ignoring its arguments.
+/// A stub for `operation` that panics, naming it, and ignores its arguments.
 fn trapOf(comptime operation: Operation) @FieldType(Io.VTable, @tagName(operation)) {
     const info = @typeInfo(@typeInfo(@FieldType(Io.VTable, @tagName(operation))).pointer.child).@"fn";
     const R = info.return_type.?;
@@ -195,8 +195,7 @@ fn createFileAtomic(userdata: ?*anyopaque, dir: Io.Dir, dest_path: []const u8, o
 }
 
 /// A copy of `Threaded.lockStderr` from the Zig release `compared_zig`
-/// names; tryLockStderr, lockedStderr (`Threaded.initLockedStderr`) and
-/// unlockStderr copy their Threaded counterparts the same way.
+/// names.
 fn lockStderr(userdata: ?*anyopaque, terminal_mode: ?Io.Terminal.Mode) Io.Cancelable!Io.LockedStderr {
     const thread = std.Thread.getCurrentId();
     if (@atomicLoad(std.Thread.Id, &stderr.holder, .unordered) != thread) {
@@ -208,6 +207,8 @@ fn lockStderr(userdata: ?*anyopaque, terminal_mode: ?Io.Terminal.Mode) Io.Cancel
     return lockedStderr(userdata, terminal_mode);
 }
 
+/// A copy of `Threaded.tryLockStderr` from the Zig release `compared_zig`
+/// names.
 fn tryLockStderr(userdata: ?*anyopaque, terminal_mode: ?Io.Terminal.Mode) Io.Cancelable!?Io.LockedStderr {
     const thread = std.Thread.getCurrentId();
     if (@atomicLoad(std.Thread.Id, &stderr.holder, .unordered) != thread) {
@@ -219,8 +220,9 @@ fn tryLockStderr(userdata: ?*anyopaque, terminal_mode: ?Io.Terminal.Mode) Io.Can
     return try lockedStderr(userdata, terminal_mode);
 }
 
-/// Sets the terminal mode on the first lock, as Threaded does: the one asked
-/// for, or the one detected from the environment userdata's Threaded holds.
+/// A copy of `Threaded.initLockedStderr` from the Zig release `compared_zig`
+/// names: sets the terminal mode on the first lock, to the one asked for or
+/// the one detected from the environment userdata's Threaded holds.
 fn lockedStderr(userdata: ?*anyopaque, terminal_mode: ?Io.Terminal.Mode) Io.Cancelable!Io.LockedStderr {
     const mode = stderr.mode orelse mode: {
         const environ = @as(*Threaded, @ptrCast(@alignCast(userdata))).environ.process_environ;
@@ -232,6 +234,8 @@ fn lockedStderr(userdata: ?*anyopaque, terminal_mode: ?Io.Terminal.Mode) Io.Canc
     return .{ .file_writer = &stderr.writer, .terminal_mode = terminal_mode orelse mode };
 }
 
+/// A copy of `Threaded.unlockStderr` from the Zig release `compared_zig`
+/// names.
 fn unlockStderr(userdata: ?*anyopaque) void {
     _ = userdata;
     if (stderr.writer.err == null) stderr.writer.interface.flush() catch {};
