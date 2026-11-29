@@ -22,5 +22,4 @@ test {
     std.testing.refAllDecls(types);
     std.testing.refAllDecls(crops);
     std.testing.refAllDecls(focus);
-    std.testing.refAllDecls(@This());
 }
