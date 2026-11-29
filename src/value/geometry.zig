@@ -70,10 +70,15 @@ pub const Box = struct {
         return dx * dx + dy * dy;
     }
 
-    /// Converts a box with whole, non-negative coordinates within max_extent
-    /// to whole pixels; the conversion is exact for such a box.
+    /// Converts a box with non-negative edges within max_extent to whole
+    /// pixels, truncating each edge; the conversion is exact for a box with
+    /// whole coordinates.
     pub fn wholePixels(self: Self) PixelRect {
-        return .{ .x = @intFromFloat(self.x), .y = @intFromFloat(self.y), .width = @intFromFloat(self.width), .height = @intFromFloat(self.height) };
+        const x: usize = @intFromFloat(self.x);
+        const y: usize = @intFromFloat(self.y);
+        const right_edge: usize = @intFromFloat(self.right());
+        const bottom_edge: usize = @intFromFloat(self.bottom());
+        return .{ .x = x, .y = y, .width = right_edge - x, .height = bottom_edge - y };
     }
 };
 
@@ -231,6 +236,13 @@ test "pixel bounds enclose every run with exclusive ends" {
     try std.testing.expectEqual(PixelRect{ .x = 4, .y = 7, .width = 1, .height = 1 }, bounds.rect().?);
     bounds.includeRun(1, 3, 2);
     try std.testing.expectEqual(PixelRect{ .x = 1, .y = 2, .width = 4, .height = 6 }, bounds.rect().?);
+}
+
+test "whole pixels truncate each edge" {
+    const exact = Box.fromPixels(3, 4, 5, 6);
+    try std.testing.expectEqual(PixelRect{ .x = 3, .y = 4, .width = 5, .height = 6 }, exact.wholePixels());
+    const fractional: Box = .{ .x = 1.5, .y = 0.25, .width = 2, .height = 1.5 };
+    try std.testing.expectEqual(PixelRect{ .x = 1, .y = 0, .width = 2, .height = 1 }, fractional.wholePixels());
 }
 
 test "unite encloses both rectangles or keeps the one present" {
