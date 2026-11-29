@@ -31,7 +31,7 @@ Zig source files use snake_case identifiers as basenames. `tests/source/order.zi
 - `src/annotate/drawing/` owns row painting, sheet copy, palette, bitmap text and the font atlas behind `src/annotate/drawing.zig`.
 - `src/annotate/badges/` owns badge placement, routing and painting behind `src/annotate/badges.zig`.
 - `src/pipeline.zig` is the file pipeline: it checks the options once, decodes both files, compares them and writes the sheet atomically. The CLI calls it and only translates. `src/pipeline/` holds its parts apart from that sequence: the paths and diagnostics both share (`src/pipeline/types.zig`), opening, preflighting and decoding the inputs (`src/pipeline/inputs.zig`), writing the sheet and keeping it from replacing an input (`src/pipeline/sheet_file.zig`), and the allocator the decode worker shares (`src/pipeline/shared_allocator.zig`).
-- `src/cli.zig` is the CLI entry and `src/cli/` its argument syntax and usage text (`src/cli/args.zig`), the request and its JSON line syntax (`src/cli/request.zig`), the one loop that runs each request and writes its output line, loading the next request while it answers the current one (`src/cli/run.zig`), exit statuses (`src/cli/status.zig`), the block-reusing allocator the loop compares through (`src/cli/reuse.zig`) and the CLI's allocator that maps large blocks on their own pages (`src/cli/pages.zig`).
+- `src/cli.zig` is the CLI entry and `src/cli/` its command syntax behind `src/cli/syntax.zig` (`src/cli/syntax/`: the argument syntax and usage text in `src/cli/syntax/args.zig`, the request and its JSON line syntax in `src/cli/syntax/request.zig`), the one loop that runs each request and writes its output line, loading the next request while it answers the current one (`src/cli/run.zig`), exit statuses (`src/cli/status.zig`), the block-reusing allocator the loop compares through (`src/cli/reuse.zig`) and the CLI's allocator that maps large blocks on their own pages (`src/cli/pages.zig`).
 - `bench/` measures the public API. `tools/fixtures/` generates the committed fixtures and `tools/size.zig` checks the CLI binary size.
 - `npm/` contains the JavaScript launcher. The release tooling stages its manifest and the scoped launcher and its native platform packages from the build version and target list.
 - `skills/uidiff/` documents screenshot capture, comparison and report interpretation for agents.
@@ -94,6 +94,7 @@ Only a submodule's facade and implementation files may import its implementation
 | `src/annotate/badges.zig` | `src/annotate/badges/` |
 | `src/annotate/sheet.zig` | `src/annotate/sheet/` |
 | `src/annotate/drawing.zig` | `src/annotate/drawing/` |
+| `src/cli/syntax.zig` | `src/cli/syntax/` |
 | `src/codec/png.zig` | `src/codec/png/` |
 | `src/codec/jpeg.zig` | `src/codec/jpeg/` |
 | `tests/compare.zig` | `tests/compare/` |

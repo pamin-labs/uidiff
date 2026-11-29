@@ -353,7 +353,7 @@ fn addRequiredTest(b: *Build, library: *Build.Module, name: []const u8, descript
 fn addE2e(b: *Build, target: Build.ResolvedTarget, optimize: Optimize, uidiff: *Build.Module, uidiff_testing: *Build.Module, fixtures_module: *Build.Module, install_cli: *Build.Step.InstallArtifact, version: []const u8) *Build.Step {
     const options = b.addOptions();
     options.addOptionPathUntracked("executable", .{ .relative = .{ .base = .install_bin, .sub_path = install_cli.artifact.out_filename } });
-    options.addOption([]const u8, "usage", @embedFile("src/cli/usage.txt"));
+    options.addOption([]const u8, "usage", @embedFile("src/cli/syntax/usage.txt"));
     options.addOption([]const u8, "version", version);
     const runner = b.addTest(.{
         .root_module = b.createModule(.{

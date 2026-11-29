@@ -6,12 +6,12 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const uidiff = @import("uidiff");
-const request = @import("request.zig");
+const syntax = @import("syntax.zig");
 const reuse = @import("reuse.zig");
 const Status = @import("status.zig").Status;
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
-const Request = request.Request;
+const Request = syntax.Request;
 
 /// JSON already written by the report module, echoed unchanged so its bytes
 /// equal `uidiff.report.write`'s.
@@ -41,7 +41,7 @@ const Failed = struct {
 };
 
 /// Why one request failed before or during its comparison.
-const RequestError = uidiff.FileCompareError || uidiff.report.WriteError || request.ParseError || error{LineTooLong};
+const RequestError = uidiff.FileCompareError || uidiff.report.WriteError || syntax.ParseError || error{LineTooLong};
 
 /// Failures that end a run of input lines: reading the input or writing
 /// the output. A run of listed requests fails only on output.
@@ -151,7 +151,7 @@ const Lines = struct {
         var strings: std.heap.ArenaAllocator = .init(blocks.allocator());
         const parsed: RequestError!Request = if (line) |text| parsed: {
             if (text.len > max_line_bytes) break :parsed error.LineTooLong;
-            break :parsed request.parseLine(strings.allocator(), text);
+            break :parsed syntax.parseLine(strings.allocator(), text);
         } else |err| err;
         job.* = .init(strings, parsed);
         return true;
