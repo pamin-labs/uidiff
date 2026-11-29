@@ -7,13 +7,13 @@ const Io = std.Io;
 const Paths = types.Paths;
 
 /// Failures checking the sheet's destination before anything is read.
-pub const DestinationError = Io.Dir.StatFileError || error{ IsDir, SheetIsInput };
+pub const Error = Io.Dir.StatFileError || error{ IsDir, SheetIsInput };
 
 /// A directory cannot be replaced by the sheet (the atomic replace reports it
 /// only as Unexpected), and a sheet path naming an input would replace that
 /// capture, so both are refused before anything is read or written. A link to
 /// an input is refused too: the user named an input, almost surely by mistake.
-pub fn checkDestination(io: Io, dir: Io.Dir, paths: Paths, path: []const u8) DestinationError!void {
+pub fn check(io: Io, dir: Io.Dir, paths: Paths, path: []const u8) Error!void {
     const sheet = dir.statFile(io, path, .{}) catch |err| switch (err) {
         error.FileNotFound => return,
         else => |other| return other,
@@ -63,14 +63,14 @@ test "sheet destination refuses both inputs and their hard links" {
     try tmp.dir.writeFile(io, .{ .sub_path = paths.before, .data = "" });
     try tmp.dir.writeFile(io, .{ .sub_path = paths.after, .data = "" });
     for ([_][]const u8{ paths.before, paths.after }) |path| {
-        try std.testing.expectError(error.SheetIsInput, checkDestination(io, tmp.dir, paths, path));
+        try std.testing.expectError(error.SheetIsInput, check(io, tmp.dir, paths, path));
     }
     // Zig's Windows I/O backend does not implement hard-link creation yet.
     if (builtin.os.tag != .windows) {
         try tmp.dir.hardLink(paths.after, tmp.dir, "hard-link", io, .{});
-        try std.testing.expectError(error.SheetIsInput, checkDestination(io, tmp.dir, paths, "hard-link"));
+        try std.testing.expectError(error.SheetIsInput, check(io, tmp.dir, paths, "hard-link"));
     }
-    try checkDestination(io, tmp.dir, paths, "new-sheet");
+    try check(io, tmp.dir, paths, "new-sheet");
 }
 
 test "a later load reads a sheet under any spelling or link, and maybe one not yet written" {

@@ -8,7 +8,7 @@ const annotate = @import("annotate.zig");
 const types = @import("pipeline/types.zig");
 const inputs = @import("pipeline/inputs.zig");
 const destination = @import("pipeline/destination.zig");
-const sheet_file = @import("pipeline/sheet_file.zig");
+const sheet = @import("pipeline/sheet.zig");
 const SharedAllocator = @import("pipeline/shared_allocator.zig").SharedAllocator;
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
@@ -20,12 +20,12 @@ pub const Paths = types.Paths;
 pub const Diagnostics = types.Diagnostics;
 
 /// Failures laying out or encoding a streamed comparison sheet.
-pub const EncodeSheetError = sheet_file.EncodeError;
+pub const EncodeSheetError = sheet.EncodeError;
 
 /// Streams a comparison sheet as PNG into a caller-supplied writer,
 /// compressing a large sheet's strips concurrently through io as
 /// compareFiles does, so both give the same bytes.
-pub const encodeSheet = sheet_file.encode;
+pub const encodeSheet = sheet.encode;
 
 /// Configures the comparison and limits each file decode.
 pub const FileCompareOptions = struct {
@@ -36,7 +36,7 @@ pub const FileCompareOptions = struct {
 };
 
 /// File, codec, comparison and sheet failures.
-pub const FileCompareError = inputs.OpenError || diff.CompareError || sheet_file.WriteError;
+pub const FileCompareError = inputs.OpenError || diff.CompareError || sheet.WriteError;
 
 /// One comparison between loading and comparing: its checked options, its
 /// paths and its decoded pair. It must not move once loaded, because the
@@ -88,7 +88,7 @@ pub const Loaded = struct {
         errdefer result.deinit(allocator);
         if (self.paths.sheet) |path| {
             diagnostics.path = path;
-            try sheet_file.write(io, allocator, path, pair, result);
+            try sheet.write(io, allocator, path, pair, result);
             diagnostics.path = null;
         }
         return result;
@@ -106,12 +106,12 @@ pub fn compareFiles(io: Io, allocator: Allocator, paths: Paths, options: FileCom
 }
 
 /// Reports whether loading paths may read the file that writing a sheet to
-/// sheet replaces or creates: an input is that file under any spelling or
+/// sheet_path replaces or creates: an input is that file under any spelling or
 /// link, or the sheet cannot be found and neither can an input, which the
 /// sheet may then become. The library's root shows it only to the uidiff
 /// command.
-pub fn readsSheet(io: Io, paths: Paths, sheet: []const u8) bool {
-    return destination.readsSheetIn(io, .cwd(), paths, sheet);
+pub fn readsSheet(io: Io, paths: Paths, sheet_path: []const u8) bool {
+    return destination.readsSheetIn(io, .cwd(), paths, sheet_path);
 }
 
 test "an empty sheet path is refused before any input is read" {
@@ -137,8 +137,8 @@ test "a sheet's preflight checks both headers before decoding either" {
     var diagnostics: Diagnostics = .{};
     try std.testing.expectError(error.InvalidImage, compareFiles(io, allocator, plain, .{}, &diagnostics));
     try std.testing.expectEqualStrings(before, diagnostics.path.?);
-    const sheet: Paths = .{ .before = before, .after = after, .sheet = "never-written.png" };
-    try std.testing.expectError(error.FileNotFound, compareFiles(io, allocator, sheet, .{}, &diagnostics));
+    const with_sheet: Paths = .{ .before = before, .after = after, .sheet = "never-written.png" };
+    try std.testing.expectError(error.FileNotFound, compareFiles(io, allocator, with_sheet, .{}, &diagnostics));
     try std.testing.expectEqualStrings(after, diagnostics.path.?);
 }
 
