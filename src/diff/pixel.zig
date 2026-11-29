@@ -1,10 +1,20 @@
 //! Pixel equality kernels: a run, a 64-byte block and one vector step.
 const std = @import("std");
 const value = @import("../value.zig");
+const Image = value.Image;
 const Pixel = value.Pixel;
 
 /// A run of columns in device pixels.
-pub const Span = struct { left: usize, width: usize };
+pub const Span = struct {
+    left: usize,
+    width: usize,
+
+    /// Borrows the span of row y. Requires a valid image, y less than its
+    /// height and the span within its width.
+    pub fn of(self: Span, image: Image, y: usize) []const Pixel {
+        return image.rowSegment(y, self.left, self.width);
+    }
+};
 
 /// Sixteen packed RGBA pixels are 64 bytes.
 pub const block_pixels = 16;

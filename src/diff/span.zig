@@ -304,9 +304,9 @@ fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.Array
 // tail of new paint is still compared against the band's backdrop row.
 fn knownPaint(image: value.Image, first: usize, count: usize, bounds: pixel.Span) bool {
     if (count == 0 or !columns.blankBand(image, first, count, bounds)) return false;
-    const paint = image.rowSegment(first, bounds.left, bounds.width);
+    const paint = bounds.of(image, first);
     for (0..first) |y| {
-        if (pixel.sameRun(image.rowSegment(y, bounds.left, bounds.width), paint)) return true;
+        if (pixel.sameRun(bounds.of(image, y), paint)) return true;
     }
     return false;
 }
@@ -318,7 +318,6 @@ fn compareReplacement(collector: *Collector, scope: columns.Scope, band: rows.Ba
     std.debug.assert(band.removed == band.added);
     const rows_replaced = band.removed;
     const left = scope.span.left;
-    const width = scope.span.width;
     // Equal-displacement anchors can include edited rows alongside the
     // replacement. Include enough context to recover a split component.
     const top = @min(replacement_context_rows, band.before, band.after);
@@ -330,8 +329,8 @@ fn compareReplacement(collector: *Collector, scope: columns.Scope, band: rows.Ba
     var pixels_changed: usize = 0;
     var inside = false;
     for (0..height) |y| {
-        const before = scope.pair.before.rowSegment(first_old + y, left, width);
-        const after = scope.pair.after.rowSegment(first_new + y, left, width);
+        const before = scope.span.of(scope.pair.before, first_old + y);
+        const after = scope.span.of(scope.pair.after, first_new + y);
         if (pixel.sameRun(before, after)) continue;
         for (before, after, 0..) |old, new, x| {
             if (!yiq.aboveThreshold(old, new, yiq.checkerboardIndex(scope.pair.before, left + x, first_old + y))) continue;
@@ -402,19 +401,17 @@ fn sameSpacing(scope: columns.Scope, band: rows.Band, background_y: usize) bool 
     const side: value.Side = if (band.added != 0) .after else .before;
     const image = scope.pair.get(side);
     const first = if (side == .after) band.after else band.before;
-    const background = image.rowSegment(background_y, scope.span.left, scope.span.width);
+    const background = scope.span.of(image, background_y);
     for (first..first + band.removed + band.added) |y| {
-        if (!pixel.sameRun(image.rowSegment(y, scope.span.left, scope.span.width), background)) return false;
+        if (!pixel.sameRun(scope.span.of(image, y), background)) return false;
     }
     return true;
 }
 
 fn sameBandPixels(scope: columns.Scope, band: rows.Band) bool {
-    const left = scope.span.left;
-    const width = scope.span.width;
     for (0..band.removed) |row| {
-        const before = scope.pair.before.rowSegment(band.before + row, left, width);
-        const after = scope.pair.after.rowSegment(band.after + row, left, width);
+        const before = scope.span.of(scope.pair.before, band.before + row);
+        const after = scope.span.of(scope.pair.after, band.after + row);
         if (!pixel.sameRun(before, after)) return false;
     }
     return true;

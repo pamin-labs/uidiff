@@ -107,8 +107,8 @@ fn flatChanges(pair: value.Pair, span: pixel.Span, top: usize, bottom: usize) bo
     var old_flat = true;
     var new_flat = true;
     for (top..bottom) |y| {
-        const before = pair.before.rowSegment(y, span.left, span.width);
-        const after = pair.after.rowSegment(y, span.left, span.width);
+        const before = span.of(pair.before, y);
+        const after = span.of(pair.after, y);
         for (before, after) |old, new| {
             if (value.samePixel(old, new)) continue;
             if (colors == null) colors = .{ old, new };
