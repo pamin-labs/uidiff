@@ -146,7 +146,7 @@ pub const Pane = struct {
 pub const margin = 48;
 
 /// Base sheet row where the overview begins.
-pub const pane_top = 182;
+const pane_top = 182;
 
 /// Preferred base width of the alignment gutter.
 pub const gutter = 160;
