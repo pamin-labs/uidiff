@@ -159,7 +159,7 @@ pub noinline fn drawDetail(line: Line, crop: ?Crop, image: Image, x: usize, slot
         const border = pane_layout.px(detail_border_px);
         const rect = p.target.outset(border);
         if (!rect.containsRow(line.y)) return;
-        paintCrop(line, p, image);
+        drawCrop(line, p, image);
         line.stroke(rect, pane_layout.px(detail_radius_px), border, mark.tint());
     } else {
         const rect: SheetRect = .{ .x = x, .y = top, .width = slot, .height = height };
@@ -170,8 +170,8 @@ pub noinline fn drawDetail(line: Line, crop: ?Crop, image: Image, x: usize, slot
     }
 }
 
-/// Paints one row of a mapped crop without allocating pixels.
-pub fn paintCrop(line: Line, crop: Crop, image: Image) void {
+/// Draws one row of a mapped crop without allocating pixels.
+pub fn drawCrop(line: Line, crop: Crop, image: Image) void {
     if (!crop.target.containsRow(line.y)) return;
     const output = line.pixels[crop.target.x..][0..crop.target.width];
     cropRow(crop, image, line.y - crop.target.y, output);

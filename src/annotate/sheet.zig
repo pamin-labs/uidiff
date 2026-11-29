@@ -31,7 +31,7 @@ const Pane = geometry.Pane;
 const paneRect = geometry.paneRect;
 const roundSpan = canvas.roundSpan;
 const drawDetail = detail.drawDetail;
-const paintCrop = detail.paintCrop;
+const drawCrop = detail.drawCrop;
 const focusHeaderReach = badges.focusHeaderReach;
 const badge = badges.badge;
 const drawMark = badges.drawMark;
@@ -177,7 +177,7 @@ pub const Rows = struct {
                 const caption = window.captions.getPtrConst(side);
                 line.text(x, window.top, caption.bytes(), .regular, text.caption_size, secondary);
                 if (window.crops.get(side)) |crop| {
-                    paintCrop(line, crop, sheet_plan.sources.getPtrConst(side).image);
+                    drawCrop(line, crop, sheet_plan.sources.getPtrConst(side).image);
                     line.stroke(crop.target.outset(crop_outline_outset), 2, crop_outline_outset, outline_gray);
                 } else {
                     line.text(x, window.top + focus_caption_height, copy.not_on_side, .regular, text.caption_size, muted);
