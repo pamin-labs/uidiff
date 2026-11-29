@@ -165,7 +165,7 @@ test "a three-digit shift label leaves space at both gutter edges" {
         @memset(&pixels, stationary);
         drawGutter(.{ .pixels = &pixels, .y = panes.get(.before).y + y }, y, pane_layout, panes, &ribbons);
         for (pixels, 0..) |pixel, x| {
-            if (!std.meta.eql(pixel, blue)) continue;
+            if (!value.samePixel(pixel, blue)) continue;
             painted = true;
             try std.testing.expect(x >= panes.get(.before).right() + pane_layout.px(label_margin) and x < panes.get(.after).x - pane_layout.px(label_margin));
         }

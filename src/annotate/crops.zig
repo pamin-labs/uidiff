@@ -87,7 +87,7 @@ const ColumnBatch = struct {
             }
         } else for (top + 1..cut.bottom() - trim) |y| {
             for (image.row(y)[first..][0..count], reference, 0..) |pixel, expected, index| {
-                differs |= @as(Flags, @intFromBool(!std.meta.eql(pixel, expected))) << @intCast(index);
+                differs |= @as(Flags, @intFromBool(!value.samePixel(pixel, expected))) << @intCast(index);
             }
         }
         return .{ .first = first, .count = count, .flags = ~differs };
@@ -253,7 +253,7 @@ fn uniformRow(image: Image, cut: SourceRect, at: usize) bool {
     const trim = @divFloor(cut.width, edge_trim_divisor);
     const pixels = image.row(at)[cut.x + trim .. cut.right() - trim];
     for (pixels[1..]) |pixel| {
-        if (!std.meta.eql(pixels[0], pixel)) return false;
+        if (!value.samePixel(pixels[0], pixel)) return false;
     }
     return true;
 }
@@ -294,7 +294,7 @@ test "paired close-ups render enlarged content at the same zoom" {
     for ([_]Crop{ a, b }, [_]Image{ before, after }, [_]SourceRect{ old, new }, &counts) |patch, image, box, *count| {
         const y = (box.y - patch.from.y) * patch.to.height / patch.from.height;
         cropRow(patch, image, y, output[0..patch.to.width]);
-        for (output[0..patch.to.width]) |pixel| count.* += @intFromBool(std.meta.eql(pixel, palette.ink));
+        for (output[0..patch.to.width]) |pixel| count.* += @intFromBool(value.samePixel(pixel, palette.ink));
     }
     try std.testing.expectEqual(new.width * counts[0], old.width * counts[1]);
     try std.testing.expect(counts[1] > counts[0]);
@@ -416,7 +416,7 @@ test "a column batch agrees with a column-by-column check in both directions" {
                 const at = if (walk == .lower) image_width - 1 - step else step;
                 var expected = true;
                 for (cut.y + trim + 1..cut.bottom() - trim) |y| {
-                    if (!std.meta.eql(image.row(y)[at], image.row(cut.y + trim)[at])) expected = false;
+                    if (!value.samePixel(image.row(y)[at], image.row(cut.y + trim)[at])) expected = false;
                 }
                 try std.testing.expectEqual(expected, batch.uniform(image, cut, at, walk));
             }
