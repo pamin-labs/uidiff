@@ -49,14 +49,32 @@ const Rules = struct {
         return false;
     }
 
-    /// The unit holding a path, or null outside the tiered directories:
-    /// those holding a unit's file or directory.
+    /// The unit holding a path, or null outside the tiered directories: the
+    /// layer directories that hold a tier row's path.
     fn unitOf(self: Rules, path: []const u8) !?*const Unit {
         for (self.units) |*unit| if (covered(unit.paths, path)) return unit;
-        for (self.units) |unit| for (unit.paths) |named| {
-            if (files.inDirectory(path, parentDirectory(named))) return error.UntieredSource;
+        for (self.layers) |layer| for (layer.paths) |directory| {
+            if (files.inDirectory(path, directory) and self.tiered(directory)) return error.UntieredSource;
         };
         return null;
+    }
+
+    /// Whether a tier row names a path inside a directory.
+    fn tiered(self: Rules, directory: []const u8) bool {
+        for (self.units) |unit| for (unit.paths) |named| if (files.inDirectory(named, directory)) return true;
+        return false;
+    }
+
+    /// Refuses a tier row outside every layer directory, which would tier nothing.
+    fn checkTiers(self: Rules) !void {
+        for (self.units) |unit| for (unit.paths) |named| {
+            if (!self.inLayerDirectory(named)) return error.TierOutsideLayer;
+        };
+    }
+
+    fn inLayerDirectory(self: Rules, path: []const u8) bool {
+        for (self.layers) |layer| for (layer.paths) |directory| if (files.inDirectory(path, directory)) return true;
+        return false;
     }
 };
 
@@ -192,7 +210,9 @@ fn parseRules(allocator: Allocator, text: []const u8) !Rules {
         }
     }
     if (layers.items.len == 0 or grants.items.len == 0 or units.items.len == 0) return error.MissingTable;
-    return .{ .layers = layers.items, .grants = grants.items, .submodules = submodules.items, .units = units.items, .arena = arena };
+    const rules: Rules = .{ .layers = layers.items, .grants = grants.items, .submodules = submodules.items, .units = units.items, .arena = arena };
+    try rules.checkTiers();
+    return rules;
 }
 
 /// The backticked items of a cell.
@@ -223,12 +243,6 @@ fn covered(named: []const []const u8, path: []const u8) bool {
         if (files.inDirectory(path, prefix)) return true;
     }
     return false;
-}
-
-/// The directory holding a file or a directory, with its trailing slash.
-fn parentDirectory(path: []const u8) []const u8 {
-    const slash = std.mem.lastIndexOfScalar(u8, path[0 .. path.len - 1], '/') orelse return "";
-    return path[0 .. slash + 1];
 }
 
 fn contains(list: []const []const u8, item: []const u8) bool {
@@ -458,7 +472,6 @@ test "diff units only import lower tiers and fixtures stay in test scope" {
     try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/regions/logical.zig", "test { _ = @import(\"../rows.zig\"); }"));
     try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/mask.zig", "const pixel = @import(\"pixel.zig\");"));
     try testing.expectError(error.UntieredSource, checkWithText("src/diff/extra.zig", "const pixel = @import(\"pixel.zig\");"));
-    try checkWithText("src/value/extra.zig", "");
     try checkWithText("src/diff/yiq.zig", "const mask = @import(\"mask.zig\");");
     try checkWithText("src/diff/rows/band.zig", "const search = @import(\"search.zig\");");
 }
@@ -479,4 +492,33 @@ test "source safety check rejects literal and computed opt-outs" {
 
 test {
     std.testing.refAllDecls(@This());
+}
+
+test "a tier row tiers the layer directory holding it and must sit in one" {
+    const layers_text =
+        \\## Layers
+        \\| Layer | Paths | May import |
+        \\| --- | --- | --- |
+        \\| fresh | `src/fresh.zig` `src/fresh/` | |
+        \\
+        \\| Module | Importers |
+        \\| --- | --- |
+        \\| `named` | `src/fresh/` |
+        \\
+        \\
+    ;
+    var rules = try parseRules(testing.allocator, layers_text ++
+        \\| Tier | Paths | Holds |
+        \\| --- | --- | --- |
+        \\| 0 | `src/fresh/deep/one.zig` | |
+    );
+    defer rules.deinit();
+    try testing.expect(try rules.unitOf("src/fresh/deep/one.zig") != null);
+    try testing.expectError(error.UntieredSource, rules.unitOf("src/fresh/other.zig"));
+    try testing.expectEqual(null, try rules.unitOf("src/fresh.zig"));
+    try testing.expectError(error.TierOutsideLayer, parseRules(testing.allocator, layers_text ++
+        \\| Tier | Paths | Holds |
+        \\| --- | --- | --- |
+        \\| 0 | `src/loose.zig` | |
+    ));
 }
