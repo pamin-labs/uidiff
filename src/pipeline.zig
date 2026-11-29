@@ -13,18 +13,9 @@ const SharedAllocator = @import("pipeline/shared_allocator.zig").SharedAllocator
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
 
-/// The files one comparison reads and writes. Slices borrow the caller's.
 pub const Paths = types.Paths;
-
-/// Holds the path of the file a failure concerns, borrowed from Paths.
 pub const Diagnostics = types.Diagnostics;
-
-/// Failures laying out or encoding a streamed comparison sheet.
 pub const EncodeSheetError = sheet.EncodeError;
-
-/// Streams a comparison sheet as PNG into a caller-supplied writer,
-/// compressing a large sheet's strips concurrently through io as
-/// compareFiles does, so both give the same bytes.
 pub const encodeSheet = sheet.encode;
 
 /// Configures the comparison and limits each file decode.
@@ -105,11 +96,8 @@ pub fn compareFiles(io: Io, allocator: Allocator, paths: Paths, options: FileCom
     return loaded.compare(diagnostics);
 }
 
-/// Reports whether loading paths may read the file that writing a sheet to
-/// sheet_path replaces or creates: an input is that file under any spelling or
-/// link, or the sheet cannot be found and neither can an input, which the
-/// sheet may then become. The library's root shows it only to the uidiff
-/// command.
+/// destination.readsSheetIn against the working directory. The library's
+/// root shows it only to the uidiff command.
 pub fn readsSheet(io: Io, paths: Paths, sheet_path: []const u8) bool {
     return destination.readsSheetIn(io, .cwd(), paths, sheet_path);
 }

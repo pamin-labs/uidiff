@@ -24,8 +24,10 @@ pub fn check(io: Io, dir: Io.Dir, paths: Paths, path: []const u8) Error!void {
     if (isInput(io, dir, paths, sheet)) return error.SheetIsInput;
 }
 
-/// Whether loading paths may read the file a sheet written to sheet replaces
-/// or creates, resolving relative paths against dir.
+/// Reports whether loading paths may read the file that writing a sheet to
+/// sheet replaces or creates, with relative paths resolved against dir: an
+/// input is that file under any spelling or link, or the sheet cannot be
+/// found and neither can an input, which the sheet may then become.
 pub fn readsSheetIn(io: Io, dir: Io.Dir, paths: Paths, sheet: []const u8) bool {
     const file = dir.statFile(io, sheet, .{}) catch |err| {
         // A missing sheet is created; an input not found may name it.
