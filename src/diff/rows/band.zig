@@ -12,9 +12,10 @@ pub const Band = struct {
     after: usize,
     removed: usize,
     added: usize,
-    /// A verified row-hash run, or the background row for revealed content.
-    /// A replacement pairs equal row counts: removed == added.
-    mode: union(enum) { regular, hash_match, replacement, spacing, element, revealed: usize } = .regular,
+    /// A run paired by equal row keys, which the comparison confirms by its
+    /// bytes, or a background row on the band's side for a spacing run or
+    /// revealed content. A replacement pairs equal row counts: removed == added.
+    mode: union(enum) { regular, hash_match, replacement, spacing: usize, element, revealed: usize } = .regular,
 };
 
 /// The source pixels available to refine hash-based row alignment.
@@ -47,6 +48,13 @@ pub const Match = struct {
 /// Borrowed row hashes in image order.
 pub const Keys = []const u64;
 
+/// Bands from row alignment, and the row keys of both images they pair rows by.
+pub const Aligned = struct {
+    bands: []const Band,
+    before: Keys,
+    after: Keys,
+};
+
 /// One AES state.
 const State = @Vector(state_bytes, u8);
 
@@ -70,6 +78,19 @@ pub fn append(bands: []Band, len: *usize, band: Band) void {
     // Each nonempty band consumes at least one distinct row across the two inputs.
     bands[len.*] = band;
     len.* += 1;
+}
+
+/// Gives the rows alignment pairs in order between bands[index - 1] and
+/// bands[index], where the images' edges stand in for the bands past either
+/// end of the list. It pairs as many rows as both sides hold, so removed ==
+/// added.
+pub fn gapBefore(bands: []const Band, index: usize, before_len: usize, after_len: usize) Band {
+    const before_y = if (index == 0) 0 else bands[index - 1].before + bands[index - 1].removed;
+    const after_y = if (index == 0) 0 else bands[index - 1].after + bands[index - 1].added;
+    const before_end = if (index == bands.len) before_len else bands[index].before;
+    const after_end = if (index == bands.len) after_len else bands[index].after;
+    const count = @min(before_end -| before_y, after_end -| after_y);
+    return .{ .before = before_y, .after = after_y, .removed = count, .added = count };
 }
 
 /// Finds the exclusive end after skipping stationary keys in the supplied range.
@@ -168,6 +189,21 @@ test "row keys separate every one-bit change and every length" {
     var copy: [length + 1]u8 = undefined;
     @memcpy(copy[1..], &row);
     try std.testing.expectEqual(rowKey(&row), rowKey(copy[1..]));
+}
+
+test "the gap before a band pairs as many rows as both sides hold" {
+    const bands = [_]Band{
+        .{ .before = 2, .after = 2, .removed = 3, .added = 3 },
+        .{ .before = 9, .after = 6, .removed = 0, .added = 4 },
+    };
+    try std.testing.expectEqual(Band{ .before = 0, .after = 0, .removed = 2, .added = 2 }, gapBefore(&bands, 0, 20, 20));
+    try std.testing.expectEqual(Band{ .before = 5, .after = 5, .removed = 1, .added = 1 }, gapBefore(&bands, 1, 20, 20));
+    try std.testing.expectEqual(Band{ .before = 9, .after = 10, .removed = 10, .added = 10 }, gapBefore(&bands, 2, 19, 25));
+}
+
+test "the gap of an empty band list spans both images" {
+    const gap = gapBefore(&.{}, 0, 5, 3);
+    try std.testing.expectEqual(Band{ .before = 0, .after = 0, .removed = 3, .added = 3 }, gap);
 }
 
 test "trailing equal keys do not consume rows below the search floor" {
