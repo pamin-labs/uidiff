@@ -158,14 +158,17 @@ pub fn chunk(output: *Writer, comptime kind: *const [4]u8, data: []const u8) Wri
     try output.writeInt(u32, checksum, .big);
 }
 
-/// Inflates contiguous IDAT chunks into a row sink with consume(bytes) and
-/// complete() methods. The caller has entered a decode allocation scope.
-pub fn inflateRows(bytes: []const u8, comptime output_bytes: usize, output: *[output_bytes]u8, rows: anytype) memory.Error!bool {
+/// Inflates contiguous IDAT chunks into the output a sink hands out. The
+/// sink provides output(), the nonempty bytes the next inflate call may
+/// write, at most maxInt(c_uint) of them; accept(len), which takes the first
+/// len bytes of that output and returns false to refuse the stream; and
+/// complete(), whether the ended stream filled the image. The caller has entered a decode allocation scope.
+pub fn inflateRows(bytes: []const u8, sink: anytype) memory.Error!bool {
     // Match the legacy checksum policy, leaving unusual header/trailer splits
     // to that decoder. The zlib header bounds the raw dictionary to `window_bytes`.
-    const Sink = @TypeOf(rows.*);
-    if (!@hasDecl(Sink, "consume") or !@hasDecl(Sink, "complete"))
-        @compileError("a PNG row sink must provide consume(bytes) and complete()");
+    const Sink = @TypeOf(sink.*);
+    if (!@hasDecl(Sink, "output") or !@hasDecl(Sink, "accept") or !@hasDecl(Sink, "complete"))
+        @compileError("a PNG row sink must provide output(), accept(len) and complete()");
     var chunks: format.Chunks = .{ .remaining = bytes };
     const first = chunks.next() orelse return false;
     if (first.data.len < 2) return false;
@@ -179,12 +182,12 @@ pub fn inflateRows(bytes: []const u8, comptime output_bytes: usize, output: *[ou
         zlib.Z_MEM_ERROR => return memory.failure(),
         else => return false,
     }
-    const success = consumeIdats(&chunks, first.data, output_bytes, output, rows, &stream);
+    const success = consumeIdats(&chunks, first.data, sink, &stream);
     const closed = zlib.zng_inflateEnd(&stream) == zlib.Z_OK;
     return (try success) and closed;
 }
 
-fn consumeIdats(chunks: *format.Chunks, first: []const u8, comptime output_bytes: usize, output: *[output_bytes]u8, rows: anytype, stream: *zlib.zng_stream) memory.Error!bool {
+fn consumeIdats(chunks: *format.Chunks, first: []const u8, sink: anytype, stream: *zlib.zng_stream) memory.Error!bool {
     var src = first;
     var head: usize = 2;
     while (true) {
@@ -195,16 +198,19 @@ fn consumeIdats(chunks: *format.Chunks, first: []const u8, comptime output_bytes
         // The chunk length originates in a validated u32 PNG length.
         stream.avail_in = @intCast(available - head - tail);
         while (true) {
-            stream.next_out = output;
-            stream.avail_out = output_bytes;
+            const space = sink.output();
+            std.debug.assert(space.len != 0);
+            stream.next_out = space.ptr;
+            // The sink contract bounds the output to a c_uint; the cast checks it.
+            stream.avail_out = @intCast(space.len);
             const status = @call(inflate_call, inflateBlock, .{stream});
             switch (status) {
                 zlib.Z_OK, zlib.Z_STREAM_END, zlib.Z_BUF_ERROR => {},
                 zlib.Z_MEM_ERROR => return memory.failure(),
                 else => return false,
             }
-            if (!rows.consume(output[0 .. output_bytes - stream.avail_out])) return false;
-            if (status == zlib.Z_STREAM_END) return rows.complete();
+            if (!sink.accept(space.len - stream.avail_out)) return false;
+            if (status == zlib.Z_STREAM_END) return sink.complete();
             if (stream.avail_out != 0 and stream.avail_in == 0) break;
             if (status == zlib.Z_BUF_ERROR) return false;
         }

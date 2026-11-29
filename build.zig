@@ -159,9 +159,9 @@ fn libraryOptions(b: *Build, target: Build.ResolvedTarget, optimize: Optimize, d
 fn addCheckedLibrary(b: *Build, target: Build.ResolvedTarget, optimize: Optimize, decoders: Decoders, x86_simd: X86Simd) *Build.Module {
     const module = b.createModule(libraryOptions(b, target, optimize, decoders, .command));
     codecs.addCheckedDecoders(b, module, target, x86_simd);
-    // Only the library's test runners read this; addRequiredTest sets the filter.
+    // Only the library's test runners read this; addRequiredTest sets the filters.
     const defaults = b.addOptions();
-    defaults.addOption([]const u8, "filter", "");
+    defaults.addOption([]const []const u8, "filters", &.{});
     module.addImport("required_test_options", defaults.createModule());
     module.addImport("uidiff_test_canvas", b.createModule(.{
         .root_source_file = b.path("src/testing/canvas.zig"),
@@ -324,12 +324,12 @@ fn addFuzzInventory(b: *Build, inventory: *Build.Step.Run, module: *Build.Module
 fn addThreadedTest(b: *Build, target: Build.ResolvedTarget, decoders: Decoders) void {
     const module = addCheckedLibrary(b, target, .debug, decoders, .shipped);
     module.sanitize_thread = true;
-    addRequiredTest(b, module, "test-threaded", "Check overlapping decodes and encoding under ThreadSanitizer", "overlapped ");
+    addRequiredTest(b, module, "test-threaded", "Check overlapping decodes and encoding under ThreadSanitizer", &.{"overlapped "});
 }
 
 fn addPngTestGates(b: *Build, target: Build.ResolvedTarget, optimize: Optimize, decoders: Decoders) void {
     const rows = addCheckedLibrary(b, target, optimize, decoders, .shipped);
-    addRequiredTest(b, rows, "test-png-rows", "Check the RGB8 streaming row paths", "RGB8");
+    addRequiredTest(b, rows, "test-png-rows", "Check the RGB8 and RGBA8 streaming row paths", &.{ "RGB8", "RGBA8" });
     if (target.result.cpu.arch != .x86_64) {
         b.step("test-x86-fallback", "Check PNG dictionary wrapping without AVX2")
             .dependOn(&b.addFail("test-x86-fallback requires an x86_64 target").step);
@@ -339,14 +339,16 @@ fn addPngTestGates(b: *Build, target: Build.ResolvedTarget, optimize: Optimize, 
     query.cpu_model = .baseline;
     const baseline = b.resolveTargetQuery(query);
     const fallback = addCheckedLibrary(b, baseline, optimize, codecs.addDecoders(b, baseline), .shipped);
-    addRequiredTest(b, fallback, "test-x86-fallback", "Check PNG dictionary wrapping without AVX2", "streaming PNG matches procedural RGBA across dictionary wraps");
+    addRequiredTest(b, fallback, "test-x86-fallback", "Check PNG dictionary wrapping without AVX2", &.{"streaming PNG matches procedural RGBA across dictionary wraps"});
 }
 
-fn addRequiredTest(b: *Build, library: *Build.Module, name: []const u8, description: []const u8, filter: []const u8) void {
+/// Runs the library tests whose names contain any of the filters, and fails
+/// when a filter selects none.
+fn addRequiredTest(b: *Build, library: *Build.Module, name: []const u8, description: []const u8, required: []const []const u8) void {
     const options = b.addOptions();
-    options.addOption([]const u8, "filter", filter);
+    options.addOption([]const []const u8, "filters", required);
     library.addImport("required_test_options", options.createModule());
-    const filters = b.allocator.dupe([]const u8, &.{ filter, "required test selection" }) catch @panic("OOM");
+    const filters = std.mem.concat(b.allocator, []const u8, &.{ required, &.{"required test selection"} }) catch @panic("OOM");
     b.step(name, description).dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = library, .filters = filters })).step);
 }
 
