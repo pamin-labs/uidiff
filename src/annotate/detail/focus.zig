@@ -1,9 +1,9 @@
 //! Paired focus crops and their layout.
 const std = @import("std");
-const drawing = @import("drawing.zig");
+const drawing = @import("../drawing.zig");
 const copy = drawing.copy;
-const value = @import("../value.zig");
-const geometry = @import("geometry.zig");
+const value = @import("../../value.zig");
+const geometry = @import("../geometry.zig");
 const text = drawing.text;
 const crops = @import("crops.zig");
 const SourceRect = geometry.SourceRect;
@@ -16,7 +16,7 @@ const mapMark = geometry.mapMark;
 const Text = text.Text;
 const Crop = geometry.Crop;
 const Zoom = crops.Zoom;
-const Detail = @import("detail.zig").Detail;
+const Detail = @import("types.zig").Detail;
 const Size = value.Size;
 
 /// A grouped pair of source windows and their planned sheet crops.

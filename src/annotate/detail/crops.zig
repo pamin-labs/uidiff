@@ -1,9 +1,9 @@
 //! Crop context, scaling, and pane painting.
 const std = @import("std");
-const drawing = @import("drawing.zig");
+const drawing = @import("../drawing.zig");
 const copy = drawing.copy;
-const value = @import("../value.zig");
-const geometry = @import("geometry.zig");
+const value = @import("../../value.zig");
+const geometry = @import("../geometry.zig");
 const text = drawing.text;
 const canvas = drawing.canvas;
 const palette = drawing.palette;
