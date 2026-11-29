@@ -28,7 +28,7 @@ pub fn mergeTabSelection(boxes: []candidate.Candidate, pair: value.Pair, scale: 
         a.y - label.bottom() > scale.devicePixels(tab_label_gap) or a.right() >= b.x) return boxes.len;
     const background = indicatorTransfer(pair, a, b) orelse return boxes.len;
     if (!labelTransfer(pair, label, a, b, background)) return boxes.len;
-    return candidate.collapse(boxes, candidate.unite(candidate.unite(a, b), label).?);
+    return candidate.collapse(boxes, Box.unite(Box.unite(a, b), label).?);
 }
 
 fn boxAbove(_: void, a: Box, b: Box) bool {

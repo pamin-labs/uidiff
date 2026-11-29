@@ -58,6 +58,11 @@ pub const Box = struct {
             @max(0, @min(self.bottom(), other.bottom()) - @max(self.y, other.y));
     }
 
+    /// Returns the smallest box enclosing both, or whichever is present.
+    pub fn unite(a: ?Self, b: ?Self) ?Self {
+        return uniteRects(Self, a, b);
+    }
+
     /// Returns the squared gap between two rectangles.
     pub fn distanceSquared(self: Self, other: Self) f64 {
         const dx = @max(0, other.x - self.right(), self.x - other.right());
@@ -141,6 +146,11 @@ fn PixelRectFor(comptime _: PixelSpace) type {
             return self.x < other.right() and other.x < self.right() and self.y < other.bottom() and other.y < self.bottom();
         }
 
+        /// Returns the smallest rectangle enclosing both, or whichever is present.
+        pub fn unite(a: ?Self, b: ?Self) ?Self {
+            return uniteRects(Self, a, b);
+        }
+
         /// Returns the squared gap in pixels between rectangles.
         pub fn distanceSquared(self: Self, other: Self) usize {
             const dx = @max(self.x -| other.right(), other.x -| self.right());
@@ -150,10 +160,28 @@ fn PixelRectFor(comptime _: PixelSpace) type {
     };
 }
 
+/// The one union of two optional rectangles, over any type with x, y, width,
+/// height, right and bottom in one numeric type.
+fn uniteRects(comptime Rect: type, a: ?Rect, b: ?Rect) ?Rect {
+    const p = a orelse return b;
+    const q = b orelse return a;
+    const x = @min(p.x, q.x);
+    const y = @min(p.y, q.y);
+    return .{ .x = x, .y = y, .width = @max(p.right(), q.right()) - x, .height = @max(p.bottom(), q.bottom()) - y };
+}
+
 test "pixel count accepts a 4K tall page and rejects overflow or empty axes" {
     try std.testing.expectEqual(@as(?usize, max_pixels), (Size{ .width = 4096, .height = max_pixels / 4096 }).pixelCount());
     try std.testing.expectEqual(@as(?usize, null), (Size{ .width = max_extent, .height = max_extent }).pixelCount());
     try std.testing.expectEqual(@as(?usize, null), (Size{ .width = 0, .height = 1 }).pixelCount());
+}
+
+test "unite encloses both rectangles or keeps the one present" {
+    const a: PixelRect = .{ .x = 2, .y = 5, .width = 3, .height = 1 };
+    const b: PixelRect = .{ .x = 4, .y = 1, .width = 6, .height = 2 };
+    try std.testing.expectEqual(PixelRect{ .x = 2, .y = 1, .width = 8, .height = 5 }, PixelRect.unite(a, b).?);
+    try std.testing.expectEqual(a, PixelRect.unite(a, null).?);
+    try std.testing.expectEqual(@as(?Box, null), Box.unite(null, null));
 }
 
 test {

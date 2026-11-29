@@ -43,7 +43,7 @@ fn positionalSwap(boxes: []candidate.Candidate, pair: value.Pair, max_pitch: f64
     var whole = top;
     for (stationary[1..]) |box| {
         if (box.y < top.y) top = box;
-        whole = candidate.unite(whole, box).?;
+        whole = Box.unite(whole, box).?;
     }
     for (stationary) |opposite| {
         const pitch = opposite.y - top.y;

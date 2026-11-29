@@ -74,7 +74,7 @@ pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize) error{Shee
         const root = focusRoot(details, i);
         detail.view.panoramic.focus = root;
         if (root == i) continue;
-        for (&focuses[root].windows.values, focuses[i].windows.values) |*to, from| to.* = unionWindow(to.*, from);
+        for (&focuses[root].windows.values, focuses[i].windows.values) |*to, from| to.* = SourceRect.unite(to.*, from);
     }
     var top = start;
     for (focuses, details, 0..) |*focus, detail, index| {
@@ -126,14 +126,6 @@ fn windowsOverlap(a: std.EnumArray(value.Side, ?SourceRect), b: std.EnumArray(va
         if (first != null and second != null and first.?.overlaps(second.?)) return true;
     }
     return false;
-}
-
-fn unionWindow(a: ?SourceRect, b: ?SourceRect) ?SourceRect {
-    const first = a orelse return b;
-    const second = b orelse return a;
-    const x = @min(first.x, second.x);
-    const y = @min(first.y, second.y);
-    return .{ .x = x, .y = y, .width = @max(first.right(), second.right()) - x, .height = @max(first.bottom(), second.bottom()) - y };
 }
 
 test {
