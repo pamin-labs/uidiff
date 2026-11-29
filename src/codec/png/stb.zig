@@ -40,20 +40,15 @@ pub fn probe(bytes: []const u8) DecodeError!Header {
     return .{ .size = try types.fromC(info.x, info.y), .sample_bytes = if (info.is_16_bit != 0) 2 else 1 };
 }
 
-/// Decodes a fallback PNG under the caller's budget.
+/// Decodes a fallback PNG within stb's worst-case budget for this header,
+/// refusing it when that budget exceeds cap.
 pub fn loadLegacy(allocator: Allocator, bytes: []const u8, header: Header, cap: usize) DecodeError![]Pixel {
-    return withDecodeBudget(loadStb, allocator, bytes, header, cap);
-}
-
-/// Runs a byte-and-size decoder within the PNG allocation scope.
-pub fn withDecodeBudget(comptime decodePixels: anytype, allocator: Allocator, bytes: []const u8, header: Header, cap: usize) @typeInfo(@TypeOf(decodePixels)).@"fn".return_type.? {
     try beginDecode(allocator, header, bytes.len, cap);
     defer memory.end();
-    return decodePixels(bytes, header.size);
+    return loadStb(bytes, header.size);
 }
 
-/// Runs the fallback PNG decoder in an active allocation scope.
-pub fn loadStb(bytes: []const u8, expected: Size) DecodeError![]Pixel {
+fn loadStb(bytes: []const u8, expected: Size) DecodeError![]Pixel {
     const len = std.math.cast(c_int, bytes.len) orelse return error.ImageTooLarge;
     var width: c_int = 0;
     var height: c_int = 0;
