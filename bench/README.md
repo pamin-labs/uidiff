@@ -37,7 +37,11 @@ committed [synthetic pairs](../tests/fixtures/README.md) provide separate,
 reproducible fixtures for the uidiff benchmark. Run `zig build bench` to
 measure decode, compare, sheet rendering, the file pipeline and peak RSS.
 Use `-Dbench-before=before.png -Dbench-after=after.png` for a local pair,
-adding `-Dbench-scale=2` if it was captured at 2×.
+adding `-Dbench-scale=2` if it was captured at 2×. The benchmark allocates
+with the C allocator alone, without the CLI's own handling of large blocks.
+It also links the codecs as objects, where the Linux musl and Windows
+ReleaseSafe CLIs link them with LTO. Its figures show where the time goes
+in each stage; time and memory claims are measured on the CLI, as above.
 
 ## README sheets
 
