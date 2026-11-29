@@ -27,8 +27,8 @@ const Stderr = struct {
     holder: std.Thread.Id = no_thread,
     depth: usize = 0,
 
-    /// No thread has this id on the supported systems.
-    const no_thread: std.Thread.Id = 0;
+    /// The id Threaded uses for no thread.
+    const no_thread: std.Thread.Id = std.math.maxInt(std.Thread.Id);
 };
 
 /// The operations the command performs, each run by Threaded.
@@ -181,6 +181,7 @@ fn lockStderr(userdata: ?*anyopaque, terminal_mode: ?Io.Terminal.Mode) Io.Cancel
     const thread = std.Thread.getCurrentId();
     if (@atomicLoad(std.Thread.Id, &stderr.holder, .unordered) != thread) {
         stderr.mutex.lockUncancelable(debug);
+        std.debug.assert(stderr.depth == 0);
         @atomicStore(std.Thread.Id, &stderr.holder, thread, .unordered);
     }
     stderr.depth += 1;
@@ -191,6 +192,7 @@ fn tryLockStderr(userdata: ?*anyopaque, terminal_mode: ?Io.Terminal.Mode) Io.Can
     const thread = std.Thread.getCurrentId();
     if (@atomicLoad(std.Thread.Id, &stderr.holder, .unordered) != thread) {
         if (!stderr.mutex.tryLock()) return null;
+        std.debug.assert(stderr.depth == 0);
         @atomicStore(std.Thread.Id, &stderr.holder, thread, .unordered);
     }
     stderr.depth += 1;
