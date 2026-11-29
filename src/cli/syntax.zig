@@ -18,10 +18,13 @@ pub const parse = args.parse;
 pub const no_paths = args.no_paths;
 /// Usage text for help and malformed arguments.
 pub const usage = args.usage;
-/// Parses arguments the fuzzer builds.
-pub const fuzzParse = args.fuzzParse;
-/// Parses a request line the fuzzer builds.
-pub const fuzzParseLine = request.fuzzParseLine;
+
+/// Parses arguments or a request line the fuzzer builds. The fuzzer runs one
+/// fuzz test per test binary, so both parsers share the CLI's one target.
+pub fn fuzz(_: void, smith: *std.testing.Smith) !void {
+    if (smith.value(bool)) return args.fuzzParse({}, smith);
+    return request.fuzzParseLine({}, smith);
+}
 
 test {
     std.testing.refAllDecls(args);
