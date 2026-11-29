@@ -8,9 +8,10 @@ const pixel = @import("../pixel.zig");
 const columns = @import("../columns.zig");
 const Image = value.Image;
 
-/// Fraction of image height reserved for a stationary footer.
 // Footer chrome must begin within the last quarter of the image.
-pub const footer_zone_divisor = 4;
+const footer_zone_divisor = 4;
+// A fixed header's leading scroll must begin within the first quarter.
+const header_zone_divisor = 4;
 
 // A footer edge should cross at least half the image.
 const footer_edge_divisor = 2;
@@ -18,6 +19,17 @@ const footer_edge_divisor = 2;
 // An inset paint stripe that returns to the body within this many rows
 // can be an item after a deletion, even close to the bottom of the image.
 const max_inset_stripe_rows = 32;
+
+/// Reports whether row y of an image rows tall lies where footer chrome may begin.
+pub fn inFooterZone(y: usize, rows: usize) bool {
+    return y >= rows - rows / footer_zone_divisor;
+}
+
+/// Reports whether row y of an image rows tall lies where a fixed header's
+/// leading scroll may begin.
+pub fn inHeaderZone(y: usize, rows: usize) bool {
+    return y < rows / header_zone_divisor;
+}
 
 /// Finds the first stationary footer anchor, or the end of the anchor list.
 pub fn footerStart(matches_: []const band.Match, before: band.Keys, after: band.Keys, old_background: ?u64, new_background: ?u64, limits: band.Limits) usize {
@@ -42,14 +54,14 @@ pub fn footerStart(matches_: []const band.Match, before: band.Keys, after: band.
     // separate viewport chrome at the boundary before clipping any rows.
     const sample = limits.sample orelse return matches_.len;
     const start = matches_[first].before;
-    if (first == 0 or start < before.len - before.len / footer_zone_divisor) return matches_.len;
+    if (first == 0 or !inFooterZone(start, before.len)) return matches_.len;
     const image = sample.pair.before;
     // Chrome begins at a shared horizontal edge. Compare the paint on
     // either side of that edge instead of assuming a single backdrop.
     const shared_width = @min(image.width, sample.pair.after.width);
     var edge: usize = 0;
     for (image.row(start - 1)[0..shared_width], image.row(start)[0..shared_width], sample.pair.after.row(start - 1)[0..shared_width], sample.pair.after.row(start)[0..shared_width]) |above, below, new_above, new_below| {
-        edge += @intFromBool(!std.meta.eql(above, below) and !std.meta.eql(new_above, new_below));
+        edge += @intFromBool(!pixel.same(above, below) and !pixel.same(new_above, new_below));
     }
     if (sample.columns.width != 0 and columns.closesPanel(image, sample.columns, start)) return first;
     if (insetStripe(before, old_background, image, start)) return matches_.len;
@@ -59,7 +71,7 @@ pub fn footerStart(matches_: []const band.Match, before: band.Keys, after: band.
     const background_y = std.mem.indexOfScalar(u64, before, old_background orelse return matches_.len) orelse return matches_.len;
     var changed: usize = 0;
     for (image.row(start), image.row(background_y)) |chrome, body| {
-        changed += @intFromBool(!std.meta.eql(chrome, body));
+        changed += @intFromBool(!pixel.same(chrome, body));
     }
     return if (changed >= image.width / footer_edge_divisor) first else matches_.len;
 }
@@ -126,7 +138,7 @@ fn insetStripe(keys_: band.Keys, background_key: ?u64, image: Image, start: usiz
     const background_y = std.mem.indexOfScalar(u64, keys_, background_key orelse return false) orelse return false;
     const body = image.row(background_y);
     const stripe = image.row(start);
-    if (!std.meta.eql(stripe[0], body[0]) or !std.meta.eql(stripe[image.width - 1], body[image.width - 1])) return false;
+    if (!pixel.same(stripe[0], body[0]) or !pixel.same(stripe[image.width - 1], body[image.width - 1])) return false;
     const end = @min(keys_.len, start + max_inset_stripe_rows + 1);
     for (keys_[start + 1 .. end]) |key| {
         if (key != keys_[start]) return key == background_key.?;

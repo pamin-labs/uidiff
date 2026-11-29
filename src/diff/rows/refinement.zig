@@ -89,7 +89,7 @@ fn prefersGrowthOffset(sample: band.Sample, row_band: band.Band, growth: usize) 
         .shift = growth,
     }, &.{});
     return totals.positional >= min_sample_support and
-        recolour.paint_density_denominator * totals.shifted <= recolour.paint_density_numerator * totals.positional;
+        recolour.paintDensity(totals.shifted, totals.positional) != .gt;
 }
 
 // Equivalent repeated rows can match at several boundaries. Prefer the

@@ -102,7 +102,7 @@ pub fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, lim
         for (before[edit.end..], after[edit.end..], edit.end..) |old, new, y| {
             if (old == new and anchors.isContent(old, old_background, new_background)) {
                 if (limits.sample) |sample| {
-                    if (y >= before.len - before.len / chrome.footer_zone_divisor and columns.blankBand(sample.pair.before, y, 1, .{ .left = 0, .width = sample.pair.before.width })) break;
+                    if (chrome.inFooterZone(y, before.len) and columns.blankBand(sample.pair.before, y, 1, .{ .left = 0, .width = sample.pair.before.width })) break;
                 }
                 if (edit.cost <= distance + 2 * edit.limit) return null;
                 break;
