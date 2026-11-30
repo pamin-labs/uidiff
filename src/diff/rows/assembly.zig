@@ -234,6 +234,30 @@ test "fixed-header scroll reveals its tail, blank or new paint" {
     }
 }
 
+test "a footer trim's removal reaches dropped rows whose keys alone match" {
+    const value = @import("../../value.zig");
+    const width = 4;
+    const height = 8;
+    const blank: value.Pixel = .{ 255, 255, 255, 255 };
+    var before_pixels: [height * width]value.Pixel = @splat(blank);
+    const after_pixels: [height * width]value.Pixel = @splat(blank);
+    // Before rows 0..4 drop onto after rows 4..8. Row 2 is a deletion its
+    // key shows; rows 0 and 3, at either end, keep the blank key but are inked.
+    for ([_]usize{ 0, 3 }) |y| before_pixels[y * width] = .{ 0, 0, 0, 255 };
+    var before_keys: [height]u64 = @splat(0);
+    const after_keys: [height]u64 = @splat(0);
+    before_keys[2] = 1;
+    const sample: band.Sample = .{
+        .pair = .{
+            .before = .{ .width = width, .height = height, .pixels = &before_pixels },
+            .after = .{ .width = width, .height = height, .pixels = &after_pixels },
+        },
+        .columns = .{ .left = 0, .width = width },
+    };
+    const removal = trimmedRemoval(&before_keys, &after_keys, &sample, 0, 4, 4);
+    try std.testing.expectEqual(band.Band{ .before = 0, .after = 4, .removed = 4, .added = 0 }, removal);
+}
+
 test {
     std.testing.refAllDecls(@This());
 }
