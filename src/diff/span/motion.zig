@@ -1,12 +1,12 @@
 //! Records row and column moves supported by the alignment.
 const std = @import("std");
-const value = @import("../value.zig");
-const cards = @import("cards.zig");
-const columns = @import("columns.zig");
-const pixel = @import("pixel.zig");
-const rows = @import("rows.zig");
+const value = @import("../../value.zig");
+const cards = @import("../cards.zig");
+const columns = @import("../columns.zig");
+const pixel = @import("../pixel.zig");
+const rows = @import("../rows.zig");
 const Allocator = std.mem.Allocator;
-const Scope = @import("scope.zig").Scope;
+const Scope = @import("../scope.zig").Scope;
 
 const min_column_motion_rows = 4;
 const column_motion_scroll_factor = 2;
