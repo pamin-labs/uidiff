@@ -1,4 +1,4 @@
-//! Aligns changed columns and compares their paired and unpaired rows.
+//! Aligns the changed span, or its column groups, and has their bands compared.
 const std = @import("std");
 const value = @import("../value.zig");
 const columns = @import("columns.zig");
