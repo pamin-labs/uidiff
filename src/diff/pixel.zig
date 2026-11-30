@@ -1,36 +1,98 @@
-//! Pixel equality kernels: a run, a 64-byte block and one vector step.
+//! Column spans, row views and the pixel kernels: equality and the first or
+//! last difference of a run, a 64-byte block and one vector step.
 const std = @import("std");
 const value = @import("../value.zig");
+const Image = value.Image;
 const Pixel = value.Pixel;
+const lanes = value.pixel_lanes;
+
+/// A run of columns in device pixels.
+pub const Span = struct {
+    left: usize,
+    width: usize,
+
+    /// Borrows the span of row y of a valid image. Asserts y is within the
+    /// image and the span within its width.
+    pub fn of(self: Span, image: Image, y: usize) []const Pixel {
+        std.debug.assert(y < image.height);
+        std.debug.assert(self.left <= image.width);
+        std.debug.assert(self.width <= image.width - self.left);
+        return image.rowSegment(y, self.left, self.width);
+    }
+};
+
+/// The pixel of a run a difference scan starts from.
+const From = enum { first, last };
 
 /// Sixteen packed RGBA pixels are 64 bytes.
-pub const block_pixels = 16;
+const block_pixels = 16;
 
 /// Compares packed RGBA runs without reading past either slice.
 pub noinline fn sameRun(a: []const Pixel, b: []const Pixel) bool {
-    if (a.len != b.len) return false;
-    const end = a.len - a.len % block_pixels;
-    var x: usize = 0;
-    while (x < end) : (x += block_pixels) if (!sameBlock(a[x..][0..block_pixels], b[x..][0..block_pixels])) return false;
-    return std.mem.eql(u8, std.mem.sliceAsBytes(a[end..]), std.mem.sliceAsBytes(b[end..]));
+    return a.len == b.len and findDiff(.first, a, b) == null;
+}
+
+/// Finds the index nearest the first or last pixel where two runs differ.
+/// Scans whole blocks, then vector steps, then single pixels, all from that
+/// pixel. Asserts both runs have equal length.
+pub fn findDiff(comptime from: From, a: []const Pixel, b: []const Pixel) ?usize {
+    std.debug.assert(a.len == b.len);
+    var remaining = a.len;
+    while (remaining >= block_pixels) : (remaining -= block_pixels) {
+        const x = next(from, a.len, remaining, block_pixels);
+        if (!sameBlock(a[x..][0..block_pixels], b[x..][0..block_pixels])) break;
+    }
+    while (remaining >= lanes) : (remaining -= lanes) {
+        const x = next(from, a.len, remaining, lanes);
+        if (!sameLanes(load(a[x..][0..lanes]), b[x..][0..lanes])) break;
+    }
+    while (remaining > 0) : (remaining -= 1) {
+        const x = next(from, a.len, remaining, 1);
+        if (!value.samePixel(a[x], b[x])) return x;
+    }
+    return null;
+}
+
+/// Reports whether rows [y, y + count) of a valid image all show `expected`
+/// across the span. Asserts the rows are within the image.
+pub fn sameRows(image: Image, y: usize, count: usize, span: Span, expected: []const Pixel) bool {
+    std.debug.assert(y <= image.height);
+    std.debug.assert(count <= image.height - y);
+    for (y..y + count) |row| if (!sameRun(span.of(image, row), expected)) return false;
+    return true;
+}
+
+/// Reports whether every row of a valid image repeats its first row across
+/// the span. Asserts the image has a row.
+pub fn uniformRows(image: Image, span: Span) bool {
+    std.debug.assert(image.height > 0);
+    return sameRows(image, 1, image.height - 1, span, span.of(image, 0));
+}
+
+/// Compares one vector step of packed pixels, already loaded as words, with
+/// a block's pixels.
+pub fn sameLanes(loaded: @Vector(lanes, u32), block: *const [lanes]Pixel) bool {
+    return @reduce(.And, loaded == load(block));
+}
+
+/// Loads one vector step of packed pixels as 32-bit words.
+pub fn load(block: *const [lanes]Pixel) @Vector(lanes, u32) {
+    return @bitCast(block.*);
 }
 
 /// Compares one block of packed pixels with a single reduction.
-pub inline fn sameBlock(a: *const [block_pixels]Pixel, b: *const [block_pixels]Pixel) bool {
+inline fn sameBlock(a: *const [block_pixels]Pixel, b: *const [block_pixels]Pixel) bool {
     const va: @Vector(block_pixels, u32) = @bitCast(a.*);
     const vb: @Vector(block_pixels, u32) = @bitCast(b.*);
     return @reduce(.And, va == vb);
 }
 
-/// Compares one vector step of packed pixels, already loaded as words, with
-/// a block's pixels.
-pub fn sameLanes(loaded: @Vector(value.pixel_lanes, u32), block: *const [value.pixel_lanes]Pixel) bool {
-    return @reduce(.And, loaded == load(block));
-}
-
-/// Loads one vector step of packed pixels as 32-bit words.
-pub fn load(block: *const [value.pixel_lanes]Pixel) @Vector(value.pixel_lanes, u32) {
-    return @bitCast(block.*);
+// The start of the next `count` pixels a scan from `from` reads, with
+// `remaining` pixels of a run of length `len` not yet read.
+fn next(comptime from: From, len: usize, remaining: usize, count: usize) usize {
+    std.debug.assert(remaining <= len);
+    std.debug.assert(count <= remaining);
+    return if (from == .first) len - remaining else remaining - count;
 }
 
 test "sameLanes compares every lane" {
@@ -39,6 +101,35 @@ test "sameLanes compares every lane" {
     var other = block;
     other[value.pixel_lanes - 1][0] = 8;
     try std.testing.expect(!sameLanes(load(&block), &other));
+}
+
+test "findDiff finds the difference nearest each end in every tier" {
+    const original: [2 * block_pixels + lanes + 3]Pixel = @splat(.{ 13, 27, 92, 255 });
+    try std.testing.expectEqual(null, findDiff(.first, &original, &original));
+    try std.testing.expectEqual(null, findDiff(.last, &original, &original));
+    for (0..original.len) |index| {
+        var changed = original;
+        changed[index][3] = 128;
+        try std.testing.expectEqual(index, findDiff(.first, &original, &changed));
+        try std.testing.expectEqual(index, findDiff(.last, &original, &changed));
+    }
+    var both = original;
+    both[1][0] = 0;
+    both[original.len - 2][0] = 0;
+    try std.testing.expectEqual(1, findDiff(.first, &original, &both));
+    try std.testing.expectEqual(original.len - 2, findDiff(.last, &original, &both));
+}
+
+test "row views compare only their span and rows" {
+    var pixels: [4 * 3]Pixel = @splat(.{ 1, 2, 3, 255 });
+    pixels[2 * 4 + 3] = .{ 9, 9, 9, 255 };
+    const image: Image = .{ .width = 4, .height = 3, .pixels = &pixels };
+    const left: Span = .{ .left = 0, .width = 3 };
+    const right: Span = .{ .left = 1, .width = 3 };
+    try std.testing.expect(uniformRows(image, left));
+    try std.testing.expect(!uniformRows(image, right));
+    try std.testing.expect(sameRows(image, 1, 1, right, right.of(image, 0)));
+    try std.testing.expect(!sameRows(image, 1, 2, right, right.of(image, 0)));
 }
 
 test "block and tail comparisons find differences in every lane" {

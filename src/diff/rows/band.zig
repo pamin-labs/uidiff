@@ -4,6 +4,7 @@ const std = @import("std");
 const builtin = @import("builtin");
 const value = @import("../../value.zig");
 const columns = @import("../columns.zig");
+const pixel = @import("../pixel.zig");
 const Image = value.Image;
 
 /// A pair of row ranges, with any surplus treated as one-sided.
@@ -21,7 +22,7 @@ pub const Band = struct {
 /// The source pixels available to refine hash-based row alignment.
 pub const Sample = struct {
     pair: value.Pair,
-    columns: columns.Span,
+    columns: pixel.Span,
 };
 
 /// Device-pixel limits for identifying small scrolls and replacements.
@@ -187,7 +188,7 @@ test "row hashes use the validated stride on one-pixel and final cropped rows" {
     keys(.{ .width = 1, .height = 1, .pixels = &one }, 0, 1, &key);
     try std.testing.expectEqual(rowKey(std.mem.sliceAsBytes(&one)), key[0]);
     var data: [10]value.Pixel = undefined;
-    for (&data, 0..) |*pixel, i| pixel.* = .{ @intCast(i), 0, 0, 255 };
+    for (&data, 0..) |*p, i| p.* = .{ @intCast(i), 0, 0, 255 };
     var hashes: [2]u64 = undefined;
     keys(.{ .width = 5, .height = 2, .pixels = &data }, 2, 3, &hashes);
     try std.testing.expectEqual(rowKey(std.mem.sliceAsBytes(data[7..])), hashes[1]);

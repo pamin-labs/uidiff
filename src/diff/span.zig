@@ -150,10 +150,14 @@ fn mixedShifts(bands: []const rows.Band) bool {
 // A blank flank can contain a position-only edit even when the main content
 // has one convincing displacement. Probe those columns before scanning gutters.
 fn hasFlatEdge(scope: columns.Scope) bool {
-    const left: columns.Span = .{ .left = scope.span.left, .width = 1 };
-    const right: columns.Span = .{ .left = scope.span.left + scope.span.width - 1, .width = 1 };
-    return columns.sameRows(scope.pair.before, left) or columns.sameRows(scope.pair.after, left) or
-        columns.sameRows(scope.pair.before, right) or columns.sameRows(scope.pair.after, right);
+    const left: pixel.Span = .{ .left = scope.span.left, .width = 1 };
+    const right: pixel.Span = .{ .left = scope.span.left + scope.span.width - 1, .width = 1 };
+    for ([_]pixel.Span{ left, right }) |edge| {
+        for ([_]value.Image{ scope.pair.before, scope.pair.after }) |image| {
+            if (pixel.uniformRows(image, edge)) return true;
+        }
+    }
+    return false;
 }
 
 // A group with the same row throughout one image supplies no evidence of
@@ -162,7 +166,7 @@ fn hasFlatColumn(pair: value.Pair, first: columns.Group, trailing: columns.Parti
     var group = first;
     var rest = trailing;
     while (true) {
-        if (columns.sameRows(pair.before, group.span) or columns.sameRows(pair.after, group.span)) return true;
+        if (pixel.uniformRows(pair.before, group.span) or pixel.uniformRows(pair.after, group.span)) return true;
         group = rest.next() orelse return false;
     }
 }
@@ -302,11 +306,11 @@ fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.Array
 // A uniform tail scrolled into view in paint already shown above it, such
 // as page backdrop below the last card, brings nothing new into view. A
 // tail of new paint is still compared against the band's backdrop row.
-fn knownPaint(image: value.Image, first: usize, count: usize, bounds: columns.Span) bool {
+fn knownPaint(image: value.Image, first: usize, count: usize, bounds: pixel.Span) bool {
     if (count == 0 or !columns.blankBand(image, first, count, bounds)) return false;
-    const paint = image.rowSegment(first, bounds.left, bounds.width);
+    const paint = bounds.of(image, first);
     for (0..first) |y| {
-        if (pixel.sameRun(image.rowSegment(y, bounds.left, bounds.width), paint)) return true;
+        if (pixel.sameRun(bounds.of(image, y), paint)) return true;
     }
     return false;
 }
@@ -318,7 +322,6 @@ fn compareReplacement(collector: *Collector, scope: columns.Scope, band: rows.Ba
     std.debug.assert(band.removed == band.added);
     const rows_replaced = band.removed;
     const left = scope.span.left;
-    const width = scope.span.width;
     // Equal-displacement anchors can include edited rows alongside the
     // replacement. Include enough context to recover a split component.
     const top = @min(replacement_context_rows, band.before, band.after);
@@ -330,8 +333,8 @@ fn compareReplacement(collector: *Collector, scope: columns.Scope, band: rows.Ba
     var pixels_changed: usize = 0;
     var inside = false;
     for (0..height) |y| {
-        const before = scope.pair.before.rowSegment(first_old + y, left, width);
-        const after = scope.pair.after.rowSegment(first_new + y, left, width);
+        const before = scope.span.of(scope.pair.before, first_old + y);
+        const after = scope.span.of(scope.pair.after, first_new + y);
         if (pixel.sameRun(before, after)) continue;
         for (before, after, 0..) |old, new, x| {
             if (!yiq.aboveThreshold(old, new, yiq.checkerboardIndex(scope.pair.before, left + x, first_old + y))) continue;
@@ -405,19 +408,13 @@ fn sameSpacing(scope: columns.Scope, band: rows.Band, background_y: usize) bool 
     const side: value.Side = if (band.added != 0) .after else .before;
     const image = scope.pair.get(side);
     const first = if (side == .after) band.after else band.before;
-    const background = image.rowSegment(background_y, scope.span.left, scope.span.width);
-    for (first..first + band.removed + band.added) |y| {
-        if (!pixel.sameRun(image.rowSegment(y, scope.span.left, scope.span.width), background)) return false;
-    }
-    return true;
+    return pixel.sameRows(image, first, band.removed + band.added, scope.span, scope.span.of(image, background_y));
 }
 
 fn sameBandPixels(scope: columns.Scope, band: rows.Band) bool {
-    const left = scope.span.left;
-    const width = scope.span.width;
     for (0..band.removed) |row| {
-        const before = scope.pair.before.rowSegment(band.before + row, left, width);
-        const after = scope.pair.after.rowSegment(band.after + row, left, width);
+        const before = scope.span.of(scope.pair.before, band.before + row);
+        const after = scope.span.of(scope.pair.after, band.after + row);
         if (!pixel.sameRun(before, after)) return false;
     }
     return true;
@@ -464,7 +461,7 @@ fn CollisionScene(comptime width: usize, comptime before_height: usize, comptime
         // of each region found.
         fn compare(self: *Self, found: *[value.max_regions]Box) ![]const Box {
             const allocator = std.testing.allocator;
-            const span: columns.Span = .{ .left = 0, .width = width };
+            const span: pixel.Span = .{ .left = 0, .width = width };
             const scope: columns.Scope = .{ .pair = self.pair(), .span = span, .bounds = span };
             var bands: [before_height + after_height + 1]rows.Band = undefined;
             var filtered: [before_height + after_height]u64 = undefined;
@@ -546,7 +543,7 @@ test "pruneMatched keeps a hash-matched band whose pixels differ" {
         .before = .{ .width = 1, .height = 2, .pixels = &before_pixels },
         .after = .{ .width = 1, .height = 2, .pixels = &after_pixels },
     };
-    const span: columns.Span = .{ .left = 0, .width = 1 };
+    const span: pixel.Span = .{ .left = 0, .width = 1 };
     const scope: columns.Scope = .{ .pair = pair, .span = span, .bounds = span };
     // Alignment marks a band a hash match on equal keys alone, so a collision
     // looks like this to pruneMatched.
@@ -663,7 +660,7 @@ test "a taller button excludes unchanged card borders on unpaired rows" {
         image.line(40, 305, 199 + growth, 5, 28);
         image.line(40, 300, 220 + growth, 6, 28);
     }
-    const span: columns.Span = .{ .left = 24, .width = 298 };
+    const span: pixel.Span = .{ .left = 24, .width = 298 };
     const scope: columns.Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .bounds = span };
     var storage: [value.max_regions]regions.Candidate = undefined;
     var collector: Collector = .{ .boxes = &storage, .gap_px = 4, .merge_gap_px = 4, .max_gap_px = 20 };

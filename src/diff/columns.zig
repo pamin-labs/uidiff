@@ -4,10 +4,7 @@ const value = @import("../value.zig");
 const pixel = @import("pixel.zig");
 const Image = value.Image;
 const Pixel = value.Pixel;
-const lanes = value.pixel_lanes;
-
-/// A run of columns in device pixels.
-pub const Span = struct { left: usize, width: usize };
+const Span = pixel.Span;
 
 /// A changed span and the columns available up to the middle of its gutters.
 pub const Group = struct { span: Span, lane: Span };
@@ -104,37 +101,27 @@ pub fn partition(pair: value.Pair, bounds: Span, stationary: []bool) Partition {
     @memset(stationary, true);
     const common = pair.common().height;
     for (0..common) |y| {
-        markChanged(stationary, pair.before.rowSegment(y, bounds.left, bounds.width), pair.after.rowSegment(y, bounds.left, bounds.width));
+        markChanged(stationary, bounds.of(pair.before, y), bounds.of(pair.after, y));
         if ((y + 1) % gutter_check_rows == 0 and !hasGutter(stationary)) {
             return .{ .left = bounds.left, .stationary = &.{}, .extent = bounds.left + bounds.width };
         }
     }
     const tall = pair.get(pair.taller());
-    const edge = tall.rowSegment(common - 1, bounds.left, bounds.width);
+    const edge = bounds.of(tall, common - 1);
     for (common..tall.height) |y| {
         // A column with new content in the extension is still compared.
-        markChanged(stationary, edge, tall.rowSegment(y, bounds.left, bounds.width));
+        markChanged(stationary, edge, bounds.of(tall, y));
     }
     return .{ .left = bounds.left, .stationary = stationary, .extent = pair.common().width };
 }
 
-/// Reports whether the span has the same horizontal paint on every row.
-pub fn sameRows(image: Image, bounds: Span) bool {
-    const first = image.rowSegment(0, bounds.left, bounds.width);
-    for (1..image.height) |y| {
-        if (!pixel.sameRun(first, image.rowSegment(y, bounds.left, bounds.width))) return false;
-    }
-    return true;
-}
-
-/// Checks whether an entire band is filled with the same paint.
+/// Checks whether an entire band is filled with the same paint. Asserts the
+/// band has a row and the span a column.
 pub fn blankBand(source: Image, first: usize, rows: usize, bounds: Span) bool {
-    const head = source.rowSegment(first, bounds.left, bounds.width);
-    if (!pixel.sameRun(head[1..], head[0 .. head.len - 1])) return false;
-    for (first + 1..first + rows) |y| {
-        if (!pixel.sameRun(head, source.rowSegment(y, bounds.left, bounds.width))) return false;
-    }
-    return true;
+    std.debug.assert(rows > 0);
+    std.debug.assert(bounds.width > 0);
+    const head = bounds.of(source, first);
+    return pixel.sameRun(head[1..], head[0 .. head.len - 1]) and pixel.sameRows(source, first + 1, rows - 1, bounds, head);
 }
 
 /// Finds changed columns within a shared, validated rectangle.
@@ -144,29 +131,14 @@ pub fn spanRows(pair: value.Pair, bounds: Span, top: usize, bottom: usize) Span 
     var right: usize = 0;
     for (top..bottom) |y| {
         if (left == 0 and right == width) break;
-        const a = pair.before.rowSegment(y, bounds.left, width);
-        const b = pair.after.rowSegment(y, bounds.left, width);
-        var x: usize = 0;
-        while (x + pixel.block_pixels <= left and pixel.sameBlock(a[x..][0..pixel.block_pixels], b[x..][0..pixel.block_pixels])) x += pixel.block_pixels;
-        while (x + lanes <= left and pixel.sameLanes(pixel.load(a[x..][0..lanes]), b[x..][0..lanes])) x += lanes;
-        while (x < left) : (x += 1) {
-            if (!value.samePixel(a[x], b[x])) {
-                left = x;
-                right = @max(right, x + 1);
-                break;
-            }
+        const a = bounds.of(pair.before, y);
+        const b = bounds.of(pair.after, y);
+        if (pixel.findDiff(.first, a[0..left], b[0..left])) |x| {
+            left = x;
+            right = @max(right, x + 1);
         }
         if (right == 0) continue;
-        x = width;
-        while (x - right >= pixel.block_pixels and pixel.sameBlock(a[x - pixel.block_pixels ..][0..pixel.block_pixels], b[x - pixel.block_pixels ..][0..pixel.block_pixels])) x -= pixel.block_pixels;
-        while (x - right >= lanes and pixel.sameLanes(pixel.load(a[x - lanes ..][0..lanes]), b[x - lanes ..][0..lanes])) x -= lanes;
-        while (x > right) {
-            x -= 1;
-            if (!value.samePixel(a[x], b[x])) {
-                right = x + 1;
-                break;
-            }
-        }
+        if (pixel.findDiff(.last, a[right..], b[right..])) |x| right += x + 1;
     }
     return .{ .left = if (right == 0) 0 else bounds.left + left, .width = right -| left };
 }
@@ -296,6 +268,7 @@ fn hasGutter(stationary: []const bool) bool {
 }
 
 test "the last row includes both changed edges around a vector tail" {
+    const lanes = value.pixel_lanes;
     const white: Pixel = @splat(255);
     const old: [2 * (lanes + 1)]Pixel = @splat(white);
     var new = old;
