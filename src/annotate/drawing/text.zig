@@ -163,18 +163,50 @@ fn parseFace(comptime table: []const u8) ParsedFace {
     return .{ .entries = entries, .coverage = &kept };
 }
 
-/// The longest label template can print from arguments of Args, whose
-/// placeholders are all `{d}` or `{s}`.
+/// The longest label template can print from arguments of Args. Walks the
+/// template at comptime, accepting only `{d}` for an integer, `{s}` for a
+/// copy word and the escapes `{{` and `}}`, so a width, fill or other
+/// specifier, or a placeholder count unequal to the arguments, fails to
+/// compile rather than escape the bound.
 fn maxLen(comptime template: []const u8, comptime Args: type) usize {
     const types = @typeInfo(Args).@"struct".field_types;
-    var len = template.len - 3 * types.len;
-    for (types) |Field| len += switch (@typeInfo(Field)) {
+    var len: usize = 0;
+    var arg: usize = 0;
+    var i: usize = 0;
+    while (i < template.len) {
+        const rest = template[i..];
+        if (std.mem.startsWith(u8, rest, "{{") or std.mem.startsWith(u8, rest, "}}")) {
+            len += 1;
+            i += 2;
+        } else if (std.mem.startsWith(u8, rest, "{d}") or std.mem.startsWith(u8, rest, "{s}")) {
+            if (arg == types.len) @compileError("more placeholders than arguments: " ++ template);
+            len += if (rest[1] == 'd') intWidth(types[arg]) else wordWidth(types[arg]);
+            arg += 1;
+            i += 3;
+        } else if (rest[0] == '{' or rest[0] == '}') {
+            @compileError("a label placeholder is {d} or {s}: " ++ template);
+        } else {
+            len += 1;
+            i += 1;
+        }
+    }
+    if (arg != types.len) @compileError("fewer placeholders than arguments: " ++ template);
+    return len;
+}
+
+fn intWidth(comptime Field: type) usize {
+    return switch (@typeInfo(Field)) {
         .int => |int| @max(digitCount(std.math.minInt(Field)), digitCount(std.math.maxInt(Field))) + @intFromBool(int.signedness == .signed),
         .comptime_int => digitCount(std.math.minInt(i128)) + 1,
-        .pointer => copy.max_word_len,
-        else => @compileError("a label argument is an integer or a copy word"),
+        else => @compileError("{d} takes an integer"),
     };
-    return len;
+}
+
+fn wordWidth(comptime Field: type) usize {
+    return switch (@typeInfo(Field)) {
+        .pointer => copy.max_word_len,
+        else => @compileError("{s} takes a copy word"),
+    };
 }
 
 fn digitCount(comptime number: comptime_int) usize {
@@ -201,6 +233,15 @@ test "every sheet label can be rendered by its assigned face" {
     for (regular) |label| for (label) |c| try std.testing.expect(findGlyph(.regular, c) != null);
     for (bold) |label| for (label) |c| try std.testing.expect(findGlyph(.bold, c) != null);
     try std.testing.expectEqual(@as(?Glyph, null), findGlyph(.regular, '~'));
+}
+
+test "a label's bound counts escapes, integers at their widest and copy words" {
+    // A width or fill specifier, an unknown placeholder and a placeholder
+    // count unequal to the arguments are compile errors, so only accepted
+    // forms are tested here.
+    try std.testing.expectEqual(6 + copy.max_word_len, comptime maxLen("{{{d}}} {s}", struct { u8, []const u8 }));
+    try std.testing.expectEqual(20, comptime maxLen("{d}", struct { isize }));
+    try std.testing.expectEqual(4, comptime maxLen("a}}b{{", struct {}));
 }
 
 test {
