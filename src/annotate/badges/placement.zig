@@ -4,8 +4,9 @@ const value = @import("../../value.zig");
 const SheetRect = value.SheetRect;
 
 const Search = struct { result: ?SheetRect = null, distance: usize };
-/// The coordinate a probe moves along.
-const Axis = enum { x, y };
+/// The index a probe moves along: a column (x) or a row (y), in the words of
+/// `detail/crops.zig`'s axis.
+const Axis = enum { row, column };
 const gap = 6;
 
 /// Finds a badge position near its mark within the supplied bounds.
@@ -37,11 +38,12 @@ fn placeWithin(mark: SheetRect, bounds: SheetRect, diameter: usize, obstacles: [
     var best: Search = .{ .distance = limit };
 
     for ([_]bool{ false, true }) |clamp_edges| {
-        // Above, left, below, right: a probe above or below the mark moves along x.
-        for ([_]Axis{ .x, .y, .x, .y }, 0..) |axis, side| {
+        // Above, left, below, right: a probe above or below the mark moves
+        // across columns.
+        for ([_]Axis{ .column, .row, .column, .row }, 0..) |axis, side| {
             const low, const high, const cross_low, const cross_high, const edge, const points = switch (axis) {
-                .x => .{ low_x, max_x, low_y, max_y, sides_y[side / 2], xs },
-                .y => .{ low_y, max_y, low_x, max_x, sides_x[side / 2], ys },
+                .column => .{ low_x, max_x, low_y, max_y, sides_y[side / 2], xs },
+                .row => .{ low_y, max_y, low_x, max_x, sides_x[side / 2], ys },
             };
             const at = if (clamp_edges) std.math.clamp(edge, cross_low, cross_high) else edge;
             for (points) |point| {
@@ -59,9 +61,9 @@ fn placeWithin(mark: SheetRect, bounds: SheetRect, diameter: usize, obstacles: [
     // Crowded marks may only have room diagonally.
     const edges = 2 + 2 * obstacles.len;
     for (0..edges) |i| {
-        const near_x = axisEdge(obstacles, i, low_x, max_x, d, .x);
+        const near_x = axisEdge(obstacles, i, low_x, max_x, d, .column);
         for (0..edges) |j| {
-            const near_y = axisEdge(obstacles, j, low_y, max_y, d, .y);
+            const near_y = axisEdge(obstacles, j, low_y, max_y, d, .row);
             consider(mark, bounds, diameter, near_x, near_y, obstacles, &best);
         }
     }
@@ -76,8 +78,8 @@ fn axisEdge(obstacles: []const SheetRect, i: usize, min: isize, max: isize, diam
 
 fn considerAcross(mark: SheetRect, bounds: SheetRect, diameter: usize, axis: Axis, along: isize, at: isize, obstacles: []const SheetRect, best: *Search) void {
     const x, const y = switch (axis) {
-        .x => .{ along, at },
-        .y => .{ at, along },
+        .column => .{ along, at },
+        .row => .{ at, along },
     };
     consider(mark, bounds, diameter, x, y, obstacles, best);
 }
@@ -85,8 +87,8 @@ fn considerAcross(mark: SheetRect, bounds: SheetRect, diameter: usize, axis: Axi
 // A rectangle's first coordinate and exclusive end along an axis.
 fn extent(rect: SheetRect, axis: Axis) [2]isize {
     return switch (axis) {
-        .x => .{ @intCast(rect.x), @intCast(rect.right()) },
-        .y => .{ @intCast(rect.y), @intCast(rect.bottom()) },
+        .column => .{ @intCast(rect.x), @intCast(rect.right()) },
+        .row => .{ @intCast(rect.y), @intCast(rect.bottom()) },
     };
 }
 
