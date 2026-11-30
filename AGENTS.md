@@ -93,6 +93,7 @@ Only a submodule's facade and implementation files may import its implementation
 | `src/diff/regions.zig` | `src/diff/regions/` |
 | `src/diff/rows.zig` | `src/diff/rows/` |
 | `src/diff/span.zig` | `src/diff/span/` |
+| `src/diff/detect.zig` | `src/diff/detect/` |
 | `src/annotate/badges.zig` | `src/annotate/badges/` |
 | `src/annotate/detail.zig` | `src/annotate/detail/` |
 | `src/annotate/sheet.zig` | `src/annotate/sheet/` |
@@ -114,7 +115,7 @@ The diff and annotate internals use tiers. Within a layer, a unit imports anothe
 | 1 | `src/diff/cards.zig` | Card and panel outlines around aligned ink |
 | 1 | `src/diff/columns.zig` | The changed column span, its gutter partition and the flat-band check |
 | 1 | `src/diff/scope.zig` | The compared pair and the columns one comparison covers |
-| 1 | `src/diff/detect.zig` | YIQ colour distance, antialiasing and writing the change mask |
+| 1 | `src/diff/detect.zig` `src/diff/detect/` | YIQ colour distance, antialiasing and writing the change mask |
 | 0 | `src/diff/mask.zig` | Change mask cells, band scratch and byte search |
 | 0 | `src/diff/pixel.zig` | Column spans, row views, and the run equality and difference kernels |
 | 4 | `src/annotate/sheet.zig` `src/annotate/sheet/` | Sheet planning and row composition |
