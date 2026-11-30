@@ -29,9 +29,14 @@ const test_limits: Limits = .{
 /// Compares the scope's rows band by band: each paired band by its pixels,
 /// each unpaired run against the gap it is aligned to, and, without an
 /// alignment, the rows past the shorter image. Null compares rows by position.
-pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.ArrayList(value.Revealed), scope: Scope, aligned: ?rows.Aligned, workspace: *Workspace) !void {
+/// Asserts an alignment's key slices hold one key per row of each image.
+pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.ArrayList(value.Revealed), scope: Scope, aligned: ?rows.Aligned, workspace: *Workspace) Allocator.Error!void {
     const before = scope.pair.before;
     const after = scope.pair.after;
+    if (aligned) |alignment| {
+        std.debug.assert(alignment.before.len == before.height);
+        std.debug.assert(alignment.after.len == after.height);
+    }
     const left = scope.span.left;
     const width = scope.span.width;
     const common = scope.pair.common().height;
