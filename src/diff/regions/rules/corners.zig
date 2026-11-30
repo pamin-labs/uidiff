@@ -11,7 +11,10 @@ const Box = value.Box;
 const Region = value.Region;
 const Image = value.Image;
 
-const RailDirection = struct { axis: bounds.RailAxis, exterior: bounds.RailEnd };
+/// Selects the horizontal or vertical coordinate order.
+const RailAxis = enum { horizontal, vertical };
+
+const RailDirection = struct { axis: RailAxis, exterior: bounds.RailEnd };
 
 /// A complete rectangular outline has a mark at each of its corners.
 const outline_corners = 4;
@@ -150,7 +153,7 @@ fn rail(pair: value.Pair, start: Box, end: Box, direction: RailDirection, max_ra
 }
 
 /// The pixel at position x along a rail on the given line of an axis.
-fn railPixel(image: Image, axis: bounds.RailAxis, line: usize, x: usize) value.Pixel {
+fn railPixel(image: Image, axis: RailAxis, line: usize, x: usize) value.Pixel {
     return switch (axis) {
         .horizontal => image.row(line)[x],
         .vertical => image.row(x)[line],
