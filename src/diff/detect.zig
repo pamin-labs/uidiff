@@ -20,13 +20,18 @@ const std = @import("std");
 const value = @import("../value.zig");
 const pixel = @import("pixel.zig");
 const mask = @import("mask.zig");
-const Image = value.Image;
 const Pixel = value.Pixel;
 const lanes = value.pixel_lanes;
+const distance = @import("detect/distance.zig");
 const SampledRaster = @import("detect/raster.zig").SampledRaster;
 
 /// A strided crop or a virtual backdrop over an image.
 pub const Raster = @import("detect/raster.zig").Raster;
+/// Reports whether two pixels differ beyond the colour threshold.
+pub const aboveThreshold = distance.aboveThreshold;
+/// Returns the Pixelmatch checkerboard index of the pixel at (x, y): its RGBA
+/// byte offset in `image`, which picks the backdrop of a translucent sample.
+pub const checkerboardIndex = distance.checkerboardIndex;
 
 const Point = struct { x: usize, y: usize };
 const EdgePolicy = enum { normal, stationary };
@@ -39,12 +44,9 @@ const LanePixels = [lanes]Pixel;
 const LaneCells = [lanes]mask.Cell;
 const ColorLanes = @Vector(lanes, f32);
 
-const threshold = 0.01;
-const max_delta = 35215 * threshold * threshold;
 /// Neighboring samples that can establish the shared palette of a moved edge.
 pub const moved_coverage_radius = 6;
 const coverage_divisor = 3;
-const faint_speck_delta = 4;
 const blend_rounding = 2;
 const min_recoloured_stroke = 9;
 
@@ -113,23 +115,6 @@ pub fn clearMovedCoverage(before: Raster, after: Raster, top: usize, cells: []ma
     }
 }
 
-/// Reports whether two pixels differ beyond the colour threshold.
-pub inline fn aboveThreshold(a: Pixel, b: Pixel, byte_offset: usize) bool {
-    if (value.samePixel(a, b)) return false;
-    return aboveColourThreshold(a, b, byte_offset);
-}
-
-/// Returns the Pixelmatch checkerboard index of the pixel at (x, y): its RGBA
-/// byte offset in `image`, which picks the backdrop of a translucent sample.
-pub fn checkerboardIndex(image: Image, x: usize, y: usize) usize {
-    return (y * image.width + x) * @sizeOf(Pixel);
-}
-
-noinline fn aboveColourThreshold(a: Pixel, b: Pixel, byte_offset: usize) bool {
-    const d = delta(a, b, byte_offset);
-    return yiq(f64, d[0], d[1], d[2]) > max_delta;
-}
-
 noinline fn maskBackdrop(a: SampledRaster, b: SampledRaster, old: []const Pixel, new: []const Pixel, before: []const LanePixels, out: []LaneCells, y: usize, policy: EdgePolicy) bool {
     const fill: @Vector(lanes, u32) = @splat(@bitCast(new[0]));
     var found = false;
@@ -149,7 +134,7 @@ noinline fn changedLanes(a: SampledRaster, b: SampledRaster, old: []const Pixel,
         const r = channel(lanes, pa, 0) - channel(lanes, pb, 0);
         const g = channel(lanes, pa, 1) - channel(lanes, pb, 1);
         const blue = channel(lanes, pa, 2) - channel(lanes, pb, 2);
-        const candidates = yiq(ColorLanes, r, g, blue) > constant(ColorLanes, max_delta);
+        const candidates = distance.yiq(ColorLanes, r, g, blue) > distance.constant(ColorLanes, distance.max_delta);
         if (@reduce(.And, candidates) and flatLanes(a, old, pa, x, y) and flatLanes(b, new, pb, x, y)) {
             cells.* = @splat(.changed);
             return true;
@@ -184,7 +169,7 @@ noinline fn writeChangedLanes(a: SampledRaster, b: SampledRaster, x: usize, y: u
 fn recolouredStroke(old: []const Pixel, new: []const Pixel, x: usize) ?[2]usize {
     const before = old[x];
     const after = new[x];
-    if (!value.bothOpaque(before, after) or channelDelta(before, after) <= faint_speck_delta) return null;
+    if (!value.bothOpaque(before, after) or distance.channelDelta(before, after) <= distance.faint_speck_delta) return null;
     var left = x;
     while (left > 0 and value.samePixel(old[left - 1], before) and value.samePixel(new[left - 1], after)) left -= 1;
     var right = x + 1;
@@ -214,7 +199,7 @@ fn redistributedCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize)
     const new = b.at(x, y);
     if (!value.bothOpaque(old, new)) return false;
 
-    const highest_delta = channelDelta(old, new);
+    const highest_delta = distance.channelDelta(old, new);
     if (highest_delta * coverage_divisor > @max(edgeContrast(a, x, y), edgeContrast(b, x, y)) or
         !coverageEdge(a, x, y, old) or !coverageEdge(b, x, y, new)) return false;
 
@@ -234,11 +219,11 @@ fn redistributedCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize)
         for (ar[x0..x1], br[x0..x1]) |p, q| {
             if (!value.bothOpaque(p, q)) continue;
             if (!value.samePixel(p, q)) {
-                const difference = brightness(q) - brightness(p);
+                const difference = distance.brightness(q) - distance.brightness(p);
                 gained += @max(0, difference);
                 lost -= @min(0, difference);
             } else {
-                const level = brightness(p);
+                const level = distance.brightness(p);
                 if (level < min) {
                     min = level;
                     dark = p;
@@ -296,16 +281,6 @@ fn coverageEdge(raster: SampledRaster, x: usize, y: usize, center: Pixel) bool {
     return false;
 }
 
-fn channelDelta(a: Pixel, b: Pixel) i32 {
-    var delta_max: i32 = 0;
-    inline for (0..3) |c| delta_max = @max(delta_max, @as(i32, @intCast(@abs(@as(i32, a[c]) - b[c]))));
-    return delta_max;
-}
-
-fn brightness(p: Pixel) i32 {
-    return @as(i32, p[0]) + p[1] + p[2];
-}
-
 fn coverageBlend(sample: Pixel, dark: Pixel, light: Pixel, channel_index: usize, contrast: i32) bool {
     const level = @as(i32, sample[channel_index]) - dark[channel_index];
     if (level < -blend_rounding or level > contrast + blend_rounding) return false;
@@ -343,10 +318,10 @@ fn markChange(a: SampledRaster, b: SampledRaster, x: usize, y: usize, policy: Ed
         const old = a.at(x, y);
         const new = b.at(x, y);
         if (value.bothOpaque(old, new)) {
-            const delta_max = channelDelta(old, new);
+            const delta_max = distance.channelDelta(old, new);
             // Isolated changes at the edge of the colour threshold are
             // speck noise even on a flat field.
-            if (delta_max <= faint_speck_delta) return .needs_support;
+            if (delta_max <= distance.faint_speck_delta) return .needs_support;
             const difference = delta_max * coverage_divisor;
             if (difference <= 255 and difference <= @max(edgeContrast(a, x, y), edgeContrast(b, x, y))) {
                 if (stationaryCoverage(a, b, x, y)) return .clear;
@@ -372,14 +347,14 @@ fn stationaryCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize) bo
 fn betweenNeighbours(a: SampledRaster, x: usize, y: usize, color: Pixel) bool {
     const cx = a.left + x;
     const cy = a.top + y;
-    const lightness = brightness(color);
+    const lightness = distance.brightness(color);
     var darker = false;
     var lighter = false;
     for (cy -| 1..@min(cy + 2, a.image.height)) |ny| {
         for (cx -| 1..@min(cx + 2, a.image.width)) |nx| {
             const neighbour = a.sample(nx, ny);
             if (!value.isOpaquePixel(neighbour)) continue;
-            const level = brightness(neighbour);
+            const level = distance.brightness(neighbour);
             darker = darker or level < lightness;
             lighter = lighter or level > lightness;
             if (darker and lighter) return true;
@@ -391,7 +366,7 @@ fn betweenNeighbours(a: SampledRaster, x: usize, y: usize, color: Pixel) bool {
 fn realChange(a: SampledRaster, b: SampledRaster, x: usize, y: usize) bool {
     if (!antialiased(a, b, x, y) and !antialiased(b, a, x, y)) return true;
     const contrast = @max(edgeContrast(a, x, y), edgeContrast(b, x, y));
-    if (channelDelta(a.at(x, y), b.at(x, y)) * coverage_divisor <= contrast) return false;
+    if (distance.channelDelta(a.at(x, y), b.at(x, y)) * coverage_divisor <= contrast) return false;
     // Preserve solid stroke edits that touch an anti-aliased edge.
     if (straightStroke(a, x, y) and straightStroke(b, x, y)) return true;
     if (!a.real or !b.real) return false;
@@ -421,7 +396,7 @@ fn changedPatch(a: SampledRaster, b: SampledRaster, ax: usize, ay: usize, bx: us
     for (0..2) |dy| {
         for (0..2) |dx| {
             if (!value.samePixel(a.sample(ax + dx, ay + dy), color) or
-                channelDelta(color, b.sample(bx + dx, by + dy)) * coverage_divisor <= contrast) return false;
+                distance.channelDelta(color, b.sample(bx + dx, by + dy)) * coverage_divisor <= contrast) return false;
         }
     }
     return true;
@@ -433,47 +408,6 @@ fn straightStroke(a: SampledRaster, x: usize, y: usize) bool {
     if (cy == 0 or cy + 1 == a.image.height) return false;
     const p = a.sample(cx, cy);
     return value.isOpaquePixel(p) and (value.samePixel(p, a.sample(cx, cy - 1)) or value.samePixel(p, a.sample(cx, cy + 1)));
-}
-
-fn delta(a: Pixel, b: Pixel, index: usize) [3]f64 {
-    // RGBA8 channel products fit i32 and the validated crop byte index fits i64.
-    var d: [3]f64 = undefined;
-    if (value.bothOpaque(a, b)) {
-        inline for (0..3) |i| d[i] = @floatFromInt(@as(i32, a[i]) - b[i]);
-    } else {
-        // Pixelmatch blends transparent samples over this checkerboard.
-        // The crop byte offset is bounded by the RGBA8 pixel cap and fits both conversions.
-        const k: f64 = @floatFromInt(index);
-        const green: i64 = @intFromFloat(k / 1.618033988749895);
-        const blue: i64 = @intFromFloat(k / 2.618033988749895);
-        const back = [3]i32{ 48, 48 + 159 * @as(i32, @intCast(green & 1)), 48 + 159 * @as(i32, @intCast(blue & 1)) };
-        const da = @as(i32, a[3]) - b[3];
-        inline for (0..3) |i| {
-            const diff = @as(i32, a[i]) * a[3] - @as(i32, b[i]) * b[3] - back[i] * da;
-            d[i] = @as(f64, @floatFromInt(diff)) / 255;
-        }
-    }
-    return d;
-}
-
-fn constant(comptime T: type, comptime k: f64) T {
-    // The opaque-vector threshold is checked exhaustively against f64.
-    return switch (@typeInfo(T)) {
-        .vector => |v| @splat(@as(v.child, @floatCast(k))),
-        .float => @floatCast(k),
-        else => @compileError("YIQ requires a scalar or vector floating-point type"),
-    };
-}
-
-fn luminance(comptime T: type, r: T, g: T, b: T) T {
-    return r * constant(T, 0.29889531) + g * constant(T, 0.58662247) + b * constant(T, 0.11448223);
-}
-
-fn yiq(comptime T: type, r: T, g: T, b: T) T {
-    const y = luminance(T, r, g, b);
-    const i = r * constant(T, 0.59597799) - g * constant(T, 0.27417610) - b * constant(T, 0.32180189);
-    const q = r * constant(T, 0.21147017) - g * constant(T, 0.52261711) + b * constant(T, 0.31114694);
-    return constant(T, 0.5053) * y * y + constant(T, 0.299) * i * i + constant(T, 0.1957) * q * q;
 }
 
 // The neighborhood check exits as soon as it rules out anti-aliasing.
@@ -526,8 +460,8 @@ fn hasSiblings(a: SampledRaster, b: SampledRaster, p: Point, y: usize) bool {
 }
 
 fn lumaDelta(a: Pixel, b: Pixel, index: usize) f64 {
-    const d = delta(a, b, index);
-    return luminance(f64, d[0], d[1], d[2]);
+    const d = distance.delta(a, b, index);
+    return distance.luminance(f64, d[0], d[1], d[2]);
 }
 
 fn siblings(a: SampledRaster, p: Point) bool {
@@ -603,28 +537,6 @@ test "moved coverage clears a balanced edge redraw and keeps a stroke weight edi
         clearMovedCoverage(a, b, 0, &cells);
         try std.testing.expectEqual(expected, cells[left]);
         try std.testing.expectEqual(mask.Cell.clear, cells[right]);
-    }
-}
-
-test "opaque RGB delta cube has identical f32 and f64 thresholds" {
-    const largest: i32 = std.math.maxInt(u8);
-    const count = 2 * largest + 1;
-    const test_lanes = 8;
-    const Deltas = @Vector(test_lanes, i32);
-    const Single = @Vector(test_lanes, f32);
-    const Double = @Vector(test_lanes, f64);
-    for (0..count) |red| {
-        const r: Deltas = @splat(@as(i32, @intCast(red)) - largest);
-        for (0..count) |green| {
-            const g: Deltas = @splat(@as(i32, @intCast(green)) - largest);
-            var start: i32 = -largest;
-            while (start <= largest) : (start += test_lanes) {
-                const b = @min(@as(Deltas, @splat(start)) + std.simd.iota(i32, test_lanes), @as(Deltas, @splat(largest)));
-                const single = yiq(Single, @floatFromInt(r), @floatFromInt(g), @floatFromInt(b)) > constant(Single, max_delta);
-                const double = yiq(Double, @floatFromInt(r), @floatFromInt(g), @floatFromInt(b)) > constant(Double, max_delta);
-                if (!@reduce(.And, single == double)) return error.TestUnexpectedResult;
-            }
-        }
     }
 }
 
