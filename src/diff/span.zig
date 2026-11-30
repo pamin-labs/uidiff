@@ -3,21 +3,21 @@ const std = @import("std");
 const value = @import("../value.zig");
 const columns = @import("columns.zig");
 const pixel = @import("pixel.zig");
-const regions = @import("regions.zig");
 const rows = @import("rows.zig");
 const bands = @import("span/bands.zig");
 const motion = @import("span/motion.zig");
 const Workspace = @import("span/workspace.zig").Workspace;
+/// The candidate boxes, moves and revealed content one comparison gathers.
+pub const Evidence = @import("span/evidence.zig").Evidence;
 const Allocator = std.mem.Allocator;
-const Collector = regions.Collector;
 const Scope = @import("scope.zig").Scope;
 
 // Short conflicting offsets can come from independent column groups.
 const short_shift_rows = 16;
 
-/// Collects changed bands, moves and revealed content across the changed
-/// columns. Asserts the collector, moves and revealed start empty.
-pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayList(value.Move), revealed: *std.ArrayList(value.Revealed), scope: Scope) Allocator.Error!void {
+/// Gathers changed bands, moves and revealed content across the changed
+/// columns into the evidence. Asserts the evidence starts empty.
+pub fn collect(allocator: Allocator, evidence: *Evidence, scope: Scope) Allocator.Error!void {
     const before = scope.pair.before;
     const after = scope.pair.after;
     var workspace: Workspace = try .init(allocator, scope.pair);
@@ -34,19 +34,14 @@ pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayLis
         {
             if (before.height == after.height and !hasColumnWiderThanLimit(first, parts, scope.limits.local_px)) {
                 workspace.releaseAlignment(allocator);
-                return bands.compareSpan(allocator, collector, revealed, scope, null, &workspace);
+                return bands.compareSpan(allocator, evidence, scope, null, &workspace);
             }
             const preserved = if (aligned) |global| try allocator.dupe(rows.Band, global.bands) else &.{};
             defer allocator.free(preserved);
             // The parts' alignments overwrite the keys the global bands pair rows by.
             const preserved_keys = if (aligned != null) try allocator.dupe(u64, workspace.rowKeys()) else &.{};
             defer allocator.free(preserved_keys);
-            // Restoring the collector's header drops what the parts add,
-            // which holds only while collect starts from nothing.
-            std.debug.assert(collector.len == 0);
-            std.debug.assert(moves.items.len == 0);
-            std.debug.assert(revealed.items.len == 0);
-            const empty = collector.*;
+            const empty = evidence.snapshot();
             var has_movement = false;
             var part = first;
             while (true) {
@@ -59,17 +54,15 @@ pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayLis
                 else
                     try workspace.alignScope(allocator, local);
                 const column_moved = if (local_aligned) |alignment|
-                    try motion.gatherColumnMoves(allocator, moves, local, alignment)
+                    try motion.gatherColumnMoves(allocator, &evidence.moves, local, alignment)
                 else
                     false;
                 has_movement = has_movement or column_moved;
-                try bands.compareSpan(allocator, collector, revealed, local, if (column_moved) local_aligned else null, &workspace);
+                try bands.compareSpan(allocator, evidence, local, if (column_moved) local_aligned else null, &workspace);
                 part = parts.next() orelse break;
             }
             if (has_movement) return;
-            collector.* = empty;
-            moves.clearRetainingCapacity();
-            revealed.clearRetainingCapacity();
+            evidence.restore(empty);
             if (aligned) |*global| {
                 @memcpy(workspace.bands[0..preserved.len], preserved);
                 @memcpy(workspace.rowKeys(), preserved_keys);
@@ -78,8 +71,8 @@ pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayLis
         };
     }
     workspace.releaseAlignment(allocator);
-    if (aligned) |alignment| try motion.gatherMoves(allocator, moves, scope, alignment.bands);
-    try bands.compareSpan(allocator, collector, revealed, scope, aligned, &workspace);
+    if (aligned) |alignment| try motion.gatherMoves(allocator, &evidence.moves, scope, alignment.bands);
+    try bands.compareSpan(allocator, evidence, scope, aligned, &workspace);
 }
 
 fn mixedShifts(aligned_bands: []const rows.Band) bool {

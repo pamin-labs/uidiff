@@ -95,28 +95,22 @@ pub fn compareChecked(allocator: Allocator, pair: value.Pair, options: Checked) 
     }
     // The integer gap and scroll tolerance are clamped to validated image dimensions.
     const capacity = if (changed.width == 0) 1 else Collector.capacity(before.size(), after.size(), @intFromFloat(gap_px));
-    // The collector reads only the boxes it has stored.
-    const storage = try value.allocUnfilled(regions.Candidate, allocator, capacity);
-    defer value.freeUnfilled(regions.Candidate, allocator, storage);
-    var collector = Collector.init(storage, before.size(), after.size(), gap_px, max_gap_px);
-    var moves: std.ArrayList(value.Move) = .empty;
-    defer moves.deinit(allocator);
-    var revealed: std.ArrayList(value.Revealed) = .empty;
-    defer revealed.deinit(allocator);
+    var evidence: span.Evidence = try .init(allocator, capacity, before.size(), after.size(), gap_px, max_gap_px);
+    defer evidence.deinit(allocator);
     if (changed.width != 0) {
         const scope: Scope = .{ .pair = pair, .span = changed, .bounds = .{ .x = 0, .width = common_width }, .limits = limits };
-        try span.collect(allocator, &collector, &moves, &revealed, scope);
+        try span.collect(allocator, &evidence, scope);
     }
     if (before.width != after.width) {
         const old = before.width > after.width;
         const box = Box.fromPixels(common_width, 0, width - common_width, if (old) before.height else after.height);
-        collector.addSide(if (old) .before else .after, box);
+        evidence.collector.addSide(if (old) .before else .after, box);
     }
-    const out = try regions.resolve(allocator, &collector, &moves, pair, options.scale, limits.scroll_px);
+    const out = try regions.resolve(allocator, &evidence.collector, &evidence.moves, pair, options.scale, limits.scroll_px);
     errdefer allocator.free(out);
-    const moved = try moves.toOwnedSlice(allocator);
+    const moved = try evidence.moves.toOwnedSlice(allocator);
     errdefer allocator.free(moved);
-    return .{ .regions = out, .moves = moved, .revealed = try revealed.toOwnedSlice(allocator), .width = width, .height = height };
+    return .{ .regions = out, .moves = moved, .revealed = try evidence.revealed.toOwnedSlice(allocator), .width = width, .height = height };
 }
 
 test "invalid borrowed shapes and non-finite scales fail at the comparison boundary" {
