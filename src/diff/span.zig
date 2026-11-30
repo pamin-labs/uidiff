@@ -7,7 +7,7 @@ const regions = @import("regions.zig");
 const rows = @import("rows.zig");
 const bands = @import("span/bands.zig");
 const motion = @import("span/motion.zig");
-const CompareBuffers = @import("span/workspace.zig").CompareBuffers;
+const Workspace = @import("span/workspace.zig").Workspace;
 const Allocator = std.mem.Allocator;
 const Collector = regions.Collector;
 const Scope = @import("scope.zig").Scope;
@@ -20,13 +20,9 @@ const short_shift_rows = 16;
 pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayList(value.Move), revealed: *std.ArrayList(value.Revealed), scope: Scope) Allocator.Error!void {
     const before = scope.pair.before;
     const after = scope.pair.after;
-    var buffers: CompareBuffers = try .init(allocator, scope.pair);
-    defer buffers.deinit(allocator);
-    const keys = buffers.rowKeys();
-    const before_keys = keys[0..before.height];
-    const after_keys = keys[before.height..];
-    const filtered = buffers.filtered();
-    var aligned = try rows.alignScope(allocator, scope, before_keys, after_keys, buffers.bands, filtered, &buffers.alignment);
+    var workspace: Workspace = try .init(allocator, scope.pair);
+    defer workspace.deinit(allocator);
+    var aligned = try workspace.alignScope(allocator, scope);
     const ambiguous = if (aligned) |whole| mixedShifts(whole.bands) else true;
     if (scope.span.width > columns.min_gutter and (ambiguous or hasFlatEdge(scope))) {
         // columns.partition sets every column first.
@@ -37,13 +33,13 @@ pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayLis
             (ambiguous or hasFlatColumn(scope.pair, first, parts)))
         {
             if (before.height == after.height and !hasColumnWiderThanLimit(first, parts, scope.limits.local_px)) {
-                buffers.alignment.deinit(allocator);
-                return bands.compareSpan(allocator, collector, revealed, scope, null, &buffers);
+                workspace.releaseAlignment(allocator);
+                return bands.compareSpan(allocator, collector, revealed, scope, null, &workspace);
             }
             const preserved = if (aligned) |global| try allocator.dupe(rows.Band, global.bands) else &.{};
             defer allocator.free(preserved);
             // The parts' alignments overwrite the keys the global bands pair rows by.
-            const preserved_keys = if (aligned != null) try allocator.dupe(u64, keys) else &.{};
+            const preserved_keys = if (aligned != null) try allocator.dupe(u64, workspace.rowKeys()) else &.{};
             defer allocator.free(preserved_keys);
             // Restoring the collector's header drops what the parts add,
             // which holds only while collect starts from nothing.
@@ -61,13 +57,13 @@ pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayLis
                 const local_aligned = if (part.span.width <= scope.limits.local_px)
                     null
                 else
-                    try rows.alignScope(allocator, local, before_keys, after_keys, buffers.bands, filtered, &buffers.alignment);
+                    try workspace.alignScope(allocator, local);
                 const column_moved = if (local_aligned) |alignment|
                     try motion.gatherColumnMoves(allocator, moves, local, alignment)
                 else
                     false;
                 has_movement = has_movement or column_moved;
-                try bands.compareSpan(allocator, collector, revealed, local, if (column_moved) local_aligned else null, &buffers);
+                try bands.compareSpan(allocator, collector, revealed, local, if (column_moved) local_aligned else null, &workspace);
                 part = parts.next() orelse break;
             }
             if (has_movement) return;
@@ -75,15 +71,15 @@ pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayLis
             moves.clearRetainingCapacity();
             revealed.clearRetainingCapacity();
             if (aligned) |*global| {
-                @memcpy(buffers.bands[0..preserved.len], preserved);
-                @memcpy(keys, preserved_keys);
-                global.bands = buffers.bands[0..preserved.len];
+                @memcpy(workspace.bands[0..preserved.len], preserved);
+                @memcpy(workspace.rowKeys(), preserved_keys);
+                global.bands = workspace.bands[0..preserved.len];
             }
         };
     }
-    buffers.alignment.deinit(allocator);
+    workspace.releaseAlignment(allocator);
     if (aligned) |alignment| try motion.gatherMoves(allocator, moves, scope, alignment.bands);
-    try bands.compareSpan(allocator, collector, revealed, scope, aligned, &buffers);
+    try bands.compareSpan(allocator, collector, revealed, scope, aligned, &workspace);
 }
 
 fn mixedShifts(aligned_bands: []const rows.Band) bool {

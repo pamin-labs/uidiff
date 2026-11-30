@@ -1,30 +1,35 @@
-//! The buffers one comparison of the changed span reuses.
+//! The workspace one comparison of the changed span reuses.
 const std = @import("std");
 const value = @import("../../value.zig");
 const mask = @import("../mask.zig");
 const regions = @import("../regions.zig");
 const rows = @import("../rows.zig");
 const Allocator = std.mem.Allocator;
+const Scope = @import("../scope.zig").Scope;
 
 const Scratch = mask.Scratch;
 
-/// Buffers one comparison reuses across its column groups: the row keys and
-/// bands alignment writes, the band mask, the fill's seeds, the pruned bands
-/// and the alignment's workspace.
-pub const CompareBuffers = struct {
+/// The workspace one comparison owns and reuses across its column groups: the
+/// row keys and bands alignment writes, the band mask, the fill's seeds, the
+/// pruned bands and the alignment's own workspace.
+pub const Workspace = struct {
     /// Both images' row keys, before's rows first, then as many filtered keys,
     /// in one allocation. Alignment writes each key before reading it.
     keys: []u64 = &.{},
     /// The bands alignment writes: one more than the rows of both images.
     bands: []rows.Band = &.{},
+    /// One change mask cell per pixel of the largest band so far.
     mask: []mask.Cell = &.{},
+    /// The fill's seeds.
     seeds: []u32 = &.{},
+    /// The bands left to compare once the matched ones are pruned.
     changes: []rows.Band = &.{},
+    /// The alignment's search buffers, released before the bands are compared.
     alignment: rows.Workspace = .{},
 
     /// Allocates the row keys and bands for the pair's rows; the other buffers
     /// grow as the spans need them. Caller frees the result with deinit.
-    pub fn init(allocator: Allocator, pair: value.Pair) Allocator.Error!CompareBuffers {
+    pub fn init(allocator: Allocator, pair: value.Pair) Allocator.Error!Workspace {
         const row_count = pair.before.height + pair.after.height;
         // rows.alignScope writes each row key and filtered key before reading
         // it, and the band builder writes each band it returns.
@@ -33,29 +38,41 @@ pub const CompareBuffers = struct {
         return .{ .keys = keys, .bands = try value.allocUnfilled(rows.Band, allocator, row_count + 1) };
     }
 
-    /// Releases every buffer.
-    pub fn deinit(self: *CompareBuffers, allocator: Allocator) void {
+    /// Releases every buffer and empties the workspace.
+    pub fn deinit(self: *Workspace, allocator: Allocator) void {
         self.alignment.deinit(allocator);
         value.freeUnfilled(rows.Band, allocator, self.changes);
         value.freeUnfilled(u32, allocator, self.seeds);
         value.freeUnfilled(mask.Cell, allocator, self.mask);
         value.freeUnfilled(rows.Band, allocator, self.bands);
         value.freeUnfilled(u64, allocator, self.keys);
+        self.* = .{};
     }
 
     /// Borrows both images' row keys, before's rows first.
-    pub fn rowKeys(self: CompareBuffers) []u64 {
+    pub fn rowKeys(self: Workspace) []u64 {
         return self.keys[0 .. self.keys.len / 2];
     }
 
-    /// Borrows the keys alignment filters the row keys into.
-    pub fn filtered(self: CompareBuffers) []u64 {
-        return self.keys[self.keys.len / 2 ..];
+    /// Hashes the scope's span into the row keys and aligns them into the
+    /// bands, or returns null for positional comparison. The result borrows
+    /// the keys and bands. Asserts the workspace was sized for the scope's pair.
+    pub fn alignScope(self: *Workspace, allocator: Allocator, scope: Scope) Allocator.Error!?rows.Aligned {
+        const keys = self.rowKeys();
+        const before_height = scope.pair.before.height;
+        std.debug.assert(keys.len == before_height + scope.pair.after.height);
+        return rows.alignScope(allocator, scope, keys[0..before_height], keys[before_height..], self.bands, self.keys[keys.len..], &self.alignment);
+    }
+
+    /// Releases the alignment's search buffers, keeping the row keys and bands
+    /// an alignment result borrows.
+    pub fn releaseAlignment(self: *Workspace, allocator: Allocator) void {
+        self.alignment.deinit(allocator);
     }
 
     /// Grows the mask to area cells and the seeds to the fill's need, and
     /// lends both for one span. The cells are unfilled.
-    pub fn prepare(self: *CompareBuffers, allocator: Allocator, area: usize) Allocator.Error!Scratch {
+    pub fn prepare(self: *Workspace, allocator: Allocator, area: usize) Allocator.Error!Scratch {
         const seed_rows = @max(1, @min(regions.max_fill_seeds, area));
         if (area > self.mask.len) {
             // Remapping lets the allocator reuse the storage. If it cannot,
@@ -78,14 +95,14 @@ test "mask growth avoids having both sizes live on a remapping allocator" {
     var fixed: std.heap.FixedBufferAllocator = .init(&storage);
     var counting: std.testing.FailingAllocator = .init(fixed.allocator(), .{});
     const allocator = counting.allocator();
-    var buffers: CompareBuffers = .{};
+    var workspace: Workspace = .{};
     {
-        defer buffers.deinit(allocator);
+        defer workspace.deinit(allocator);
         // Reserve the seeds first so the mask is eligible for in-place growth.
-        _ = try value.reserveUnfilled(u32, allocator, &buffers.seeds, large_area);
-        const small = try buffers.prepare(allocator, small_area);
+        _ = try value.reserveUnfilled(u32, allocator, &workspace.seeds, large_area);
+        const small = try workspace.prepare(allocator, small_area);
         @memset(small.cells, .clear);
-        const large = try buffers.prepare(allocator, large_area);
+        const large = try workspace.prepare(allocator, large_area);
         try std.testing.expectEqual(large_area, large.cells.len);
         try std.testing.expectEqual(@as(usize, 0), counting.freed_bytes);
         // No frees occurred, so total allocated bytes is the peak live count.
@@ -103,11 +120,11 @@ test "mask growth releases the old mask if remapping and allocation fail" {
         .resize_fail_index = 0,
     });
     const allocator = counting.allocator();
-    var buffers: CompareBuffers = .{};
-    defer buffers.deinit(allocator);
-    _ = try buffers.prepare(allocator, small_area);
-    try std.testing.expectError(error.OutOfMemory, buffers.prepare(allocator, large_area));
-    try std.testing.expectEqual(@as(usize, 0), buffers.mask.len);
+    var workspace: Workspace = .{};
+    defer workspace.deinit(allocator);
+    _ = try workspace.prepare(allocator, small_area);
+    try std.testing.expectError(error.OutOfMemory, workspace.prepare(allocator, large_area));
+    try std.testing.expectEqual(@as(usize, 0), workspace.mask.len);
     try std.testing.expectEqual(small_area * @sizeOf(mask.Cell), counting.freed_bytes);
 }
 

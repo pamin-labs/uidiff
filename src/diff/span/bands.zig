@@ -11,7 +11,7 @@ const unpaired = @import("unpaired.zig");
 const Allocator = std.mem.Allocator;
 const Box = value.Box;
 const Collector = regions.Collector;
-const CompareBuffers = @import("workspace.zig").CompareBuffers;
+const Workspace = @import("workspace.zig").Workspace;
 const Pixel = value.Pixel;
 const Raster = detect.Raster;
 const Limits = @import("../scope.zig").Limits;
@@ -29,7 +29,7 @@ const test_limits: Limits = .{
 /// Compares the scope's rows band by band: each paired band by its pixels,
 /// each unpaired run against the gap it is aligned to, and, without an
 /// alignment, the rows past the shorter image. Null compares rows by position.
-pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.ArrayList(value.Revealed), scope: Scope, aligned: ?rows.Aligned, buffers: *CompareBuffers) !void {
+pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.ArrayList(value.Revealed), scope: Scope, aligned: ?rows.Aligned, workspace: *Workspace) !void {
     const before = scope.pair.before;
     const after = scope.pair.after;
     const left = scope.span.left;
@@ -38,7 +38,7 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
     // pruneMatched writes each band it returns: at most two gap bands before
     // each band, the band, and two gap bands after the last.
     const changes: []const rows.Band = if (aligned) |alignment|
-        pruneMatched(scope, alignment, try value.reserveUnfilled(rows.Band, allocator, &buffers.changes, 3 * alignment.bands.len + 2))
+        pruneMatched(scope, alignment, try value.reserveUnfilled(rows.Band, allocator, &workspace.changes, 3 * alignment.bands.len + 2))
     else
         &.{.{ .before = 0, .after = 0, .removed = common, .added = common }};
 
@@ -46,7 +46,7 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
     var max_rows: usize = if (scope.frame != null and aligned == null) extension else 0;
     for (changes) |band| max_rows = @max(max_rows, band.removed, band.added);
     // Each band lies within at least one validated image, so its area fits the pixel cap.
-    const scratch = try buffers.prepare(allocator, width * max_rows);
+    const scratch = try workspace.prepare(allocator, width * max_rows);
     const mask_cells = scratch.cells;
     const seeds = scratch.seeds;
 
@@ -281,18 +281,18 @@ fn CollisionScene(comptime width: usize, comptime before_height: usize, comptime
             const scope: Scope = .{ .pair = self.pair(), .span = span, .bounds = span, .limits = test_limits };
             var bands: [before_height + after_height + 1]rows.Band = undefined;
             var filtered: [before_height + after_height]u64 = undefined;
-            var workspace: rows.Workspace = .{};
-            defer workspace.deinit(allocator);
+            var alignment: rows.Workspace = .{};
+            defer alignment.deinit(allocator);
             const before_keys = self.keys[0..before_height];
             const after_keys = self.keys[before_height..];
             var storage: [value.max_regions]regions.Candidate = undefined;
             var collector: Collector = .{ .boxes = &storage, .gap_px = 4, .merge_gap_px = 4, .max_gap_px = 20 };
-            const aligned = (try rows.alignKeys(allocator, scope, before_keys, after_keys, &bands, &filtered, &workspace)) orelse return error.NoAlignment;
-            var buffers: CompareBuffers = .{};
-            defer buffers.deinit(allocator);
+            const aligned = (try rows.alignKeys(allocator, scope, before_keys, after_keys, &bands, &filtered, &alignment)) orelse return error.NoAlignment;
+            var workspace: Workspace = .{};
+            defer workspace.deinit(allocator);
             var revealed: std.ArrayList(value.Revealed) = .empty;
             defer revealed.deinit(allocator);
-            try compareSpan(allocator, &collector, &revealed, scope, aligned, &buffers);
+            try compareSpan(allocator, &collector, &revealed, scope, aligned, &workspace);
             const retained = collector.retain();
             var count: usize = 0;
             for (retained.buffer[0..retained.count]) |candidate| {
@@ -440,15 +440,15 @@ test "a taller button excludes unchanged card borders on unpaired rows" {
     const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .bounds = span, .limits = test_limits };
     var storage: [value.max_regions]regions.Candidate = undefined;
     var collector: Collector = .{ .boxes = &storage, .gap_px = 4, .merge_gap_px = 4, .max_gap_px = 20 };
-    var buffers: CompareBuffers = .{};
-    defer buffers.deinit(allocator);
+    var workspace: Workspace = .{};
+    defer workspace.deinit(allocator);
     var bands = [_]rows.Band{.{ .before = 107, .after = 107, .removed = 26, .added = 40 }};
     var revealed: std.ArrayList(value.Revealed) = .empty;
     defer revealed.deinit(allocator);
     var keys: [2 * height]u64 = undefined;
     rows.keys(scope.pair.before, span.left, span.width, keys[0..height]);
     rows.keys(scope.pair.after, span.left, span.width, keys[height..]);
-    try compareSpan(allocator, &collector, &revealed, scope, .{ .bands = &bands, .before = keys[0..height], .after = keys[height..] }, &buffers);
+    try compareSpan(allocator, &collector, &revealed, scope, .{ .bands = &bands, .before = keys[0..height], .after = keys[height..] }, &workspace);
     const retained = collector.retain();
     try std.testing.expectEqual(@as(usize, 1), retained.count);
     const region = retained.buffer[0].region;
