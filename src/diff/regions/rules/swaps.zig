@@ -11,7 +11,9 @@ const Box = value.Box;
 const max_swap_pitch = value.CssPx.init(128);
 
 /// Puts a byte-exact exchange of two adjacent row bands into one delta and
-/// clears the moves it explains. Asserts count is within storage.
+/// clears the moves it explains. Applies when both images have one size and
+/// either one move is retained over two candidates, or no move is retained
+/// over three to max_regions candidates. Asserts count is within storage.
 pub fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize) usize {
     std.debug.assert(count <= storage.len);
     const len = mergeSwap(storage[0..count], pass.moves, pass.pair, pass.scale) orelse return count;

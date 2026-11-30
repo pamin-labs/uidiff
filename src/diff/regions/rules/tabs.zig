@@ -16,6 +16,7 @@ const tab_indicator_height = value.CssPx.init(6);
 const tab_label_gap = value.CssPx.init(16);
 
 /// Joins a tab indicator transfer with its reciprocal label restyling.
+/// Applies to exactly three candidates, each the same box on both sides.
 /// Asserts count is within storage.
 pub fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize) usize {
     std.debug.assert(count <= storage.len);

@@ -30,7 +30,7 @@ const corner_join_reach_px = 4;
 const max_corner_rail = value.CssPx.init(2048);
 
 /// Groups stationary corner changes when the unchanged straight edges connect
-/// them. Asserts count is within storage.
+/// them. Applies to more than one candidate. Asserts count is within storage.
 pub noinline fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize) usize {
     std.debug.assert(count <= storage.len);
     if (count <= 1) return count;

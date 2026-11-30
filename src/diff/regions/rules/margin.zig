@@ -22,10 +22,10 @@ const shade_support_divisor = 2;
 // A small drift in shadow transmission is insufficient to separate an edit.
 const shade_mark_residual: f32 = 6;
 
-/// Adds a separate colour edit embedded in the flat dimmed margin of the one
-/// candidate, when no move is retained and storage has room. The enclosing
-/// region remains available to account for the rest of the changed pixels.
-/// Asserts count is within storage.
+/// Adds a separate color edit embedded in the flat dimmed margin of the one
+/// candidate. Applies to exactly one candidate when no move is retained and
+/// storage has room for a second. The enclosing region remains available to
+/// account for the rest of the changed pixels. Asserts count is within storage.
 pub fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize) usize {
     std.debug.assert(count <= storage.len);
     if (count != 1 or pass.moves.len != 0 or storage.len <= 1) return count;

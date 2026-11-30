@@ -10,7 +10,9 @@ const card_grid = @import("rules/card_grid.zig");
 const margin = @import("rules/margin.zig");
 const overlay = @import("rules/overlay.zig");
 
-/// The compared pair, the scale and the moves still retained.
+/// One run of the rules: the compared pair, the scale, the moves still
+/// retained, and the region padding (`padding_px`) and text line height
+/// (`line_height_px`) in device pixels.
 pub const Pass = @import("rules/pass.zig").Pass;
 
 /// Assigns the affected side when a translucent backdrop and a new opaque

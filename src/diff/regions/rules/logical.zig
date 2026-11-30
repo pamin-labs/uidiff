@@ -45,7 +45,7 @@ const shift_columns = 512;
 const shift_min_pixels = 16;
 
 /// Joins the retained boxes that together describe a single visible edit.
-/// Asserts count is within storage.
+/// Applies to more than one candidate. Asserts count is within storage.
 pub noinline fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize) usize {
     std.debug.assert(count <= storage.len);
     if (count <= 1) return count;

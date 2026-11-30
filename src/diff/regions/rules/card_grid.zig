@@ -16,8 +16,9 @@ const min_grid_card_extent = value.CssPx.init(32);
 
 const max_grid_gutter = value.CssPx.init(48);
 
-/// Pairs horizontally reflowed cards, when no move is retained, and leaves the
-/// unmatched card one-sided. Asserts count is within storage.
+/// Pairs horizontally reflowed cards and leaves the unmatched card one-sided.
+/// Applies when no move is retained over three or four candidates, each the
+/// same box on both sides. Asserts count is within storage.
 pub fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize) usize {
     std.debug.assert(count <= storage.len);
     if (pass.moves.len == 0) pairCardGrid(storage[0..count], pass);
