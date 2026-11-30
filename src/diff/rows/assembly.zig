@@ -10,7 +10,7 @@ const pixel = @import("../pixel.zig");
 const Anchors = struct {
     rows: []const band.Match,
     footer: usize,
-    first_offset: isize,
+    first_displacement: isize,
     background: [2]?u64,
 };
 
@@ -26,7 +26,7 @@ const leading_scroll_multiplier = 4;
 pub fn buildBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anchors: Anchors, frontier: []search.Diagonal, raw: []band.Match, bands: []band.Band) []band.Band {
     const content = anchors.rows;
     const footer = anchors.footer;
-    const first_offset = anchors.first_offset;
+    const first_displacement = anchors.first_displacement;
     const old_background, const new_background = anchors.background;
     const count = content.len;
     const viewport = before.len == after.len;
@@ -51,14 +51,14 @@ pub fn buildBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anch
             }
         }
         const end = i == count;
-        const m = if (end) band.Match{ .before = before.len, .after = after.len, .length = 0 } else content[i];
+        const m = if (end) band.Match{ .before = before.len, .after = after.len, .height = 0 } else content[i];
         const removed = m.before - old_y;
         const added = m.after - new_y;
         const paired = @min(removed, added);
         const shift = @max(removed, added) - paired;
-        const under_header = i == 1 and first_offset == 0 and shift <= limit and
+        const under_header = i == 1 and first_displacement == 0 and shift <= limit and
             (paired < shift or !std.mem.eql(u64, before[old_y..][0..shift], after[new_y..][0..shift]));
-        const blank_leading = viewport and i == 1 and first_offset == 0 and old_y == new_y and
+        const blank_leading = viewport and i == 1 and first_displacement == 0 and old_y == new_y and
             removed > added and shift <= leading_scroll_multiplier * limit and
             chrome.inHeaderZone(old_y, before.len) and chrome.scrollPersists(content[0..footer], i) and
             chrome.fixedHeaderPadding(bounds, old_y, m.before);
@@ -118,9 +118,9 @@ pub fn buildBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anch
             }
         }
         // Same-offset matches span any edits between their first and last row.
-        band.append(bands, &len, .{ .before = m.before, .after = m.after, .removed = m.length, .inserted = m.length });
-        old_y = m.before + m.length;
-        new_y = m.after + m.length;
+        band.append(bands, &len, .{ .before = m.before, .after = m.after, .removed = m.height, .inserted = m.height });
+        old_y = m.before + m.height;
+        new_y = m.after + m.height;
     }
     return bands[0..len];
 }
@@ -208,8 +208,8 @@ test "fixed-header scroll reveals its tail, blank or new paint" {
     var b: [height]u64 = undefined;
     band.keys(original, 0, width, &a);
     const matches = [_]band.Match{
-        .{ .before = 0, .after = 0, .length = header },
-        .{ .before = body, .after = body - scroll, .length = height - body },
+        .{ .before = 0, .after = 0, .height = header },
+        .{ .before = body, .after = body - scroll, .height = height - body },
     };
     var bands: [2 * height + 1]band.Band = undefined;
     var frontier: [search.frontierLen(height)]search.Diagonal = undefined;
@@ -222,7 +222,7 @@ test "fixed-header scroll reveals its tail, blank or new paint" {
         const result = buildBands(&a, &b, .{ .scroll_px = 2, .replacement_px = 24, .sample = &.{ .pair = .{ .before = original, .after = scrolled }, .columns = .{ .x = 0, .width = width } } }, .{
             .rows = &matches,
             .footer = matches.len,
-            .first_offset = 0,
+            .first_displacement = 0,
             .background = .{ a[header], b[header] },
         }, &frontier, &raw, &bands);
         try std.testing.expectEqual(@as(usize, 4), result.len);

@@ -166,11 +166,11 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
         anchors.extend(content, &count, m);
     }
 
-    var first_offset = if (count > 0) content[0].offset() else 0;
-    if (viewport and first_offset != 0 and @abs(first_offset) <= limit) {
-        const skip = @abs(first_offset);
-        const old_start = if (first_offset < 0) skip else 0;
-        const new_start = if (first_offset > 0) skip else 0;
+    var first_displacement = if (count > 0) content[0].displacement() else 0;
+    if (viewport and first_displacement != 0 and @abs(first_displacement) <= limit) {
+        const skip = @abs(first_displacement);
+        const old_start = if (first_displacement < 0) skip else 0;
+        const new_start = if (first_displacement > 0) skip else 0;
         const rows = overlap - skip;
         var explained: usize = 0;
         var ambiguous = false;
@@ -190,16 +190,16 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
         if (alternative) |matches| {
             count = 0;
             for (matches) |m| anchors.extend(content, &count, m);
-            first_offset = content[0].offset();
+            first_displacement = content[0].displacement();
         } else if (count == 1 and explained >= content_rows) {
             var len: usize = 0;
             band.append(bands, &len, .{ .before = old_start, .after = new_start, .removed = rows, .inserted = rows });
-            if (first_offset < 0) assembly.reveal(bands, &len, after, before.len, rows, new_background);
+            if (first_displacement < 0) assembly.reveal(bands, &len, after, before.len, rows, new_background);
             return bands[0..len];
         }
     }
     for (content[0..count]) |m| {
-        if (m.offset() != 0) break;
+        if (m.displacement() != 0) break;
     } else if (viewport or !interior or equal.len != overlap) return null;
 
     if (viewport and !anchors.hasDisplacedContent(content[0..count], before, after)) return null;
@@ -210,7 +210,7 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
         if (footer < count) {
             // Footer edits can break the stationary run into several matches.
             // Compare the entire footer by position, including those edits.
-            content[footer].length = before.len - content[footer].before;
+            content[footer].height = before.len - content[footer].before;
             count = footer + 1;
         }
 
@@ -229,7 +229,7 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
     return assembly.buildBands(before, after, bounds, .{
         .rows = content[0..count],
         .footer = footer,
-        .first_offset = first_offset,
+        .first_displacement = first_displacement,
         .background = .{ old_background, new_background },
     }, frontier, raw, bands);
 }

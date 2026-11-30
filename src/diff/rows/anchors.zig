@@ -7,10 +7,10 @@ const search = @import("search.zig");
 /// Checks whether at least one anchor contains distinct moved content.
 pub fn hasDisplacedContent(anchors: []const band.Match, before: band.Keys, after: band.Keys) bool {
     for (anchors) |anchor| {
-        if (anchor.offset() == 0) continue;
+        if (anchor.displacement() == 0) continue;
         var left_source = false;
         var reached_destination = false;
-        for (0..anchor.length) |offset| {
+        for (0..anchor.height) |offset| {
             const old = anchor.before + offset;
             const new = anchor.after + offset;
             if (before[old] != after[new]) continue;
@@ -35,12 +35,12 @@ pub fn visibleAnchors(content: []const band.Match, before: band.Keys, after: ban
         if (m.after <= m.before) continue;
         const shift = m.after - m.before;
         if (shift <= limit or next.before < after_end - shift) continue;
-        if (next.offset() == 0) {
+        if (next.displacement() == 0) {
             // A stationary tail can establish that a deletion cancelled
             // the shift before the edge. A repeat already explained by
             // the shifted alignment is not new evidence.
             var different: usize = 0;
-            for (next.after..next.after + next.length) |y| {
+            for (next.after..next.after + next.height) |y| {
                 different += @intFromBool(before[y - shift] != after[y]);
                 if (different > limit) break;
             }
@@ -53,8 +53,8 @@ pub fn visibleAnchors(content: []const band.Match, before: band.Keys, after: ban
 
 /// Appends a matching row, extending the preceding run when contiguous.
 pub fn extend(content: []band.Match, count: *usize, m: band.Match) void {
-    if (count.* > 0 and content[count.* - 1].offset() == m.offset()) {
-        content[count.* - 1].length = m.before - content[count.* - 1].before + 1;
+    if (count.* > 0 and content[count.* - 1].displacement() == m.displacement()) {
+        content[count.* - 1].height = m.before - content[count.* - 1].before + 1;
     } else {
         content[count.*] = m;
         count.* += 1;

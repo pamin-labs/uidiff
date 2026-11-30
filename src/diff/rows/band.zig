@@ -44,10 +44,10 @@ pub const Bounds = struct {
 pub const Match = struct {
     before: usize,
     after: usize,
-    length: usize = 1,
+    height: usize = 1,
 
     /// Gives the signed displacement of the run: after minus before.
-    pub fn offset(self: Match) isize {
+    pub fn displacement(self: Match) isize {
         return value.displacement(self.before, self.after);
     }
 };

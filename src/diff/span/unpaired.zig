@@ -16,14 +16,14 @@ const Limits = @import("../scope.zig").Limits;
 const Scope = @import("../scope.zig").Scope;
 
 /// Rows one side has and the other does not.
-pub const Rows = struct { side: value.Side, y: usize, count: usize, background: ?[]const Pixel = null, element: bool = false, opposite: ?usize = null };
+pub const Rows = struct { side: value.Side, y: usize, height: usize, background: ?[]const Pixel = null, element: bool = false, opposite: ?usize = null };
 
 /// The rows scrolled into view that `revealed` bounds, and its limits.
 pub const RevealedRows = struct {
     /// First row on the after side.
     y: usize,
     /// Rows scrolled into view.
-    count: usize,
+    height: usize,
     /// The backdrop row the paint is compared against.
     background: []const Pixel,
     /// More consecutive backdrop rows than this end a block.
@@ -42,54 +42,54 @@ const test_limits: Limits = .{
 
 /// Collects changes for rows aligned to a gap.
 pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows: Rows) void {
-    if (rows.count == 0) return;
+    if (rows.height == 0) return;
     const source = scope.pair.get(rows.side);
     const left = scope.span.x;
     const width = scope.span.width;
     const y = rows.y;
     if (rows.element and rows.background == null) {
-        if (cards.enclosingCard(source, scope.span, scope.lane(), y, cards.CardSearch.motion(scope.span, rows.count))) |card| {
+        if (cards.enclosingCard(source, scope.span, scope.lane(), y, cards.CardSearch.motion(scope.span, rows.height))) |card| {
             const box = Box.fromPixels(card.x, card.y, card.width, card.height);
             collector.addSide(rows.side, box);
             return;
         }
     }
-    const a: Raster = .{ .image = source, .x = left, .y = y, .width = width, .height = rows.count };
+    const a: Raster = .{ .image = source, .x = left, .y = y, .width = width, .height = rows.height };
     var b = a.marginBackdrop();
     if (rows.background) |background| {
         b = a.rowBackdrop(background);
-    } else if (y > 0 and y + rows.count < source.height) {
+    } else if (y > 0 and y + rows.height < source.height) {
         const above = scope.span.of(source, y - 1);
-        const below = scope.span.of(source, y + rows.count);
-        const last = scope.span.of(source, y + rows.count - 1);
+        const below = scope.span.of(source, y + rows.height);
+        const last = scope.span.of(source, y + rows.height - 1);
         if (pixel.sameRun(above, below) or
             (rows.element and pixel.sameRun(above, last)))
         {
             b = a.rowBackdrop(source.row(y - 1));
         }
     }
-    const mask_cells = scratch.cells[0 .. width * rows.count];
+    const mask_cells = scratch.cells[0 .. width * rows.height];
     const at: regions.Placement = .{
         .left = left,
         .rows = if (rows.side == .before) .{ .before = y } else .{ .after = y },
     };
-    if (detect.writeMask(a, b, 0, rows.count, mask_cells)) {
+    if (detect.writeMask(a, b, 0, rows.height, mask_cells)) {
         const cells: mask.Mask = .{ .cells = mask_cells, .width = width };
         if (rows.element) {
             if (regions.groupElement(collector, cells, at)) return;
         } else if (regions.group(collector, cells, scratch.seeds, at) != .empty) return;
     }
     if (rows.background != null) return;
-    const blank = columns.blankBand(source, y, rows.count, scope.bounds);
+    const blank = columns.blankBand(source, y, rows.height, scope.bounds);
     // An empty band that changes layout spans its column.
     const bounds = if (blank) scope.bounds else scope.span;
     if (rows.side == .before) if (rows.opposite) |opposite| {
         // Unchanged columns outside the reported span can contain unrelated
         // paint. Test the same columns that the fallback would report.
-        if ((blank or (bounds.width != scope.bounds.width and columns.blankBand(source, y, rows.count, bounds))) and
-            unchangedBlank(scope, bounds, y, opposite, rows.count)) return;
+        if ((blank or (bounds.width != scope.bounds.width and columns.blankBand(source, y, rows.height, bounds))) and
+            unchangedBlank(scope, bounds, y, opposite, rows.height)) return;
     };
-    const box = Box.fromPixels(bounds.x, y, bounds.width, rows.count);
+    const box = Box.fromPixels(bounds.x, y, bounds.width, rows.height);
     collector.addSide(rows.side, box);
 }
 
@@ -99,7 +99,7 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
 /// differing pixels is left out.
 pub fn revealed(allocator: std.mem.Allocator, list: *std.ArrayList(value.Revealed), scope: Scope, scratch: mask.Scratch, rows: RevealedRows) std.mem.Allocator.Error!void {
     const y = rows.y;
-    const count = rows.count;
+    const count = rows.height;
     if (count == 0) return;
     const width = scope.span.width;
     const a: Raster = .{ .image = scope.pair.after, .x = scope.span.x, .y = y, .width = width, .height = count };
@@ -243,7 +243,7 @@ test "blank space above a fixed input bar does not inherit unrelated sidebar pai
     var collector: Collector = .{ .boxes = &boxes, .gap_px = 0, .merge_gap_px = 0, .max_gap_px = 144 };
     var mask_cells: [96 * 20]mask.Cell = undefined;
     var seeds: [20]u32 = undefined;
-    collect(&collector, scope, .{ .cells = &mask_cells, .seeds = &seeds }, .{ .side = .before, .y = 110, .count = 20, .opposite = 130 });
+    collect(&collector, scope, .{ .cells = &mask_cells, .seeds = &seeds }, .{ .side = .before, .y = 110, .height = 20, .opposite = 130 });
     try std.testing.expectEqual(@as(usize, 0), collector.len);
 }
 
@@ -267,7 +267,7 @@ test "an equal unpaired bottom margin does not produce a removal" {
         var collector: Collector = .{ .boxes = &boxes, .gap_px = 0, .merge_gap_px = 0, .max_gap_px = 64 };
         var mask_cells: [64 * 6]mask.Cell = undefined;
         var seeds: [6]u32 = undefined;
-        const margin: Rows = .{ .side = .before, .y = 34, .count = 6, .opposite = 44 };
+        const margin: Rows = .{ .side = .before, .y = 34, .height = 6, .opposite = 44 };
         collect(&collector, scope, .{ .cells = &mask_cells, .seeds = &seeds }, margin);
         try std.testing.expectEqual(@as(usize, 0), collector.len);
         @memset(after.pixels, .{ 96, 67, 77, 255 });

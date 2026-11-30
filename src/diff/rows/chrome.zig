@@ -35,7 +35,7 @@ pub fn inHeaderZone(y: usize, rows: usize) bool {
 pub fn footerStart(matches_: []const band.Match, before: band.Keys, after: band.Keys, old_background: ?u64, new_background: ?u64, bounds: band.Bounds) usize {
     const last = for (0..matches_.len) |i| {
         const index = matches_.len - 1 - i;
-        if (matches_[index].offset() == 0) break index;
+        if (matches_[index].displacement() == 0) break index;
     } else return matches_.len;
     if (!stationaryFooter(before, after, matches_[last].before, old_background, new_background, bounds.scroll_px)) return matches_.len;
 
@@ -44,8 +44,8 @@ pub fn footerStart(matches_: []const band.Match, before: band.Keys, after: band.
     while (next > 0) {
         next -= 1;
         const anchor = matches_[next];
-        if (anchor.offset() != 0) continue;
-        const start = anchor.before + anchor.length;
+        if (anchor.displacement() != 0) continue;
+        const start = anchor.before + anchor.height;
         const end = matches_[first].before;
         if (!joinsFooter(bounds, end - start)) break;
         first = next;
@@ -134,10 +134,10 @@ pub fn fixedHeaderPadding(bounds: band.Bounds, start: usize, end: usize) bool {
 /// Reports whether a scroll offset persists through the remaining anchors.
 pub fn scrollPersists(remaining: []const band.Match, first: usize) bool {
     if (first >= remaining.len) return false;
-    const shift = remaining[first].offset();
+    const shift = remaining[first].displacement();
     for (remaining[first + 1 ..]) |anchor| {
-        const offset = anchor.offset();
-        if (if (shift > 0) offset < shift else offset > shift) return false;
+        const displacement = anchor.displacement();
+        if (if (shift > 0) displacement < shift else displacement > shift) return false;
     }
     return true;
 }

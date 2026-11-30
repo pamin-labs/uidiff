@@ -79,7 +79,7 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
         unpaired.collect(collector, scope, scratch, .{
             .side = .before,
             .y = old_tail,
-            .count = band.removed - paired,
+            .height = band.removed - paired,
             .element = band.mode == .element,
             .opposite = new_tail,
             .background = if (band.mode == .regular and grouped and band.removed > paired)
@@ -92,7 +92,7 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
             if (knownPaint(after, new_tail, count, scope.span)) continue;
             try unpaired.revealed(allocator, revealed, scope, scratch, .{
                 .y = new_tail,
-                .count = count,
+                .height = count,
                 .background = after.row(band.mode.revealed),
                 .gap_px = collector.merge_gap_px,
                 .min_pixels = collector.min_pixels,
@@ -106,7 +106,7 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
                 null,
             else => null,
         };
-        unpaired.collect(collector, scope, scratch, .{ .side = .after, .y = new_tail, .count = band.inserted - paired, .background = background, .element = band.mode == .element });
+        unpaired.collect(collector, scope, scratch, .{ .side = .after, .y = new_tail, .height = band.inserted - paired, .background = background, .element = band.mode == .element });
     }
     if (aligned == null and extension != 0) {
         const tall = scope.pair.taller();
@@ -115,7 +115,7 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
             unpaired.collect(collector, scope, scratch, .{
                 .side = tall,
                 .y = common,
-                .count = extension,
+                .height = extension,
                 .background = short.row(common - 1),
             });
         } else {
