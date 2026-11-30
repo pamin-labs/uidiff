@@ -44,11 +44,10 @@ pub const Workspace = struct {
     }
 };
 
-/// Hashes the scope's span in each image row into before_keys and after_keys, then
-/// aligns them under the scope's limits: the bands, or null for positional
-/// comparison. The bands borrow
-/// bands and the keys. Asserts each key slice holds one key per row of its
-/// image.
+/// Hashes the scope's span in each image row into before_keys and after_keys,
+/// then aligns them under the scope's limits: the bands, or null for
+/// positional comparison. The result borrows bands and the keys. Asserts each
+/// key slice holds one key per row of its image.
 pub fn alignScope(allocator: Allocator, scope: Scope, before_keys: []u64, after_keys: []u64, bands: []band.Band, filtered: []u64, workspace: *Workspace) Allocator.Error!?band.Aligned {
     std.debug.assert(before_keys.len == scope.pair.before.height);
     std.debug.assert(after_keys.len == scope.pair.after.height);
@@ -58,7 +57,7 @@ pub fn alignScope(allocator: Allocator, scope: Scope, before_keys: []u64, after_
 }
 
 /// Aligns the scope's rows by keys already hashed from its span, or returns
-/// null for positional comparison. The bands borrow bands and the keys.
+/// null for positional comparison. The result borrows bands and the keys.
 /// Asserts the span is not empty, each key slice holds one key per row of its
 /// image, and bands and filtered fit every row of both.
 pub fn alignKeys(allocator: Allocator, scope: Scope, before_keys: []const u64, after_keys: []const u64, bands: []band.Band, filtered: []u64, workspace: *Workspace) Allocator.Error!?band.Aligned {
