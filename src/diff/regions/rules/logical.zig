@@ -254,7 +254,7 @@ test {
     const len = apply(&pass, &candidates, candidates.len);
     var edits: [candidates.len]value.Region = undefined;
     for (edits[0..len], candidates[0..len]) |*edit, entry| edit.* = entry.region;
-    try std.testing.expectEqual(@as(usize, 1), moves.keepMoves(&row_moves, edits[0..len], .one, moves.scrollLimit(.one, std.math.inf(f64))));
+    try std.testing.expectEqual(@as(usize, 1), moves.keepMoves(&row_moves, edits[0..len], .one, pass.padding_px, moves.scrollLimit(.one, std.math.inf(f64))));
 }
 
 test {
