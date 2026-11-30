@@ -403,115 +403,124 @@ test "every source imports only its layer and permitted lower layers" {
 }
 
 test "the guard rejects reverse imports, submodule imports and foreign bindings" {
-    const cases = [_]struct { path: []const u8, text: [:0]const u8 }{
-        .{ .path = "src/diff/span.zig", .text = "const fill = @import(\"regions/fill.zig\");" },
-        .{ .path = "src/diff/regions/collector.zig", .text = "const regions = @import(\"../regions.zig\");" },
-        .{ .path = "src/diff/regions/fill.zig", .text = "const regions = @import(\"../regions.zig\");" },
-        .{ .path = "src/diff/regions.zig", .text = "const corners = @import(\"regions/rules/corners.zig\");" },
-        .{ .path = "src/diff/regions/moves.zig", .text = "const bounds = @import(\"rules/bounds.zig\");" },
-        .{ .path = "src/diff/regions/rules/pass.zig", .text = "const rules = @import(\"../rules.zig\");" },
-        .{ .path = "src/diff/regions/rules/swaps.zig", .text = "const rules = @import(\"../rules.zig\");" },
-        .{ .path = "src/diff/regions/rules/corners.zig", .text = "const rules = @import(\"../rules.zig\");" },
-        .{ .path = "src/diff/regions/rules/logical.zig", .text = "const rules = @import(\"../rules.zig\");" },
-        .{ .path = "src/diff/regions/rules/tabs.zig", .text = "const rules = @import(\"../rules.zig\");" },
-        .{ .path = "src/diff/regions/rules/card_grid.zig", .text = "const rules = @import(\"../rules.zig\");" },
-        .{ .path = "src/diff/regions/rules/margin.zig", .text = "const rules = @import(\"../rules.zig\");" },
-        .{ .path = "src/diff/regions/rules/overlay.zig", .text = "const rules = @import(\"../rules.zig\");" },
-        .{ .path = "src/diff/regions/rules/bounds.zig", .text = "const rules = @import(\"../rules.zig\");" },
-        .{ .path = "src/diff/regions/rules/scrim.zig", .text = "const rules = @import(\"../rules.zig\");" },
-        .{ .path = "src/diff/regions/rules/text_lines.zig", .text = "const rules = @import(\"../rules.zig\");" },
-        .{ .path = "src/diff.zig", .text = "const motion = @import(\"diff/span/motion.zig\");" },
-        .{ .path = "src/diff/span/unpaired.zig", .text = "const span = @import(\"../span.zig\");" },
-        .{ .path = "src/diff/span/workspace.zig", .text = "const span = @import(\"../span.zig\");" },
-        .{ .path = "src/diff/span/bands.zig", .text = "const span = @import(\"../span.zig\");" },
-        .{ .path = "src/diff/span.zig", .text = "const distance = @import(\"detect/distance.zig\");" },
-        .{ .path = "src/diff/detect/change.zig", .text = "const detect = @import(\"../detect.zig\");" },
-        .{ .path = "src/diff/rows.zig", .text = "const cli = @import(\"../cli/main.zig\");" },
-        .{ .path = "src/diff/rows.zig", .text = "const diff = @import(\"../diff.zig\");" },
-        .{ .path = "src/diff/rows.zig", .text = "const labels = @import(\"../annotate/labels.zig\");" },
-        .{ .path = "src/diff/rows.zig", .text = "const codec = @import(\"../codec.zig\");" },
-        .{ .path = "src/root.zig", .text = "const rows = @import(\"diff/rows.zig\");" },
-        .{ .path = "src/value/image.zig", .text = "const values = @import(\"../value.zig\");" },
-        .{ .path = "bench/main.zig", .text = "const codec = @import(\"../src/codec.zig\");" },
-        .{ .path = "tests/e2e.zig", .text = "const report = @import(\"../src/report.zig\");" },
-        .{ .path = "src/root.zig", .text = "const png = @import(\"codec/png.zig\");" },
-        .{ .path = "src/codec/webp.zig", .text = "const codec = @import(\"../codec.zig\");" },
-        .{ .path = "src/codec.zig", .text = "const decoder = @import(\"codec/png/decoder.zig\");" },
-        .{ .path = "src/codec/png/decoder.zig", .text = "const png = @import(\"../png.zig\");" },
-        .{ .path = "src/codec/png.zig", .text = "const c = @import(\"stb_c\");" },
-        .{ .path = "src/cli/status.zig", .text = "const cli = @import(\"../cli.zig\");" },
-        .{ .path = "src/cli/status.zig", .text = "const codec = @import(\"../codec.zig\");" },
-        .{ .path = "tests/e2e.zig", .text = "const cases = @import(\"cases\");" },
+    const cases = [_]struct { path: []const u8, text: [:0]const u8, refused: ?anyerror = null }{
+        .{ .path = "src/diff/span.zig", .text = "const fill = @import(\"regions/fill.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/regions/collector.zig", .text = "const regions = @import(\"../regions.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/regions/fill.zig", .text = "const regions = @import(\"../regions.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/regions.zig", .text = "const corners = @import(\"regions/rules/corners.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/regions/moves.zig", .text = "const bounds = @import(\"rules/bounds.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/regions/rules/pass.zig", .text = "const rules = @import(\"../rules.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/regions/rules/swaps.zig", .text = "const rules = @import(\"../rules.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/regions/rules/corners.zig", .text = "const rules = @import(\"../rules.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/regions/rules/logical.zig", .text = "const rules = @import(\"../rules.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/regions/rules/tabs.zig", .text = "const rules = @import(\"../rules.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/regions/rules/card_grid.zig", .text = "const rules = @import(\"../rules.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/regions/rules/margin.zig", .text = "const rules = @import(\"../rules.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/regions/rules/overlay.zig", .text = "const rules = @import(\"../rules.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/regions/rules/bounds.zig", .text = "const rules = @import(\"../rules.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/regions/rules/scrim.zig", .text = "const rules = @import(\"../rules.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/regions/rules/text_lines.zig", .text = "const rules = @import(\"../rules.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff.zig", .text = "const motion = @import(\"diff/span/motion.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/span/unpaired.zig", .text = "const span = @import(\"../span.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/span/workspace.zig", .text = "const span = @import(\"../span.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/span/bands.zig", .text = "const span = @import(\"../span.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/span.zig", .text = "const distance = @import(\"detect/distance.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/detect/change.zig", .text = "const detect = @import(\"../detect.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/rows.zig", .text = "const cli = @import(\"../cli/main.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/rows.zig", .text = "const diff = @import(\"../diff.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/rows.zig", .text = "const labels = @import(\"../annotate/labels.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/rows.zig", .text = "const codec = @import(\"../codec.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/root.zig", .text = "const rows = @import(\"diff/rows.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/value/image.zig", .text = "const values = @import(\"../value.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "bench/main.zig", .text = "const codec = @import(\"../src/codec.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "tests/e2e.zig", .text = "const report = @import(\"../src/report.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/root.zig", .text = "const png = @import(\"codec/png.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/codec/webp.zig", .text = "const codec = @import(\"../codec.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/codec.zig", .text = "const decoder = @import(\"codec/png/decoder.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/codec/png/decoder.zig", .text = "const png = @import(\"../png.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/codec/png.zig", .text = "const c = @import(\"stb_c\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/cli/status.zig", .text = "const cli = @import(\"../cli.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/cli/status.zig", .text = "const codec = @import(\"../codec.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "tests/e2e.zig", .text = "const cases = @import(\"cases\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/annotate/geometry.zig", .text = "extern \"c\" fn encode() void;", .refused = error.ForeignDeclaration },
+        .{ .path = "src/codec/webp.zig", .text = "extern \"c\" fn decode() void;", .refused = error.ForeignDeclaration },
+        .{ .path = "src/codec.zig", .text = "const c = @cImport(@cInclude(\"image.h\"));", .refused = error.ForeignDeclaration },
+        .{ .path = "src/diff.zig", .text = "export fn hook() void {}", .refused = error.ForeignDeclaration },
+        .{ .path = "src/annotate/drawing/canvas.zig", .text = "const ribbons = @import(\"../ribbons.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/annotate/geometry.zig", .text = "const drawing = @import(\"drawing.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/annotate/ribbons.zig", .text = "const badges = @import(\"badges.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/annotate/sheet/plan.zig", .text = "const canvas = @import(\"../drawing/canvas.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/annotate/sheet/plan.zig", .text = "const sheet = @import(\"../sheet.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/annotate/unlisted.zig", .text = "", .refused = error.UntieredSource },
+        .{ .path = "src/annotate/ribbons.zig", .text = "const drawing = @import(\"drawing.zig\");" },
+        .{ .path = "src/annotate/sheet/plan.zig", .text = "const drawing = @import(\"../drawing.zig\");" },
+        .{ .path = "src/annotate/sheet.zig", .text = "const plan = @import(\"sheet/plan.zig\");" },
+        .{ .path = "src/codec/png/stb.zig", .text = "const c = @import(\"stb_c\");\nexport fn hook() void {}" },
+        .{ .path = "src/root.zig", .text = "const codec = @import(\"codec.zig\");" },
+        .{ .path = "src/codec.zig", .text = "const png = @import(\"codec/png.zig\");" },
+        .{ .path = "src/codec/png.zig", .text = "const decoder = @import(\"png/decoder.zig\");" },
+        .{ .path = "src/codec/png/decoder.zig", .text = "const scanlines = @import(\"scanlines.zig\");" },
+        .{ .path = "src/diff/regions.zig", .text = "const fill = @import(\"regions/fill.zig\");" },
+        .{ .path = "src/diff/regions/collector.zig", .text = "const candidate = @import(\"candidate.zig\");" },
+        .{ .path = "src/diff/regions/fill.zig", .text = "const Collector = @import(\"collector.zig\").Collector;" },
+        .{ .path = "src/diff/regions.zig", .text = "const rules = @import(\"regions/rules.zig\");" },
+        .{ .path = "src/diff/regions/rules.zig", .text = "const corners = @import(\"rules/corners.zig\");" },
+        .{ .path = "src/diff/regions/rules/margin.zig", .text = "const collector = @import(\"../collector.zig\");" },
+        .{ .path = "src/diff/span.zig", .text = "const regions = @import(\"regions.zig\");" },
+        .{ .path = "src/diff/rows.zig", .text = "const values = @import(\"../value.zig\");" },
+        .{ .path = "src/diff.zig", .text = "const rows = @import(\"diff/rows.zig\");" },
+        .{ .path = "src/root.zig", .text = "const diff = @import(\"diff.zig\");" },
+        .{ .path = "tests/fuzz/decode.zig", .text = "const cases = @import(\"cases\");" },
+        .{ .path = "tests/e2e.zig", .text = "const cases = @import(\"fixtures/cases.zig\");" },
     };
-    for (cases) |case| try testing.expectError(error.ForbiddenImport, checkWithText(case.path, case.text));
-    try testing.expectError(error.ForeignDeclaration, checkWithText("src/annotate/geometry.zig", "extern \"c\" fn encode() void;"));
-    try testing.expectError(error.ForeignDeclaration, checkWithText("src/codec/webp.zig", "extern \"c\" fn decode() void;"));
-    try testing.expectError(error.ForeignDeclaration, checkWithText("src/codec.zig", "const c = @cImport(@cInclude(\"image.h\"));"));
-    try testing.expectError(error.ForeignDeclaration, checkWithText("src/diff.zig", "export fn hook() void {}"));
-    try testing.expectError(error.ForbiddenImport, checkWithText("src/annotate/drawing/canvas.zig", "const ribbons = @import(\"../ribbons.zig\");"));
-    try testing.expectError(error.ForbiddenImport, checkWithText("src/annotate/geometry.zig", "const drawing = @import(\"drawing.zig\");"));
-    try testing.expectError(error.ForbiddenImport, checkWithText("src/annotate/ribbons.zig", "const badges = @import(\"badges.zig\");"));
-    try testing.expectError(error.ForbiddenImport, checkWithText("src/annotate/sheet/plan.zig", "const canvas = @import(\"../drawing/canvas.zig\");"));
-    try testing.expectError(error.ForbiddenImport, checkWithText("src/annotate/sheet/plan.zig", "const sheet = @import(\"../sheet.zig\");"));
-    try testing.expectError(error.UntieredSource, checkWithText("src/annotate/unlisted.zig", ""));
-    try checkWithText("src/annotate/ribbons.zig", "const drawing = @import(\"drawing.zig\");");
-    try checkWithText("src/annotate/sheet/plan.zig", "const drawing = @import(\"../drawing.zig\");");
-    try checkWithText("src/annotate/sheet.zig", "const plan = @import(\"sheet/plan.zig\");");
-    try checkWithText("src/codec/png/stb.zig", "const c = @import(\"stb_c\");\nexport fn hook() void {}");
-    try checkWithText("src/root.zig", "const codec = @import(\"codec.zig\");");
-    try checkWithText("src/codec.zig", "const png = @import(\"codec/png.zig\");");
-    try checkWithText("src/codec/png.zig", "const decoder = @import(\"png/decoder.zig\");");
-    try checkWithText("src/codec/png/decoder.zig", "const scanlines = @import(\"scanlines.zig\");");
-    try checkWithText("src/diff/regions.zig", "const fill = @import(\"regions/fill.zig\");");
-    try checkWithText("src/diff/regions/collector.zig", "const candidate = @import(\"candidate.zig\");");
-    try checkWithText("src/diff/regions/fill.zig", "const Collector = @import(\"collector.zig\").Collector;");
-    try checkWithText("src/diff/regions.zig", "const rules = @import(\"regions/rules.zig\");");
-    try checkWithText("src/diff/regions/rules.zig", "const corners = @import(\"rules/corners.zig\");");
-    try checkWithText("src/diff/regions/rules/margin.zig", "const collector = @import(\"../collector.zig\");");
-    try checkWithText("src/diff/span.zig", "const regions = @import(\"regions.zig\");");
-    try checkWithText("src/diff/rows.zig", "const values = @import(\"../value.zig\");");
-    try checkWithText("src/diff.zig", "const rows = @import(\"diff/rows.zig\");");
-    try checkWithText("src/root.zig", "const diff = @import(\"diff.zig\");");
-    try checkWithText("tests/fuzz/decode.zig", "const cases = @import(\"cases\");");
-    try checkWithText("tests/e2e.zig", "const cases = @import(\"fixtures/cases.zig\");");
+    for (cases) |case| {
+        const result = checkWithText(case.path, case.text);
+        if (case.refused) |refused| try testing.expectError(refused, result) else try result;
+    }
 }
 
 test "diff units only import lower tiers and fixtures stay in test scope" {
-    try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/detect.zig", "const regions = @import(\"regions.zig\");"));
-    try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/detect/coverage.zig", "const span = @import(\"../span.zig\");"));
-    try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/regions/moves.zig", "test { _ = @import(\"../span.zig\"); }"));
-    try testing.expectError(error.ForbiddenImport, checkWithText("src/codec.zig", "const sample = @import(\"testing/jpeg.zig\");"));
-    try checkWithText("src/codec.zig", "test { _ = @import(\"testing/jpeg.zig\"); }");
-    try testing.expectError(error.ForbiddenImport, checkWithText("src/codec/png/decoder.zig", "const streams = @import(\"streams.zig\");"));
-    try checkWithText("src/codec/png/decoder.zig", "test { _ = @import(\"streams.zig\"); }");
-    try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/rows/assembly.zig", "test { _ = @import(\"../../testing.zig\"); }"));
-    try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/rows/assembly.zig", "test { _ = @import(\"../../testing/canvas.zig\"); }"));
-    try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/rows/assembly.zig", "test { _ = @import(\"../../testing/expect.zig\"); }"));
-    try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/rows/assembly.zig", "test { _ = @import(\"../../testing/fuzz.zig\"); }"));
-    try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/rows/assembly.zig", "const canvas = @import(\"uidiff_test_canvas\");"));
-    try checkWithText("src/diff/rows/assembly.zig", "test { _ = @import(\"uidiff_test_canvas\"); }");
-    try testing.expectError(error.ForbiddenImport, checkWithText("tests/decode.zig", "const sample = @import(\"../src/testing/jpeg.zig\");"));
-    try testing.expectError(error.ForbiddenImport, checkWithText("tests/decode.zig", "test { _ = @import(\"../src/testing/canvas.zig\"); }"));
-    try testing.expectError(error.ForbiddenImport, checkWithText("src/testing/expect.zig", "const api = @import(\"../root.zig\");"));
-    try testing.expectError(error.ForbiddenImport, checkWithText("bench/main.zig", "const fixtures = @import(\"uidiff_testing\");"));
-    try checkWithText("tests/decode.zig", "const fixtures = @import(\"uidiff_testing\");");
-    try testing.expectError(error.ForbiddenImport, checkWithText("bench/main.zig", "const sample = @import(\"../src/testing/jpeg.zig\");"));
-    try testing.expectError(error.ForbiddenImport, checkWithText("src/codec.zig", "fn f() void { _ = @import(\"testing/jpeg.zig\"); }"));
-    try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/rows.zig", "const regions = @import(\"regions.zig\");"));
-    try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/regions/rules/logical.zig", "test { _ = @import(\"../../rows.zig\"); }"));
-    try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/mask.zig", "const pixel = @import(\"pixel.zig\");"));
-    try testing.expectError(error.UntieredSource, checkWithText("src/diff/extra.zig", "const pixel = @import(\"pixel.zig\");"));
-    try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/cards.zig", "const columns = @import(\"columns.zig\");"));
-    try checkWithText("src/diff/detect.zig", "const mask = @import(\"mask.zig\");");
-    try checkWithText("src/diff/detect.zig", "const change = @import(\"detect/change.zig\");");
-    try checkWithText("src/diff/detect/change.zig", "const coverage = @import(\"coverage.zig\");");
-    try checkWithText("src/diff/span/unpaired.zig", "const detect = @import(\"../detect.zig\");");
-    try checkWithText("src/diff/rows/band.zig", "const search = @import(\"search.zig\");");
-    try checkWithText("src/diff/span.zig", "const motion = @import(\"span/motion.zig\");");
-    try checkWithText("src/diff/span/motion.zig", "const rows = @import(\"../rows.zig\");");
-    try checkWithText("src/diff/span/unpaired.zig", "const motion = @import(\"motion.zig\");");
-    try checkWithText("src/diff/span/bands.zig", "const workspace = @import(\"workspace.zig\");");
-    try checkWithText("src/diff/span/workspace.zig", "const rows = @import(\"../rows.zig\");");
+    const cases = [_]struct { path: []const u8, text: [:0]const u8, refused: ?anyerror = null }{
+        .{ .path = "src/diff/detect.zig", .text = "const regions = @import(\"regions.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/detect/coverage.zig", .text = "const span = @import(\"../span.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/regions/moves.zig", .text = "test { _ = @import(\"../span.zig\"); }", .refused = error.ForbiddenImport },
+        .{ .path = "src/codec.zig", .text = "const sample = @import(\"testing/jpeg.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/codec.zig", .text = "test { _ = @import(\"testing/jpeg.zig\"); }" },
+        .{ .path = "src/codec/png/decoder.zig", .text = "const streams = @import(\"streams.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/codec/png/decoder.zig", .text = "test { _ = @import(\"streams.zig\"); }" },
+        .{ .path = "src/diff/rows/assembly.zig", .text = "test { _ = @import(\"../../testing.zig\"); }", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/rows/assembly.zig", .text = "test { _ = @import(\"../../testing/canvas.zig\"); }", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/rows/assembly.zig", .text = "test { _ = @import(\"../../testing/expect.zig\"); }", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/rows/assembly.zig", .text = "test { _ = @import(\"../../testing/fuzz.zig\"); }", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/rows/assembly.zig", .text = "const canvas = @import(\"uidiff_test_canvas\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/rows/assembly.zig", .text = "test { _ = @import(\"uidiff_test_canvas\"); }" },
+        .{ .path = "tests/decode.zig", .text = "const sample = @import(\"../src/testing/jpeg.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "tests/decode.zig", .text = "test { _ = @import(\"../src/testing/canvas.zig\"); }", .refused = error.ForbiddenImport },
+        .{ .path = "src/testing/expect.zig", .text = "const api = @import(\"../root.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "bench/main.zig", .text = "const fixtures = @import(\"uidiff_testing\");", .refused = error.ForbiddenImport },
+        .{ .path = "tests/decode.zig", .text = "const fixtures = @import(\"uidiff_testing\");" },
+        .{ .path = "bench/main.zig", .text = "const sample = @import(\"../src/testing/jpeg.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/codec.zig", .text = "fn f() void { _ = @import(\"testing/jpeg.zig\"); }", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/rows.zig", .text = "const regions = @import(\"regions.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/regions/rules/logical.zig", .text = "test { _ = @import(\"../../rows.zig\"); }", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/mask.zig", .text = "const pixel = @import(\"pixel.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/extra.zig", .text = "const pixel = @import(\"pixel.zig\");", .refused = error.UntieredSource },
+        .{ .path = "src/diff/cards.zig", .text = "const columns = @import(\"columns.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/detect.zig", .text = "const mask = @import(\"mask.zig\");" },
+        .{ .path = "src/diff/detect.zig", .text = "const change = @import(\"detect/change.zig\");" },
+        .{ .path = "src/diff/detect/change.zig", .text = "const coverage = @import(\"coverage.zig\");" },
+        .{ .path = "src/diff/span/unpaired.zig", .text = "const detect = @import(\"../detect.zig\");" },
+        .{ .path = "src/diff/rows/band.zig", .text = "const search = @import(\"search.zig\");" },
+        .{ .path = "src/diff/span.zig", .text = "const motion = @import(\"span/motion.zig\");" },
+        .{ .path = "src/diff/span/motion.zig", .text = "const rows = @import(\"../rows.zig\");" },
+        .{ .path = "src/diff/span/unpaired.zig", .text = "const motion = @import(\"motion.zig\");" },
+        .{ .path = "src/diff/span/bands.zig", .text = "const workspace = @import(\"workspace.zig\");" },
+        .{ .path = "src/diff/span/workspace.zig", .text = "const rows = @import(\"../rows.zig\");" },
+    };
+    for (cases) |case| {
+        const result = checkWithText(case.path, case.text);
+        if (case.refused) |refused| try testing.expectError(refused, result) else try result;
+    }
 }
 
 test "layout paths come only from the layout section" {
