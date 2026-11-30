@@ -185,12 +185,16 @@ test "insertion above a fixed footer preserves a narrow edit inside the footer" 
     before.fill(100, 190, 130, 11, canvas.inkShade(100, 4));
     before.fill(100, 401, 166, 19, canvas.inkShade(100, 4));
     before.fill(308, 503, 155, 14, canvas.inkShade(100, 4));
-    before.fill(100, 600, 486, 122, canvas.inkShade(220, 4));
+    const card_top = 600;
+    const card_end = card_top + 122;
+    before.fill(100, card_top, 486, card_end - card_top, canvas.inkShade(220, 4));
     before.fill(40, 1487, 600, 116, canvas.inkShade(230, 4));
     before.fill(660, 1496, 88, 88, canvas.inkShade(205, 4));
     before.fill(620, 1614, 100, 26, canvas.inkShade(100, 4));
-    after.copyRows(0, before, 0, 450);
-    after.copyRows(520, before, 450, 1417);
+    const insert_top = 450;
+    const inserted_rows = 70;
+    after.copyRows(0, before, 0, insert_top);
+    after.copyRows(insert_top + inserted_rows, before, insert_top, 1417);
     after.copyRows(1487, before, 1487, 1688);
     after.fill(257, 476, 266, 18, canvas.inkShade(90, 4));
     after.fill(660, 1496, 88, 88, canvas.inkShade(24, 4));
@@ -203,9 +207,9 @@ test "insertion above a fixed footer preserves a narrow edit inside the footer" 
     });
     try std.testing.expectEqual(@as(usize, 1), result.moves.len);
     const move = result.moves[0];
-    try std.testing.expectEqual(@as(usize, 70), move.after.y - move.before.y);
-    // The move ends at the last moved content row, not on the backdrop above the footer.
-    try std.testing.expectEqual(@as(usize, 722 + 70), move.after.y + move.after.height);
+    try std.testing.expectEqual(@as(usize, inserted_rows), move.after.y - move.before.y);
+    // The move ends at the card's last row, not on the backdrop above the footer.
+    try std.testing.expectEqual(@as(usize, card_end + inserted_rows), move.after.y + move.after.height);
     try expect.check(after, before, 2, &.{
         .{ .before = Box.fromPixels(249, 468, 282, 34) },
         .{ .before = button, .after = button },
