@@ -440,6 +440,25 @@ test "a wide close-up keeps a neighboring partial line out of its context" {
     try std.testing.expect(crop.target.width <= pane_layout.toSheet(max_crop_width));
 }
 
+test "a close-up keeps the same context around the same edit on a wider sheet" {
+    const painters = @import("uidiff_test_canvas").Painters(Image);
+    const edit: PixelRect = .{ .x = 100, .y = 100, .width = 20, .height = 10 };
+    const scale: Scale = .{ .factor = 2 };
+    var context: [2]usize = undefined;
+    // A 1360-wide capture draws its sheet at a larger UI scale than a 780-wide one.
+    for ([_]usize{ 780, 1360 }, &context) |width, *kept| {
+        const page = try painters.Canvas.init(width, 800);
+        defer page.deinit();
+        page.fill(edit.x, edit.y, edit.width, edit.height, palette.ink);
+        const image = page.view;
+        const pane_layout = PaneLayout.init(image.size(), image.size());
+        const crop = cropPair(.{ .before = image, .after = image }, .init(.{ .before = edit, .after = null }), .initFill(0), 0, pane_layout.toSheet(max_crop_width), pane_layout, scale).get(.before).?;
+        kept.* = edit.x - crop.source.x;
+    }
+    try std.testing.expectEqual(context[0], context[1]);
+    try std.testing.expectEqual(scale.devicePixels(base_context), @as(f64, @floatFromInt(context[0])));
+}
+
 test "a column batch agrees with a column-by-column check in both directions" {
     const width = 150;
     const height = 70;
