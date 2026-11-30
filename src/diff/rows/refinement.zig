@@ -33,16 +33,16 @@ const min_mixed_anchor = 4;
 pub const max_replacement_rows = 64;
 
 /// Places a one-sided element at the best boundary among equivalent row matches.
-pub fn refineElements(before: band.Keys, after: band.Keys, limits: band.Limits, bands: []band.Band) void {
-    const sample = limits.sample;
+pub fn refineElements(before: band.Keys, after: band.Keys, bounds: band.Bounds, bands: []band.Band) void {
+    const sample = bounds.sample;
     if (bands.len < 2) return;
-    recoverGrowingEdits(sample.*, limits.scroll, bands);
-    refineMixedPaths(sample.*, limits.scroll, bands);
+    recoverGrowingEdits(sample.*, bounds.scroll_px, bands);
+    refineMixedPaths(sample.*, bounds.scroll_px, bands);
     for (bands[0 .. bands.len - 1], bands[1..]) |*row_band, next| {
         if (row_band.mode != .regular or @min(row_band.removed, row_band.added) != 0) continue;
         const inserted = row_band.added != 0;
         const count = @max(row_band.removed, row_band.added);
-        if (count <= 2 * limits.scroll or @min(next.removed, next.added) < count / 2) continue;
+        if (count <= 2 * bounds.scroll_px or @min(next.removed, next.added) < count / 2) continue;
         if (next.before != row_band.before + row_band.removed or next.after != row_band.after + row_band.added) continue;
         const short = if (inserted) before else after;
         const long = if (inserted) after else before;
@@ -227,7 +227,7 @@ test "growth pairs an edited row head with its displaced body" {
         .{ .before = 70, .after = 70, .removed = 32, .added = 72 },
         .{ .before = 102, .after = 142, .removed = 78, .added = 78 },
     };
-    refineElements(&old, &new, .{ .scroll = 2, .replacement = 24, .sample = &.{ .pair = .{ .before = before.view, .after = after.view }, .columns = .{ .left = 0, .width = 200 } } }, &bands);
+    refineElements(&old, &new, .{ .scroll_px = 2, .replacement_px = 24, .sample = &.{ .pair = .{ .before = before.view, .after = after.view }, .columns = .{ .left = 0, .width = 200 } } }, &bands);
     try std.testing.expectEqual(@as(usize, 0), bands[1].removed);
     try std.testing.expectEqual(@as(usize, 40), bands[1].added);
     try std.testing.expectEqual(@as(usize, 110), bands[2].after);
@@ -244,10 +244,10 @@ test "an inserted row precedes the moved recolour in an ambiguous alignment" {
     after.fill(30, 44, 70, 56, .{ 64, 124, 202, 255 });
     before.line(26, 112, 91, 4, 35);
     after.copyRows(110, before, 90, 130);
-    var old_keys: [160]u64 = undefined;
-    var new_keys: [160]u64 = undefined;
-    band.keys(before.view, 0, 120, &old_keys);
-    band.keys(after.view, 0, 120, &new_keys);
+    var before_keys: [160]u64 = undefined;
+    var after_keys: [160]u64 = undefined;
+    band.keys(before.view, 0, 120, &before_keys);
+    band.keys(after.view, 0, 120, &after_keys);
     // The recolour changes its row hashes. The initial alignment consumes
     // part of its old silhouette as a positional edit, then catches up.
     var bands = [_]band.Band{
@@ -255,9 +255,9 @@ test "an inserted row precedes the moved recolour in an ambiguous alignment" {
         .{ .before = 90, .after = 40, .removed = 0, .added = 70 },
         .{ .before = 90, .after = 110, .removed = 12, .added = 12 },
     };
-    refineElements(&old_keys, &new_keys, .{
-        .scroll = 4,
-        .replacement = 48,
+    refineElements(&before_keys, &after_keys, .{
+        .scroll_px = 4,
+        .replacement_px = 48,
         .sample = &.{ .pair = .{ .before = before.view, .after = after.view }, .columns = .{ .left = 0, .width = 120 } },
     }, &bands);
     try std.testing.expectEqual(@as(usize, 0), bands[0].removed);

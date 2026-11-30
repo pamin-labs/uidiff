@@ -34,10 +34,10 @@ pub fn paintDensity(part: usize, whole: usize) std.math.Order {
 }
 
 /// Keeps separate positional paint edits between stationary rows.
-pub fn positionalPaintBands(before: band.Keys, after: band.Keys, first: usize, limits: band.Limits, bands: []band.Band) ?[]band.Band {
-    const sample = limits.sample;
-    const max_rows = @max(paint_cluster_rows, limits.replacement);
-    const bounds: pixel.Span = sample.columns;
+pub fn positionalPaintBands(before: band.Keys, after: band.Keys, first: usize, bounds: band.Bounds, bands: []band.Band) ?[]band.Band {
+    const sample = bounds.sample;
+    const max_rows = @max(paint_cluster_rows, bounds.replacement_px);
+    const sample_columns: pixel.Span = sample.columns;
     const max_width = sample.pair.common().width / narrow_paint_width_divisor;
     var len: usize = 0;
     var start = first;
@@ -51,14 +51,14 @@ pub fn positionalPaintBands(before: band.Keys, after: band.Keys, first: usize, l
         }
         const bottom = end - stable;
         if (bottom == before.len) return null;
-        const span = columns.spanRows(sample.pair, bounds, start, bottom);
+        const span = columns.spanRows(sample.pair, sample_columns, start, bottom);
         if (span.width == 0 or span.width > max_width) return null;
         const old_flat = columns.blankBand(sample.pair.before, start, bottom - start, span);
         const new_flat = columns.blankBand(sample.pair.after, start, bottom - start, span);
         // Two distant overpaints can overlap vertically. In that case the
         // bounding rectangle includes paint and untouched space between them.
         if (!old_flat and !new_flat and !flatChanges(sample.pair, span, start, bottom) and
-            (span.width > sample.pair.common().width / repeated_badge_width_divisor or bottom - start > limits.replacement / repeated_badge_height_divisor or
+            (span.width > sample.pair.common().width / repeated_badge_width_divisor or bottom - start > bounds.replacement_px / repeated_badge_height_divisor or
                 !stationaryContour(sample.pair, span, start, bottom))) return null;
         interrupted_ink = interrupted_ink or !(old_flat and new_flat);
         band.append(bands, &len, .{ .before = start, .after = start, .removed = bottom - start, .added = bottom - start });
@@ -68,9 +68,9 @@ pub fn positionalPaintBands(before: band.Keys, after: band.Keys, first: usize, l
 }
 
 /// Estimates the edit cost of a small positional replacement.
-pub fn localEditCost(before: band.Keys, after: band.Keys, first: usize, limits: band.Limits) ?struct { cost: usize, end: usize, limit: usize } {
+pub fn localEditCost(before: band.Keys, after: band.Keys, first: usize, bounds: band.Bounds) ?struct { cost: usize, end: usize, limit: usize } {
     if (first == 0) return null;
-    const limit = if (limits.narrow_edit) @max(narrow_paint_rows, limits.replacement) else limits.replacement;
+    const limit = if (bounds.narrow_edit) @max(narrow_paint_rows, bounds.replacement_px) else bounds.replacement_px;
     const end = band.changedEnd(before, after, first, before.len);
     if (end == before.len or end - first > limit) return null;
     var replaced: usize = 0;
@@ -79,8 +79,8 @@ pub fn localEditCost(before: band.Keys, after: band.Keys, first: usize, limits: 
     // a short insertion can move a distant line while leaving the rows in
     // between equal at their original positions.
     if (paintDensity(replaced, end - first) == .lt) return null;
-    if (!limits.narrow_edit) {
-        const sample = limits.sample;
+    if (!bounds.narrow_edit) {
+        const sample = bounds.sample;
         if (!columns.blankBand(sample.pair.before, first, end - first, sample.columns) and !columns.blankBand(sample.pair.after, first, end - first, sample.columns)) return null;
     }
     return .{ .cost = 2 * replaced, .end = end, .limit = limit };

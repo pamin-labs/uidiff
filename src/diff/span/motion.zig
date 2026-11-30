@@ -77,9 +77,9 @@ fn columnMotion(scope: Scope, aligned: rows.Aligned, move: value.Move) bool {
     const minimum: usize = @max(min_column_motion_rows, column_motion_scroll_factor * scope.limits.scroll_px);
     var supported: usize = 0;
     for (0..move.before.height) |i| {
-        const old = move.before.y + i;
-        const new = move.after.y + i;
-        if (before[old] != after[new] or (old < after.len and before[old] == after[old]) or columns.blankBand(scope.pair.before, old, 1, scope.span)) continue;
+        const before_y = move.before.y + i;
+        const after_y = move.after.y + i;
+        if (before[before_y] != after[after_y] or (before_y < after.len and before[before_y] == after[before_y]) or columns.blankBand(scope.pair.before, before_y, 1, scope.span)) continue;
         supported += 1;
         if (supported == minimum) return true;
     }

@@ -24,12 +24,19 @@ pub const Sample = struct {
     columns: pixel.Span,
 };
 
-/// Device-pixel limits for identifying small scrolls and replacements.
-pub const Limits = struct {
-    scroll: usize,
-    replacement: usize,
+/// The alignment's bounds, in device pixels, for identifying small scrolls
+/// and replacements, and the sample whose pixels every refinement reads.
+pub const Bounds = struct {
+    /// The largest shift treated as a short scroll.
+    scroll_px: usize,
+    /// The row span within which a change counts as a local replacement.
+    replacement_px: usize,
+    /// Whether the changed columns are at most half the shared width, so
+    /// unchanged columns beside them are evidence of a local overwrite.
     narrow_edit: bool = false,
-    /// Borrows the sample for the duration of the alignment call.
+    /// The pixels the keys were hashed from. Required: chrome, insertion,
+    /// recolour and refinement checks read it. Borrowed for the duration of
+    /// the alignment call.
     sample: *const Sample,
 };
 

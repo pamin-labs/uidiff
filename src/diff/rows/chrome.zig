@@ -32,12 +32,12 @@ pub fn inHeaderZone(y: usize, rows: usize) bool {
 }
 
 /// Finds the first stationary footer anchor, or the end of the anchor list.
-pub fn footerStart(matches_: []const band.Match, before: band.Keys, after: band.Keys, old_background: ?u64, new_background: ?u64, limits: band.Limits) usize {
+pub fn footerStart(matches_: []const band.Match, before: band.Keys, after: band.Keys, old_background: ?u64, new_background: ?u64, bounds: band.Bounds) usize {
     const last = for (0..matches_.len) |i| {
         const index = matches_.len - 1 - i;
         if (matches_[index].offset() == 0) break index;
     } else return matches_.len;
-    if (!stationaryFooter(before, after, matches_[last].before, old_background, new_background, limits.scroll)) return matches_.len;
+    if (!stationaryFooter(before, after, matches_[last].before, old_background, new_background, bounds.scroll_px)) return matches_.len;
 
     var first = last;
     var next = last;
@@ -47,12 +47,12 @@ pub fn footerStart(matches_: []const band.Match, before: band.Keys, after: band.
         if (anchor.offset() != 0) continue;
         const start = anchor.before + anchor.length;
         const end = matches_[first].before;
-        if (end - start > limits.replacement) break;
+        if (end - start > bounds.replacement_px) break;
         first = next;
     }
     // A return to offset zero can be a deletion in the body. Require
     // separate viewport chrome at the boundary before clipping any rows.
-    const sample = limits.sample;
+    const sample = bounds.sample;
     const start = matches_[first].before;
     if (first == 0 or !inFooterZone(start, before.len)) return matches_.len;
     const image = sample.pair.before;
@@ -77,8 +77,8 @@ pub fn footerStart(matches_: []const band.Match, before: band.Keys, after: band.
 }
 
 /// Reports whether a short run contains visible foreground paint.
-pub fn hasVisibleStripe(keys_: band.Keys, background_key: ?u64, limits: band.Limits, start: usize, count: usize) bool {
-    const image = limits.sample.pair.before;
+pub fn hasVisibleStripe(keys_: band.Keys, background_key: ?u64, bounds: band.Bounds, start: usize, count: usize) bool {
+    const image = bounds.sample.pair.before;
     const background_row = background_key orelse return false;
     for (keys_[start..][0..count], start..) |key, y| {
         if (key != background_row) return insetStripe(keys_, background_row, image, y);
@@ -111,8 +111,8 @@ pub fn markSpacing(bands: []band.Band, keys_: band.Keys, background_key: ?u64, i
 }
 
 /// Checks whether the leading clipped rows are fixed header paint.
-pub fn fixedHeaderPadding(limits: band.Limits, start: usize, end: usize) bool {
-    const sample = limits.sample;
+pub fn fixedHeaderPadding(bounds: band.Bounds, start: usize, end: usize) bool {
+    const sample = bounds.sample;
     if (sample.columns.width < 2 or start == 0 or !columns.blankBand(sample.pair.before, start, end - start, sample.columns)) return false;
     const left = sample.columns.left;
     const right = left + sample.columns.width - 1;

@@ -78,30 +78,30 @@ pub fn alignKeys(allocator: Allocator, scope: Scope, before_keys: []const u64, a
         while (end > first and before_keys[end - 1] == after_keys[end - 1]) end -= 1;
         if (end - first <= scope.limits.local_px) return .{ .bands = insertion.compactInsertion(before_keys, after_keys, scope.limits.scroll_px, bands) orelse return null, .before = before_keys, .after = after_keys };
     }
-    const band_limits: band.Limits = .{
-        .scroll = scope.limits.scroll_px,
-        .replacement = 2 * scope.limits.local_px,
+    const band_bounds: band.Bounds = .{
+        .scroll_px = scope.limits.scroll_px,
+        .replacement_px = 2 * scope.limits.local_px,
         // Unchanged columns on the same rows are additional evidence of a
         // local overwrite, especially when repeating lines can match at a pitch.
         .narrow_edit = scope.span.width <= scope.pair.common().width / 2,
         .sample = &.{ .pair = scope.pair, .columns = scope.span },
     };
-    const aligned = try matchBands(allocator, before_keys, after_keys, band_limits, bands, filtered, workspace) orelse return null;
-    refinement.refineElements(before_keys, after_keys, band_limits, aligned);
+    const aligned = try matchBands(allocator, before_keys, after_keys, band_bounds, bands, filtered, workspace) orelse return null;
+    refinement.refineElements(before_keys, after_keys, band_bounds, aligned);
     return .{ .bands = aligned, .before = before_keys, .after = after_keys };
 }
 
 // Aligns rows into caller-owned bands, or returns null for positional comparison.
-fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, limits: band.Limits, bands: []band.Band, filtered: []u64, scratch: *Workspace) Allocator.Error!?[]band.Band {
-    const limit = limits.scroll;
+fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds: band.Bounds, bands: []band.Band, filtered: []u64, scratch: *Workspace) Allocator.Error!?[]band.Band {
+    const limit = bounds.scroll_px;
     const main = search.Problem.init(before, after);
     if (@min(main.a.len, main.b.len) == 0) return null;
     const viewport = before.len == after.len;
     if (viewport and main.prefix != 0) {
-        if (recolour.positionalPaintBands(before, after, main.prefix, limits, bands)) |aligned| return aligned;
-        if (insertion.panelInsertion(before, after, main.prefix, limits, bands)) |aligned| return aligned;
-        var reversed = limits;
-        const reversed_sample: band.Sample = .{ .pair = value.reversePair(limits.sample.pair), .columns = limits.sample.columns };
+        if (recolour.positionalPaintBands(before, after, main.prefix, bounds, bands)) |aligned| return aligned;
+        if (insertion.panelInsertion(before, after, main.prefix, bounds, bands)) |aligned| return aligned;
+        var reversed = bounds;
+        const reversed_sample: band.Sample = .{ .pair = value.reversePair(bounds.sample.pair), .columns = bounds.sample.columns };
         reversed.sample = &reversed_sample;
         if (insertion.panelInsertion(after, before, main.prefix, reversed, bands)) |aligned| {
             for (aligned) |*row_band| {
@@ -112,7 +112,7 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, limits:
         }
     }
     const positional = if (viewport)
-        recolour.localEditCost(before, after, main.prefix, limits)
+        recolour.localEditCost(before, after, main.prefix, bounds)
     else
         null;
     if (viewport and positional == null and main.prefix != 0) {
@@ -147,7 +147,7 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, limits:
         // reaching the end of the column can be an insertion and clipping.
         for (before[edit.end..], after[edit.end..], edit.end..) |old, new, y| {
             if (old == new and anchors.isContent(old, old_background, new_background)) {
-                const image = limits.sample.pair.before;
+                const image = bounds.sample.pair.before;
                 if (chrome.inFooterZone(y, before.len) and columns.blankBand(image, y, 1, .{ .left = 0, .width = image.width })) break;
                 if (edit.cost <= distance + 2 * edit.limit) return null;
                 break;
@@ -206,7 +206,7 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, limits:
 
     var footer = count;
     if (viewport and count >= 2) {
-        footer = chrome.footerStart(content[0..count], before, after, old_background, new_background, limits);
+        footer = chrome.footerStart(content[0..count], before, after, old_background, new_background, bounds);
         if (footer < count) {
             // Footer edits can break the stationary run into several matches.
             // Compare the entire footer by position, including those edits.
@@ -226,7 +226,7 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, limits:
             footer = kept;
         }
     }
-    return assembly.assembleBands(before, after, limits, .{
+    return assembly.assembleBands(before, after, bounds, .{
         .rows = content[0..count],
         .footer = footer,
         .first_offset = first_offset,
@@ -253,7 +253,7 @@ test "a gap can replace every row without losing surrounding anchors" {
         const after_rows = try canvas.keyRows(after[0..size]);
         defer after_rows.deinit();
         const sample: band.Sample = .{ .pair = .{ .before = before_rows.view, .after = after_rows.view }, .columns = .{ .left = 0, .width = 1 } };
-        const result = try matchBands(std.testing.allocator, &before, after[0..size], .{ .scroll = 2, .replacement = 48, .sample = &sample }, &bands, &filtered, &scratch);
+        const result = try matchBands(std.testing.allocator, &before, after[0..size], .{ .scroll_px = 2, .replacement_px = 48, .sample = &sample }, &bands, &filtered, &scratch);
         if (new_rows.len == 1) {
             try std.testing.expect(result == null); // Equal-height positional replacement.
             continue;
@@ -289,7 +289,7 @@ test "a two-row alias does not hide a thirty-row scroll through periodic content
     const after_rows = try canvas.keyRows(after);
     defer after_rows.deinit();
     const sample: band.Sample = .{ .pair = .{ .before = before_rows.view, .after = after_rows.view }, .columns = .{ .left = 0, .width = 1 } };
-    const bands = (try matchBands(std.testing.allocator, before, after, .{ .scroll = 2, .replacement = 48, .sample = &sample }, &storage, &filtered, &scratch)) orelse return error.NoAlignment;
+    const bands = (try matchBands(std.testing.allocator, before, after, .{ .scroll_px = 2, .replacement_px = 48, .sample = &sample }, &storage, &filtered, &scratch)) orelse return error.NoAlignment;
     for (bands) |row_band| {
         if (row_band.before == 46 and row_band.after == 16 and @min(row_band.removed, row_band.added) > 0) break;
     } else return error.AnchorMisaligned;
@@ -324,17 +324,17 @@ test "inserting and deleting above a divider preserves the deletion" {
     }
     const a: value.Image = .{ .width = width, .height = height, .pixels = std.mem.bytesAsSlice(value.Pixel, std.mem.asBytes(&old)) };
     const b: value.Image = .{ .width = width, .height = height, .pixels = std.mem.bytesAsSlice(value.Pixel, std.mem.asBytes(&new)) };
-    const limits: band.Limits = .{ .scroll = 2, .replacement = 24, .sample = &.{ .pair = .{ .before = a, .after = b }, .columns = .{ .left = 24, .width = 48 } } };
+    const bounds: band.Bounds = .{ .scroll_px = 2, .replacement_px = 24, .sample = &.{ .pair = .{ .before = a, .after = b }, .columns = .{ .left = 24, .width = 48 } } };
     var before: [height]u64 = undefined;
     var after: [height]u64 = undefined;
-    keys(a, limits.sample.columns.left, limits.sample.columns.width, &before);
-    keys(b, limits.sample.columns.left, limits.sample.columns.width, &after);
+    keys(a, bounds.sample.columns.left, bounds.sample.columns.width, &before);
+    keys(b, bounds.sample.columns.left, bounds.sample.columns.width, &after);
     var bands: [2 * height + 1]band.Band = undefined;
-    try std.testing.expect(insertion.panelInsertion(&before, &after, first, limits, &bands) == null);
+    try std.testing.expect(insertion.panelInsertion(&before, &after, first, bounds, &bands) == null);
     var workspace: Workspace = .{};
     defer workspace.deinit(std.testing.allocator);
     var filtered: [2 * height]u64 = undefined;
-    const aligned = (try matchBands(std.testing.allocator, &before, &after, limits, &bands, &filtered, &workspace)) orelse return error.TestUnexpectedResult;
+    const aligned = (try matchBands(std.testing.allocator, &before, &after, bounds, &bands, &filtered, &workspace)) orelse return error.TestUnexpectedResult;
     var removed: usize = 0;
     var added: usize = 0;
     for (aligned) |row_band| {

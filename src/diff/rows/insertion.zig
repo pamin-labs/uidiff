@@ -28,13 +28,13 @@ pub fn compactInsertion(before: band.Keys, after: band.Keys, limit: usize, bands
 /// Detects a shifted list whose tail is clipped by a stationary panel.
 // Some panels contain long stretches of repeated paint. Their exact moving
 // rows can account for fewer edits than the stationary background in Myers.
-pub fn panelInsertion(before: band.Keys, after: band.Keys, first: usize, limits: band.Limits, bands: []band.Band) ?[]band.Band {
-    const sample = limits.sample;
+pub fn panelInsertion(before: band.Keys, after: band.Keys, first: usize, bounds: band.Bounds, bands: []band.Band) ?[]band.Band {
+    const sample = bounds.sample;
     const image = sample.pair.before;
     const last = band.changedEnd(before, after, first, before.len);
     if (last == before.len) return null;
     const end = @min(last, first + max_panel_shift + 1);
-    var candidate = first + limits.scroll + 1;
+    var candidate = first + bounds.scroll_px + 1;
     for (0..max_panel_candidates) |_| {
         if (candidate >= end) return null;
         const start = std.mem.indexOfScalarPos(u64, after[0..end], candidate, before[first]) orelse return null;
