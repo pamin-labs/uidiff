@@ -4,7 +4,6 @@ const value = @import("../value.zig");
 const pixel = @import("pixel.zig");
 const Image = value.Image;
 const Pixel = value.Pixel;
-const lanes = value.pixel_lanes;
 const Span = pixel.Span;
 
 /// A changed span and the columns available up to the middle of its gutters.
@@ -269,6 +268,7 @@ fn hasGutter(stationary: []const bool) bool {
 }
 
 test "the last row includes both changed edges around a vector tail" {
+    const lanes = value.pixel_lanes;
     const white: Pixel = @splat(255);
     const old: [2 * (lanes + 1)]Pixel = @splat(white);
     var new = old;
