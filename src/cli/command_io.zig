@@ -288,3 +288,7 @@ test "an operation the command does not implement panics" {
     try std.testing.expect(std.posix.W.IFSIGNALED(@bitCast(status)));
     try std.testing.expect(std.mem.indexOf(u8, message[0..len], "Io operation it does not implement: " ++ @tagName(trapped)) != null);
 }
+
+test {
+    std.testing.refAllDecls(@This());
+}

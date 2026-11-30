@@ -19,6 +19,7 @@ pub const focusWindow = focus.focusWindow;
 pub const layoutFocus = focus.layoutFocus;
 
 test {
+    std.testing.refAllDecls(@This());
     std.testing.refAllDecls(types);
     std.testing.refAllDecls(crops);
     std.testing.refAllDecls(focus);
