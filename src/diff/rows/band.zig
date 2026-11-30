@@ -56,6 +56,14 @@ pub const Aligned = struct {
     after: Keys,
 };
 
+/// The first row and the exclusive end of a gap on each side.
+const GapBounds = struct {
+    before_y: usize,
+    after_y: usize,
+    before_end: usize,
+    after_end: usize,
+};
+
 /// One AES state.
 const State = @Vector(state_bytes, u8);
 
@@ -86,12 +94,19 @@ pub fn append(bands: []Band, len: *usize, band: Band) void {
 /// end of the list. It pairs as many rows as both sides hold, so removed ==
 /// added.
 pub fn gapBefore(bands: []const Band, index: usize, before_len: usize, after_len: usize) Band {
-    const before_y = if (index == 0) 0 else bands[index - 1].before + bands[index - 1].removed;
-    const after_y = if (index == 0) 0 else bands[index - 1].after + bands[index - 1].added;
-    const before_end = if (index == bands.len) before_len else bands[index].before;
-    const after_end = if (index == bands.len) after_len else bands[index].after;
-    const count = @min(before_end -| before_y, after_end -| after_y);
-    return .{ .before = before_y, .after = after_y, .removed = count, .added = count };
+    const gap = gapBounds(bands, index, before_len, after_len);
+    const count = @min(gap.before_end -| gap.before_y, gap.after_end -| gap.after_y);
+    return .{ .before = gap.before_y, .after = gap.after_y, .removed = count, .added = count };
+}
+
+/// Gives the rows of the same gap that sit at the same index on both sides.
+/// It is empty when the gap starts at the same row on both sides, since
+/// gapBefore then pairs those rows already.
+pub fn stationaryGap(bands: []const Band, index: usize, before_len: usize, after_len: usize) Band {
+    const gap = gapBounds(bands, index, before_len, after_len);
+    const top_y = @max(gap.before_y, gap.after_y);
+    const count = if (gap.before_y == gap.after_y) 0 else @min(gap.before_end, gap.after_end) -| top_y;
+    return .{ .before = top_y, .after = top_y, .removed = count, .added = count };
 }
 
 /// Finds the exclusive end after skipping stationary keys in the supplied range.
@@ -156,6 +171,17 @@ fn aesRound(state: State, data: State) State {
     );
 }
 
+// The rows between bands[index - 1] and bands[index] on each side, with the
+// images' edges past either end of the list.
+fn gapBounds(bands: []const Band, index: usize, before_len: usize, after_len: usize) GapBounds {
+    return .{
+        .before_y = if (index == 0) 0 else bands[index - 1].before + bands[index - 1].removed,
+        .after_y = if (index == 0) 0 else bands[index - 1].after + bands[index - 1].added,
+        .before_end = if (index == bands.len) before_len else bands[index].before,
+        .after_end = if (index == bands.len) after_len else bands[index].after,
+    };
+}
+
 test "row hashes use the validated stride on one-pixel and final cropped rows" {
     const one = [_]value.Pixel{.{ 21, 22, 23, 255 }};
     var key: [1]u64 = undefined;
@@ -200,6 +226,16 @@ test "the gap before a band pairs as many rows as both sides hold" {
     try std.testing.expectEqual(Band{ .before = 0, .after = 0, .removed = 2, .added = 2 }, gapBefore(&bands, 0, 20, 20));
     try std.testing.expectEqual(Band{ .before = 5, .after = 5, .removed = 1, .added = 1 }, gapBefore(&bands, 1, 20, 20));
     try std.testing.expectEqual(Band{ .before = 9, .after = 10, .removed = 10, .added = 10 }, gapBefore(&bands, 2, 19, 25));
+}
+
+test "the stationary gap holds the rows at the same index on both sides" {
+    const bands = [_]Band{
+        .{ .before = 2, .after = 2, .removed = 3, .added = 3 },
+        .{ .before = 9, .after = 10, .removed = 0, .added = 1 },
+    };
+    try std.testing.expectEqual(@as(usize, 0), stationaryGap(&bands, 0, 20, 20).removed);
+    try std.testing.expectEqual(Band{ .before = 11, .after = 11, .removed = 8, .added = 8 }, stationaryGap(&bands, 2, 19, 25));
+    try std.testing.expectEqual(@as(usize, 0), stationaryGap(&bands, 2, 9, 25).removed);
 }
 
 test "the gap of an empty band list spans both images" {
