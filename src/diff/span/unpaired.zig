@@ -1,18 +1,18 @@
 //! Compares rows aligned to a gap and suppresses unchanged background.
 const std = @import("std");
-const value = @import("../value.zig");
-const mask = @import("mask.zig");
-const cards = @import("cards.zig");
-const columns = @import("columns.zig");
-const pixel = @import("pixel.zig");
-const regions = @import("regions.zig");
-const yiq = @import("yiq.zig");
+const value = @import("../../value.zig");
+const mask = @import("../mask.zig");
+const cards = @import("../cards.zig");
+const columns = @import("../columns.zig");
+const pixel = @import("../pixel.zig");
+const regions = @import("../regions.zig");
+const yiq = @import("../yiq.zig");
 const Box = value.Box;
 const Collector = regions.Collector;
 const Image = value.Image;
 const Pixel = value.Pixel;
 const Raster = yiq.Raster;
-const Scope = @import("scope.zig").Scope;
+const Scope = @import("../scope.zig").Scope;
 
 /// Rows one side has and the other does not.
 pub const Rows = struct { side: value.Side, y: usize, count: usize, background: ?[]const Pixel = null, element: bool = false, opposite: ?usize = null };
