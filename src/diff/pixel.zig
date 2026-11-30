@@ -18,8 +18,8 @@ pub const Span = struct {
     }
 };
 
-/// The end of a run a difference scan starts from.
-pub const End = enum { first, last };
+/// The pixel of a run a difference scan starts from.
+const From = enum { first, last };
 
 /// Sixteen packed RGBA pixels are 64 bytes.
 const block_pixels = 16;
@@ -29,22 +29,22 @@ pub noinline fn sameRun(a: []const Pixel, b: []const Pixel) bool {
     return a.len == b.len and findDiff(.first, a, b) == null;
 }
 
-/// Finds the index nearest the given end where two runs of equal length
-/// differ. Scans whole blocks, then vector steps, then single pixels, all
-/// from that end.
-pub inline fn findDiff(comptime end: End, a: []const Pixel, b: []const Pixel) ?usize {
+/// Finds the index nearest the first or last pixel where two runs of equal
+/// length differ. Scans whole blocks, then vector steps, then single pixels,
+/// all from that pixel.
+pub inline fn findDiff(comptime from: From, a: []const Pixel, b: []const Pixel) ?usize {
     std.debug.assert(a.len == b.len);
     var remaining = a.len;
     while (remaining >= block_pixels) : (remaining -= block_pixels) {
-        const x = next(end, a.len, remaining, block_pixels);
+        const x = next(from, a.len, remaining, block_pixels);
         if (!sameBlock(a[x..][0..block_pixels], b[x..][0..block_pixels])) break;
     }
     while (remaining >= lanes) : (remaining -= lanes) {
-        const x = next(end, a.len, remaining, lanes);
+        const x = next(from, a.len, remaining, lanes);
         if (!sameLanes(load(a[x..][0..lanes]), b[x..][0..lanes])) break;
     }
     while (remaining > 0) : (remaining -= 1) {
-        const x = next(end, a.len, remaining, 1);
+        const x = next(from, a.len, remaining, 1);
         if (!value.samePixel(a[x], b[x])) return x;
     }
     return null;
@@ -82,10 +82,10 @@ inline fn sameBlock(a: *const [block_pixels]Pixel, b: *const [block_pixels]Pixel
     return @reduce(.And, va == vb);
 }
 
-// The start of the next `count` pixels a scan from `end` reads, with
+// The start of the next `count` pixels a scan from `from` reads, with
 // `remaining` pixels of a run of length `len` not yet read.
-inline fn next(comptime end: End, len: usize, remaining: usize, count: usize) usize {
-    return if (end == .first) len - remaining else remaining - count;
+inline fn next(comptime from: From, len: usize, remaining: usize, count: usize) usize {
+    return if (from == .first) len - remaining else remaining - count;
 }
 
 test "sameLanes compares every lane" {
