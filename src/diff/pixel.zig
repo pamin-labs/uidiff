@@ -35,7 +35,7 @@ pub noinline fn sameRun(a: []const Pixel, b: []const Pixel) bool {
 /// Finds the index nearest the first or last pixel where two runs differ.
 /// Scans whole blocks, then vector steps, then single pixels, all from that
 /// pixel. Asserts both runs have equal length.
-pub inline fn findDiff(comptime from: From, a: []const Pixel, b: []const Pixel) ?usize {
+pub fn findDiff(comptime from: From, a: []const Pixel, b: []const Pixel) ?usize {
     std.debug.assert(a.len == b.len);
     var remaining = a.len;
     while (remaining >= block_pixels) : (remaining -= block_pixels) {
@@ -89,7 +89,7 @@ inline fn sameBlock(a: *const [block_pixels]Pixel, b: *const [block_pixels]Pixel
 
 // The start of the next `count` pixels a scan from `from` reads, with
 // `remaining` pixels of a run of length `len` not yet read.
-inline fn next(comptime from: From, len: usize, remaining: usize, count: usize) usize {
+fn next(comptime from: From, len: usize, remaining: usize, count: usize) usize {
     std.debug.assert(remaining <= len);
     std.debug.assert(count <= remaining);
     return if (from == .first) len - remaining else remaining - count;
