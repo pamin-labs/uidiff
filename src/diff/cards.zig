@@ -4,7 +4,7 @@ const value = @import("../value.zig");
 const pixel = @import("pixel.zig");
 const Image = value.Image;
 const Pixel = value.Pixel;
-const Span = pixel.Span;
+const ColumnRange = pixel.ColumnRange;
 
 /// Bounds the rule and corner probes for one card search.
 pub const CardSearch = struct {
@@ -13,12 +13,12 @@ pub const CardSearch = struct {
     corner_reach: usize,
 
     /// Allows a displaced band to recover the full card outline.
-    pub fn motion(ink: Span, pitch: usize) CardSearch {
+    pub fn motion(ink: ColumnRange, pitch: usize) CardSearch {
         return .{ .reach = @min(pitch, max_motion_card_search), .minimum_width = 2 * ink.width, .corner_reach = motion_corner_reach };
     }
 
     /// Allows nearby fragments to recover a common compact outline.
-    pub fn compact(ink: Span, reach: f64, corner_reach: f64) CardSearch {
+    pub fn compact(ink: ColumnRange, reach: f64, corner_reach: f64) CardSearch {
         return .{
             .reach = @intFromFloat(@min(reach, max_compact_card_search)),
             .minimum_width = ink.width,
@@ -44,13 +44,13 @@ const min_card_height = 12;
 
 /// Finds a card around a text-width alignment by requiring matching top and
 /// bottom rules plus the two sides between them.
-pub fn enclosingCard(image: Image, ink: Span, lane: Span, y: usize, search: CardSearch) ?value.PixelRect {
+pub fn enclosingCard(image: Image, ink: ColumnRange, lane: ColumnRange, y: usize, search: CardSearch) ?value.PixelRect {
     if (search.minimum_width >= lane.width or search.reach < min_card_height) return null;
     var rules: usize = 0;
     for (0..search.reach + 1) |distance| {
         if (distance > y) break;
         const top = y - distance;
-        const center = ink.left + ink.width / 2;
+        const center = ink.x + ink.width / 2;
         if (top + 1 >= image.height or value.samePixel(image.row(top)[center], image.row(top + 1)[center])) continue;
         const edge = horizontalEdge(image, top, ink, lane, search.minimum_width) orelse continue;
         if (rules == max_card_top_rules) return null;
@@ -63,7 +63,7 @@ pub fn enclosingCard(image: Image, ink: Span, lane: Span, y: usize, search: Card
             if (edge.left != lower.left or edge.right != lower.right or !value.samePixel(edge.color, lower.color)) continue;
             const middle = top + (bottom - top) / 2;
             const box = outlineSides(image, middle, edge, lane, search.corner_reach) orelse continue;
-            return .{ .x = box.left, .y = top, .width = box.width, .height = bottom - top + 1 };
+            return .{ .x = box.x, .y = top, .width = box.width, .height = bottom - top + 1 };
         }
     }
     return null;
@@ -71,27 +71,27 @@ pub fn enclosingCard(image: Image, ink: Span, lane: Span, y: usize, search: Card
 
 /// Recognizes the closing rule of a bordered sub-panel rather than a new
 /// colored item. Its two edges continue vertically above the rule.
-pub fn closesPanel(image: Image, ink: Span, y: usize) bool {
+pub fn closesPanel(image: Image, ink: ColumnRange, y: usize) bool {
     if (y < 2 or ink.width == image.width) return false;
-    const lane: Span = .{ .left = 0, .width = image.width };
+    const lane: ColumnRange = .{ .x = 0, .width = image.width };
     const edge = horizontalEdge(image, y, ink, lane, ink.width) orelse return false;
-    if (edge.left >= ink.left or edge.right <= ink.left + ink.width) return false;
+    if (edge.left >= ink.x or edge.right <= ink.x + ink.width) return false;
     const above = image.row(y - 1);
     const previous = image.row(y - 2);
     const left = edge.left;
     const right = edge.right - 1;
     return value.samePixel(above[left], edge.color) and value.samePixel(above[right], edge.color) and
         value.samePixel(previous[left], edge.color) and value.samePixel(previous[right], edge.color) and
-        !value.samePixel(above[ink.left + ink.width / 2], edge.color);
+        !value.samePixel(above[ink.x + ink.width / 2], edge.color);
 }
 
 /// Recognizes a stationary closing rule and rounded sides around an inset list.
-pub fn closesRoundedPanel(image: Image, ink: Span, y: usize, pitch: usize) bool {
-    const lane: Span = .{ .left = 0, .width = image.width };
+pub fn closesRoundedPanel(image: Image, ink: ColumnRange, y: usize, pitch: usize) bool {
+    const lane: ColumnRange = .{ .x = 0, .width = image.width };
     const edge = horizontalEdge(image, y, ink, lane, ink.width) orelse return false;
     const reach = @min(pitch / panel_corner_pitch_divisor, max_panel_corner_radius);
     if (reach < 2 or y < reach) return false;
-    const center = ink.left + ink.width / 2;
+    const center = ink.x + ink.width / 2;
     if (value.samePixel(image.row(y - 1)[center], edge.color)) return false;
     return followsCorner(image, y, edge.left, edge.color, reach, .left) and
         followsCorner(image, y, edge.right - 1, edge.color, reach, .right);
@@ -121,27 +121,27 @@ noinline fn followsCorner(image: Image, y: usize, start: usize, ink: Pixel, reac
     return vertical >= 2;
 }
 
-fn horizontalEdge(image: Image, y: usize, ink: Span, lane: Span, minimum: usize) ?Edge {
+fn horizontalEdge(image: Image, y: usize, ink: ColumnRange, lane: ColumnRange, minimum: usize) ?Edge {
     const row = image.row(y);
-    const center = ink.left + ink.width / 2;
+    const center = ink.x + ink.width / 2;
     const color = row[center];
-    const limit = lane.left + lane.width;
-    if (value.samePixel(row[lane.left], color) and value.samePixel(row[limit - 1], color)) return null;
+    const limit = lane.x + lane.width;
+    if (value.samePixel(row[lane.x], color) and value.samePixel(row[limit - 1], color)) return null;
     var left = center;
-    while (left > lane.left and value.samePixel(row[left - 1], color)) left -= 1;
+    while (left > lane.x and value.samePixel(row[left - 1], color)) left -= 1;
     var right = center + 1;
     while (right < limit and value.samePixel(row[right], color)) right += 1;
-    if (left > ink.left or right < ink.left + ink.width or right - left < minimum or
-        left == lane.left or right == limit) return null;
+    if (left > ink.x or right < ink.x + ink.width or right - left < minimum or
+        left == lane.x or right == limit) return null;
     return .{ .left = left, .right = right, .color = color };
 }
 
-fn outlineSides(image: Image, middle: usize, edge: Edge, lane: Span, reach: usize) ?Span {
+fn outlineSides(image: Image, middle: usize, edge: Edge, lane: ColumnRange, reach: usize) ?ColumnRange {
     const row = image.row(middle);
     const other = image.row(middle + 1);
     if (value.samePixel(row[edge.left + (edge.right - edge.left) / 2], edge.color)) return null;
-    const left_limit = @max(lane.left, edge.left -| reach);
-    const right_limit = @min(lane.left + lane.width, edge.right + reach);
+    const left_limit = @max(lane.x, edge.left -| reach);
+    const right_limit = @min(lane.x + lane.width, edge.right + reach);
     const left = for (left_limit..edge.left + 1) |x| {
         if (value.samePixel(row[x], edge.color) and value.samePixel(other[x], edge.color)) break x;
     } else return null;
@@ -149,7 +149,7 @@ fn outlineSides(image: Image, middle: usize, edge: Edge, lane: Span, reach: usiz
         const x = right_limit - 1 - dx;
         if (value.samePixel(row[x], edge.color) and value.samePixel(other[x], edge.color)) break x + 1;
     } else return null;
-    return .{ .left = left, .width = right - left };
+    return .{ .x = left, .width = right - left };
 }
 
 test "a one pixel offset cannot establish rounded sides at the bottom row" {
@@ -158,7 +158,7 @@ test "a one pixel offset cannot establish rounded sides at the bottom row" {
     var pixels: [width * height]Pixel = @splat(@splat(255));
     @memset(pixels[(height - 1) * width + 4 ..][0..8], .{ 130, 134, 140, 255 });
     const image: Image = .{ .width = width, .height = height, .pixels = &pixels };
-    try std.testing.expect(!closesRoundedPanel(image, .{ .left = 5, .width = 6 }, height - 1, 1));
+    try std.testing.expect(!closesRoundedPanel(image, .{ .x = 5, .width = 6 }, height - 1, 1));
 }
 
 test "rounded panel sides connect to the rule rather than nearby ink" {
@@ -168,7 +168,7 @@ test "rounded panel sides connect to the rule rather than nearby ink" {
     const ink: Pixel = .{ 130, 134, 140, 255 };
     var pixels: [width * height]Pixel = @splat(@splat(255));
     const image: Image = .{ .width = width, .height = height, .pixels = &pixels };
-    const band: Span = .{ .left = 24, .width = 48 };
+    const band: ColumnRange = .{ .x = 24, .width = 48 };
     @memset(pixels[y * width + 20 ..][0..56], ink);
     for (y - 16..y - 12) |row| {
         pixels[row * width + 12] = ink;

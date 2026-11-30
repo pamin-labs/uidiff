@@ -37,7 +37,7 @@ pub fn paintDensity(part: usize, whole: usize) std.math.Order {
 pub fn positionalPaintBands(before: band.Keys, after: band.Keys, first: usize, bounds: band.Bounds, bands: []band.Band) ?[]band.Band {
     const sample = bounds.sample;
     const max_rows = @max(paint_cluster_rows, bounds.replacement_px);
-    const sample_columns: pixel.Span = sample.columns;
+    const sample_columns: pixel.ColumnRange = sample.columns;
     const max_width = sample.pair.common().width / narrow_paint_width_divisor;
     var len: usize = 0;
     var start = first;
@@ -86,23 +86,23 @@ pub fn localEditCost(before: band.Keys, after: band.Keys, first: usize, bounds: 
     return .{ .cost = 2 * replaced, .end = end, .limit = limit };
 }
 
-fn stationaryContour(pair: value.Pair, span: pixel.Span, top: usize, bottom: usize) bool {
-    const right = span.left + span.width;
-    if (span.left == 0 or right >= pair.common().width) return false;
+fn stationaryContour(pair: value.Pair, span: pixel.ColumnRange, top: usize, bottom: usize) bool {
+    const right = span.x + span.width;
+    if (span.x == 0 or right >= pair.common().width) return false;
     for (top..bottom) |y| {
         const old = pair.before.row(y);
         const new = pair.after.row(y);
-        const backdrop = old[span.left - 1];
-        if (!value.samePixel(backdrop, old[right]) or !value.samePixel(backdrop, new[span.left - 1]) or
+        const backdrop = old[span.x - 1];
+        if (!value.samePixel(backdrop, old[right]) or !value.samePixel(backdrop, new[span.x - 1]) or
             !value.samePixel(backdrop, new[right])) return false;
-        for (old[span.left..right], new[span.left..right]) |before, after| {
+        for (old[span.x..right], new[span.x..right]) |before, after| {
             if (value.samePixel(before, backdrop) != value.samePixel(after, backdrop)) return false;
         }
     }
     return true;
 }
 
-fn flatChanges(pair: value.Pair, span: pixel.Span, top: usize, bottom: usize) bool {
+fn flatChanges(pair: value.Pair, span: pixel.ColumnRange, top: usize, bottom: usize) bool {
     var colors: ?[2]value.Pixel = null;
     var old_flat = true;
     var new_flat = true;

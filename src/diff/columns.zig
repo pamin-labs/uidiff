@@ -4,10 +4,10 @@ const value = @import("../value.zig");
 const pixel = @import("pixel.zig");
 const Image = value.Image;
 const Pixel = value.Pixel;
-const Span = pixel.Span;
+const ColumnRange = pixel.ColumnRange;
 
 /// A changed span and the columns available up to the middle of its gutters.
-pub const Group = struct { span: Span, lane: Span };
+pub const Group = struct { span: ColumnRange, lane: ColumnRange };
 
 /// Splits the changed interval at strips that are stationary for its full height.
 pub const Partition = struct {
@@ -35,9 +35,9 @@ pub const Partition = struct {
     }
 
     fn take(self: *Partition, first: usize, end: usize, lane_end: usize) Group {
-        const lane = Span{ .left = self.lane_start, .width = lane_end - self.lane_start };
+        const lane = ColumnRange{ .x = self.lane_start, .width = lane_end - self.lane_start };
         self.lane_start = lane_end;
-        return .{ .span = .{ .left = self.left + first, .width = end - first }, .lane = lane };
+        return .{ .span = .{ .x = self.left + first, .width = end - first }, .lane = lane };
     }
 };
 
@@ -48,19 +48,19 @@ const gutter_check_rows = 32;
 
 /// Finds the shared-width interval containing every changed column.
 /// Assumes both images are valid and width is at most the narrower one.
-pub fn span(pair: value.Pair, width: usize) Span {
-    if (pair.before.height != pair.after.height) return .{ .left = 0, .width = width };
-    return spanRows(pair, .{ .left = 0, .width = width }, 0, pair.before.height);
+pub fn span(pair: value.Pair, width: usize) ColumnRange {
+    if (pair.before.height != pair.after.height) return .{ .x = 0, .width = width };
+    return spanRows(pair, .{ .x = 0, .width = width }, 0, pair.before.height);
 }
 
 /// Finds stationary gutters across common rows and any unchanged extension.
-pub fn partition(pair: value.Pair, bounds: Span, stationary: []bool) Partition {
+pub fn partition(pair: value.Pair, bounds: ColumnRange, stationary: []bool) Partition {
     @memset(stationary, true);
     const common = pair.common().height;
     for (0..common) |y| {
         markChanged(stationary, bounds.of(pair.before, y), bounds.of(pair.after, y));
         if ((y + 1) % gutter_check_rows == 0 and !hasGutter(stationary)) {
-            return .{ .left = bounds.left, .stationary = &.{}, .extent = bounds.left + bounds.width };
+            return .{ .left = bounds.x, .stationary = &.{}, .extent = bounds.x + bounds.width };
         }
     }
     const tall = pair.get(pair.taller());
@@ -69,12 +69,12 @@ pub fn partition(pair: value.Pair, bounds: Span, stationary: []bool) Partition {
         // A column with new content in the extension is still compared.
         markChanged(stationary, edge, bounds.of(tall, y));
     }
-    return .{ .left = bounds.left, .stationary = stationary, .extent = pair.common().width };
+    return .{ .left = bounds.x, .stationary = stationary, .extent = pair.common().width };
 }
 
 /// Checks whether an entire band is filled with the same paint. Asserts the
 /// band has a row and the span a column.
-pub fn blankBand(source: Image, first: usize, rows: usize, bounds: Span) bool {
+pub fn blankBand(source: Image, first: usize, rows: usize, bounds: ColumnRange) bool {
     std.debug.assert(rows > 0);
     std.debug.assert(bounds.width > 0);
     const head = bounds.of(source, first);
@@ -82,7 +82,7 @@ pub fn blankBand(source: Image, first: usize, rows: usize, bounds: Span) bool {
 }
 
 /// Finds changed columns within a shared, validated rectangle.
-pub fn spanRows(pair: value.Pair, bounds: Span, top: usize, bottom: usize) Span {
+pub fn spanRows(pair: value.Pair, bounds: ColumnRange, top: usize, bottom: usize) ColumnRange {
     const width = bounds.width;
     var left = width;
     var right: usize = 0;
@@ -97,7 +97,7 @@ pub fn spanRows(pair: value.Pair, bounds: Span, top: usize, bottom: usize) Span 
         if (right == 0) continue;
         if (pixel.findDiff(.last, a[right..], b[right..])) |x| right += x + 1;
     }
-    return .{ .left = if (right == 0) 0 else bounds.left + left, .width = right -| left };
+    return .{ .x = if (right == 0) 0 else bounds.x + left, .width = right -| left };
 }
 
 fn markChanged(stationary: []bool, before: []const Pixel, after: []const Pixel) void {
@@ -122,7 +122,7 @@ test "the last row includes both changed edges around a vector tail" {
     new[lanes + 1][0] = 0;
     new[new.len - 1][3] = 128;
     const found = span(.{ .before = .{ .width = lanes + 1, .height = 2, .pixels = &old }, .after = .{ .width = lanes + 1, .height = 2, .pixels = &new } }, lanes + 1);
-    try std.testing.expectEqual(@as(usize, 0), found.left);
+    try std.testing.expectEqual(@as(usize, 0), found.x);
     try std.testing.expectEqual(@as(usize, lanes + 1), found.width);
 }
 

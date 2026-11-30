@@ -37,7 +37,7 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
         std.debug.assert(alignment.before.len == before.height);
         std.debug.assert(alignment.after.len == after.height);
     }
-    const left = scope.span.left;
+    const left = scope.span.x;
     const width = scope.span.width;
     const common = scope.pair.common().height;
     // pruneMatched writes each band it returns: at most two gap bands before
@@ -119,7 +119,7 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
                 .background = short.row(common - 1),
             });
         } else {
-            const box = Box.fromPixels(scope.bounds.left, common, scope.bounds.width, extension);
+            const box = Box.fromPixels(scope.bounds.x, common, scope.bounds.width, extension);
             collector.addOn(tall, box);
         }
     }
@@ -128,7 +128,7 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
 // A uniform tail scrolled into view in paint already shown above it, such
 // as page backdrop below the last card, brings nothing new into view. A
 // tail of new paint is still compared against the band's backdrop row.
-fn knownPaint(image: value.Image, first: usize, count: usize, bounds: pixel.Span) bool {
+fn knownPaint(image: value.Image, first: usize, count: usize, bounds: pixel.ColumnRange) bool {
     if (count == 0 or !columns.blankBand(image, first, count, bounds)) return false;
     const paint = bounds.of(image, first);
     for (0..first) |y| {
@@ -143,7 +143,7 @@ fn knownPaint(image: value.Image, first: usize, count: usize, bounds: pixel.Span
 fn compareReplacement(collector: *Collector, scope: Scope, band: rows.Band, evidence: enum { unreported, single_row }) void {
     std.debug.assert(band.removed == band.inserted);
     const rows_replaced = band.removed;
-    const left = scope.span.left;
+    const left = scope.span.x;
     // Equal-displacement anchors can include edited rows alongside the
     // replacement. Include enough context to recover a split component.
     const top = @min(replacement_context_rows, band.before, band.after);
@@ -288,7 +288,7 @@ fn CollisionScene(comptime width: usize, comptime before_height: usize, comptime
         // of each region found.
         fn compareOn(self: *Self, side: value.Side, found: *[value.max_regions]Box) ![]const Box {
             const allocator = std.testing.allocator;
-            const span: pixel.Span = .{ .left = 0, .width = width };
+            const span: pixel.ColumnRange = .{ .x = 0, .width = width };
             const scope: Scope = .{ .pair = self.pair(), .span = span, .bounds = span, .limits = test_limits };
             var bands: [before_height + after_height + 1]rows.Band = undefined;
             var filtered: [before_height + after_height]u64 = undefined;
@@ -330,7 +330,7 @@ test "pruneMatched keeps a hash-matched band whose pixels differ" {
         .before = .{ .width = 1, .height = 2, .pixels = &before_pixels },
         .after = .{ .width = 1, .height = 2, .pixels = &after_pixels },
     };
-    const span: pixel.Span = .{ .left = 0, .width = 1 };
+    const span: pixel.ColumnRange = .{ .x = 0, .width = 1 };
     const scope: Scope = .{ .pair = pair, .span = span, .bounds = span, .limits = test_limits };
     // Alignment marks a band a hash match on equal keys alone, so a collision
     // looks like this to pruneMatched.
@@ -475,7 +475,7 @@ test "a taller button excludes unchanged card borders on unpaired rows" {
         image.line(40, 305, 199 + growth, 5, 28);
         image.line(40, 300, 220 + growth, 6, 28);
     }
-    const span: pixel.Span = .{ .left = 24, .width = 298 };
+    const span: pixel.ColumnRange = .{ .x = 24, .width = 298 };
     const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .bounds = span, .limits = test_limits };
     var storage: [value.max_regions]regions.Candidate = undefined;
     var collector: Collector = .{ .boxes = &storage, .gap_px = 4, .merge_gap_px = 4, .max_gap_px = 20 };
@@ -485,8 +485,8 @@ test "a taller button excludes unchanged card borders on unpaired rows" {
     var revealed: std.ArrayList(value.Revealed) = .empty;
     defer revealed.deinit(allocator);
     var keys: [2 * height]u64 = undefined;
-    rows.keys(scope.pair.before, span.left, span.width, keys[0..height]);
-    rows.keys(scope.pair.after, span.left, span.width, keys[height..]);
+    rows.keys(scope.pair.before, span.x, span.width, keys[0..height]);
+    rows.keys(scope.pair.after, span.x, span.width, keys[height..]);
     try compareSpan(allocator, &collector, &revealed, scope, .{ .bands = &bands, .before = keys[0..height], .after = keys[height..] }, &workspace);
     const retained = collector.retain();
     try std.testing.expectEqual(@as(usize, 1), retained.count);

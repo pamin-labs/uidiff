@@ -49,7 +49,7 @@ pub fn gatherMoves(allocator: Allocator, moves: *std.ArrayList(value.Move), scop
         try moves.append(allocator, .{
             .before = .{ .y = band.before, .height = height },
             .after = .{ .y = band.after, .height = height },
-            .x = span.left,
+            .x = span.x,
             .width = span.width,
         });
     }
@@ -93,7 +93,7 @@ test "an aligned blank tail contributes no phantom move" {
     defer before.deinit();
     const after = try canvas.Canvas.init(64, 64);
     defer after.deinit();
-    const span: pixel.Span = .{ .left = 0, .width = 64 };
+    const span: pixel.ColumnRange = .{ .x = 0, .width = 64 };
     const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .bounds = span, .limits = .{ .scroll_px = regions.scrollLimit(.one, std.math.inf(f64)), .local_px = regions.localLimit(4, 20) } };
     const band: rows.Band = .{ .before = 26, .after = 58, .removed = 6, .inserted = 6 };
     var moves: std.ArrayList(value.Move) = .empty;

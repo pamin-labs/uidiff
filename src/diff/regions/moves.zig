@@ -83,7 +83,7 @@ fn containsMove(box: Box, rows: value.RowRange, move: value.Move, slack: f64, sh
 fn blankTail(move: value.Move, pair: value.Pair) usize {
     std.debug.assert(move.before.height > 0);
     std.debug.assert(move.before.height == move.after.height);
-    const span: pixel.Span = .{ .left = move.x, .width = move.width };
+    const span: pixel.ColumnRange = .{ .x = move.x, .width = move.width };
     const before_end = move.before.y + move.before.height;
     const after_end = move.after.y + move.after.height;
     if (!columns.blankBand(pair.before, before_end - 1, 1, span)) return 0;
@@ -101,10 +101,10 @@ fn blankTail(move: value.Move, pair: value.Pair) usize {
 // Whether the pixels just left and right of the span on row y show color,
 // where the image has them: a row of one color that the page around the
 // move does not share is content, such as a band drawn across a card.
-fn besideShows(image: value.Image, y: usize, span: pixel.Span, color: value.Pixel) bool {
+fn besideShows(image: value.Image, y: usize, span: pixel.ColumnRange, color: value.Pixel) bool {
     const row = image.row(y);
-    const right = span.left + span.width;
-    if (span.left > 0 and !value.samePixel(row[span.left - 1], color)) return false;
+    const right = span.x + span.width;
+    if (span.x > 0 and !value.samePixel(row[span.x - 1], color)) return false;
     return right == image.width or value.samePixel(row[right], color);
 }
 

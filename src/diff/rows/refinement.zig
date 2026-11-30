@@ -94,7 +94,7 @@ fn prefersGrowthOffset(sample: band.Sample, row_band: band.Band, growth: usize) 
 
 // Equivalent repeated rows can match at several boundaries. Prefer the
 // smallest enclosure that covers the changed content.
-fn compactElement(image: Image, first: usize, last: usize, count: usize, span: pixel.Span) usize {
+fn compactElement(image: Image, first: usize, last: usize, count: usize, span: pixel.ColumnRange) usize {
     if (first == last) return last;
     var best = last;
     var best_top = image.height;
@@ -179,7 +179,7 @@ fn shapeKeepsOffset(sample: band.Sample, scroll: usize, gap: band.Band) bool {
     return totals.appearance >= min_sample_support and totals.positional >= min_sample_support and totals.shifted == 0;
 }
 
-fn sampleBand(comptime mode: enum { color, silhouette }, pair: value.Pair, span: pixel.Span, row_band: PixelBand, backdrop: []const value.Pixel) PixelSamples {
+fn sampleBand(comptime mode: enum { color, silhouette }, pair: value.Pair, span: pixel.ColumnRange, row_band: PixelBand, backdrop: []const value.Pixel) PixelSamples {
     const columns_target = if (mode == .color) color_sample_columns else silhouette_sample_columns;
     const x_step = @max(1, span.width / columns_target);
     const y_step = @max(1, row_band.height / sample_rows);
@@ -227,7 +227,7 @@ test "growth pairs an edited row head with its displaced body" {
         .{ .before = 70, .after = 70, .removed = 32, .inserted = 72 },
         .{ .before = 102, .after = 142, .removed = 78, .inserted = 78 },
     };
-    refineElements(&old, &new, .{ .scroll_px = 2, .replacement_px = 24, .sample = &.{ .pair = .{ .before = before.view, .after = after.view }, .columns = .{ .left = 0, .width = 200 } } }, &bands);
+    refineElements(&old, &new, .{ .scroll_px = 2, .replacement_px = 24, .sample = &.{ .pair = .{ .before = before.view, .after = after.view }, .columns = .{ .x = 0, .width = 200 } } }, &bands);
     try std.testing.expectEqual(@as(usize, 0), bands[1].removed);
     try std.testing.expectEqual(@as(usize, 40), bands[1].inserted);
     try std.testing.expectEqual(@as(usize, 110), bands[2].after);
@@ -258,7 +258,7 @@ test "an inserted row precedes the moved recolor in an ambiguous alignment" {
     refineElements(&before_keys, &after_keys, .{
         .scroll_px = 4,
         .replacement_px = 48,
-        .sample = &.{ .pair = .{ .before = before.view, .after = after.view }, .columns = .{ .left = 0, .width = 120 } },
+        .sample = &.{ .pair = .{ .before = before.view, .after = after.view }, .columns = .{ .x = 0, .width = 120 } },
     }, &bands);
     try std.testing.expectEqual(@as(usize, 0), bands[0].removed);
     try std.testing.expectEqual(@as(usize, 20), bands[0].inserted);

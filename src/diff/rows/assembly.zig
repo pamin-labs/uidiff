@@ -219,7 +219,7 @@ test "fixed-header scroll reveals its tail, blank or new paint" {
             @memset(row[4..36], .{ 112, 96, 60, 255 });
         };
         band.keys(scrolled, 0, width, &b);
-        const result = assembleBands(&a, &b, .{ .scroll_px = 2, .replacement_px = 24, .sample = &.{ .pair = .{ .before = original, .after = scrolled }, .columns = .{ .left = 0, .width = width } } }, .{
+        const result = assembleBands(&a, &b, .{ .scroll_px = 2, .replacement_px = 24, .sample = &.{ .pair = .{ .before = original, .after = scrolled }, .columns = .{ .x = 0, .width = width } } }, .{
             .rows = &matches,
             .footer = matches.len,
             .first_offset = 0,
@@ -252,7 +252,7 @@ test "a footer trim's removal reaches dropped rows whose keys alone match" {
             .before = .{ .width = width, .height = height, .pixels = &before_pixels },
             .after = .{ .width = width, .height = height, .pixels = &after_pixels },
         },
-        .columns = .{ .left = 0, .width = width },
+        .columns = .{ .x = 0, .width = width },
     };
     const removal = trimmedRemoval(&before_keys, &after_keys, &sample, 0, 4, 4);
     try std.testing.expectEqual(band.Band{ .before = 0, .after = 4, .removed = 4, .inserted = 0 }, removal);

@@ -21,7 +21,7 @@ pub const Band = struct {
 /// The source pixels available to refine hash-based row alignment.
 pub const Sample = struct {
     pair: value.Pair,
-    columns: pixel.Span,
+    columns: pixel.ColumnRange,
 };
 
 /// The alignment's bounds, in device pixels, for identifying small scrolls

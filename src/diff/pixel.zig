@@ -7,17 +7,17 @@ const Pixel = value.Pixel;
 const lanes = value.pixel_lanes;
 
 /// A run of columns in device pixels.
-pub const Span = struct {
-    left: usize,
+pub const ColumnRange = struct {
+    x: usize,
     width: usize,
 
     /// Borrows the span of row y of a valid image. Asserts y is within the
     /// image and the span within its width.
-    pub fn of(self: Span, image: Image, y: usize) []const Pixel {
+    pub fn of(self: ColumnRange, image: Image, y: usize) []const Pixel {
         std.debug.assert(y < image.height);
-        std.debug.assert(self.left <= image.width);
-        std.debug.assert(self.width <= image.width - self.left);
-        return image.rowSegment(y, self.left, self.width);
+        std.debug.assert(self.x <= image.width);
+        std.debug.assert(self.width <= image.width - self.x);
+        return image.rowSegment(y, self.x, self.width);
     }
 };
 
@@ -55,7 +55,7 @@ pub fn findDiff(comptime from: From, a: []const Pixel, b: []const Pixel) ?usize 
 
 /// Reports whether rows [y, y + count) of a valid image all show `expected`
 /// across the span. Asserts the rows are within the image.
-pub fn sameRows(image: Image, y: usize, count: usize, span: Span, expected: []const Pixel) bool {
+pub fn sameRows(image: Image, y: usize, count: usize, span: ColumnRange, expected: []const Pixel) bool {
     std.debug.assert(y <= image.height);
     std.debug.assert(count <= image.height - y);
     for (y..y + count) |row| if (!sameRun(span.of(image, row), expected)) return false;
@@ -64,7 +64,7 @@ pub fn sameRows(image: Image, y: usize, count: usize, span: Span, expected: []co
 
 /// Reports whether every row of a valid image repeats its first row across
 /// the span. Asserts the image has a row.
-pub fn uniformRows(image: Image, span: Span) bool {
+pub fn uniformRows(image: Image, span: ColumnRange) bool {
     std.debug.assert(image.height > 0);
     return sameRows(image, 1, image.height - 1, span, span.of(image, 0));
 }
@@ -124,8 +124,8 @@ test "row views compare only their span and rows" {
     var pixels: [4 * 3]Pixel = @splat(.{ 1, 2, 3, 255 });
     pixels[2 * 4 + 3] = .{ 9, 9, 9, 255 };
     const image: Image = .{ .width = 4, .height = 3, .pixels = &pixels };
-    const left: Span = .{ .left = 0, .width = 3 };
-    const right: Span = .{ .left = 1, .width = 3 };
+    const left: ColumnRange = .{ .x = 0, .width = 3 };
+    const right: ColumnRange = .{ .x = 1, .width = 3 };
     try std.testing.expect(uniformRows(image, left));
     try std.testing.expect(!uniformRows(image, right));
     try std.testing.expect(sameRows(image, 1, 1, right, right.of(image, 0)));

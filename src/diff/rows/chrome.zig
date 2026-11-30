@@ -120,7 +120,7 @@ pub fn markSpacing(bands: []band.Band, keys_: band.Keys, background_key: ?u64, i
 pub fn fixedHeaderPadding(bounds: band.Bounds, start: usize, end: usize) bool {
     const sample = bounds.sample;
     if (sample.columns.width < 2 or start == 0 or !columns.blankBand(sample.pair.before, start, end - start, sample.columns)) return false;
-    const left = sample.columns.left;
+    const left = sample.columns.x;
     const right = left + sample.columns.width - 1;
     const header = sample.pair.before.row(start - 1);
     const old = sample.pair.before.row(start);

@@ -47,7 +47,7 @@ pub fn panelInsertion(before: band.Keys, after: band.Keys, first: usize, bounds:
 
         // A fixed closing rule explains displaced content falling behind
         // the frame. Without that rule, require the lost tail to be paint.
-        const inset: pixel.Span = sample.columns;
+        const inset: pixel.ColumnRange = sample.columns;
         const closed_panel = edge == last and cards.closesRoundedPanel(image, inset, edge, shift);
         if (!closed_panel) {
             if (length < 2 * shift or before[edge - shift - 1] != before[edge - shift] or

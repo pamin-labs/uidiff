@@ -97,13 +97,13 @@ noinline fn commonCard(a: Region, b: Region, pair: value.Pair, scale: value.Scal
     const max_height = scale.devicePixels(compact_card_height);
     const max_width = scale.devicePixels(compact_card_width);
     if (ink.height >= max_height or ink.width >= max_width) return null;
-    const span: pixel.Span = .{ .left = bounds.deviceIndex(ink.x), .width = bounds.deviceIndex(ink.width) };
+    const span: pixel.ColumnRange = .{ .x = bounds.deviceIndex(ink.x), .width = bounds.deviceIndex(ink.width) };
     const y: usize = bounds.deviceIndex(ink.y);
     const search = cards.CardSearch.compact(span, max_height, scale.devicePixels(card_corner_reach));
-    const old_card = cards.enclosingCard(pair.before, span, .{ .left = 0, .width = pair.before.width }, y, search) orelse return null;
+    const old_card = cards.enclosingCard(pair.before, span, .{ .x = 0, .width = pair.before.width }, y, search) orelse return null;
     if (old_card.bottom() < @as(usize, bounds.deviceIndex(ink.bottom())) or
         @as(f64, @floatFromInt(old_card.width)) > max_width) return null;
-    const new_card = cards.enclosingCard(pair.after, span, .{ .left = 0, .width = pair.after.width }, y, search) orelse return null;
+    const new_card = cards.enclosingCard(pair.after, span, .{ .x = 0, .width = pair.after.width }, y, search) orelse return null;
     if (!std.meta.eql(old_card, new_card)) return null;
     return Box.fromPixels(old_card.x, old_card.y, old_card.width, old_card.height);
 }

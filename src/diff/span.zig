@@ -101,9 +101,9 @@ fn mixedShifts(aligned_bands: []const rows.Band) bool {
 // A blank flank can contain a position-only edit even when the main content
 // has one convincing displacement. Probe those columns before scanning gutters.
 fn hasFlatEdge(scope: Scope) bool {
-    const left: pixel.Span = .{ .left = scope.span.left, .width = 1 };
-    const right: pixel.Span = .{ .left = scope.span.left + scope.span.width - 1, .width = 1 };
-    for ([_]pixel.Span{ left, right }) |edge| {
+    const left: pixel.ColumnRange = .{ .x = scope.span.x, .width = 1 };
+    const right: pixel.ColumnRange = .{ .x = scope.span.x + scope.span.width - 1, .width = 1 };
+    for ([_]pixel.ColumnRange{ left, right }) |edge| {
         for ([_]value.Image{ scope.pair.before, scope.pair.after }) |image| {
             if (pixel.uniformRows(image, edge)) return true;
         }
