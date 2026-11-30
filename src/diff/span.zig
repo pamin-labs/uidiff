@@ -2,18 +2,18 @@
 const std = @import("std");
 const value = @import("../value.zig");
 const columns = @import("columns.zig");
+const detect = @import("detect.zig");
 const mask = @import("mask.zig");
 const pixel = @import("pixel.zig");
 const regions = @import("regions.zig");
 const rows = @import("rows.zig");
-const yiq = @import("yiq.zig");
 const motion = @import("span/motion.zig");
 const unpaired = @import("span/unpaired.zig");
 const Allocator = std.mem.Allocator;
 const Box = value.Box;
 const Collector = regions.Collector;
 const Pixel = value.Pixel;
-const Raster = yiq.Raster;
+const Raster = detect.Raster;
 const Scope = @import("scope.zig").Scope;
 
 const Scratch = mask.Scratch;
@@ -35,7 +35,7 @@ const CompareBuffers = struct {
         const seed_rows = @max(1, @min(regions.max_fill_seeds, area));
         if (area > self.mask.len) {
             // Remapping lets the allocator reuse the storage. If it cannot,
-            // release the old mask first because yiq.mask overwrites every cell.
+            // release the old mask first because detect.writeMask overwrites every cell.
             self.mask = allocator.remap(self.mask, area) orelse grow: {
                 value.freeUnfilled(mask.Cell, allocator, self.mask);
                 self.mask = &.{};
@@ -239,15 +239,15 @@ fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.Array
         var grouped = false;
         if (paired != 0) {
             const moved = band.before != band.after;
-            const context: usize = if (moved) yiq.moved_coverage_radius else 0;
+            const context: usize = if (moved) detect.moved_coverage_radius else 0;
             const top = @min(context, band.before, band.after);
             const bottom = @min(context, before.height - band.before - paired, after.height - band.after - paired);
             const raster_rows = paired + top + bottom;
             const a: Raster = .{ .image = before, .left = left, .top = band.before - top, .width = width, .height = raster_rows };
             const b: Raster = .{ .image = after, .left = left, .top = band.after - top, .width = width, .height = raster_rows };
-            if (yiq.writeMask(a, b, top, paired, mask_cells)) {
+            if (detect.writeMask(a, b, top, paired, mask_cells)) {
                 const changed = mask_cells[0 .. width * paired];
-                if (moved) yiq.clearMovedCoverage(a, b, top, changed);
+                if (moved) detect.clearMovedCoverage(a, b, top, changed);
                 const cells: mask.Mask = .{ .cells = changed, .width = width };
                 grouped = regions.group(collector, cells, seeds, .{ .left = left, .rows = .{ .paired = .{ .before = band.before, .after = band.after } } }) == .kept;
             }
@@ -338,7 +338,7 @@ fn compareReplacement(collector: *Collector, scope: Scope, band: rows.Band, evid
         const after = scope.span.of(scope.pair.after, first_new + y);
         if (pixel.sameRun(before, after)) continue;
         for (before, after, 0..) |old, new, x| {
-            if (!yiq.aboveThreshold(old, new, yiq.checkerboardIndex(scope.pair.before, left + x, first_old + y))) continue;
+            if (!detect.aboveThreshold(old, new, detect.checkerboardIndex(scope.pair.before, left + x, first_old + y))) continue;
             inside = inside or (y >= top and y < top + rows_replaced);
             pixels_changed += 1;
             changed.includeRun(x, x + 1, y);

@@ -26,7 +26,7 @@ Zig source files use snake_case identifiers as basenames. `tests/source/order.zi
 - `src/testing.zig` is the private `uidiff_testing` module created for repository test runners. It exposes procedural RGBA canvases and painters, assertions over public comparison results, and bounded RGBA inputs for fuzzing.
 - `src/value.zig` and `src/value/` hold shared values and the image and memory bounds. Value modules depend only on other values and the standard library. `src/value/geometry.zig` holds sizes, sides, rectangles, row ranges and the bounds on an image's dimensions; `src/value/findings.zig` holds what a comparison found and the checks a caller-built finding passes. Packed pixel SIMD lanes and the byte bounds are owned by `src/value/image.zig`.
 - `src/codec.zig` and `src/codec/` handle format detection, bounded file reads, dimension and memory-budget checks, decoding and PNG encoding. `src/codec/types.zig` holds the shared decoder header type, and `src/codec/memory.zig` and `src/codec/memory.h` hold the C allocation hooks. Only `src/codec/png/stb.zig` imports the translated stb_image header, only `src/codec/jpeg.zig` the translated libjpeg-turbo bridge under `src/codec/jpeg/`, and only `src/codec/webp.zig` the translated libwebp decoder header; the encoder headers are translated separately for the fixture generator, so the shipped library never includes them. `src/codec/png.zig` exposes PNG registration, decoding and encoding through the bounded streams in `src/codec/png/`. The PNG byte vector widths live in `src/codec/png/simd.zig`. `src/codec/png/streams.zig` writes the PNG decoder tests' synthetic streams; only test declarations import it.
-- `src/diff.zig` owns the comparison API and resolves collected regions. The comparison internals in `src/diff/` are named, with their tiers, under Layers. `src/diff/rows/recolour.zig` identifies runs of changed colour within aligned bands. `src/diff/span/` holds the changed span's parts behind `src/diff/span.zig`: the moves alignment supports (`src/diff/span/motion.zig`) and the rows aligned to a gap (`src/diff/span/unpaired.zig`). `src/annotate.zig` and `src/annotate/` number and place labels and draw the annotated sheet. `src/annotate/sheet.zig` composes the overview and the detail rows. `src/report.zig` owns the versioned JSON report.
+- `src/diff.zig` owns the comparison API and resolves collected regions. The comparison internals in `src/diff/` are named, with their tiers, under Layers. `src/diff/detect/` holds what `src/diff/detect.zig` writes the change mask with: the rasters it samples and their backdrops (`src/diff/detect/raster.zig`), the YIQ colour distance (`src/diff/detect/distance.zig`), anti-aliasing (`src/diff/detect/antialias.zig`), coverage redistributed around an edge (`src/diff/detect/coverage.zig`) and whether one pixel past the threshold is a change (`src/diff/detect/change.zig`). `src/diff/rows/recolour.zig` identifies runs of changed colour within aligned bands. `src/diff/span/` holds the changed span's parts behind `src/diff/span.zig`: the moves alignment supports (`src/diff/span/motion.zig`) and the rows aligned to a gap (`src/diff/span/unpaired.zig`). `src/annotate.zig` and `src/annotate/` number and place labels and draw the annotated sheet. `src/annotate/sheet.zig` composes the overview and the detail rows. `src/report.zig` owns the versioned JSON report.
 - `src/annotate/sheet/` plans the overview, ribbons and details for the row compositor in `src/annotate/sheet.zig`.
 - `src/annotate/drawing/` owns row painting, sheet copy, palette, bitmap text and the font atlas behind `src/annotate/drawing.zig`.
 - `src/annotate/badges/` owns badge placement, routing and painting behind `src/annotate/badges.zig`.
@@ -92,6 +92,7 @@ Only a submodule's facade and implementation files may import its implementation
 | --- | --- |
 | `src/diff/regions.zig` | `src/diff/regions/` |
 | `src/diff/rows.zig` | `src/diff/rows/` |
+| `src/diff/detect.zig` | `src/diff/detect/` |
 | `src/diff/span.zig` | `src/diff/span/` |
 | `src/annotate/badges.zig` | `src/annotate/badges/` |
 | `src/annotate/detail.zig` | `src/annotate/detail/` |
@@ -113,8 +114,8 @@ The diff and annotate internals use tiers. Within a layer, a unit imports anothe
 | 2 | `src/diff/regions.zig` `src/diff/regions/` | Grouping, visible edit rules, retained moves and final ordering |
 | 1 | `src/diff/cards.zig` | Card and panel outlines around aligned ink |
 | 1 | `src/diff/columns.zig` | The changed column span, its gutter partition and the flat-band check |
+| 1 | `src/diff/detect.zig` `src/diff/detect/` | Writing the change mask: raster sampling, YIQ colour distance, antialiasing and coverage |
 | 1 | `src/diff/scope.zig` | The compared pair and the columns one comparison covers |
-| 1 | `src/diff/yiq.zig` | YIQ colour distance, antialiasing and writing the change mask |
 | 0 | `src/diff/mask.zig` | Change mask cells, band scratch and byte search |
 | 0 | `src/diff/pixel.zig` | Column spans, row views, and the run equality and difference kernels |
 | 4 | `src/annotate/sheet.zig` `src/annotate/sheet/` | Sheet planning and row composition |
