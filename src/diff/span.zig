@@ -14,6 +14,7 @@ const Box = value.Box;
 const Collector = regions.Collector;
 const Pixel = value.Pixel;
 const Raster = detect.Raster;
+const Limits = @import("scope.zig").Limits;
 const Scope = @import("scope.zig").Scope;
 
 const Scratch = mask.Scratch;
@@ -51,14 +52,20 @@ const CompareBuffers = struct {
 const short_shift_rows = 16;
 /// Rows on each side of a replacement that may hold part of a split edit.
 const replacement_context_rows = 4;
+/// The limits of a test scene at scale 1 with a 4 px merging gap, for tests
+/// that build a Scope by hand.
+const test_limits: Limits = .{
+    .scroll_px = regions.scrollLimit(.one, std.math.inf(f64)),
+    .local_px = regions.localLimit(4, 20),
+};
 
 /// Collects changed bands, moves and revealed content across the changed
 /// columns. Asserts the collector, moves and revealed start empty.
-pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayList(value.Move), revealed: *std.ArrayList(value.Revealed), scope: Scope, scroll_limit_px: usize) Allocator.Error!void {
+pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayList(value.Move), revealed: *std.ArrayList(value.Revealed), scope: Scope) Allocator.Error!void {
     const before = scope.pair.before;
     const after = scope.pair.after;
     const row_count = before.height + after.height;
-    // alignSpan writes each row key and filtered key before reading it, and the
+    // rows.alignScope writes each row key and filtered key before reading it, and the
     // band builder writes each band it returns.
     const storage = try value.allocUnfilled(u64, allocator, 2 * row_count);
     defer value.freeUnfilled(u64, allocator, storage);
@@ -71,8 +78,7 @@ pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayLis
 
     var buffers: CompareBuffers = .{};
     defer buffers.deinit(allocator);
-    const local_limit_px: usize = collector.localLimit();
-    var aligned = try alignSpan(allocator, scope, scroll_limit_px, local_limit_px, before_keys, after_keys, bands, filtered, &buffers.alignment);
+    var aligned = try rows.alignScope(allocator, scope, before_keys, after_keys, bands, filtered, &buffers.alignment);
     const ambiguous = if (aligned) |whole| mixedShifts(whole.bands) else true;
     if (scope.span.width > columns.min_gutter and (ambiguous or hasFlatEdge(scope))) {
         // columns.partition sets every column first.
@@ -82,7 +88,7 @@ pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayLis
         if (parts.next()) |first| if (first.span.width != scope.span.width and
             (ambiguous or hasFlatColumn(scope.pair, first, parts)))
         {
-            if (before.height == after.height and !hasColumnWiderThanLimit(first, parts, local_limit_px)) {
+            if (before.height == after.height and !hasColumnWiderThanLimit(first, parts, scope.limits.local_px)) {
                 buffers.alignment.deinit(allocator);
                 return compareSpan(allocator, collector, revealed, scope, null, &buffers);
             }
@@ -100,16 +106,16 @@ pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayLis
             var has_movement = false;
             var part = first;
             while (true) {
-                const local: Scope = .{ .pair = scope.pair, .span = part.span, .bounds = part.span, .frame = part.lane };
+                const local: Scope = .{ .pair = scope.pair, .span = part.span, .bounds = part.span, .limits = scope.limits, .frame = part.lane };
                 // A strip as narrow as the replacement gap may be only the
                 // edge of a card. Give it the same positional comparison as
                 // a stationary group unless the whole span explains a move.
-                const local_aligned = if (part.span.width <= local_limit_px)
+                const local_aligned = if (part.span.width <= scope.limits.local_px)
                     null
                 else
-                    try alignSpan(allocator, local, scroll_limit_px, local_limit_px, before_keys, after_keys, bands, filtered, &buffers.alignment);
+                    try rows.alignScope(allocator, local, before_keys, after_keys, bands, filtered, &buffers.alignment);
                 const column_moved = if (local_aligned) |alignment|
-                    try motion.gatherColumnMoves(allocator, moves, local, alignment, scroll_limit_px)
+                    try motion.gatherColumnMoves(allocator, moves, local, alignment)
                 else
                     false;
                 has_movement = has_movement or column_moved;
@@ -177,40 +183,6 @@ fn hasColumnWiderThanLimit(first: columns.Group, tail: columns.Partition, limit:
     var rest = tail;
     while (group.span.width <= limit) group = rest.next() orelse return false;
     return true;
-}
-
-// Hashes the span's rows into old_keys and new_keys, then aligns them.
-fn alignSpan(allocator: Allocator, scope: Scope, scroll_limit_px: usize, local_limit_px: usize, old_keys: []u64, new_keys: []u64, bands: []rows.Band, filtered: []u64, workspace: *rows.Workspace) Allocator.Error!?rows.Aligned {
-    rows.keys(scope.pair.before, scope.span.left, scope.span.width, old_keys);
-    rows.keys(scope.pair.after, scope.span.left, scope.span.width, new_keys);
-    return alignKeys(allocator, scope, scroll_limit_px, local_limit_px, old_keys, new_keys, bands, filtered, workspace);
-}
-
-// Aligns the span's rows by their keys, or returns null for positional comparison.
-fn alignKeys(allocator: Allocator, scope: Scope, scroll_limit_px: usize, local_limit_px: usize, old_keys: []const u64, new_keys: []const u64, bands: []rows.Band, filtered: []u64, workspace: *rows.Workspace) Allocator.Error!?rows.Aligned {
-    if (scope.frame != null and (std.mem.allEqual(u64, old_keys, old_keys[0]) or
-        std.mem.allEqual(u64, new_keys, new_keys[0]))) return null;
-    // A compact change is local motion, even if re-pairing its two edges
-    // happens to match a few rows at a different offset.
-    const narrow_view = (scope.frame != null or old_keys.len == new_keys.len) and scope.span.width <= local_limit_px;
-    const growing_column = scope.frame != null and old_keys.len != new_keys.len;
-    if (narrow_view or growing_column) {
-        var end = @min(old_keys.len, new_keys.len);
-        const first = std.mem.indexOfDiff(u64, old_keys[0..end], new_keys[0..end]) orelse return null;
-        while (end > first and old_keys[end - 1] == new_keys[end - 1]) end -= 1;
-        if (end - first <= local_limit_px) return .{ .bands = rows.compactInsertion(old_keys, new_keys, scroll_limit_px, bands) orelse return null, .before = old_keys, .after = new_keys };
-    }
-    const limits: rows.Limits = .{
-        .scroll = scroll_limit_px,
-        .replacement = 2 * local_limit_px,
-        // Unchanged columns on the same rows are additional evidence of a
-        // local overwrite, especially when repeating lines can match at a pitch.
-        .narrow_edit = scope.span.width <= scope.pair.common().width / 2,
-        .sample = &.{ .pair = scope.pair, .columns = scope.span },
-    };
-    const aligned = try rows.matchBands(allocator, old_keys, new_keys, limits, bands, filtered, workspace) orelse return null;
-    rows.refineElements(old_keys, new_keys, limits, aligned);
-    return .{ .bands = aligned, .before = old_keys, .after = new_keys };
 }
 
 fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.ArrayList(value.Revealed), scope: Scope, aligned: ?rows.Aligned, buffers: *CompareBuffers) !void {
@@ -431,7 +403,6 @@ fn CollisionScene(comptime width: usize, comptime before_height: usize, comptime
         const Self = @This();
 
         const backdrop: Pixel = .{ 255, 255, 255, 255 };
-        const scroll_limit_px = 2;
 
         // Paints a row its own color, so its key is distinct.
         fn content(row: *[width]Pixel, id: u8) void {
@@ -463,7 +434,7 @@ fn CollisionScene(comptime width: usize, comptime before_height: usize, comptime
         fn compare(self: *Self, found: *[value.max_regions]Box) ![]const Box {
             const allocator = std.testing.allocator;
             const span: pixel.Span = .{ .left = 0, .width = width };
-            const scope: Scope = .{ .pair = self.pair(), .span = span, .bounds = span };
+            const scope: Scope = .{ .pair = self.pair(), .span = span, .bounds = span, .limits = test_limits };
             var bands: [before_height + after_height + 1]rows.Band = undefined;
             var filtered: [before_height + after_height]u64 = undefined;
             var workspace: rows.Workspace = .{};
@@ -472,7 +443,7 @@ fn CollisionScene(comptime width: usize, comptime before_height: usize, comptime
             const after_keys = self.keys[before_height..];
             var storage: [value.max_regions]regions.Candidate = undefined;
             var collector: Collector = .{ .boxes = &storage, .gap_px = 4, .merge_gap_px = 4, .max_gap_px = 20 };
-            const aligned = (try alignKeys(allocator, scope, scroll_limit_px, collector.localLimit(), before_keys, after_keys, &bands, &filtered, &workspace)) orelse return error.NoAlignment;
+            const aligned = (try rows.alignKeys(allocator, scope, before_keys, after_keys, &bands, &filtered, &workspace)) orelse return error.NoAlignment;
             var buffers: CompareBuffers = .{};
             defer buffers.deinit(allocator);
             var revealed: std.ArrayList(value.Revealed) = .empty;
@@ -545,7 +516,7 @@ test "pruneMatched keeps a hash-matched band whose pixels differ" {
         .after = .{ .width = 1, .height = 2, .pixels = &after_pixels },
     };
     const span: pixel.Span = .{ .left = 0, .width = 1 };
-    const scope: Scope = .{ .pair = pair, .span = span, .bounds = span };
+    const scope: Scope = .{ .pair = pair, .span = span, .bounds = span, .limits = test_limits };
     // Alignment marks a band a hash match on equal keys alone, so a collision
     // looks like this to pruneMatched.
     var bands = [_]rows.Band{
@@ -662,7 +633,7 @@ test "a taller button excludes unchanged card borders on unpaired rows" {
         image.line(40, 300, 220 + growth, 6, 28);
     }
     const span: pixel.Span = .{ .left = 24, .width = 298 };
-    const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .bounds = span };
+    const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .bounds = span, .limits = test_limits };
     var storage: [value.max_regions]regions.Candidate = undefined;
     var collector: Collector = .{ .boxes = &storage, .gap_px = 4, .merge_gap_px = 4, .max_gap_px = 20 };
     var buffers: CompareBuffers = .{};

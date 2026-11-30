@@ -22,15 +22,15 @@ const detour_scroll_multiplier = 2;
 const leading_scroll_multiplier = 4;
 
 /// Writes paired and one-sided comparison bands from verified row anchors.
-pub fn assembleBands(before: band.Keys, after: band.Keys, limits: band.Limits, anchors: Anchors, frontier: []search.Diagonal, raw: []band.Match, bands: []band.Band) []band.Band {
+pub fn assembleBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anchors: Anchors, frontier: []search.Diagonal, raw: []band.Match, bands: []band.Band) []band.Band {
     const content = anchors.rows;
     const footer = anchors.footer;
     const first_offset = anchors.first_offset;
     const old_background, const new_background = anchors.background;
     const count = content.len;
     const viewport = before.len == after.len;
-    const limit = limits.scroll;
-    const replacement_limit = @min(refinement.max_replacement_rows, limits.replacement);
+    const limit = bounds.scroll_px;
+    const replacement_limit = @min(refinement.max_replacement_rows, bounds.replacement_px);
     var len: usize = 0;
     var old_y: usize = 0;
     var new_y: usize = 0;
@@ -60,7 +60,7 @@ pub fn assembleBands(before: band.Keys, after: band.Keys, limits: band.Limits, a
         const blank_leading = viewport and i == 1 and first_offset == 0 and old_y == new_y and
             removed > added and shift <= leading_scroll_multiplier * limit and
             chrome.inHeaderZone(old_y, before.len) and chrome.scrollPersists(content[0..footer], i) and
-            chrome.fixedHeaderPadding(limits, old_y, m.before);
+            chrome.fixedHeaderPadding(bounds, old_y, m.before);
         // A leading scroll remains in the displacement until the viewport
         // ends. A later insertion can add to that displacement.
         const leading = blank_leading or (viewport and (i == 0 and shift <= limit or under_header) and
@@ -75,7 +75,7 @@ pub fn assembleBands(before: band.Keys, after: band.Keys, limits: band.Limits, a
             });
         } else if (viewport and (leading or end or i == footer)) {
             var visible = paired;
-            if (!leading and old_y < new_y and !chrome.hasVisibleStripe(before, old_background, limits, old_y, paired)) {
+            if (!leading and old_y < new_y and !chrome.hasVisibleStripe(before, old_background, bounds, old_y, paired)) {
                 // Some stationary footer rows share the body's backdrop.
                 // They remain stationary even when the first anchor is lower.
                 const edge = band.changedEnd(before, after, new_y, m.after);
@@ -188,7 +188,7 @@ test "fixed-header scroll reveals its tail, blank or new paint" {
             @memset(row[4..36], .{ 112, 96, 60, 255 });
         };
         band.keys(scrolled, 0, width, &b);
-        const result = assembleBands(&a, &b, .{ .scroll = 2, .replacement = 24, .sample = &.{ .pair = .{ .before = original, .after = scrolled }, .columns = .{ .left = 0, .width = width } } }, .{
+        const result = assembleBands(&a, &b, .{ .scroll_px = 2, .replacement_px = 24, .sample = &.{ .pair = .{ .before = original, .after = scrolled }, .columns = .{ .left = 0, .width = width } } }, .{
             .rows = &matches,
             .footer = matches.len,
             .first_offset = 0,

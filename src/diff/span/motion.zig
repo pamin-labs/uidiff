@@ -12,12 +12,12 @@ const min_column_motion_rows = 4;
 const column_motion_scroll_factor = 2;
 
 /// Keeps only column moves with enough displaced content.
-pub fn gatherColumnMoves(allocator: Allocator, moves: *std.ArrayList(value.Move), scope: Scope, aligned: rows.Aligned, limit: usize) Allocator.Error!bool {
+pub fn gatherColumnMoves(allocator: Allocator, moves: *std.ArrayList(value.Move), scope: Scope, aligned: rows.Aligned) Allocator.Error!bool {
     const first = moves.items.len;
     try gatherMoves(allocator, moves, scope, aligned.bands);
     var kept = first;
     for (moves.items[first..]) |move| {
-        if (move.shift() <= limit or !columnMotion(scope, aligned, move, limit)) continue;
+        if (move.shift() <= scope.limits.scroll_px or !columnMotion(scope, aligned, move)) continue;
         moves.items[kept] = move;
         kept += 1;
     }
@@ -69,17 +69,17 @@ pub fn gatherMoves(allocator: Allocator, moves: *std.ArrayList(value.Move), scop
     moves.items.len = kept;
 }
 
-fn columnMotion(scope: Scope, aligned: rows.Aligned, move: value.Move, scroll_limit_px: usize) bool {
+fn columnMotion(scope: Scope, aligned: rows.Aligned, move: value.Move) bool {
     // A matching edge that remains at its old position gives no evidence
     // that the column moved. Require several content rows at the new offset.
     const before = aligned.before;
     const after = aligned.after;
-    const minimum: usize = @max(min_column_motion_rows, column_motion_scroll_factor * scroll_limit_px);
+    const minimum: usize = @max(min_column_motion_rows, column_motion_scroll_factor * scope.limits.scroll_px);
     var supported: usize = 0;
     for (0..move.before.height) |i| {
-        const old = move.before.y + i;
-        const new = move.after.y + i;
-        if (before[old] != after[new] or (old < after.len and before[old] == after[old]) or columns.blankBand(scope.pair.before, old, 1, scope.span)) continue;
+        const before_y = move.before.y + i;
+        const after_y = move.after.y + i;
+        if (before[before_y] != after[after_y] or (before_y < after.len and before[before_y] == after[before_y]) or columns.blankBand(scope.pair.before, before_y, 1, scope.span)) continue;
         supported += 1;
         if (supported == minimum) return true;
     }
@@ -87,13 +87,14 @@ fn columnMotion(scope: Scope, aligned: rows.Aligned, move: value.Move, scroll_li
 }
 
 test "an aligned blank tail contributes no phantom move" {
+    const regions = @import("../regions.zig");
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
     const before = try canvas.Canvas.init(64, 32);
     defer before.deinit();
     const after = try canvas.Canvas.init(64, 64);
     defer after.deinit();
     const span: pixel.Span = .{ .left = 0, .width = 64 };
-    const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .bounds = span };
+    const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .bounds = span, .limits = .{ .scroll_px = regions.scrollLimit(.one, std.math.inf(f64)), .local_px = regions.localLimit(4, 20) } };
     const band: rows.Band = .{ .before = 26, .after = 58, .removed = 6, .added = 6 };
     var moves: std.ArrayList(value.Move) = .empty;
     defer moves.deinit(std.testing.allocator);

@@ -206,6 +206,15 @@ pub fn Painters(comptime Image: type) type {
             if (visible >= 17) canvas.line(x + 12, x + 86, y + 8, seed, 40);
         }
 
+        /// Paints one pixel per row key in a one-column image, so its rows
+        /// differ exactly where the keys do, for an alignment sample beside
+        /// hand-written keys. Asserts each key fits the red channel.
+        pub fn keyRows(row_keys: []const u64) Allocator.Error!Canvas {
+            const canvas = try Canvas.init(1, row_keys.len);
+            for (canvas.pixels, row_keys) |*pixel, key| pixel.* = .{ @intCast(key), 0, 0, 255 };
+            return canvas;
+        }
+
         fn int(n: usize) isize {
             return @intCast(n);
         }

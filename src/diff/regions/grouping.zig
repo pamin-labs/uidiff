@@ -53,11 +53,6 @@ pub const Collector = struct {
         });
     }
 
-    /// Returns the maximum row replacement span allowed by the current gap.
-    pub fn localLimit(self: Collector) usize {
-        return @intFromFloat(@min(self.max_gap_px, 2 * self.gap_px));
-    }
-
     /// Reports whether changed pixels meet the collection threshold.
     pub fn supports(self: Collector, count: usize) bool {
         return count >= self.min_pixels;
@@ -312,6 +307,17 @@ pub fn groupElement(collector: *Collector, change_cells: Mask, at: Placement) bo
     const box = Box.fromPixels(at.left + found.x, found.y, found.width, found.height);
     collector.add(at.place(box));
     return true;
+}
+
+/// The largest row span, in whole device pixels, a local edit replaces: twice
+/// the merging distance collection starts at, clamped to max_gap_px, the gap
+/// at which every box on a side merges. Asserts gap_px is not negative and
+/// at most max_gap_px, which the caller clamps to the validated image
+/// dimensions, so the result fits.
+pub fn localLimit(gap_px: f64, max_gap_px: f64) usize {
+    std.debug.assert(gap_px >= 0);
+    std.debug.assert(gap_px <= max_gap_px);
+    return @intFromFloat(@min(max_gap_px, 2 * gap_px));
 }
 
 // Faint specks and weak edges cannot gain evidence just by touching

@@ -63,13 +63,13 @@ pub fn extend(content: []band.Match, count: *usize, m: band.Match) void {
 
 /// Aligns the foreground keys and restores their original row indices.
 pub fn alignContent(before: band.Keys, after: band.Keys, old_background: ?u64, new_background: ?u64, explained: usize, frontier: []search.Diagonal, raw: []band.Match, filtered: []u64) ?[]const band.Match {
-    const old_keys = selectContent(before, old_background, new_background, filtered[0..before.len]);
-    const new_keys = selectContent(after, old_background, new_background, filtered[before.len..]);
-    if (@min(old_keys.len, new_keys.len) <= explained) return null;
+    const before_keys = selectContent(before, old_background, new_background, filtered[0..before.len]);
+    const after_keys = selectContent(after, old_background, new_background, filtered[before.len..]);
+    if (@min(before_keys.len, after_keys.len) <= explained) return null;
 
-    const problem = search.Problem.init(old_keys, new_keys);
-    const edits = problem.distance(search.editBudget(@max(old_keys.len, new_keys.len)), frontier) orelse return null;
-    if ((old_keys.len + new_keys.len - edits) / 2 <= explained) return null;
+    const problem = search.Problem.init(before_keys, after_keys);
+    const edits = problem.distance(search.editBudget(@max(before_keys.len, after_keys.len)), frontier) orelse return null;
+    if ((before_keys.len + after_keys.len - edits) / 2 <= explained) return null;
     const matches = problem.matches(edits, frontier, raw) orelse return null;
     restoreRows(before, old_background, new_background, raw[0..matches.len], .before);
     restoreRows(after, old_background, new_background, raw[0..matches.len], .after);

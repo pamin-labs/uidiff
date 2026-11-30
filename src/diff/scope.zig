@@ -1,8 +1,18 @@
-//! The compared pair and the columns one comparison covers.
+//! The compared pair, the columns one comparison covers and its device-pixel
+//! limits.
 const std = @import("std");
 const value = @import("../value.zig");
 const pixel = @import("pixel.zig");
 const Span = pixel.Span;
+
+/// The device-pixel limits of one comparison, built once from its scale and
+/// merging distance.
+pub const Limits = struct {
+    /// The largest shift treated as a short scroll.
+    scroll_px: usize,
+    /// The largest row span a local edit replaces.
+    local_px: usize,
+};
 
 /// The compared pair and the column span holding every change, in device pixels.
 pub const Scope = struct {
@@ -10,6 +20,8 @@ pub const Scope = struct {
     span: Span,
     /// Where to draw a gap with no changed pixels against its background.
     bounds: Span,
+    /// The comparison's limits, the same for every column group.
+    limits: Limits,
     /// The independently aligned column lane, if this is a column group.
     frame: ?Span = null,
 
