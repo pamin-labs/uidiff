@@ -94,7 +94,7 @@ fn prefersGrowthOffset(sample: band.Sample, row_band: band.Band, growth: usize) 
 
 // Equivalent repeated rows can match at several boundaries. Prefer the
 // smallest enclosure that covers the changed content.
-fn compactElement(image: Image, first: usize, last: usize, count: usize, span: columns.Span) usize {
+fn compactElement(image: Image, first: usize, last: usize, count: usize, span: pixel.Span) usize {
     if (first == last) return last;
     var best = last;
     var best_top = image.height;
@@ -166,8 +166,8 @@ fn shapeKeepsOffset(sample: band.Sample, scroll: usize, gap: band.Band) bool {
     const long = sample.pair.get(long_side);
     const short_y = if (inserted) gap.before else gap.after;
     const long_y = if (inserted) gap.after else gap.before;
-    const backdrop = short.rowSegment(short_y - 1, sample.columns.left, sample.columns.width);
-    const opposite = long.rowSegment(long_y - 1, sample.columns.left, sample.columns.width);
+    const backdrop = sample.columns.of(short, short_y - 1);
+    const opposite = sample.columns.of(long, long_y - 1);
     if (!pixel.sameRun(backdrop, opposite)) return false;
 
     const totals = sampleBand(.silhouette, .{ .before = short, .after = long }, sample.columns, .{
@@ -179,16 +179,16 @@ fn shapeKeepsOffset(sample: band.Sample, scroll: usize, gap: band.Band) bool {
     return totals.appearance >= min_sample_support and totals.positional >= min_sample_support and totals.shifted == 0;
 }
 
-fn sampleBand(comptime mode: enum { colour, silhouette }, pair: value.Pair, span: columns.Span, row_band: PixelBand, backdrop: []const value.Pixel) PixelSamples {
+fn sampleBand(comptime mode: enum { colour, silhouette }, pair: value.Pair, span: pixel.Span, row_band: PixelBand, backdrop: []const value.Pixel) PixelSamples {
     const columns_target = if (mode == .colour) colour_sample_columns else silhouette_sample_columns;
     const x_step = @max(1, span.width / columns_target);
     const y_step = @max(1, row_band.height / sample_rows);
     var totals: PixelSamples = .{};
     var y: usize = 0;
     while (y < row_band.height) : (y += y_step) {
-        const old = pair.before.rowSegment(row_band.before_y + y, span.left, span.width);
-        const same = pair.after.rowSegment(row_band.after_y + y, span.left, span.width);
-        const moved = pair.after.rowSegment(row_band.after_y + row_band.shift + y, span.left, span.width);
+        const old = span.of(pair.before, row_band.before_y + y);
+        const same = span.of(pair.after, row_band.after_y + y);
+        const moved = span.of(pair.after, row_band.after_y + row_band.shift + y);
         var x: usize = 0;
         while (x < span.width) : (x += x_step) {
             if (mode == .colour) {
