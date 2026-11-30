@@ -407,6 +407,7 @@ test "the guard rejects reverse imports, submodule imports and foreign bindings"
         .{ .path = "src/diff.zig", .text = "const motion = @import(\"diff/span/motion.zig\");" },
         .{ .path = "src/diff/span/unpaired.zig", .text = "const span = @import(\"../span.zig\");" },
         .{ .path = "src/diff/span/workspace.zig", .text = "const span = @import(\"../span.zig\");" },
+        .{ .path = "src/diff/span/bands.zig", .text = "const span = @import(\"../span.zig\");" },
         .{ .path = "src/diff/span.zig", .text = "const distance = @import(\"detect/distance.zig\");" },
         .{ .path = "src/diff/detect/change.zig", .text = "const detect = @import(\"../detect.zig\");" },
         .{ .path = "src/diff/rows.zig", .text = "const cli = @import(\"../cli/main.zig\");" },
