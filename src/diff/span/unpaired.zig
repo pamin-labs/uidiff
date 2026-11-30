@@ -75,17 +75,18 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
     }
     const a: Raster = .{ .image = source, .x = left, .y = y, .width = width, .height = rows.height };
     var b = a.marginBackdrop();
-    if (rows.kind == .backdrop) {
-        b = a.rowBackdrop(rows.kind.backdrop);
-    } else if (y > 0 and y + rows.height < source.height) {
-        const above = scope.span.of(source, y - 1);
-        const below = scope.span.of(source, y + rows.height);
-        const last = scope.span.of(source, y + rows.height - 1);
-        if (pixel.sameRun(above, below) or
-            (rows.kind == .element and pixel.sameRun(above, last)))
-        {
-            b = a.rowBackdrop(source.row(y - 1));
-        }
+    switch (rows.kind) {
+        .backdrop => |row| b = a.rowBackdrop(row),
+        .plain, .element => if (y > 0 and y + rows.height < source.height) {
+            const above = scope.span.of(source, y - 1);
+            const below = scope.span.of(source, y + rows.height);
+            const last = scope.span.of(source, y + rows.height - 1);
+            if (pixel.sameRun(above, below) or
+                (rows.kind == .element and pixel.sameRun(above, last)))
+            {
+                b = a.rowBackdrop(source.row(y - 1));
+            }
+        },
     }
     const mask_cells = scratch.cells[0 .. width * rows.height];
     const at: regions.Placement = .{
