@@ -218,10 +218,10 @@ fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.Array
     const left = scope.span.left;
     const width = scope.span.width;
     const common = scope.pair.common().height;
-    // pruneMatched writes each band it returns: at most a gap before each
-    // band, the band, and a gap after the last.
+    // pruneMatched writes each band it returns: at most two gap bands before
+    // each band, the band, and two gap bands after the last.
     const changes: []const rows.Band = if (aligned) |alignment|
-        pruneMatched(scope, alignment, try value.reserveUnfilled(rows.Band, allocator, &buffers.changes, 2 * alignment.bands.len + 1))
+        pruneMatched(scope, alignment, try value.reserveUnfilled(rows.Band, allocator, &buffers.changes, 3 * alignment.bands.len + 2))
     else
         &.{.{ .before = 0, .after = 0, .removed = common, .added = common }};
 
@@ -359,16 +359,18 @@ fn compareReplacement(collector: *Collector, scope: columns.Scope, band: rows.Ba
 // hash-matched band, a spacing run, and rows with equal keys between bands or
 // an image edge, which the alignment pairs in order. A confirmed band is
 // dropped. A spacing run that differs from its background row is compared as
-// regular rows, and colliding gap rows as a regular band. One pairing is not
-// confirmed here: assembleBands trims stationary footer rows from a band by
-// pairing them at the same index, which the gap reading does not see.
+// regular rows, and colliding gap rows as a regular band. A gap's rows are
+// read both as paired in order and as paired at the same index, since
+// assembleBands trims stationary footer rows from a band by pairing them at
+// the same index.
 fn pruneMatched(scope: columns.Scope, aligned: rows.Aligned, out: []rows.Band) []rows.Band {
-    std.debug.assert(out.len > 2 * aligned.bands.len);
+    std.debug.assert(out.len > 3 * aligned.bands.len + 1);
     const before_height = scope.pair.before.height;
     const after_height = scope.pair.after.height;
     var len: usize = 0;
     for (aligned.bands, 0..) |band, index| {
         appendCollisions(scope, aligned, rows.gapBefore(aligned.bands, index, before_height, after_height), out, &len);
+        appendCollisions(scope, aligned, rows.stationaryGap(aligned.bands, index, before_height, after_height), out, &len);
         var kept = band;
         switch (band.mode) {
             .hash_match => if (sameBandPixels(scope, band)) continue,
@@ -382,6 +384,7 @@ fn pruneMatched(scope: columns.Scope, aligned: rows.Aligned, out: []rows.Band) [
         len += 1;
     }
     appendCollisions(scope, aligned, rows.gapBefore(aligned.bands, aligned.bands.len, before_height, after_height), out, &len);
+    appendCollisions(scope, aligned, rows.stationaryGap(aligned.bands, aligned.bands.len, before_height, after_height), out, &len);
     return out[0..len];
 }
 
@@ -549,7 +552,7 @@ test "pruneMatched keeps a hash-matched band whose pixels differ" {
         .{ .before = 1, .after = 1, .removed = 1, .added = 1, .mode = .hash_match },
     };
     const keys = [_]u64{ 0, 1 };
-    var out: [2 * bands.len + 1]rows.Band = undefined;
+    var out: [3 * bands.len + 2]rows.Band = undefined;
     const kept = pruneMatched(scope, .{ .bands = &bands, .before = &keys, .after = &keys }, &out);
     try std.testing.expectEqual(@as(usize, 1), kept.len);
     try std.testing.expectEqual(@as(usize, 1), kept[0].before);
@@ -607,6 +610,30 @@ test "a spacing run whose rows only share the background key is compared" {
     }
     scene.hashRows();
     const inked = scene.collide(31, 35);
+    var found: [value.max_regions]Box = undefined;
+    try expectFound(try scene.compare(&found), inked);
+}
+
+test "a stationary row a footer trim leaves unpaired is compared by its bytes" {
+    const Scene = CollisionScene(64, 64, 64);
+    var scene: Scene = .{};
+    // After inserts ten rows below a header and deletes four rows below the
+    // body, above a stationary footer. The blank rows between the body and
+    // the footer stay put, so the footer trim leaves them in no band, and the
+    // rows the gap pairs them with by order are the deleted ones.
+    for (0..10) |y| {
+        Scene.content(&scene.before[y], @intCast(y));
+        Scene.content(&scene.after[y], @intCast(y));
+    }
+    for (10..20) |y| Scene.content(&scene.after[y], @intCast(100 + y));
+    for (10..34) |y| Scene.content(&scene.before[y], @intCast(y));
+    for (10..30) |y| Scene.content(&scene.after[y + 10], @intCast(y));
+    for (58..64) |y| {
+        Scene.content(&scene.before[y], @intCast(y));
+        Scene.content(&scene.after[y], @intCast(y));
+    }
+    scene.hashRows();
+    const inked = scene.collide(40, 44);
     var found: [value.max_regions]Box = undefined;
     try expectFound(try scene.compare(&found), inked);
 }

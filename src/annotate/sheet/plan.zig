@@ -133,7 +133,7 @@ pub const Plan = struct {
         if (details.len != 0) size.height = content.end + pane_layout.px(margin) - pane_layout.px(detail_gap);
         if (size.width > max_sheet_width or size.pixelCount() == null) return error.SheetTooLarge;
 
-        const planned_ribbons = try planRibbons(allocator, moves, details, pane_layout);
+        const planned_ribbons = try planRibbons(allocator, moves, details, pane_layout, panes);
         errdefer allocator.free(planned_ribbons);
         const revealed = try planRevealed(allocator, findings.revealed, panes.get(.after), pair.after.size());
         errdefer allocator.free(revealed);
@@ -251,7 +251,7 @@ fn planDetails(allocator: Allocator, pair: value.Pair, regions: []const Region, 
     return .{ .details = details, .focuses = focuses, .end = top };
 }
 
-fn planRibbons(allocator: Allocator, moves: []const Move, details: []const Detail, pane_layout: PaneLayout) RenderError![]Ribbon {
+fn planRibbons(allocator: Allocator, moves: []const Move, details: []const Detail, pane_layout: PaneLayout, panes: geometry.SideRects) RenderError![]Ribbon {
     // A single gutter represents a single vertical path. For independent
     // columns depict the path that covers the most moved pixels.
     var area: usize = 0;
@@ -278,7 +278,7 @@ fn planRibbons(allocator: Allocator, moves: []const Move, details: []const Detai
             const drawn = previewMove(move, pane_layout) orelse continue;
             const delta = move.displacement();
             const wedge = wedgeTop(details, move, delta > 0);
-            planned_ribbons[index] = .{ .move = drawn, .wedge_top = if (wedge) |y| pane_layout.position(y) else null, .label = if (delta >= 0)
+            planned_ribbons[index] = .{ .move = drawn, .place = null, .wedge_top = if (wedge) |y| pane_layout.position(y) else null, .label = if (delta >= 0)
                 try Text.format(copy.positive_shift_format, .{delta})
             else
                 try Text.format(copy.shift_format, .{delta}) };
@@ -286,6 +286,7 @@ fn planRibbons(allocator: Allocator, moves: []const Move, details: []const Detai
         }
     };
     std.sort.heap(Ribbon, planned_ribbons, {}, earlierRibbonEnd);
+    ribbons.placeLabels(planned_ribbons, pane_layout, panes);
     return planned_ribbons;
 }
 

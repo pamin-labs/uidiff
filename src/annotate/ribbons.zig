@@ -23,8 +23,17 @@ const Pixel = value.Pixel;
 
 const PreviewMove = struct { before: value.SheetRowRange, after: value.SheetRowRange };
 
-/// One projected move, its label, and the optional inserted or removed wedge.
-pub const Ribbon = struct { move: PreviewMove, label: Text, wedge_top: ?usize };
+/// Where a ribbon's shift label is drawn: the sheet rows it spans and its
+/// column from the gutter's left edge.
+pub const LabelPlace = struct { rows: value.SheetRowRange, column: usize };
+
+/// One projected move, its label and where it is drawn, and the optional
+/// inserted or removed wedge.
+pub const Ribbon = struct { move: PreviewMove, label: Text, place: ?LabelPlace, wedge_top: ?usize };
+
+/// What a shift label needs: its text width, its line height and the space
+/// kept clear on either side.
+const LabelBox = struct { width: usize, height: usize, margin: usize };
 
 /// Ribbon label text size at the base sheet scale.
 const label_size = 20;
@@ -69,22 +78,36 @@ pub fn wedgeTop(details: []const Detail, move: Move, down: bool) ?usize {
     return null;
 }
 
+/// Places each ribbon's shift label once, in the gutter between the panes.
+/// The ribbons are in end order; a label whose rows an earlier ribbon draws
+/// is dropped, since the gutter paints one ribbon per row.
+pub fn placeLabels(ribbons: []Ribbon, pane_layout: PaneLayout, panes: geometry.SideRects) void {
+    if (ribbons.len == 0) return;
+    std.debug.assert(pane_layout.arrangement == .side_by_side);
+    const width = gutterWidth(panes);
+    const body = pane_layout.px(label_size);
+    for (ribbons, 0..) |*ribbon, index| {
+        const box: LabelBox = .{
+            .width = textWidth(.bold, body, ribbon.label.bytes()),
+            .height = Face.bold.height(body),
+            .margin = pane_layout.px(label_margin),
+        };
+        ribbon.place = labelPlace(ribbon.move, width, box);
+        if (ribbon.place) |place| {
+            if (drawnBefore(ribbons[0..index], place.rows)) ribbon.place = null;
+        }
+    }
+}
+
 /// Composites alignment ribbons for one row between the panes.
 pub fn drawGutter(line: Line, y: usize, pane_layout: PaneLayout, panes: geometry.SideRects, ribbons: []const Ribbon) void {
     const x = panes.get(.before).right();
-    const width = panes.get(.after).x - x;
+    const width = gutterWidth(panes);
     line.fill(x, x + width, stationary);
-    var lo: usize = 0;
-    var hi = ribbons.len;
-    while (lo < hi) {
-        const mid = lo + (hi - lo) / 2;
-        if (ribbonEnd(ribbons[mid]) <= y) lo = mid + 1 else hi = mid;
-    }
-    for (ribbons[lo..]) |ribbon| {
+    for (ribbons[firstEndingAfter(ribbons, y)..]) |ribbon| {
         const m = ribbon.move;
         const low = @min(m.before.y, m.after.y);
-        const high = @max(m.before.y + m.before.height, m.after.y + m.after.height);
-        if (y < (ribbon.wedge_top orelse low) or y >= high) continue;
+        if (y < ribbonStart(ribbon) or y >= ribbonEnd(ribbon)) continue;
         const down = m.after.y > m.before.y;
         const delta = @max(m.before.y, m.after.y) - low;
         if (y >= low) {
@@ -95,22 +118,9 @@ pub fn drawGutter(line: Line, y: usize, pane_layout: PaneLayout, panes: geometry
         } else if (ribbon.wedge_top) |top| {
             ribbonSpan(line, x, edgeColumn(low - y, low - top, width), width, down, width, if (down) insert_band else remove_band);
         }
-        // A single signed value leaves space on either side of the ribbon.
-        const body = pane_layout.px(label_size);
-        const line_h = Face.bold.height(body);
-        if (m.before.height >= line_h) {
-            const top = low + (delta + m.before.height - line_h) / 2;
-            if (y >= top and y - top < line_h) {
-                const first = edgeColumn((top + line_h - low) -| m.before.height, delta, width);
-                const last = edgeColumn(top - low + 1, delta, width);
-                const label = ribbon.label.bytes();
-                const needed = textWidth(.bold, body, label);
-                if (last >= first + needed + 2 * pane_layout.px(label_margin)) {
-                    const offset = if (down) first else width - last;
-                    const label_x = x + offset + (last - first - needed) / 2;
-                    line.text(label_x, panes.get(.before).y + top, label, .bold, body, blue);
-                }
-            }
+        if (ribbon.place) |place| {
+            const rows = place.rows;
+            if (y >= rows.y and y - rows.y < rows.height) line.text(x + place.column, panes.get(.before).y + rows.y, ribbon.label.bytes(), .bold, pane_layout.px(label_size), blue);
         }
         return;
     }
@@ -128,6 +138,84 @@ pub fn drawGutter(line: Line, y: usize, pane_layout: PaneLayout, panes: geometry
     }
 }
 
+/// Places a move's shift label inside its ribbon when the ribbon holds it,
+/// else between the gutter edge and the leading edge, away from the wedge,
+/// sliding down until the leading edge leaves room. Null only when the label
+/// would leave the rows the ribbon spans or is wider than the gutter.
+fn labelPlace(move: PreviewMove, width: usize, box: LabelBox) ?LabelPlace {
+    const place = findLabelPlace(move, width, box) orelse return null;
+    std.debug.assert(place.column >= box.margin);
+    std.debug.assert(place.column + box.width + box.margin <= width);
+    return place;
+}
+
+fn findLabelPlace(move: PreviewMove, width: usize, box: LabelBox) ?LabelPlace {
+    const low = @min(move.before.y, move.after.y);
+    const delta = @max(move.before.y, move.after.y) - low;
+    const height = move.before.height;
+    const down = move.after.y > move.before.y;
+    const needed = box.width;
+    const line_h = box.height;
+    const margin = box.margin;
+    std.debug.assert(delta > 0);
+    std.debug.assert(width > 1);
+    std.debug.assert(needed > 0);
+    const span = delta + height;
+    if (span < line_h) return null;
+    const centered = (span - line_h) / 2;
+    // A single signed value leaves space on either side of the ribbon.
+    if (height >= line_h) {
+        const first = edgeColumn((centered + line_h) -| height, delta, width);
+        const end = edgeColumn(centered + 1, delta, width);
+        if (end >= first + needed + 2 * margin) {
+            const left = if (down) first else width - end;
+            return .{ .rows = .{ .y = low + centered, .height = line_h }, .column = left + (end - first - needed) / 2 };
+        }
+    }
+    // The wedge lies past the leading edge, so the label keeps to its near
+    // side, from the first row whose leading edge clears the label and margins.
+    const room = needed + 2 * margin;
+    if (room > width) return null;
+    // room <= width keeps the first clearing row at or above the ribbon's
+    // last leading-edge row.
+    const clearing = (room - 1) * delta / (width - 1);
+    std.debug.assert(clearing <= delta);
+    const local = @max(centered, clearing);
+    if (local + line_h > span) return null;
+    const first = edgeColumn(local + 1, delta, width) - margin - needed;
+    return .{ .rows = .{ .y = low + local, .height = line_h }, .column = if (down) first else width - first - needed };
+}
+
+// Reports whether any of the earlier ribbons, in end order, draws one of the
+// rows. Only those ending below the rows' top can, so the scan starts at the
+// first of them. It is quadratic in one column's ribbons at worst; their
+// count is the moves a comparison reports, bounded by its rows.
+fn drawnBefore(earlier: []const Ribbon, rows: value.SheetRowRange) bool {
+    for (earlier[firstEndingAfter(earlier, rows.y)..]) |ribbon| {
+        if (ribbonStart(ribbon) < rows.y + rows.height and ribbonEnd(ribbon) > rows.y) return true;
+    }
+    return false;
+}
+
+// The index of the first ribbon, in end order, that ends below row y.
+fn firstEndingAfter(ribbons: []const Ribbon, y: usize) usize {
+    var lo: usize = 0;
+    var hi = ribbons.len;
+    while (lo < hi) {
+        const mid = lo + (hi - lo) / 2;
+        if (ribbonEnd(ribbons[mid]) <= y) lo = mid + 1 else hi = mid;
+    }
+    return lo;
+}
+
+fn ribbonStart(ribbon: Ribbon) usize {
+    return ribbon.wedge_top orelse @min(ribbon.move.before.y, ribbon.move.after.y);
+}
+
+fn gutterWidth(panes: geometry.SideRects) usize {
+    return panes.get(.after).x - panes.get(.before).right();
+}
+
 fn ribbonEnd(ribbon: Ribbon) usize {
     return @max(ribbon.move.before.y, ribbon.move.after.y) + ribbon.move.before.height;
 }
@@ -141,6 +229,24 @@ fn ribbonSpan(line: Line, x: usize, first: usize, end: usize, down: bool, width:
     if (down) line.fill(x + first, x + end, color) else line.fill(x + width - end, x + width - first, color);
 }
 
+fn testLabelBox(pane_width: usize, shift: isize) !struct { usize, LabelBox } {
+    const size = value.Size{ .width = pane_width, .height = 900 };
+    const pane_layout = PaneLayout.init(size, size);
+    const body = pane_layout.px(label_size);
+    const label = try Text.format(copy.positive_shift_format, .{shift});
+    return .{ gutterWidth(pane_layout.panes(size, size)), .{
+        .width = textWidth(.bold, body, label.bytes()),
+        .height = Face.bold.height(body),
+        .margin = pane_layout.px(label_margin),
+    } };
+}
+
+fn testMove(near: usize, far: usize, height: usize, down: bool) PreviewMove {
+    const top: value.SheetRowRange = .{ .y = near, .height = height };
+    const bottom: value.SheetRowRange = .{ .y = far, .height = height };
+    return if (down) .{ .before = top, .after = bottom } else .{ .before = bottom, .after = top };
+}
+
 test {
     std.testing.refAllDecls(@This());
 }
@@ -149,11 +255,13 @@ test "a three-digit shift label leaves space at both gutter edges" {
     const size = value.Size{ .width = 400, .height = 500 };
     const pane_layout = PaneLayout.init(size, size);
     const panes = pane_layout.panes(size, size);
-    const ribbons = [_]Ribbon{.{
+    var ribbons = [_]Ribbon{.{
         .move = .{ .before = .{ .y = 120, .height = 250 }, .after = .{ .y = 20, .height = 250 } },
         .label = try Text.format(copy.shift_format, .{-100}),
+        .place = null,
         .wedge_top = null,
     }};
+    placeLabels(&ribbons, pane_layout, panes);
     var pixels: [1024]Pixel = undefined;
     var painted = false;
     for (20..370) |y| {
@@ -166,4 +274,129 @@ test "a three-digit shift label leaves space at both gutter edges" {
         }
     }
     try std.testing.expect(painted);
+}
+
+test "a ribbon too short to hold its shift label still draws it" {
+    const size = value.Size{ .width = 400, .height = 500 };
+    const pane_layout = PaneLayout.init(size, size);
+    const panes = pane_layout.panes(size, size);
+    var ribbons = [_]Ribbon{.{
+        .move = .{ .before = .{ .y = 120, .height = 8 }, .after = .{ .y = 420, .height = 8 } },
+        .label = try Text.format(copy.positive_shift_format, .{300}),
+        .place = null,
+        .wedge_top = 0,
+    }};
+    placeLabels(&ribbons, pane_layout, panes);
+    var pixels: [1024]Pixel = undefined;
+    var painted = false;
+    for (0..428) |y| {
+        @memset(&pixels, stationary);
+        drawGutter(.{ .pixels = &pixels, .y = panes.get(.before).y + y }, y, pane_layout, panes, &ribbons);
+        for (pixels) |pixel| painted = painted or value.samePixel(pixel, blue);
+    }
+    try std.testing.expect(painted);
+}
+
+test "a label beside a short ribbon stays off the wedge side and inside the gutter" {
+    const width, const box = try testLabelBox(1600, 102);
+    const delta = 54;
+    // The first row whose leading edge clears the label and both margins.
+    var clearing: usize = 0;
+    while (edgeColumn(clearing + 1, delta, width) < box.width + 2 * box.margin) clearing += 1;
+    const cutoff = clearing + box.height - delta;
+    try std.testing.expect(cutoff > 1 and cutoff < box.height);
+    for ([_]bool{ true, false }) |down| {
+        for (1..box.height) |height| {
+            const near: usize = 497;
+            const far = near + delta;
+            const move = testMove(near, far, height, down);
+            // A ribbon spanning fewer rows than the label needs beside it has none.
+            const place = labelPlace(move, width, box) orelse {
+                try std.testing.expect(height < cutoff);
+                continue;
+            };
+            try std.testing.expect(height >= cutoff);
+            try std.testing.expect(place.column >= box.margin and place.column + box.width + box.margin <= width);
+            // In ribbon columns, the label ends before the leading edge of its first row.
+            const end = if (down) place.column + box.width else width - place.column;
+            try std.testing.expect(end + box.margin <= edgeColumn(place.rows.y - near + 1, delta, width));
+            try std.testing.expect(place.rows.y + box.height <= far + height);
+        }
+    }
+}
+
+test "a label beside a ribbon keeps the centred row when the leading edge already clears it" {
+    const width, const box = try testLabelBox(800, 9);
+    const delta = 1000;
+    const height = box.height;
+    const move = testMove(0, delta, height, true);
+    const centered = (delta + height - box.height) / 2;
+    try std.testing.expect(centered > (box.width + 2 * box.margin - 1) * delta / (width - 1));
+    const place = labelPlace(move, width, box) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(centered, place.rows.y);
+    // The band is too narrow at that row, so the label sits beside it.
+    try std.testing.expect(place.column + box.width + box.margin <= edgeColumn(centered + 1, delta, width));
+}
+
+test "a label wider than the gutter with its margins is not drawn" {
+    const width, const box = try testLabelBox(400, 123456);
+    try std.testing.expect(box.width + 2 * box.margin > width);
+    try std.testing.expectEqual(@as(?LabelPlace, null), labelPlace(testMove(0, 300, 8, true), width, box));
+}
+
+test "a label on rows an earlier-ending ribbon draws is dropped, not torn" {
+    const size = value.Size{ .width = 400, .height = 500 };
+    const pane_layout = PaneLayout.init(size, size);
+    const panes = pane_layout.panes(size, size);
+    var ribbons = [_]Ribbon{ .{
+        .move = .{ .before = .{ .y = 100, .height = 450 }, .after = .{ .y = 0, .height = 450 } },
+        .label = try Text.format(copy.shift_format, .{-100}),
+        .place = null,
+        .wedge_top = null,
+    }, .{
+        .move = .{ .before = .{ .y = 300, .height = 10 }, .after = .{ .y = 550, .height = 10 } },
+        .label = try Text.format(copy.positive_shift_format, .{250}),
+        .place = null,
+        .wedge_top = null,
+    } };
+    std.sort.heap(Ribbon, &ribbons, {}, earlierRibbonEnd);
+    // Alone, the short ribbon's label lands on rows the first ribbon draws.
+    placeLabels(ribbons[1..], pane_layout, panes);
+    const alone = ribbons[1].place orelse return error.TestUnexpectedResult;
+    try std.testing.expect(alone.rows.y < ribbonEnd(ribbons[0]));
+    placeLabels(&ribbons, pane_layout, panes);
+    try std.testing.expect(ribbons[0].place != null);
+    try std.testing.expectEqual(@as(?LabelPlace, null), ribbons[1].place);
+}
+
+test "a label on rows only an earlier ribbon's wedge draws is dropped" {
+    const size = value.Size{ .width = 400, .height = 500 };
+    const pane_layout = PaneLayout.init(size, size);
+    const panes = pane_layout.panes(size, size);
+    const short: Ribbon = .{
+        .move = .{ .before = .{ .y = 300, .height = 10 }, .after = .{ .y = 550, .height = 10 } },
+        .label = try Text.format(copy.positive_shift_format, .{250}),
+        .place = null,
+        .wedge_top = null,
+    };
+    var alone = [_]Ribbon{short};
+    placeLabels(&alone, pane_layout, panes);
+    const rows = (alone[0].place orelse return error.TestUnexpectedResult).rows;
+    // The earlier ribbon's moved rows start below the label; only its wedge
+    // reaches up over the label's rows.
+    const below = rows.y + rows.height;
+    const earlier: Ribbon = .{
+        .move = .{ .before = .{ .y = below, .height = 1 }, .after = .{ .y = below + 1, .height = 1 } },
+        .label = try Text.format(copy.positive_shift_format, .{1}),
+        .place = null,
+        .wedge_top = rows.y,
+    };
+    try std.testing.expect(ribbonEnd(earlier) <= ribbonEnd(short));
+    var without_wedge = [_]Ribbon{ earlier, short };
+    without_wedge[0].wedge_top = null;
+    placeLabels(&without_wedge, pane_layout, panes);
+    try std.testing.expect(without_wedge[1].place != null);
+    var with_wedge = [_]Ribbon{ earlier, short };
+    placeLabels(&with_wedge, pane_layout, panes);
+    try std.testing.expectEqual(@as(?LabelPlace, null), with_wedge[1].place);
 }
