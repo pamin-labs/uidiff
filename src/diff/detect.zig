@@ -55,7 +55,7 @@ pub fn writeMask(before: Raster, after: Raster, top: usize, rows: usize, out: []
     const a = SampledRaster.init(before);
     const b = SampledRaster.init(after);
     var found = false;
-    const policy: change.EdgePolicy = if (a.top == b.top and a.real and b.real) .stationary else .normal;
+    const policy: change.EdgePolicy = .of(a, b);
     for (top..top + rows) |y| {
         const old = a.row(y);
         const new = b.row(y);

@@ -29,7 +29,15 @@ const Neighborhood = @import("raster.zig").Neighborhood;
 
 /// Whether the compared rows sit at the same place in both real images, so
 /// coverage around a pixel can be compared in place.
-pub const EdgePolicy = enum { normal, stationary };
+pub const EdgePolicy = enum {
+    normal,
+    stationary,
+
+    /// Returns the policy for comparing the rows of `a` with those of `b`.
+    pub fn of(a: SampledRaster, b: SampledRaster) EdgePolicy {
+        return if (a.top == b.top and a.real and b.real) .stationary else .normal;
+    }
+};
 
 /// Classifies the pixel at (x, y) of two rasters, testing the colour threshold first.
 pub fn scalarChange(a: SampledRaster, b: SampledRaster, x: usize, y: usize, policy: EdgePolicy) mask.Cell {
