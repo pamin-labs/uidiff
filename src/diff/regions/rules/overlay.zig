@@ -9,7 +9,7 @@ const Region = value.Region;
 
 // Samples around the viewport imply a shared backdrop only when there is
 // enough contrast to distinguish a scrim from a replacement solid color.
-const min_scrim_extent = 24;
+const min_scrim_extent_px = 24;
 
 const scrim_sample_pitch = 4;
 
@@ -27,7 +27,7 @@ const scrim_min_transmission = 0.12;
 
 const scrim_shadow_radius = value.CssPx.init(24);
 
-const max_scrim_shadow_radius = 72;
+const max_scrim_shadow_radius_px = 72;
 
 const scrim_window_contrast = 12.0;
 
@@ -39,7 +39,7 @@ pub fn classify(region: *Region, pair: value.Pair, scale: value.Scale) void {
     const old = region.before orelse return;
     const new = region.after orelse return;
     if (!std.meta.eql(old, viewport) or !std.meta.eql(new, viewport)) return;
-    const radius: usize = bounds.deviceIndex(@min(scale.devicePixels(scrim_shadow_radius), max_scrim_shadow_radius));
+    const radius: usize = bounds.deviceIndex(@min(scale.devicePixels(scrim_shadow_radius), max_scrim_shadow_radius_px));
     if (overlaid(pair, radius)) region.before = null else if (overlaid(value.reversePair(pair), radius)) region.after = null;
 }
 
@@ -109,7 +109,7 @@ noinline fn scrimReach(pair: value.Pair, shade: scrim.Scrim, origin: usize, exte
 }
 
 noinline fn fitScrim(pair: value.Pair) ?scrim.Scrim {
-    if (pair.before.width < min_scrim_extent or pair.before.height < min_scrim_extent) return null;
+    if (pair.before.width < min_scrim_extent_px or pair.before.height < min_scrim_extent_px) return null;
     // Sample through the outer page bands so low-contrast viewport chrome
     // cannot determine the transmission for high-contrast content.
     const Channels = @Vector(4, u8);

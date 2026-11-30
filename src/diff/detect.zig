@@ -36,7 +36,7 @@ pub const aboveThreshold = distance.aboveThreshold;
 /// byte offset in `image`, which picks the backdrop of a translucent sample.
 pub const checkerboardIndex = distance.checkerboardIndex;
 /// Neighboring samples that can establish the shared palette of a moved edge.
-pub const moved_coverage_radius = coverage.moved_radius;
+pub const moved_coverage_radius_px = coverage.moved_radius_px;
 /// Removes local redistributions of coverage from aligned moved rows.
 /// Retains the full extent of a uniform stroke recolor with a flagged pixel.
 pub const clearMovedCoverage = coverage.clearMovedCoverage;

@@ -25,9 +25,9 @@ const sample_rows = 64;
 
 const min_sample_support = 16;
 
-const min_silhouette_band = 32;
+const min_silhouette_band_rows = 32;
 
-const min_mixed_anchor = 4;
+const min_mixed_anchor_rows = 4;
 
 /// Caps the span of a two-sided replacement band.
 pub const max_replacement_rows = 64;
@@ -129,9 +129,9 @@ fn refineMixedPaths(sample: band.Sample, scroll: usize, bands: []band.Band) void
         const first = bands[i];
         const second = bands[i + 1];
         const next = bands[i + 2];
-        if (first.mode != .regular or second.mode != .regular or @min(first.removed, first.inserted) < min_mixed_anchor) continue;
+        if (first.mode != .regular or second.mode != .regular or @min(first.removed, first.inserted) < min_mixed_anchor_rows) continue;
         if (second.before != next.before -| second.removed or second.after != next.after -| second.inserted) continue;
-        if (@min(next.removed, next.inserted) < min_mixed_anchor) continue;
+        if (@min(next.removed, next.inserted) < min_mixed_anchor_rows) continue;
         const gap: band.Band = .{
             .before = first.before,
             .after = first.after,
@@ -159,7 +159,7 @@ fn shapeKeepsShift(sample: band.Sample, scroll: usize, gap: band.Band) bool {
     if (@min(gap.before, gap.after) == 0) return false;
     const count = @min(gap.removed, gap.inserted);
     const shift = @max(gap.removed, gap.inserted) - count;
-    if (shift <= scroll or count < min_silhouette_band) return false;
+    if (shift <= scroll or count < min_silhouette_band_rows) return false;
     const inserted = gap.inserted > gap.removed;
     const long_side: value.Side = if (inserted) .after else .before;
     const short = sample.pair.get(long_side.other());

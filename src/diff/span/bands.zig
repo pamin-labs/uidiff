@@ -60,7 +60,7 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
         var grouped = false;
         if (paired != 0) {
             const moved = band.before != band.after;
-            const context: usize = if (moved) detect.moved_coverage_radius else 0;
+            const context: usize = if (moved) detect.moved_coverage_radius_px else 0;
             const top = @min(context, band.before, band.after);
             const bottom = @min(context, before.height - band.before - paired, after.height - band.after - paired);
             const raster_rows = paired + top + bottom;

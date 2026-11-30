@@ -36,7 +36,7 @@ const card_corner_reach = value.CssPx.init(20);
 
 const blank_tolerance = 24;
 
-const max_sideways_shift = 256;
+const max_sideways_shift_px = 256;
 
 const shift_samples = 9;
 
@@ -164,7 +164,7 @@ noinline fn shiftedSideways(a: Region, b: Region, pair: value.Pair) bool {
     const top: usize = bounds.deviceIndex(@min(p.y, q.y));
     const height: usize = bounds.deviceIndex(@max(p.bottom(), q.bottom()) - @as(f64, @floatFromInt(top)));
     if (right <= left + 2 or height == 0 or top + height > pair.common().height) return false;
-    const reach: usize = bounds.deviceIndex(@min(max_sideways_shift, @max(p.width, q.width)));
+    const reach: usize = bounds.deviceIndex(@min(max_sideways_shift_px, @max(p.width, q.width)));
     const count: usize = @min(shift_samples, height);
     for (1..reach + 1) |distance| {
         for ([_]bool{ false, true }) |rightward| {
