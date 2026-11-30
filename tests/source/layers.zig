@@ -402,8 +402,9 @@ test "every source imports only its layer and permitted lower layers" {
 
 test "the guard rejects reverse imports, submodule imports and foreign bindings" {
     const cases = [_]struct { path: []const u8, text: [:0]const u8 }{
-        .{ .path = "src/diff/span.zig", .text = "const groups = @import(\"regions/grouping.zig\");" },
-        .{ .path = "src/diff/regions/grouping.zig", .text = "const regions = @import(\"../regions.zig\");" },
+        .{ .path = "src/diff/span.zig", .text = "const fill = @import(\"regions/fill.zig\");" },
+        .{ .path = "src/diff/regions/collector.zig", .text = "const regions = @import(\"../regions.zig\");" },
+        .{ .path = "src/diff/regions/fill.zig", .text = "const regions = @import(\"../regions.zig\");" },
         .{ .path = "src/diff.zig", .text = "const motion = @import(\"diff/span/motion.zig\");" },
         .{ .path = "src/diff/span/unpaired.zig", .text = "const span = @import(\"../span.zig\");" },
         .{ .path = "src/diff/span/workspace.zig", .text = "const span = @import(\"../span.zig\");" },
@@ -446,8 +447,9 @@ test "the guard rejects reverse imports, submodule imports and foreign bindings"
     try checkWithText("src/codec.zig", "const png = @import(\"codec/png.zig\");");
     try checkWithText("src/codec/png.zig", "const decoder = @import(\"png/decoder.zig\");");
     try checkWithText("src/codec/png/decoder.zig", "const scanlines = @import(\"scanlines.zig\");");
-    try checkWithText("src/diff/regions.zig", "const groups = @import(\"regions/grouping.zig\");");
-    try checkWithText("src/diff/regions/grouping.zig", "const pending = @import(\"candidate.zig\");");
+    try checkWithText("src/diff/regions.zig", "const fill = @import(\"regions/fill.zig\");");
+    try checkWithText("src/diff/regions/collector.zig", "const candidate = @import(\"candidate.zig\");");
+    try checkWithText("src/diff/regions/fill.zig", "const Collector = @import(\"collector.zig\").Collector;");
     try checkWithText("src/diff/span.zig", "const regions = @import(\"regions.zig\");");
     try checkWithText("src/diff/rows.zig", "const values = @import(\"../value.zig\");");
     try checkWithText("src/diff.zig", "const rows = @import(\"diff/rows.zig\");");
