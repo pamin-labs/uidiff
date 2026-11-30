@@ -87,6 +87,9 @@ pub fn assembleBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, a
                 .removed = visible,
                 .added = visible,
             });
+            // A short trimmed run can be the footer's own top strip, which
+            // hides the rows that scroll under it.
+            if (!chrome.joinsFooter(bounds, paired - visible)) band.append(bands, &len, trimmedRemoval(before, after, old_y + visible, new_y + visible, paired - visible));
             if ((end or i == footer) and added > paired) {
                 // A blank tail of paint already shown is dropped by the span's
                 // compare, which owns that rule; every tail is revealed here.
@@ -127,6 +130,18 @@ pub fn reveal(bands: []band.Band, len: *usize, after: band.Keys, before_end: usi
         .added = after.len - start,
         .mode = .{ .revealed = if (key) |background_key| std.mem.indexOfScalar(u64, after[0..start], background_key) orelse start -| 1 else start -| 1 },
     });
+}
+
+// The before rows a footer trim drops would have scrolled onto stationary
+// rows, so whatever they held is gone; a row whose key equals the row it
+// would have landed on held nothing more. Stationary before rows from the
+// first trimmed after row on are left to the gap, which pairs them in place.
+fn trimmedRemoval(before: band.Keys, after: band.Keys, old_y: usize, edge: usize, count: usize) band.Band {
+    const old = before[old_y..][0..@min(count, edge - old_y)];
+    const landed = after[edge..][0..old.len];
+    const first = std.mem.indexOfDiff(u64, old, landed) orelse return .{ .before = old_y, .after = edge, .removed = 0, .added = 0 };
+    const end = band.changedEnd(old, landed, first, old.len);
+    return .{ .before = old_y + first, .after = edge, .removed = end - first, .added = 0 };
 }
 
 fn shortDetour(next: band.Match, old_y: usize, new_y: usize, limit: usize) bool {
