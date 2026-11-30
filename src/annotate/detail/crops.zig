@@ -116,15 +116,25 @@ const absent_label_room = 8;
 /// Largest size of the absent-side label, which shrinks to fit its slot.
 const absent_label_size: BaseUnit = .init(text.caption_size);
 const detail_zoom_target: BaseUnit = .init(120);
+// base_context, context_search, wide_crop_context and text_column_search are
+// source-pixel distances around an edit, yet cropBounds scales them by the
+// sheet's UI scale through toSheet, so the same content gets more context on a
+// wider sheet. A known unit mismatch, kept for now so output is unchanged, and
+// tracked as a bug; they are BaseUnit only because they go through toSheet.
+/// Source-pixel context kept around an edit (scaled by the UI scale; see above).
 const base_context: BaseUnit = .init(20);
 const edge_trim_divisor = 32;
-/// Maximum source-pixel extension to recover a cut line, before scaling.
+/// Maximum source-pixel extension to recover a cut line (scaled by the UI
+/// scale; see above).
 const context_search: BaseUnit = .init(48);
+/// Source-pixel extension for an edit wider than its slot (scaled by the UI
+/// scale; see above).
 const wide_crop_context: BaseUnit = .init(24);
 // Require a band of empty paint: a single blank column can be between letters.
 const text_row_gap_px = 3;
 const text_column_gap_px = 24;
 // Words and list summaries can extend farther sideways than a line is tall.
+// A source-pixel distance scaled by the UI scale, as noted above.
 const text_column_search = max_crop_width;
 
 /// Plans both detail crops at the largest common zoom that fits their slots.
@@ -261,6 +271,9 @@ fn uniformRow(image: Image, cut: PixelRect, at: usize) bool {
     return true;
 }
 
+/// Grows a box by source-pixel context. Known unit mismatch, kept for now and
+/// tracked: the context distances are scaled by the sheet's UI scale
+/// (pane_layout.toSheet), not by the source's device density.
 fn cropBounds(image: Image, box: PixelRect, pane_layout: PaneLayout) PixelRect {
     var from = box.outset(pane_layout.toSheet(base_context));
     from.width = @min(from.width, image.width - from.x);
