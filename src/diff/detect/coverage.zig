@@ -41,8 +41,8 @@ pub fn clearMovedCoverage(before: Raster, after: Raster, top: usize, cells: []ma
 /// Returns the largest channel contrast across the edge on the sample's own
 /// row. A nearby darker stroke must not lend its contrast to a lighter stroke.
 pub fn edgeContrast(a: SampledRaster, x: usize, y: usize) i32 {
-    const cx = a.left + x;
-    const cy = a.top + y;
+    const cx = a.x + x;
+    const cy = a.y + y;
     const middle = a.sample(cx, cy);
     var min = middle;
     var max = middle;
@@ -62,16 +62,16 @@ pub fn edgeContrast(a: SampledRaster, x: usize, y: usize) i32 {
 /// Reports whether the change at (x, y) only redistributes coverage within
 /// its neighborhood in both images, for rows that did not move.
 pub fn stationaryCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize) bool {
-    const old_x = a.left + x;
-    const old_y = a.top + y;
+    const old_x = a.x + x;
+    const old_y = a.y + y;
     const pair: value.Pair = .{ .before = a.image, .after = b.image };
     const around: Neighborhood = .init(old_x, old_y, moved_radius, pair.common());
     const left = around.x.first;
     const top = around.y.first;
     const width = around.x.len();
     const height = around.y.len();
-    const before = SampledRaster.init(.{ .image = a.image, .left = left, .top = top, .width = width, .height = height });
-    const after = SampledRaster.init(.{ .image = b.image, .left = left, .top = top, .width = width, .height = height });
+    const before = SampledRaster.init(.{ .image = a.image, .x = left, .y = top, .width = width, .height = height });
+    const after = SampledRaster.init(.{ .image = b.image, .x = left, .y = top, .width = width, .height = height });
     return redistributedCoverage(before, after, old_x - left, old_y - top);
 }
 
@@ -175,7 +175,7 @@ test "moved coverage clears a balanced edge redraw and keeps a stroke weight edi
     const higher: Pixel = .{ 164, 164, 164, 255 };
     var old: [width * height]Pixel = @splat(background);
     for (0..height) |row| old[row * width + edge_x ..][0..3].* = .{ lower, ink, higher };
-    const a: Raster = .{ .image = .{ .width = width, .height = height, .pixels = &old }, .left = 0, .top = 0, .width = width, .height = height };
+    const a: Raster = .{ .image = .{ .width = width, .height = height, .pixels = &old }, .x = 0, .y = 0, .width = width, .height = height };
     for ([_]Pixel{ lower, higher }, [_]mask.Cell{ .clear, .changed }) |right_edge, expected| {
         var new = old;
         for (0..height) |row| new[row * width + edge_x ..][0..3].* = .{ higher, ink, right_edge };

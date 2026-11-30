@@ -35,7 +35,7 @@ pub const EdgePolicy = enum {
 
     /// Returns the policy for comparing the rows of `a` with those of `b`.
     pub fn of(a: SampledRaster, b: SampledRaster) EdgePolicy {
-        return if (a.top == b.top and a.real and b.real) .stationary else .normal;
+        return if (a.y == b.y and a.real and b.real) .stationary else .normal;
     }
 };
 
@@ -43,7 +43,7 @@ pub const EdgePolicy = enum {
 pub fn scalarChange(a: SampledRaster, b: SampledRaster, x: usize, y: usize, policy: EdgePolicy) mask.Cell {
     // The mask loop bounds x and y to both rasters and their validated pixel count.
 
-    if (!distance.aboveThreshold(a.at(x, y), b.at(x, y), distance.checkerboardIndex(a.image, a.left + x, a.top + y))) return .clear;
+    if (!distance.aboveThreshold(a.at(x, y), b.at(x, y), distance.checkerboardIndex(a.image, a.x + x, a.y + y))) return .clear;
     return markChange(a, b, x, y, policy);
 }
 
@@ -69,8 +69,8 @@ pub fn markChange(a: SampledRaster, b: SampledRaster, x: usize, y: usize, policy
 }
 
 fn betweenNeighbors(a: SampledRaster, x: usize, y: usize, color: Pixel) bool {
-    const cx = a.left + x;
-    const cy = a.top + y;
+    const cx = a.x + x;
+    const cy = a.y + y;
     const lightness = distance.brightness(color);
     var darker = false;
     var lighter = false;
@@ -101,16 +101,16 @@ fn realChange(a: SampledRaster, b: SampledRaster, x: usize, y: usize) bool {
 fn solidPatch(a: SampledRaster, b: SampledRaster, x: usize, y: usize, contrast: i32) bool {
     const color = a.at(x, y);
     if (!value.isOpaquePixel(color)) return false;
-    const left: usize = if (@min(a.left, b.left) + x != 0) 1 else 0;
-    const above: usize = if (@min(a.top, b.top) + y != 0) 1 else 0;
-    const right = @intFromBool(x + 1 < @min(a.image.width - a.left, b.image.width - b.left));
-    const below = @intFromBool(y + 1 < @min(a.image.height - a.top, b.image.height - b.top));
+    const left: usize = if (@min(a.x, b.x) + x != 0) 1 else 0;
+    const above: usize = if (@min(a.y, b.y) + y != 0) 1 else 0;
+    const right = @intFromBool(x + 1 < @min(a.image.width - a.x, b.image.width - b.x));
+    const below = @intFromBool(y + 1 < @min(a.image.height - a.y, b.image.height - b.y));
     for (0..above + below) |dy| {
         for (0..left + right) |dx| {
-            const ax = a.left + x + dx - left;
-            const ay = a.top + y + dy - above;
-            const bx = b.left + x + dx - left;
-            const by = b.top + y + dy - above;
+            const ax = a.x + x + dx - left;
+            const ay = a.y + y + dy - above;
+            const bx = b.x + x + dx - left;
+            const by = b.y + y + dy - above;
             if (changedPatch(a, b, ax, ay, bx, by, color, contrast)) return true;
         }
     }
@@ -128,8 +128,8 @@ fn changedPatch(a: SampledRaster, b: SampledRaster, ax: usize, ay: usize, bx: us
 }
 
 fn straightStroke(a: SampledRaster, x: usize, y: usize) bool {
-    const cx = a.left + x;
-    const cy = a.top + y;
+    const cx = a.x + x;
+    const cy = a.y + y;
     if (cy == 0 or cy + 1 == a.image.height) return false;
     const p = a.sample(cx, cy);
     return value.isOpaquePixel(p) and (value.samePixel(p, a.sample(cx, cy - 1)) or value.samePixel(p, a.sample(cx, cy + 1)));

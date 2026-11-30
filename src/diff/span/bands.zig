@@ -64,8 +64,8 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
             const top = @min(context, band.before, band.after);
             const bottom = @min(context, before.height - band.before - paired, after.height - band.after - paired);
             const raster_rows = paired + top + bottom;
-            const a: Raster = .{ .image = before, .left = left, .top = band.before - top, .width = width, .height = raster_rows };
-            const b: Raster = .{ .image = after, .left = left, .top = band.after - top, .width = width, .height = raster_rows };
+            const a: Raster = .{ .image = before, .x = left, .y = band.before - top, .width = width, .height = raster_rows };
+            const b: Raster = .{ .image = after, .x = left, .y = band.after - top, .width = width, .height = raster_rows };
             if (detect.writeMask(a, b, top, paired, mask_cells)) {
                 const changed = mask_cells[0 .. width * paired];
                 if (moved) detect.clearMovedCoverage(a, b, top, changed);

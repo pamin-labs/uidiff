@@ -182,7 +182,7 @@ test "mask handles one pixel and a vector tail on the last cropped row" {
     after[lanes + 1] = black;
     after[after.len - 1] = .{ 0, 0, 0, 128 };
     var output: [lanes + 1]mask.Cell = undefined;
-    const left: Raster = .{ .image = .{ .width = lanes + 1, .height = 2, .pixels = &before }, .left = 0, .top = 0, .width = lanes + 1, .height = 2 };
+    const left: Raster = .{ .image = .{ .width = lanes + 1, .height = 2, .pixels = &before }, .x = 0, .y = 0, .width = lanes + 1, .height = 2 };
     var right = left;
     right.image.pixels = &after;
     try std.testing.expect(writeMask(left, right, 1, 1, &output));
@@ -191,7 +191,7 @@ test "mask handles one pixel and a vector tail on the last cropped row" {
     expected[0] = .changed;
     expected[lanes] = .changed;
     try std.testing.expectEqualSlices(mask.Cell, &expected, &output);
-    const a: Raster = .{ .image = .{ .width = 1, .height = 1, .pixels = &.{white} }, .left = 0, .top = 0, .width = 1, .height = 1 };
+    const a: Raster = .{ .image = .{ .width = 1, .height = 1, .pixels = &.{white} }, .x = 0, .y = 0, .width = 1, .height = 1 };
     var b = a;
     b.image.pixels = &.{black};
     try std.testing.expect(writeMask(a, b, 0, 1, output[0..1]));
@@ -210,8 +210,8 @@ test "repeated rows and repeated columns agree across vector blocks and the tail
     const backdrop: [width * height]Pixel = @splat(white);
     const a: Raster = .{
         .image = .{ .width = width, .height = height, .pixels = &pixels },
-        .left = 0,
-        .top = 0,
+        .x = 0,
+        .y = 0,
         .width = width,
         .height = height,
     };

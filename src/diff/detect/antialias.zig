@@ -30,8 +30,8 @@ const Point = struct { x: usize, y: usize };
 /// Reports whether the pixel at (x, y) of `a` sits on an anti-aliased edge that
 /// `b` repeats. The neighborhood check exits as soon as it rules out anti-aliasing.
 pub fn antialiased(a: SampledRaster, b: SampledRaster, x: usize, y: usize) bool {
-    const cx = a.left + x;
-    const cy = a.top + y;
+    const cx = a.x + x;
+    const cy = a.y + y;
     const p = a.sample(cx, cy);
     const around: Neighborhood = .init(cx, cy, 1, a.image.size());
     // The last column and row of the neighborhood, inclusive.
@@ -70,8 +70,8 @@ pub fn antialiased(a: SampledRaster, b: SampledRaster, x: usize, y: usize) bool 
 
 fn hasSiblings(a: SampledRaster, b: SampledRaster, p: Point, y: usize) bool {
     // The extremum is at most one row from the centre in the first image.
-    const row = b.top + y + 1;
-    const offset = a.top + y + 1 - p.y;
+    const row = b.y + y + 1;
+    const offset = a.y + y + 1 - p.y;
     if (row < offset or row - offset >= b.image.height or p.x >= b.image.width) return false;
     const mapped_y = row - offset;
     return siblings(a, p) and siblings(b, .{ .x = p.x, .y = mapped_y });
@@ -110,8 +110,8 @@ test "sibling count includes a clipped edge and repeats virtual backdrop columns
     var pixels: [width * width]Pixel = @splat(white);
     const raster: Raster = .{
         .image = .{ .width = width, .height = width, .pixels = &pixels },
-        .left = 0,
-        .top = 0,
+        .x = 0,
+        .y = 0,
         .width = width,
         .height = width,
     };
@@ -146,8 +146,8 @@ test "antialiasing retains the first equally bright extremum" {
     for (0..3) |y| pixels[y * width + width - 1] = black;
     const raster = SampledRaster.init(.{
         .image = .{ .width = width, .height = width, .pixels = &pixels },
-        .left = 0,
-        .top = 0,
+        .x = 0,
+        .y = 0,
         .width = width,
         .height = width,
     });

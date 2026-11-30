@@ -54,7 +54,7 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
             return;
         }
     }
-    const a: Raster = .{ .image = source, .left = left, .top = y, .width = width, .height = rows.count };
+    const a: Raster = .{ .image = source, .x = left, .y = y, .width = width, .height = rows.count };
     var b = a.marginBackdrop();
     if (rows.background) |background| {
         b = a.rowBackdrop(background);
@@ -102,7 +102,7 @@ pub fn revealed(allocator: std.mem.Allocator, list: *std.ArrayList(value.Reveale
     const count = rows.count;
     if (count == 0) return;
     const width = scope.span.width;
-    const a: Raster = .{ .image = scope.pair.after, .left = scope.span.left, .top = y, .width = width, .height = count };
+    const a: Raster = .{ .image = scope.pair.after, .x = scope.span.left, .y = y, .width = width, .height = count };
     const cells = scratch.cells[0 .. width * count];
     if (!detect.writeMask(a, a.rowBackdrop(rows.background), 0, count, cells)) return;
     var top: usize = 0;
