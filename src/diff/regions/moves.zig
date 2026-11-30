@@ -53,6 +53,31 @@ pub fn trimBlankTails(moves: []value.Move, pair: value.Pair, scale: Scale) void 
     }
 }
 
+fn insideEdit(move: value.Move, edits: []const Region, slack: f64, short_shift: bool) bool {
+    for (edits) |edit| {
+        const before = edit.before orelse continue;
+        const after = edit.after orelse continue;
+        if (containsMove(before, move.before, move, slack, short_shift) and
+            containsMove(after, move.after, move, slack, short_shift)) return true;
+    }
+    return false;
+}
+
+fn containsMove(box: Box, rows: value.RowRange, move: value.Move, slack: f64, short_shift: bool) bool {
+    const top: f64 = @floatFromInt(rows.y);
+    const bottom: f64 = @floatFromInt(rows.y + rows.height);
+    const left: f64 = @floatFromInt(move.x);
+    const right: f64 = @floatFromInt(move.x + move.width);
+    if (left >= box.right() or right <= box.x) return false;
+    // Sub-scroll offsets at an edited edge can extend into the next
+    // alignment band. The edit still explains their overlapping rows.
+    if (short_shift) {
+        const overlap = @min(bottom, box.bottom() + slack) - @max(top, box.y - slack);
+        return 2 * overlap > bottom - top;
+    }
+    return top >= box.y - slack and bottom <= box.bottom() + slack;
+}
+
 fn blankTail(move: value.Move, pair: value.Pair) usize {
     std.debug.assert(move.before.height > 0);
     std.debug.assert(move.before.height == move.after.height);
@@ -79,31 +104,6 @@ fn besideShows(image: value.Image, y: usize, span: pixel.Span, color: value.Pixe
     const right = span.left + span.width;
     if (span.left > 0 and !value.samePixel(row[span.left - 1], color)) return false;
     return right == image.width or value.samePixel(row[right], color);
-}
-
-fn insideEdit(move: value.Move, edits: []const Region, slack: f64, short_shift: bool) bool {
-    for (edits) |edit| {
-        const before = edit.before orelse continue;
-        const after = edit.after orelse continue;
-        if (containsMove(before, move.before, move, slack, short_shift) and
-            containsMove(after, move.after, move, slack, short_shift)) return true;
-    }
-    return false;
-}
-
-fn containsMove(box: Box, rows: value.RowRange, move: value.Move, slack: f64, short_shift: bool) bool {
-    const top: f64 = @floatFromInt(rows.y);
-    const bottom: f64 = @floatFromInt(rows.y + rows.height);
-    const left: f64 = @floatFromInt(move.x);
-    const right: f64 = @floatFromInt(move.x + move.width);
-    if (left >= box.right() or right <= box.x) return false;
-    // Sub-scroll offsets at an edited edge can extend into the next
-    // alignment band. The edit still explains their overlapping rows.
-    if (short_shift) {
-        const overlap = @min(bottom, box.bottom() + slack) - @max(top, box.y - slack);
-        return 2 * overlap > bottom - top;
-    }
-    return top >= box.y - slack and bottom <= box.bottom() + slack;
 }
 
 test {
