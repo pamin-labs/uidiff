@@ -8,13 +8,30 @@ const Allocator = std.mem.Allocator;
 
 const Scratch = mask.Scratch;
 
-/// Buffers one comparison reuses across its column groups: the band mask,
-/// the fill's seeds, the pruned bands and the alignment's workspace.
+/// Buffers one comparison reuses across its column groups: the row keys and
+/// bands alignment writes, the band mask, the fill's seeds, the pruned bands
+/// and the alignment's workspace.
 pub const CompareBuffers = struct {
+    /// Both images' row keys, before's rows first, then as many filtered keys,
+    /// in one allocation. Alignment writes each key before reading it.
+    keys: []u64 = &.{},
+    /// The bands alignment writes: one more than the rows of both images.
+    bands: []rows.Band = &.{},
     mask: []mask.Cell = &.{},
     seeds: []u32 = &.{},
     changes: []rows.Band = &.{},
     alignment: rows.Workspace = .{},
+
+    /// Allocates the row keys and bands for the pair's rows; the other buffers
+    /// grow as the spans need them. Caller frees the result with deinit.
+    pub fn init(allocator: Allocator, pair: value.Pair) Allocator.Error!CompareBuffers {
+        const row_count = pair.before.height + pair.after.height;
+        // rows.alignScope writes each row key and filtered key before reading
+        // it, and the band builder writes each band it returns.
+        const keys = try value.allocUnfilled(u64, allocator, 2 * row_count);
+        errdefer value.freeUnfilled(u64, allocator, keys);
+        return .{ .keys = keys, .bands = try value.allocUnfilled(rows.Band, allocator, row_count + 1) };
+    }
 
     /// Releases every buffer.
     pub fn deinit(self: *CompareBuffers, allocator: Allocator) void {
@@ -22,6 +39,18 @@ pub const CompareBuffers = struct {
         value.freeUnfilled(rows.Band, allocator, self.changes);
         value.freeUnfilled(u32, allocator, self.seeds);
         value.freeUnfilled(mask.Cell, allocator, self.mask);
+        value.freeUnfilled(rows.Band, allocator, self.bands);
+        value.freeUnfilled(u64, allocator, self.keys);
+    }
+
+    /// Borrows both images' row keys, before's rows first.
+    pub fn rowKeys(self: CompareBuffers) []u64 {
+        return self.keys[0 .. self.keys.len / 2];
+    }
+
+    /// Borrows the keys alignment filters the row keys into.
+    pub fn filtered(self: CompareBuffers) []u64 {
+        return self.keys[self.keys.len / 2 ..];
     }
 
     /// Grows the mask to area cells and the seeds to the fill's need, and

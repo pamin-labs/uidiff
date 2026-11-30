@@ -20,21 +20,13 @@ const short_shift_rows = 16;
 pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayList(value.Move), revealed: *std.ArrayList(value.Revealed), scope: Scope) Allocator.Error!void {
     const before = scope.pair.before;
     const after = scope.pair.after;
-    const row_count = before.height + after.height;
-    // rows.alignScope writes each row key and filtered key before reading it, and the
-    // band builder writes each band it returns.
-    const storage = try value.allocUnfilled(u64, allocator, 2 * row_count);
-    defer value.freeUnfilled(u64, allocator, storage);
-    const keys = storage[0..row_count];
+    var buffers: CompareBuffers = try .init(allocator, scope.pair);
+    defer buffers.deinit(allocator);
+    const keys = buffers.rowKeys();
     const before_keys = keys[0..before.height];
     const after_keys = keys[before.height..];
-    const filtered = storage[row_count..];
-    const band_storage = try value.allocUnfilled(rows.Band, allocator, row_count + 1);
-    defer value.freeUnfilled(rows.Band, allocator, band_storage);
-
-    var buffers: CompareBuffers = .{};
-    defer buffers.deinit(allocator);
-    var aligned = try rows.alignScope(allocator, scope, before_keys, after_keys, band_storage, filtered, &buffers.alignment);
+    const filtered = buffers.filtered();
+    var aligned = try rows.alignScope(allocator, scope, before_keys, after_keys, buffers.bands, filtered, &buffers.alignment);
     const ambiguous = if (aligned) |whole| mixedShifts(whole.bands) else true;
     if (scope.span.width > columns.min_gutter and (ambiguous or hasFlatEdge(scope))) {
         // columns.partition sets every column first.
@@ -69,7 +61,7 @@ pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayLis
                 const local_aligned = if (part.span.width <= scope.limits.local_px)
                     null
                 else
-                    try rows.alignScope(allocator, local, before_keys, after_keys, band_storage, filtered, &buffers.alignment);
+                    try rows.alignScope(allocator, local, before_keys, after_keys, buffers.bands, filtered, &buffers.alignment);
                 const column_moved = if (local_aligned) |alignment|
                     try motion.gatherColumnMoves(allocator, moves, local, alignment)
                 else
@@ -83,9 +75,9 @@ pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayLis
             moves.clearRetainingCapacity();
             revealed.clearRetainingCapacity();
             if (aligned) |*global| {
-                @memcpy(band_storage[0..preserved.len], preserved);
+                @memcpy(buffers.bands[0..preserved.len], preserved);
                 @memcpy(keys, preserved_keys);
-                global.bands = band_storage[0..preserved.len];
+                global.bands = buffers.bands[0..preserved.len];
             }
         };
     }
