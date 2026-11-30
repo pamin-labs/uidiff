@@ -66,7 +66,7 @@ fn shadeMargin(pair: value.Pair, area: value.PixelRect, extent: usize, edge: bou
         if (brightness == 0) break;
         const transmission = @reduce(.Add, scrim.tone(new[center])) / brightness;
         const shade: scrim.Scrim = .{ .transmission = transmission, .base = @splat(0) };
-        if (transmission < scrim.scrim_min_shadow_transmission or transmission >= 1 or !shade.matches(old[center], new[center])) break;
+        if (transmission < scrim.min_shadow_transmission or transmission >= 1 or !shade.matches(old[center], new[center])) break;
         var support: usize = 0;
         var line_left = area_right;
         var line_right = area.x;

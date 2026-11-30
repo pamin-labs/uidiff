@@ -33,7 +33,7 @@ const scrim_window_contrast = 12.0;
 
 /// Assigns the affected side when a translucent backdrop and a new opaque
 /// panel explain a full-viewport change.
-pub fn classifyOverlay(region: *Region, pair: value.Pair, scale: value.Scale) void {
+pub fn classify(region: *Region, pair: value.Pair, scale: value.Scale) void {
     if (pair.before.width != pair.after.width or pair.before.height != pair.after.height) return;
     const viewport = Box.fromPixels(0, 0, pair.before.width, pair.before.height);
     const old = region.before orelse return;
@@ -146,8 +146,8 @@ noinline fn fitScrim(pair: value.Pair) ?scrim.Scrim {
     const a = pair.before.pixels[0];
     const b = pair.after.pixels[0];
     const base = scrim.tone(b) - scrim.tone(a) * @as(@Vector(3, f32), @splat(transmission));
-    if (@reduce(.Min, base) < -scrim.scrim_rounding or
-        @reduce(.Max, base) > 255 * (1 - transmission) + scrim.scrim_rounding) return null;
+    if (@reduce(.Min, base) < -scrim.rounding or
+        @reduce(.Max, base) > 255 * (1 - transmission) + scrim.rounding) return null;
     return .{ .transmission = transmission, .base = base };
 }
 
