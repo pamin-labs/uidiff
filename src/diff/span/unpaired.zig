@@ -50,7 +50,7 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
     if (rows.element and rows.background == null) {
         if (cards.enclosingCard(source, scope.span, scope.lane(), y, cards.CardSearch.motion(scope.span, rows.count))) |card| {
             const box = Box.fromPixels(card.x, card.y, card.width, card.height);
-            collector.addOn(rows.side, box);
+            collector.addSide(rows.side, box);
             return;
         }
     }
@@ -90,7 +90,7 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
             unchangedBlank(scope, bounds, y, opposite, rows.count)) return;
     };
     const box = Box.fromPixels(bounds.x, y, bounds.width, rows.count);
-    collector.addOn(rows.side, box);
+    collector.addSide(rows.side, box);
 }
 
 /// In rows scrolled into view on the after side, appends one box per block

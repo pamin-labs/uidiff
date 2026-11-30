@@ -45,7 +45,7 @@ pub fn resolve(allocator: Allocator, collector: *Collector, movement: *std.Array
     if (movement.items.len != 0) movement.shrinkRetainingCapacity(moves.keepMoves(movement.items, out, scale, pass.padding_px, scroll_limit_px));
     moves.trimBlankTails(movement.items, pair, scale);
     if (out.len == 1 and movement.items.len == 0) rules.classifyOverlay(&out[0], pair, scale);
-    ordering.finish(out, pair.before.size(), pair.after.size(), pass.padding_px);
+    ordering.number(out, pair.before.size(), pair.after.size(), pass.padding_px);
     return out;
 }
 

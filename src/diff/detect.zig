@@ -135,7 +135,7 @@ noinline fn writeChangedLanes(a: SampledRaster, b: SampledRaster, x: usize, y: u
         const lane = @ctz(remaining);
         remaining &= remaining - 1;
         const cell = switch (classifier) {
-            .past_threshold => change.markChange(a, b, x + lane, y, policy),
+            .past_threshold => change.classifyCell(a, b, x + lane, y, policy),
             .differing => change.scalarChange(a, b, x + lane, y, policy),
         };
         output[lane] = cell;

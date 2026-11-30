@@ -110,7 +110,7 @@ pub fn compareChecked(allocator: Allocator, pair: value.Pair, options: Checked) 
     if (before.width != after.width) {
         const old = before.width > after.width;
         const box = Box.fromPixels(common_width, 0, width - common_width, if (old) before.height else after.height);
-        collector.addOn(if (old) .before else .after, box);
+        collector.addSide(if (old) .before else .after, box);
     }
     const out = try regions.resolve(allocator, &collector, &moves, pair, options.scale, limits.scroll_px);
     errdefer allocator.free(out);

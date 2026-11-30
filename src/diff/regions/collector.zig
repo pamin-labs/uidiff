@@ -50,7 +50,7 @@ pub const Collector = struct {
     }
 
     /// Adds a box present exclusively on one side of the comparison.
-    pub fn addOn(self: *Collector, side: value.Side, box: Box) void {
+    pub fn addSide(self: *Collector, side: value.Side, box: Box) void {
         self.add(switch (side) {
             .before => .{ .before = box },
             .after => .{ .after = box },

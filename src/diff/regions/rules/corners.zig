@@ -39,13 +39,13 @@ pub noinline fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize)
     var len = boxes.len;
     const limit = pass.line_height_px;
     const max_rail = scale.devicePixels(max_corner_rail);
-    if (len == 2 and croppedCorners(boxes, pair, limit, pass.padding_px, max_rail)) return candidate.join(boxes, len, 0, 1);
+    if (len == 2 and croppedCorners(boxes, pair, limit, pass.padding_px, max_rail)) return candidate.merge(boxes, len, 0, 1);
     var i: usize = 0;
     while (i + outline_corners <= len) : (i += 1) {
         const first = corner(boxes[i].region, limit) orelse continue;
         if (outlineCorners(boxes[i + 1 .. len], pair, first, limit, max_rail)) |others| {
             // The indexes are relative to the suffix and sorted largest first.
-            for (others) |j| len = candidate.join(boxes, len, i, i + 1 + j);
+            for (others) |j| len = candidate.merge(boxes, len, i, i + 1 + j);
         }
     }
     return len;

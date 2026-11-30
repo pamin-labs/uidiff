@@ -70,7 +70,7 @@ pub noinline fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize)
                 j += 1;
                 continue;
             }
-            len = candidate.join(boxes, len, i, j);
+            len = candidate.merge(boxes, len, i, j);
             if (card) |box| {
                 boxes[i].region.before = box;
                 boxes[i].region.after = box;

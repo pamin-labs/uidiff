@@ -23,7 +23,7 @@ const detour_scroll_multiplier = 2;
 const leading_scroll_multiplier = 4;
 
 /// Writes paired and one-sided comparison bands from verified row anchors.
-pub fn assembleBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anchors: Anchors, frontier: []search.Diagonal, raw: []band.Match, bands: []band.Band) []band.Band {
+pub fn buildBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anchors: Anchors, frontier: []search.Diagonal, raw: []band.Match, bands: []band.Band) []band.Band {
     const content = anchors.rows;
     const footer = anchors.footer;
     const first_offset = anchors.first_offset;
@@ -114,7 +114,7 @@ pub fn assembleBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, a
             band.append(bands, &len, .{ .before = old_y, .after = new_y, .removed = m.before - old_y, .inserted = m.after - new_y });
             if (shift != 0) {
                 const inserted = added > removed;
-                chrome.markSpacing(bands[first_band..len], if (inserted) after else before, if (inserted) new_background else old_background, inserted);
+                chrome.tagSpacing(bands[first_band..len], if (inserted) after else before, if (inserted) new_background else old_background, inserted);
             }
         }
         // Same-offset matches span any edits between their first and last row.
@@ -219,7 +219,7 @@ test "fixed-header scroll reveals its tail, blank or new paint" {
             @memset(row[4..36], .{ 112, 96, 60, 255 });
         };
         band.keys(scrolled, 0, width, &b);
-        const result = assembleBands(&a, &b, .{ .scroll_px = 2, .replacement_px = 24, .sample = &.{ .pair = .{ .before = original, .after = scrolled }, .columns = .{ .x = 0, .width = width } } }, .{
+        const result = buildBands(&a, &b, .{ .scroll_px = 2, .replacement_px = 24, .sample = &.{ .pair = .{ .before = original, .after = scrolled }, .columns = .{ .x = 0, .width = width } } }, .{
             .rows = &matches,
             .footer = matches.len,
             .first_offset = 0,

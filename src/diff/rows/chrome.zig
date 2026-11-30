@@ -92,9 +92,9 @@ pub fn hasVisibleStripe(keys_: band.Keys, background_key: ?u64, bounds: band.Bou
     return false;
 }
 
-/// Marks the unmatched bands that consist of a full spacing run, naming a
+/// Tags the unmatched bands that consist of a full spacing run, naming a
 /// background row by its key; the comparison confirms the run by its bytes.
-pub fn markSpacing(bands: []band.Band, keys_: band.Keys, background_key: ?u64, inserted: bool) void {
+pub fn tagSpacing(bands: []band.Band, keys_: band.Keys, background_key: ?u64, inserted: bool) void {
     const key = background_key orelse return;
     var content = false;
     for (bands) |row_band| {

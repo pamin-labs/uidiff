@@ -226,7 +226,7 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
             footer = kept;
         }
     }
-    return assembly.assembleBands(before, after, bounds, .{
+    return assembly.buildBands(before, after, bounds, .{
         .rows = content[0..count],
         .footer = footer,
         .first_offset = first_offset,

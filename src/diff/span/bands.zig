@@ -120,7 +120,7 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
             });
         } else {
             const box = Box.fromPixels(scope.bounds.x, common, scope.bounds.width, extension);
-            collector.addOn(tall, box);
+            collector.addSide(tall, box);
         }
     }
 }
@@ -183,7 +183,7 @@ fn compareReplacement(collector: *Collector, scope: Scope, band: rows.Band, evid
 // dropped. A spacing run that differs from its background row is compared as
 // regular rows, and colliding gap rows as a regular band. A gap's rows are
 // read both as paired in order and as paired at the same index, since
-// assembleBands trims stationary footer rows from a band by pairing them at
+// buildBands trims stationary footer rows from a band by pairing them at
 // the same index.
 fn pruneMatched(scope: Scope, aligned: rows.Aligned, out: []rows.Band) []rows.Band {
     std.debug.assert(out.len > 3 * aligned.bands.len + 1);

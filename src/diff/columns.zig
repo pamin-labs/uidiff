@@ -58,7 +58,7 @@ pub fn partition(pair: value.Pair, bounds: ColumnRange, stationary: []bool) Part
     @memset(stationary, true);
     const common = pair.common().height;
     for (0..common) |y| {
-        markChanged(stationary, bounds.of(pair.before, y), bounds.of(pair.after, y));
+        setChanged(stationary, bounds.of(pair.before, y), bounds.of(pair.after, y));
         if ((y + 1) % gutter_check_rows == 0 and !hasGutter(stationary)) {
             return .{ .left = bounds.x, .stationary = &.{}, .extent = bounds.x + bounds.width };
         }
@@ -67,7 +67,7 @@ pub fn partition(pair: value.Pair, bounds: ColumnRange, stationary: []bool) Part
     const edge = bounds.of(tall, common - 1);
     for (common..tall.height) |y| {
         // A column with new content in the extension is still compared.
-        markChanged(stationary, edge, bounds.of(tall, y));
+        setChanged(stationary, edge, bounds.of(tall, y));
     }
     return .{ .left = bounds.x, .stationary = stationary, .extent = pair.common().width };
 }
@@ -100,7 +100,7 @@ pub fn spanRows(pair: value.Pair, bounds: ColumnRange, top: usize, bottom: usize
     return .{ .x = if (right == 0) 0 else bounds.x + left, .width = right -| left };
 }
 
-fn markChanged(stationary: []bool, before: []const Pixel, after: []const Pixel) void {
+fn setChanged(stationary: []bool, before: []const Pixel, after: []const Pixel) void {
     if (pixel.sameRun(before, after)) return;
     for (stationary, before, after) |*stable, old, new| stable.* = stable.* and value.samePixel(old, new);
 }

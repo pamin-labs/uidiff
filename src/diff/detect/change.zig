@@ -44,11 +44,11 @@ pub fn scalarChange(a: SampledRaster, b: SampledRaster, x: usize, y: usize, poli
     // The mask loop bounds x and y to both rasters and their validated pixel count.
 
     if (!distance.aboveThreshold(a.at(x, y), b.at(x, y), distance.checkerboardIndex(a.image, a.x + x, a.y + y))) return .clear;
-    return markChange(a, b, x, y, policy);
+    return classifyCell(a, b, x, y, policy);
 }
 
 /// Classifies the pixel at (x, y) of two rasters once it is past the color threshold.
-pub fn markChange(a: SampledRaster, b: SampledRaster, x: usize, y: usize, policy: EdgePolicy) mask.Cell {
+pub fn classifyCell(a: SampledRaster, b: SampledRaster, x: usize, y: usize, policy: EdgePolicy) mask.Cell {
     if (!realChange(a, b, x, y)) return .clear;
     if (policy == .stationary) {
         const old = a.at(x, y);
