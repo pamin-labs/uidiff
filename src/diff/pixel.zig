@@ -53,12 +53,12 @@ pub fn findDiff(comptime from: From, a: []const Pixel, b: []const Pixel) ?usize 
     return null;
 }
 
-/// Reports whether rows [y, y + count) of a valid image all show `expected`
+/// Reports whether rows [y, y + height) of a valid image all show `expected`
 /// across the span. Asserts the rows are within the image.
-pub fn sameRows(image: Image, y: usize, count: usize, span: ColumnRange, expected: []const Pixel) bool {
+pub fn sameRows(image: Image, y: usize, height: usize, span: ColumnRange, expected: []const Pixel) bool {
     std.debug.assert(y <= image.height);
-    std.debug.assert(count <= image.height - y);
-    for (y..y + count) |row| if (!sameRun(span.of(image, row), expected)) return false;
+    std.debug.assert(height <= image.height - y);
+    for (y..y + height) |row| if (!sameRun(span.of(image, row), expected)) return false;
     return true;
 }
 

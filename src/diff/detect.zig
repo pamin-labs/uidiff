@@ -51,15 +51,15 @@ const LaneCells = [lanes]mask.Cell;
 const ColorLanes = @Vector(lanes, f32);
 
 /// Writes one byte per pixel for the requested rows and reports whether any changed.
-pub fn writeMask(before: Raster, after: Raster, top: usize, rows: usize, out: []mask.Cell) bool {
+pub fn writeMask(before: Raster, after: Raster, y: usize, height: usize, out: []mask.Cell) bool {
     const a = SampledRaster.init(before);
     const b = SampledRaster.init(after);
     var found = false;
     const policy: change.EdgePolicy = .of(a, b);
-    for (top..top + rows) |y| {
-        const old = a.row(y);
-        const new = b.row(y);
-        const output = out[(y - top) * a.width ..][0..a.width];
+    for (y..y + height) |row_y| {
+        const old = a.row(row_y);
+        const new = b.row(row_y);
+        const output = out[(row_y - y) * a.width ..][0..a.width];
         // Aligned bands are usually unchanged across the entire row.
         if (old.len == new.len and pixel.sameRun(old, new)) {
             @memset(output, .clear);
@@ -69,7 +69,7 @@ pub fn writeMask(before: Raster, after: Raster, top: usize, rows: usize, out: []
         const old_blocks = std.mem.bytesAsSlice(LanePixels, std.mem.sliceAsBytes(old[0..end]));
         const mask_blocks = std.mem.bytesAsSlice(LaneCells, std.mem.sliceAsBytes(output[0..end]));
         if (new.len == 1) {
-            if (maskBackdrop(a, b, old, new, old_blocks, mask_blocks, y, policy)) found = true;
+            if (maskBackdrop(a, b, old, new, old_blocks, mask_blocks, row_y, policy)) found = true;
         } else {
             const new_blocks = std.mem.bytesAsSlice(LanePixels, std.mem.sliceAsBytes(new[0..end]));
             for (old_blocks, new_blocks, mask_blocks, 0..) |*old_block, *new_block, *cells, block| {
@@ -82,11 +82,11 @@ pub fn writeMask(before: Raster, after: Raster, top: usize, rows: usize, out: []
                     continue;
                 }
 
-                if (changedLanes(a, b, old, new, pa, pb, equal, x, y, policy, cells)) found = true;
+                if (changedLanes(a, b, old, new, pa, pb, equal, x, row_y, policy, cells)) found = true;
             }
         }
         for (output[end..], end..) |*cell, x| {
-            cell.* = change.scalarChange(a, b, x, y, policy);
+            cell.* = change.scalarChange(a, b, x, row_y, policy);
             found = found or cell.* != .clear;
         }
     }

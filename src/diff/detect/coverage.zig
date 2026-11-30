@@ -18,17 +18,17 @@ const min_recolored_stroke_px = 9;
 
 /// Removes local redistributions of coverage from aligned moved rows.
 /// Retains the full extent of a uniform stroke recolor with a flagged pixel.
-pub fn clearMovedCoverage(before: Raster, after: Raster, top: usize, cells: []mask.Cell) void {
+pub fn clearMovedCoverage(before: Raster, after: Raster, y: usize, cells: []mask.Cell) void {
     const a = SampledRaster.init(before);
     const b = SampledRaster.init(after);
     var start: usize = 0;
     while (mask.nextCell(cells, start, .changed)) |index| {
         const x = index % a.width;
-        const y = top + index / a.width;
+        const row_y = y + index / a.width;
         start = index + 1;
-        if (redistributedCoverage(a, b, x, y)) {
+        if (redistributedCoverage(a, b, x, row_y)) {
             cells[index] = .clear;
-        } else if (recoloredStroke(a.row(y), b.row(y), x)) |stroke| {
+        } else if (recoloredStroke(a.row(row_y), b.row(row_y), x)) |stroke| {
             // A uniform color change along an aliased stroke can be
             // interrupted in the mask where it crosses nearby glyphs.
             const row_start = index - x;
@@ -66,13 +66,13 @@ pub fn stationaryCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize
     const old_y = a.y + y;
     const pair: value.Pair = .{ .before = a.image, .after = b.image };
     const around: Neighborhood = .init(old_x, old_y, moved_radius_px, pair.common());
-    const left = around.x.first;
-    const top = around.y.first;
+    const origin_x = around.x.first;
+    const origin_y = around.y.first;
     const width = around.x.len();
     const height = around.y.len();
-    const before = SampledRaster.init(.{ .image = a.image, .x = left, .y = top, .width = width, .height = height });
-    const after = SampledRaster.init(.{ .image = b.image, .x = left, .y = top, .width = width, .height = height });
-    return redistributedCoverage(before, after, old_x - left, old_y - top);
+    const before = SampledRaster.init(.{ .image = a.image, .x = origin_x, .y = origin_y, .width = width, .height = height });
+    const after = SampledRaster.init(.{ .image = b.image, .x = origin_x, .y = origin_y, .width = width, .height = height });
+    return redistributedCoverage(before, after, old_x - origin_x, old_y - origin_y);
 }
 
 fn recoloredStroke(old: []const Pixel, new: []const Pixel, x: usize) ?[2]usize {
