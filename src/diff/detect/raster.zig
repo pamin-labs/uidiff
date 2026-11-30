@@ -52,6 +52,7 @@ pub const SampledRaster = struct {
     row_len: usize,
     real: bool,
 
+    /// Selects the plane, stride and repeat masks `raster` is sampled through.
     pub fn init(raster: Raster) SampledRaster {
         const stride, const pixels, const x_mask, const offset, const row_len = switch (raster.background) {
             .none => .{ raster.image.width, raster.image.pixels, std.math.maxInt(usize), @as(usize, 0), raster.width },
