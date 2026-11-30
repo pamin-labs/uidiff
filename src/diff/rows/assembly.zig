@@ -5,6 +5,7 @@ const band = @import("band.zig");
 const search = @import("search.zig");
 const chrome = @import("chrome.zig");
 const refinement = @import("refinement.zig");
+const pixel = @import("../pixel.zig");
 
 const Anchors = struct {
     rows: []const band.Match,
@@ -87,6 +88,12 @@ pub fn assembleBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, a
                 .removed = visible,
                 .added = visible,
             });
+            // A short trimmed run can be the footer's own top strip, which
+            // hides the rows that scroll under it. Keys cannot tell that strip
+            // from body backdrop, so a deletion landing in a trimmed run of at
+            // most replacement_px rows stays unreported, and a footer strip
+            // taller than replacement_px gets a spurious removed box.
+            if (!chrome.joinsFooter(bounds, paired - visible)) band.append(bands, &len, trimmedRemoval(before, after, bounds.sample, old_y + visible, new_y + visible, paired - visible));
             if ((end or i == footer) and added > paired) {
                 // A blank tail of paint already shown is dropped by the span's
                 // compare, which owns that rule; every tail is revealed here.
@@ -127,6 +134,30 @@ pub fn reveal(bands: []band.Band, len: *usize, after: band.Keys, before_end: usi
         .added = after.len - start,
         .mode = .{ .revealed = if (key) |background_key| std.mem.indexOfScalar(u64, after[0..start], background_key) orelse start -| 1 else start -| 1 },
     });
+}
+
+// The before rows a footer trim drops would have scrolled onto stationary
+// rows, so whatever they held is gone; a row whose bytes equal the row it
+// would have landed on held nothing more. Every other dropped row between the
+// first and last such row is removed. Stationary before rows from the first
+// trimmed after row on are left to the gap, which pairs them in place.
+fn trimmedRemoval(before: band.Keys, after: band.Keys, sample: *const band.Sample, first_y: usize, edge: usize, count: usize) band.Band {
+    std.debug.assert(first_y <= edge);
+    std.debug.assert(count != 0);
+    const dropped = @min(count, edge - first_y);
+    std.debug.assert(first_y + dropped <= before.len);
+    std.debug.assert(edge + dropped <= after.len);
+    var top: usize = 0;
+    while (top < dropped and sameLanding(before, after, sample, first_y + top, edge + top)) top += 1;
+    var end = dropped;
+    while (end > top and sameLanding(before, after, sample, first_y + end - 1, edge + end - 1)) end -= 1;
+    return .{ .before = first_y + top, .after = edge, .removed = end - top, .added = 0 };
+}
+
+// Keys first, so the bytes are read only for rows the keys cannot tell apart.
+fn sameLanding(before: band.Keys, after: band.Keys, sample: *const band.Sample, before_y: usize, after_y: usize) bool {
+    return before[before_y] == after[after_y] and
+        pixel.sameRun(sample.columns.of(sample.pair.before, before_y), sample.columns.of(sample.pair.after, after_y));
 }
 
 fn shortDetour(next: band.Match, old_y: usize, new_y: usize, limit: usize) bool {
@@ -201,6 +232,30 @@ test "fixed-header scroll reveals its tail, blank or new paint" {
         try std.testing.expectEqual(@as(usize, scroll), result[3].added);
         try std.testing.expect(result[3].mode == .revealed);
     }
+}
+
+test "a footer trim's removal reaches dropped rows whose keys alone match" {
+    const value = @import("../../value.zig");
+    const width = 4;
+    const height = 8;
+    const blank: value.Pixel = .{ 255, 255, 255, 255 };
+    var before_pixels: [height * width]value.Pixel = @splat(blank);
+    const after_pixels: [height * width]value.Pixel = @splat(blank);
+    // Before rows 0..4 drop onto after rows 4..8. Row 2 is a deletion its
+    // key shows; rows 0 and 3, at either end, keep the blank key but are inked.
+    for ([_]usize{ 0, 3 }) |y| before_pixels[y * width] = .{ 0, 0, 0, 255 };
+    var before_keys: [height]u64 = @splat(0);
+    const after_keys: [height]u64 = @splat(0);
+    before_keys[2] = 1;
+    const sample: band.Sample = .{
+        .pair = .{
+            .before = .{ .width = width, .height = height, .pixels = &before_pixels },
+            .after = .{ .width = width, .height = height, .pixels = &after_pixels },
+        },
+        .columns = .{ .left = 0, .width = width },
+    };
+    const removal = trimmedRemoval(&before_keys, &after_keys, &sample, 0, 4, 4);
+    try std.testing.expectEqual(band.Band{ .before = 0, .after = 4, .removed = 4, .added = 0 }, removal);
 }
 
 test {

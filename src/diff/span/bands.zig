@@ -281,6 +281,12 @@ fn CollisionScene(comptime width: usize, comptime before_height: usize, comptime
         // Aligns by the stored keys and compares, and returns the after side
         // of each region found.
         fn compare(self: *Self, found: *[value.max_regions]Box) ![]const Box {
+            return self.compareOn(.after, found);
+        }
+
+        // Aligns by the stored keys and compares, and returns the given side
+        // of each region found.
+        fn compareOn(self: *Self, side: value.Side, found: *[value.max_regions]Box) ![]const Box {
             const allocator = std.testing.allocator;
             const span: pixel.Span = .{ .left = 0, .width = width };
             const scope: Scope = .{ .pair = self.pair(), .span = span, .bounds = span, .limits = test_limits };
@@ -301,7 +307,7 @@ fn CollisionScene(comptime width: usize, comptime before_height: usize, comptime
             const retained = collector.retain();
             var count: usize = 0;
             for (retained.buffer[0..retained.count]) |candidate| {
-                found[count] = candidate.region.after orelse continue;
+                found[count] = candidate.region.boxOn(side) orelse continue;
                 count += 1;
             }
             return found[0..count];
@@ -417,6 +423,34 @@ test "a stationary row a footer trim leaves unpaired is compared by its bytes" {
     const inked = scene.collide(40, 44);
     var found: [value.max_regions]Box = undefined;
     try expectFound(try scene.compare(&found), inked);
+}
+
+test "rows a footer trim drops are compared by their bytes, not their keys" {
+    const Scene = CollisionScene(64, 64, 64);
+    var scene: Scene = .{};
+    // The footer-trim scene with two content rows deleted between blank rows
+    // that the trim also drops. Those blank rows are inked after hashing, so
+    // their keys still match the blank rows they would have landed on.
+    for (0..10) |y| {
+        Scene.content(&scene.before[y], @intCast(y));
+        Scene.content(&scene.after[y], @intCast(y));
+    }
+    for (10..20) |y| Scene.content(&scene.after[y], @intCast(100 + y));
+    for (10..30) |y| Scene.content(&scene.before[y], @intCast(y));
+    for (32..34) |y| Scene.content(&scene.before[y], @intCast(y));
+    for (10..30) |y| Scene.content(&scene.after[y + 10], @intCast(y));
+    for (58..64) |y| {
+        Scene.content(&scene.before[y], @intCast(y));
+        Scene.content(&scene.after[y], @intCast(y));
+    }
+    scene.hashRows();
+    for ([_]usize{ 30, 34 }) |first| {
+        for (scene.before[first..][0..2]) |*row| @memset(row[20..40], .{ 0, 0, 0, 255 });
+    }
+    var found: [value.max_regions]Box = undefined;
+    const boxes = try scene.compareOn(.before, &found);
+    try expectFound(boxes, Box.fromPixels(20, 30, 20, 2));
+    try expectFound(boxes, Box.fromPixels(20, 34, 20, 2));
 }
 
 test "a taller button excludes unchanged card borders on unpaired rows" {
