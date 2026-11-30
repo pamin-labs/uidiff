@@ -449,7 +449,7 @@ test "the guard rejects reverse imports, submodule imports and foreign bindings"
     try checkWithText("src/codec/png/decoder.zig", "const scanlines = @import(\"scanlines.zig\");");
     try checkWithText("src/diff/regions.zig", "const fill = @import(\"regions/fill.zig\");");
     try checkWithText("src/diff/regions/collector.zig", "const candidate = @import(\"candidate.zig\");");
-    try checkWithText("src/diff/regions/fill.zig", "const collector = @import(\"collector.zig\");");
+    try checkWithText("src/diff/regions/fill.zig", "const Collector = @import(\"collector.zig\").Collector;");
     try checkWithText("src/diff/span.zig", "const regions = @import(\"regions.zig\");");
     try checkWithText("src/diff/rows.zig", "const values = @import(\"../value.zig\");");
     try checkWithText("src/diff.zig", "const rows = @import(\"diff/rows.zig\");");
