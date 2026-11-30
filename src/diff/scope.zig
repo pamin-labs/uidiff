@@ -1,4 +1,5 @@
 //! The compared pair and the columns one comparison covers.
+const std = @import("std");
 const value = @import("../value.zig");
 const pixel = @import("pixel.zig");
 const Span = pixel.Span;
@@ -18,3 +19,7 @@ pub const Scope = struct {
         return self.frame orelse self.bounds;
     }
 };
+
+test {
+    std.testing.refAllDecls(@This());
+}
