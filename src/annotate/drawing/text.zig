@@ -1,5 +1,6 @@
 //! Bitmap glyphs, typographic metrics, and formatted sheet labels.
 const std = @import("std");
+const copy = @import("copy.zig");
 
 /// An embedded glyph atlas and its metrics.
 pub const Face = enum {
@@ -22,10 +23,19 @@ pub const Text = struct {
     data: [96]u8 = undefined,
     len: usize = 0,
 
-    /// Formats a label or reports that it exceeds the inline buffer.
-    pub fn format(comptime template: []const u8, args: anytype) error{SheetTooLarge}!Text {
+    /// Formats a label. A comptime check bounds the label by template's
+    /// text, each integer argument at its type's widest and each string
+    /// argument at copy.max_word_len, so every label fits the buffer.
+    /// Asserts each string argument is no longer than copy.max_word_len.
+    pub fn format(comptime template: []const u8, args: anytype) Text {
+        comptime std.debug.assert(maxLen(template, @TypeOf(args)) <= @as(Text, .{}).data.len);
+        inline for (args) |arg| switch (@typeInfo(@TypeOf(arg))) {
+            .pointer => std.debug.assert(arg.len <= copy.max_word_len),
+            else => {},
+        };
         var result: Text = .{};
-        result.len = (std.fmt.bufPrint(&result.data, template, args) catch return error.SheetTooLarge).len;
+        // The comptime check above rules out a label longer than data.
+        result.len = (std.fmt.bufPrint(&result.data, template, args) catch unreachable).len;
         return result;
     }
 
@@ -153,12 +163,29 @@ fn parseFace(comptime table: []const u8) ParsedFace {
     return .{ .entries = entries, .coverage = &kept };
 }
 
+/// The longest label template can print from arguments of Args, whose
+/// placeholders are all `{d}` or `{s}`.
+fn maxLen(comptime template: []const u8, comptime Args: type) usize {
+    const types = @typeInfo(Args).@"struct".field_types;
+    var len = template.len - 3 * types.len;
+    for (types) |Field| len += switch (@typeInfo(Field)) {
+        .int => |int| @max(digitCount(std.math.minInt(Field)), digitCount(std.math.maxInt(Field))) + @intFromBool(int.signedness == .signed),
+        .comptime_int => digitCount(std.math.minInt(i128)) + 1,
+        .pointer => copy.max_word_len,
+        else => @compileError("a label argument is an integer or a copy word"),
+    };
+    return len;
+}
+
+fn digitCount(comptime number: comptime_int) usize {
+    return std.fmt.comptimePrint("{d}", .{@abs(number)}).len;
+}
+
 fn offsetOf(comptime table: []const u8, c: usize) usize {
     return std.mem.readInt(u16, table[@sizeOf(u16) * (c - ascii_first) ..][0..@sizeOf(u16)], .little);
 }
 
 test "every sheet label can be rendered by its assigned face" {
-    const copy = @import("copy.zig");
     const palette = @import("palette.zig");
     const fg = std.fmt.comptimePrint;
     const digits = "0123456789";

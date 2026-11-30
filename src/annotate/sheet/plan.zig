@@ -249,7 +249,7 @@ fn planDetails(allocator: Allocator, pair: value.Pair, regions: []const Region, 
         region_detail.* = .{
             .region = region,
             .marks = .init(.{ .before = before_mark, .after = after_mark }),
-            .number = try Text.format(copy.number_format, .{region.number}),
+            .number = Text.format(copy.number_format, .{region.number}),
             .view = view,
         };
     }
@@ -285,9 +285,9 @@ fn planRibbons(allocator: Allocator, moves: []const Move, details: []const Detai
             const delta = move.displacement();
             const wedge = wedgeTop(details, move, delta > 0);
             planned_ribbons[index] = .{ .move = drawn, .place = null, .wedge_top = if (wedge) |y| pane_layout.position(y) else null, .label = if (delta >= 0)
-                try Text.format(copy.positive_shift_format, .{delta})
+                Text.format(copy.positive_shift_format, .{delta})
             else
-                try Text.format(copy.shift_format, .{delta}) };
+                Text.format(copy.shift_format, .{delta}) };
             index += 1;
         }
     };

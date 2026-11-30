@@ -233,7 +233,7 @@ fn testLabelBox(pane_width: usize, shift: isize) !struct { usize, LabelBox } {
     const size = value.Size{ .width = pane_width, .height = 900 };
     const pane_layout = PaneLayout.init(size, size);
     const body = pane_layout.px(label_size);
-    const label = try Text.format(copy.positive_shift_format, .{shift});
+    const label = Text.format(copy.positive_shift_format, .{shift});
     return .{ gutterWidth(pane_layout.panes(size, size)), .{
         .width = textWidth(.bold, body, label.bytes()),
         .height = Face.bold.height(body),
@@ -257,7 +257,7 @@ test "a three-digit shift label leaves space at both gutter edges" {
     const panes = pane_layout.panes(size, size);
     var ribbons = [_]Ribbon{.{
         .move = .{ .before = .{ .y = 120, .height = 250 }, .after = .{ .y = 20, .height = 250 } },
-        .label = try Text.format(copy.shift_format, .{-100}),
+        .label = Text.format(copy.shift_format, .{-100}),
         .place = null,
         .wedge_top = null,
     }};
@@ -282,7 +282,7 @@ test "a ribbon too short to hold its shift label still draws it" {
     const panes = pane_layout.panes(size, size);
     var ribbons = [_]Ribbon{.{
         .move = .{ .before = .{ .y = 120, .height = 8 }, .after = .{ .y = 420, .height = 8 } },
-        .label = try Text.format(copy.positive_shift_format, .{300}),
+        .label = Text.format(copy.positive_shift_format, .{300}),
         .place = null,
         .wedge_top = 0,
     }};
@@ -350,12 +350,12 @@ test "a label on rows an earlier-ending ribbon draws is dropped, not torn" {
     const panes = pane_layout.panes(size, size);
     var ribbons = [_]Ribbon{ .{
         .move = .{ .before = .{ .y = 100, .height = 450 }, .after = .{ .y = 0, .height = 450 } },
-        .label = try Text.format(copy.shift_format, .{-100}),
+        .label = Text.format(copy.shift_format, .{-100}),
         .place = null,
         .wedge_top = null,
     }, .{
         .move = .{ .before = .{ .y = 300, .height = 10 }, .after = .{ .y = 550, .height = 10 } },
-        .label = try Text.format(copy.positive_shift_format, .{250}),
+        .label = Text.format(copy.positive_shift_format, .{250}),
         .place = null,
         .wedge_top = null,
     } };
@@ -375,7 +375,7 @@ test "a label on rows only an earlier ribbon's wedge draws is dropped" {
     const panes = pane_layout.panes(size, size);
     const short: Ribbon = .{
         .move = .{ .before = .{ .y = 300, .height = 10 }, .after = .{ .y = 550, .height = 10 } },
-        .label = try Text.format(copy.positive_shift_format, .{250}),
+        .label = Text.format(copy.positive_shift_format, .{250}),
         .place = null,
         .wedge_top = null,
     };
@@ -387,7 +387,7 @@ test "a label on rows only an earlier ribbon's wedge draws is dropped" {
     const below = rows.y + rows.height;
     const earlier: Ribbon = .{
         .move = .{ .before = .{ .y = below, .height = 1 }, .after = .{ .y = below + 1, .height = 1 } },
-        .label = try Text.format(copy.positive_shift_format, .{1}),
+        .label = Text.format(copy.positive_shift_format, .{1}),
         .place = null,
         .wedge_top = rows.y,
     };
