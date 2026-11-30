@@ -86,11 +86,7 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
             .side = .before,
             .y = old_tail,
             .height = band.removed - paired,
-            .kind = switch (band.mode) {
-                .element => .element,
-                .regular => if (grouped and band.removed > paired) unpaired.sharedBackdrop(scope, band.before + band.removed, new_tail) else .plain,
-                else => .plain,
-            },
+            .kind = unpairedKind(scope, band, grouped, .before),
             .opposite = new_tail,
         });
         if (band.mode == .revealed) {
@@ -109,11 +105,7 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
             .side = .after,
             .y = new_tail,
             .height = band.inserted - paired,
-            .kind = switch (band.mode) {
-                .element => .element,
-                .regular => if (grouped and band.inserted > paired) unpaired.sharedBackdrop(scope, old_tail, band.after + band.inserted) else .plain,
-                else => .plain,
-            },
+            .kind = unpairedKind(scope, band, grouped, .after),
         });
     }
     if (aligned == null and extension != 0) {
@@ -143,6 +135,21 @@ fn knownPaint(image: value.Image, first: usize, count: usize, bounds: pixel.Colu
         if (pixel.sameRun(bounds.of(image, y), paint)) return true;
     }
     return false;
+}
+
+// How a band's unpaired rows on `side` are compared. When a regular band's
+// paired rows kept a component, its unpaired rows may share a card edge with
+// the other image.
+fn unpairedKind(scope: Scope, band: rows.Band, grouped: bool, side: value.Side) unpaired.Kind {
+    const paired = @min(band.removed, band.inserted);
+    return switch (band.mode) {
+        .element => .element,
+        .regular => if (!grouped) .plain else switch (side) {
+            .before => if (band.removed > paired) unpaired.sharedBackdrop(scope, band.before + band.removed, band.after + paired) else .plain,
+            .after => if (band.inserted > paired) unpaired.sharedBackdrop(scope, band.before + paired, band.after + band.inserted) else .plain,
+        },
+        .hash_match, .replacement, .spacing, .revealed => .plain,
+    };
 }
 
 // Edge filtering can hide pieces of a replacement stroke. Finds the raw
