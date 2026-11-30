@@ -118,6 +118,7 @@ const sample_agents =
     \\| --- | --- |
     \\| `src/diff/regions.zig` | `src/diff/regions/` |
     \\| `src/diff/rows.zig` | `src/diff/rows/` |
+    \\| `src/diff/detect.zig` | `src/diff/detect/` |
     \\| `src/diff/span.zig` | `src/diff/span/` |
     \\| `src/annotate/sheet.zig` | `src/annotate/sheet/` |
     \\| `src/annotate/drawing.zig` | `src/annotate/drawing/` |
@@ -130,8 +131,8 @@ const sample_agents =
     \\| 2 | `src/diff/regions.zig` `src/diff/regions/` | |
     \\| 1 | `src/diff/cards.zig` | |
     \\| 1 | `src/diff/columns.zig` | |
+    \\| 1 | `src/diff/detect.zig` `src/diff/detect/` | |
     \\| 1 | `src/diff/scope.zig` | |
-    \\| 1 | `src/diff/yiq.zig` | |
     \\| 0 | `src/diff/mask.zig` | |
     \\| 0 | `src/diff/pixel.zig` | |
     \\| 3 | `src/annotate/sheet.zig` `src/annotate/sheet/` | |
@@ -405,6 +406,8 @@ test "the guard rejects reverse imports, submodule imports and foreign bindings"
         .{ .path = "src/diff/regions/grouping.zig", .text = "const regions = @import(\"../regions.zig\");" },
         .{ .path = "src/diff.zig", .text = "const motion = @import(\"diff/span/motion.zig\");" },
         .{ .path = "src/diff/span/unpaired.zig", .text = "const span = @import(\"../span.zig\");" },
+        .{ .path = "src/diff/span.zig", .text = "const distance = @import(\"detect/distance.zig\");" },
+        .{ .path = "src/diff/detect/change.zig", .text = "const detect = @import(\"../detect.zig\");" },
         .{ .path = "src/diff/rows.zig", .text = "const cli = @import(\"../cli/main.zig\");" },
         .{ .path = "src/diff/rows.zig", .text = "const diff = @import(\"../diff.zig\");" },
         .{ .path = "src/diff/rows.zig", .text = "const labels = @import(\"../annotate/labels.zig\");" },
@@ -452,7 +455,8 @@ test "the guard rejects reverse imports, submodule imports and foreign bindings"
 }
 
 test "diff units only import lower tiers and fixtures stay in test scope" {
-    try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/yiq.zig", "const regions = @import(\"regions.zig\");"));
+    try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/detect.zig", "const regions = @import(\"regions.zig\");"));
+    try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/detect/coverage.zig", "const span = @import(\"../span.zig\");"));
     try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/regions/moves.zig", "test { _ = @import(\"../span.zig\"); }"));
     try testing.expectError(error.ForbiddenImport, checkWithText("src/codec.zig", "const sample = @import(\"testing/jpeg.zig\");"));
     try checkWithText("src/codec.zig", "test { _ = @import(\"testing/jpeg.zig\"); }");
@@ -476,7 +480,10 @@ test "diff units only import lower tiers and fixtures stay in test scope" {
     try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/mask.zig", "const pixel = @import(\"pixel.zig\");"));
     try testing.expectError(error.UntieredSource, checkWithText("src/diff/extra.zig", "const pixel = @import(\"pixel.zig\");"));
     try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/cards.zig", "const columns = @import(\"columns.zig\");"));
-    try checkWithText("src/diff/yiq.zig", "const mask = @import(\"mask.zig\");");
+    try checkWithText("src/diff/detect.zig", "const mask = @import(\"mask.zig\");");
+    try checkWithText("src/diff/detect.zig", "const change = @import(\"detect/change.zig\");");
+    try checkWithText("src/diff/detect/change.zig", "const coverage = @import(\"coverage.zig\");");
+    try checkWithText("src/diff/span/unpaired.zig", "const detect = @import(\"../detect.zig\");");
     try checkWithText("src/diff/rows/band.zig", "const search = @import(\"search.zig\");");
     try checkWithText("src/diff/span.zig", "const motion = @import(\"span/motion.zig\");");
     try checkWithText("src/diff/span/motion.zig", "const rows = @import(\"../rows.zig\");");
