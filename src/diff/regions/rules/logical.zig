@@ -1,12 +1,12 @@
 //! Joins stacked, shifted and tightly enclosed parts of a visible edit.
 
 const std = @import("std");
-const candidate = @import("candidate.zig");
-const bounds = @import("bounds.zig");
-const text_lines = @import("text_lines.zig");
-const value = @import("../../value.zig");
-const cards = @import("../cards.zig");
-const pixel = @import("../pixel.zig");
+const candidate = @import("../candidate.zig");
+const bounds = @import("../bounds.zig");
+const text_lines = @import("../text_lines.zig");
+const value = @import("../../../value.zig");
+const cards = @import("../../cards.zig");
+const pixel = @import("../../pixel.zig");
 const Scale = value.Scale;
 const Box = value.Box;
 const Region = value.Region;
@@ -227,7 +227,7 @@ test "one-sided stacks join across a blank seam but keep painted rows separate" 
 
 test {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const moves = @import("moves.zig");
+    const moves = @import("../moves.zig");
     const before, const after = try canvas.compactCardEdits();
     defer before.deinit();
     defer after.deinit();

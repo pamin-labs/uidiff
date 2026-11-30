@@ -11,7 +11,7 @@ const card_grid = @import("regions/card_grid.zig");
 const overlay = @import("regions/overlay.zig");
 const margin = @import("regions/margin.zig");
 const corners = @import("regions/rules/corners.zig");
-const logical = @import("regions/logical.zig");
+const logical = @import("regions/rules/logical.zig");
 const ordering = @import("regions/ordering.zig");
 const moves = @import("regions/moves.zig");
 
