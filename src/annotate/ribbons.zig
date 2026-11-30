@@ -79,18 +79,23 @@ pub fn wedgeTop(details: []const Detail, move: Move, down: bool) ?usize {
 }
 
 /// Places each ribbon's shift label once, in the gutter between the panes.
+/// The ribbons are in end order; a label whose rows an earlier ribbon draws
+/// is dropped, since the gutter paints one ribbon per row.
 pub fn placeLabels(ribbons: []Ribbon, pane_layout: PaneLayout, panes: geometry.SideRects) void {
     // Only side-by-side panes have ribbons, and a gutter between them.
     if (ribbons.len == 0) return;
     const width = gutterWidth(panes);
     const body = pane_layout.px(label_size);
-    for (ribbons) |*ribbon| {
+    for (ribbons, 0..) |*ribbon, index| {
         const box: LabelBox = .{
             .width = textWidth(.bold, body, ribbon.label.bytes()),
             .height = Face.bold.height(body),
             .margin = pane_layout.px(label_margin),
         };
         ribbon.place = labelPlace(ribbon.move, width, box);
+        if (ribbon.place) |place| {
+            if (drawnBefore(ribbons[0..index], place.rows)) ribbon.place = null;
+        }
     }
 }
 
@@ -109,7 +114,7 @@ pub fn drawGutter(line: Line, y: usize, pane_layout: PaneLayout, panes: geometry
         const m = ribbon.move;
         const low = @min(m.before.y, m.after.y);
         const high = @max(m.before.y + m.before.height, m.after.y + m.after.height);
-        if (y < (ribbon.wedge_top orelse low) or y >= high) continue;
+        if (y < ribbonStart(ribbon) or y >= high) continue;
         const down = m.after.y > m.before.y;
         const delta = @max(m.before.y, m.after.y) - low;
         if (y >= low) {
@@ -186,6 +191,19 @@ fn labelPlaceUnchecked(move: PreviewMove, width: usize, box: LabelBox) ?LabelPla
     if (local + line_h > span) return null;
     const first = edgeColumn(local + 1, delta, width) - margin - needed;
     return .{ .rows = .{ .y = low + local, .height = line_h }, .column = if (down) first else width - first - needed };
+}
+
+// ponytail: scans every earlier ribbon, O(n^2) in one column's moves; a
+// sweep over ends if a sheet ever carries thousands of them.
+fn drawnBefore(earlier: []const Ribbon, rows: value.SheetRowRange) bool {
+    for (earlier) |ribbon| {
+        if (ribbonStart(ribbon) < rows.y + rows.height and ribbonEnd(ribbon) > rows.y) return true;
+    }
+    return false;
+}
+
+fn ribbonStart(ribbon: Ribbon) usize {
+    return ribbon.wedge_top orelse @min(ribbon.move.before.y, ribbon.move.after.y);
 }
 
 fn gutterWidth(panes: geometry.SideRects) usize {
@@ -280,4 +298,29 @@ test "a label beside a short ribbon stays off the wedge side and inside the gutt
             try std.testing.expect(place.rows.y + line_h <= far + height);
         }
     }
+}
+
+test "a label on rows an earlier-ending ribbon draws is dropped, not torn" {
+    const size = value.Size{ .width = 400, .height = 500 };
+    const pane_layout = PaneLayout.init(size, size);
+    const panes = pane_layout.panes(size, size);
+    var ribbons = [_]Ribbon{ .{
+        .move = .{ .before = .{ .y = 100, .height = 450 }, .after = .{ .y = 0, .height = 450 } },
+        .label = try Text.format(copy.shift_format, .{-100}),
+        .place = null,
+        .wedge_top = null,
+    }, .{
+        .move = .{ .before = .{ .y = 300, .height = 10 }, .after = .{ .y = 550, .height = 10 } },
+        .label = try Text.format(copy.positive_shift_format, .{250}),
+        .place = null,
+        .wedge_top = null,
+    } };
+    std.sort.heap(Ribbon, &ribbons, {}, earlierRibbonEnd);
+    // Alone, the short ribbon's label lands on rows the first ribbon draws.
+    placeLabels(ribbons[1..], pane_layout, panes);
+    const alone = ribbons[1].place orelse return error.TestUnexpectedResult;
+    try std.testing.expect(alone.rows.y < ribbonEnd(ribbons[0]));
+    placeLabels(&ribbons, pane_layout, panes);
+    try std.testing.expect(ribbons[0].place != null);
+    try std.testing.expectEqual(@as(?LabelPlace, null), ribbons[1].place);
 }
