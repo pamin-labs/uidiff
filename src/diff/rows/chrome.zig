@@ -92,16 +92,16 @@ pub fn hasVisibleStripe(row_keys: band.Keys, background_key: ?u64, bounds: band.
     return false;
 }
 
-/// Tags the unmatched bands that consist of a full spacing run, naming a
-/// background row by its key; the comparison confirms the run by its bytes.
-pub fn tagSpacing(bands: []band.Band, row_keys: band.Keys, background_key: ?u64, inserted: bool) void {
+/// Tags the unmatched bands that consist of a full spacing run on `side`,
+/// naming a background row by its key; the comparison confirms the run by
+/// its bytes.
+pub fn tagSpacing(bands: []band.Band, row_keys: band.Keys, background_key: ?u64, side: value.Side) void {
     const key = background_key orelse return;
     var content = false;
     for (bands) |row_band| {
         const paired = @min(row_band.removed, row_band.inserted);
-        const size = if (inserted) row_band.inserted else row_band.removed;
-        const y = if (inserted) row_band.after else row_band.before;
-        if (size > paired and !std.mem.allEqual(u64, row_keys[y + paired .. y + size], key)) {
+        const rows = onSide(row_band, side);
+        if (rows.height > paired and !std.mem.allEqual(u64, row_keys[rows.y + paired .. rows.y + rows.height], key)) {
             content = true;
             break;
         }
@@ -109,10 +109,9 @@ pub fn tagSpacing(bands: []band.Band, row_keys: band.Keys, background_key: ?u64,
     if (!content) return;
     const background_y = std.mem.indexOfScalar(u64, row_keys, key) orelse return;
     for (bands) |*row_band| {
-        const size = if (inserted) row_band.inserted else row_band.removed;
-        const other = if (inserted) row_band.removed else row_band.inserted;
-        const y = if (inserted) row_band.after else row_band.before;
-        if (other == 0 and size != 0 and std.mem.allEqual(u64, row_keys[y .. y + size], key)) row_band.mode = .{ .spacing = background_y };
+        const rows = onSide(row_band.*, side);
+        const other = onSide(row_band.*, side.other()).height;
+        if (other == 0 and rows.height != 0 and std.mem.allEqual(u64, row_keys[rows.y .. rows.y + rows.height], key)) row_band.mode = .{ .spacing = background_y };
     }
 }
 
@@ -140,6 +139,14 @@ pub fn scrollPersists(remaining: []const band.Match, first: usize) bool {
         if (if (shift > 0) displacement < shift else displacement > shift) return false;
     }
     return true;
+}
+
+// A band's first row and row count on one side.
+fn onSide(row_band: band.Band, side: value.Side) struct { y: usize, height: usize } {
+    return switch (side) {
+        .before => .{ .y = row_band.before, .height = row_band.removed },
+        .after => .{ .y = row_band.after, .height = row_band.inserted },
+    };
 }
 
 fn insetStripe(row_keys: band.Keys, background_key: ?u64, image: Image, start: usize) bool {

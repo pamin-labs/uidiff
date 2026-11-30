@@ -114,7 +114,7 @@ pub fn buildBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anch
             band.append(bands, &len, .{ .before = old_y, .after = new_y, .removed = m.before - old_y, .inserted = m.after - new_y });
             if (shift != 0) {
                 const inserted = added > removed;
-                chrome.tagSpacing(bands[first_band..len], if (inserted) after else before, if (inserted) new_background else old_background, inserted);
+                chrome.tagSpacing(bands[first_band..len], if (inserted) after else before, if (inserted) new_background else old_background, if (inserted) .after else .before);
             }
         }
         // Same-offset matches span any edits between their first and last row.
