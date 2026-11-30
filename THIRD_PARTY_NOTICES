@@ -2,7 +2,7 @@ Third-party notices
 
 uidiff (MIT, see LICENSE) includes code from the projects below. Binary
 releases contain compiled copies of libjpeg-turbo, libwebp, zlib-ng and stb_image; the YIQ colour
-distance and anti-aliasing detection in src/diff/yiq.zig are adapted from
+distance and anti-aliasing detection under src/diff/detect/ are adapted from
 pixelmatch.
 
 ================================================================================
