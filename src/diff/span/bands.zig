@@ -86,7 +86,7 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
             .side = .before,
             .y = old_tail,
             .height = band.removed - paired,
-            .kind = unpairedKind(scope, band, grouped, .before),
+            .against = unpairedAgainst(scope, band, grouped, .before),
             .opposite = new_tail,
         });
         if (band.mode == .revealed) {
@@ -105,7 +105,7 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
             .side = .after,
             .y = new_tail,
             .height = band.inserted - paired,
-            .kind = unpairedKind(scope, band, grouped, .after),
+            .against = unpairedAgainst(scope, band, grouped, .after),
         });
     }
     if (aligned == null and extension != 0) {
@@ -117,7 +117,7 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
                     .side = tall,
                     .y = common,
                     .height = extension,
-                    .kind = .{ .backdrop = short.row(common - 1) },
+                    .against = .{ .backdrop = short.row(common - 1) },
                 });
             },
             .whole => collector.addSide(tall, Box.fromPixels(scope.lane.x, common, scope.lane.width, extension)),
@@ -137,10 +137,10 @@ fn knownPaint(image: value.Image, first: usize, count: usize, bounds: pixel.Colu
     return false;
 }
 
-// How a band's unpaired rows on `side` are compared. When a regular band's
-// paired rows kept a component, its unpaired rows may share a card edge with
-// the other image.
-fn unpairedKind(scope: Scope, band: rows.Band, grouped: bool, side: value.Side) unpaired.Kind {
+// What a band's unpaired rows on `side` are compared against. When a
+// regular band's paired rows kept a component, its unpaired rows may share a
+// card edge with the other image.
+fn unpairedAgainst(scope: Scope, band: rows.Band, grouped: bool, side: value.Side) unpaired.Against {
     const paired = @min(band.removed, band.inserted);
     return switch (band.mode) {
         .element => .element,

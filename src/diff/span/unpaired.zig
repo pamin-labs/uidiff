@@ -15,8 +15,8 @@ const Raster = detect.Raster;
 const Limits = @import("../scope.zig").Limits;
 const Scope = @import("../scope.zig").Scope;
 
-/// How rows aligned to a gap are compared.
-pub const Kind = union(enum) {
+/// What rows aligned to a gap are compared against.
+pub const Against = union(enum) {
     /// Against their margin, or the row above them when it repeats below.
     plain,
     /// Against a row both images show; rows that differ from it are reported
@@ -32,7 +32,7 @@ pub const Rows = struct {
     side: value.Side,
     y: usize,
     height: usize,
-    kind: Kind = .plain,
+    against: Against = .plain,
     /// For removed rows, the after-side row where their gap lands.
     opposite: ?usize = null,
 };
@@ -66,7 +66,7 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
     const left = scope.span.x;
     const width = scope.span.width;
     const y = rows.y;
-    if (rows.kind == .element) {
+    if (rows.against == .element) {
         if (cards.enclosingCard(source, scope.span, scope.lane, y, cards.CardSearch.motion(scope.span, rows.height))) |card| {
             const box = Box.fromPixels(card.x, card.y, card.width, card.height);
             collector.addSide(rows.side, box);
@@ -75,14 +75,14 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
     }
     const a: Raster = .{ .image = source, .x = left, .y = y, .width = width, .height = rows.height };
     var b = a.marginBackdrop();
-    switch (rows.kind) {
+    switch (rows.against) {
         .backdrop => |row| b = a.rowBackdrop(row),
         .plain, .element => if (y > 0 and y + rows.height < source.height) {
             const above = scope.span.of(source, y - 1);
             const below = scope.span.of(source, y + rows.height);
             const last = scope.span.of(source, y + rows.height - 1);
             if (pixel.sameRun(above, below) or
-                (rows.kind == .element and pixel.sameRun(above, last)))
+                (rows.against == .element and pixel.sameRun(above, last)))
             {
                 b = a.rowBackdrop(source.row(y - 1));
             }
@@ -95,11 +95,11 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
     };
     if (detect.writeMask(a, b, 0, rows.height, mask_cells)) {
         const cells: mask.Mask = .{ .cells = mask_cells, .width = width };
-        if (rows.kind == .element) {
+        if (rows.against == .element) {
             if (regions.groupElement(collector, cells, at)) return;
         } else if (regions.group(collector, cells, scratch.seeds, at) != .empty) return;
     }
-    if (rows.kind == .backdrop) return;
+    if (rows.against == .backdrop) return;
     const scope_bounds = scope.bounds();
     const blank = columns.blankBand(source, y, rows.height, scope_bounds);
     // An empty band that changes layout spans its column.
@@ -152,7 +152,7 @@ pub fn revealed(allocator: std.mem.Allocator, list: *std.ArrayList(value.Reveale
 /// A resized edit can leave an unpaired tail against an unchanged background.
 /// Compares the tail against that background's row when the paint matches
 /// across both images, including any vertical border, else as plain rows.
-pub fn sharedBackdrop(scope: Scope, old_y: usize, new_y: usize) Kind {
+pub fn sharedBackdrop(scope: Scope, old_y: usize, new_y: usize) Against {
     if (old_y >= scope.pair.before.height or new_y >= scope.pair.after.height) return .plain;
     const span = scope.span;
     const new = span.of(scope.pair.after, new_y);
