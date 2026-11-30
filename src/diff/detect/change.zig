@@ -8,6 +8,7 @@ const distance = @import("distance.zig");
 const Pixel = value.Pixel;
 const antialiased = @import("antialias.zig").antialiased;
 const SampledRaster = @import("raster.zig").SampledRaster;
+const Neighborhood = @import("raster.zig").Neighborhood;
 
 /// Whether the compared rows sit at the same place in both real images, so
 /// coverage around a pixel can be compared in place.
@@ -48,8 +49,9 @@ fn betweenNeighbours(a: SampledRaster, x: usize, y: usize, color: Pixel) bool {
     const lightness = distance.brightness(color);
     var darker = false;
     var lighter = false;
-    for (cy -| 1..@min(cy + 2, a.image.height)) |ny| {
-        for (cx -| 1..@min(cx + 2, a.image.width)) |nx| {
+    const around: Neighborhood = .init(cx, cy, 1, a.image.size());
+    for (around.y.first..around.y.end) |ny| {
+        for (around.x.first..around.x.end) |nx| {
             const neighbour = a.sample(nx, ny);
             if (!value.isOpaquePixel(neighbour)) continue;
             const level = distance.brightness(neighbour);

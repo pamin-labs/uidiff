@@ -1,9 +1,10 @@
 //! Rasters the mask is written over: strided crops of an image and virtual
-//! backdrops, and how a pixel of one is sampled.
+//! backdrops, how a pixel of one is sampled, and the neighborhood around it.
 const std = @import("std");
 const value = @import("../../value.zig");
 const Image = value.Image;
 const Pixel = value.Pixel;
+const Size = value.Size;
 
 /// A strided crop or a virtual backdrop over an image.
 pub const Raster = struct {
@@ -80,6 +81,37 @@ pub const SampledRaster = struct {
     }
 };
 
+/// The pixels within a radius of a pixel that an extent holds, in the
+/// coordinates the pixel is given in.
+pub const Neighborhood = struct {
+    /// Columns of the neighborhood.
+    x: Interval,
+    /// Rows of the neighborhood.
+    y: Interval,
+
+    /// One axis of a neighborhood: `first` up to the exclusive `end`.
+    pub const Interval = struct {
+        first: usize,
+        end: usize,
+
+        /// Returns the indices within `radius` of `center` that lie below `limit`.
+        pub fn around(center: usize, radius: usize, limit: usize) Interval {
+            // Adding radius + 1 at once leaves one overflow check for a constant radius.
+            return .{ .first = center -| radius, .end = @min(center + (radius + 1), limit) };
+        }
+
+        /// Returns the number of indices in the interval.
+        pub fn len(self: Interval) usize {
+            return self.end - self.first;
+        }
+    };
+
+    /// Returns the pixels within `radius` of (x, y) that an extent of `size` holds.
+    pub fn init(x: usize, y: usize, radius: usize, size: Size) Neighborhood {
+        return .{ .x = .around(x, radius, size.width), .y = .around(y, radius, size.height) };
+    }
+};
+
 test "prepared sampling preserves cropped, repeated-column and repeated-row coordinates" {
     const pixels = [_]Pixel{
         .{ 11, 0, 0, 255 }, .{ 22, 0, 0, 255 }, .{ 33, 0, 0, 255 },
@@ -105,6 +137,15 @@ test "prepared sampling preserves cropped, repeated-column and repeated-row coor
     const repeated = SampledRaster.init(raster);
     try std.testing.expectEqualSlices(Pixel, pixels[1..3], repeated.row(1));
     try std.testing.expectEqual(pixels[2], repeated.at(1, 1));
+}
+
+test "a neighborhood clips at the origin and the extent" {
+    const size: Size = .{ .width = 10, .height = 4 };
+    const Interval = Neighborhood.Interval;
+    try std.testing.expectEqual(Neighborhood{ .x = .{ .first = 0, .end = 4 }, .y = .{ .first = 0, .end = 3 } }, Neighborhood.init(1, 0, 2, size));
+    try std.testing.expectEqual(Neighborhood{ .x = .{ .first = 7, .end = 10 }, .y = .{ .first = 1, .end = 4 } }, Neighborhood.init(9, 3, 2, size));
+    try std.testing.expectEqual(Interval{ .first = 4, .end = 7 }, Interval.around(5, 1, 10));
+    try std.testing.expectEqual(@as(usize, 3), Interval.around(5, 1, 10).len());
 }
 
 test {

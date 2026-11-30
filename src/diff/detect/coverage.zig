@@ -7,6 +7,7 @@ const distance = @import("distance.zig");
 const Pixel = value.Pixel;
 const Raster = @import("raster.zig").Raster;
 const SampledRaster = @import("raster.zig").SampledRaster;
+const Neighborhood = @import("raster.zig").Neighborhood;
 
 /// Neighboring samples that can establish the shared palette of a moved edge.
 pub const moved_coverage_radius = 6;
@@ -45,7 +46,8 @@ pub fn edgeContrast(a: SampledRaster, x: usize, y: usize) i32 {
     const middle = a.sample(cx, cy);
     var min = middle;
     var max = middle;
-    for (cx -| 2..@min(cx + 3, a.image.width)) |nx| {
+    const columns: Neighborhood.Interval = .around(cx, 2, a.image.width);
+    for (columns.first..columns.end) |nx| {
         const sample = a.sample(nx, cy);
         inline for (0..3) |c| {
             min[c] = @min(min[c], sample[c]);
@@ -62,10 +64,12 @@ pub fn edgeContrast(a: SampledRaster, x: usize, y: usize) i32 {
 pub fn stationaryCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize) bool {
     const old_x = a.left + x;
     const old_y = a.top + y;
-    const left = old_x -| moved_coverage_radius;
-    const top = old_y -| moved_coverage_radius;
-    const width = @min(old_x + moved_coverage_radius + 1, a.image.width, b.image.width) - left;
-    const height = @min(old_y + moved_coverage_radius + 1, a.image.height, b.image.height) - top;
+    const pair: value.Pair = .{ .before = a.image, .after = b.image };
+    const around: Neighborhood = .init(old_x, old_y, moved_coverage_radius, pair.common());
+    const left = around.x.first;
+    const top = around.y.first;
+    const width = around.x.len();
+    const height = around.y.len();
     const before = SampledRaster.init(.{ .image = a.image, .left = left, .top = top, .width = width, .height = height });
     const after = SampledRaster.init(.{ .image = b.image, .left = left, .top = top, .width = width, .height = height });
     return redistributedCoverage(before, after, old_x - left, old_y - top);
@@ -91,20 +95,17 @@ fn redistributedCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize)
     if (highest_delta * divisor > @max(edgeContrast(a, x, y), edgeContrast(b, x, y)) or
         !coverageEdge(a, x, y, old) or !coverageEdge(b, x, y, new)) return false;
 
-    const x0 = x -| moved_coverage_radius;
-    const y0 = y -| moved_coverage_radius;
-    const x1 = @min(x + moved_coverage_radius + 1, a.width);
-    const y1 = @min(y + moved_coverage_radius + 1, a.height);
+    const around: Neighborhood = .init(x, y, moved_coverage_radius, .{ .width = a.width, .height = a.height });
     var dark: Pixel = undefined;
     var light: Pixel = undefined;
     var min: i32 = 3 * 255 + 1;
     var max: i32 = -1;
     var gained: i32 = 0;
     var lost: i32 = 0;
-    for (y0..y1) |ny| {
+    for (around.y.first..around.y.end) |ny| {
         const ar = a.row(ny);
         const br = b.row(ny);
-        for (ar[x0..x1], br[x0..x1]) |p, q| {
+        for (ar[around.x.first..around.x.end], br[around.x.first..around.x.end]) |p, q| {
             if (!value.bothOpaque(p, q)) continue;
             if (!value.samePixel(p, q)) {
                 const difference = distance.brightness(q) - distance.brightness(p);
@@ -141,8 +142,9 @@ fn redistributedCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize)
 }
 
 fn coverageEdge(raster: SampledRaster, x: usize, y: usize, center: Pixel) bool {
-    for (y -| 1..@min(y + 2, raster.height)) |ny| {
-        for (raster.row(ny)[x -| 1..@min(x + 2, raster.width)]) |pixel_value| {
+    const around: Neighborhood = .init(x, y, 1, .{ .width = raster.width, .height = raster.height });
+    for (around.y.first..around.y.end) |ny| {
+        for (raster.row(ny)[around.x.first..around.x.end]) |pixel_value| {
             if (!value.samePixel(center, pixel_value)) return true;
         }
     }

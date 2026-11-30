@@ -23,6 +23,7 @@ const distance = @import("distance.zig");
 const Pixel = value.Pixel;
 const Raster = @import("raster.zig").Raster;
 const SampledRaster = @import("raster.zig").SampledRaster;
+const Neighborhood = @import("raster.zig").Neighborhood;
 
 const Point = struct { x: usize, y: usize };
 
@@ -32,22 +33,22 @@ pub fn antialiased(a: SampledRaster, b: SampledRaster, x: usize, y: usize) bool 
     const cx = a.left + x;
     const cy = a.top + y;
     const p = a.sample(cx, cy);
-    const x0 = cx -| 1;
-    const y0 = cy -| 1;
-    const x2 = @min(cx + 1, a.image.width - 1);
-    const y2 = @min(cy + 1, a.image.height - 1);
+    const around: Neighborhood = .init(cx, cy, 1, a.image.size());
+    // The last column and row of the neighborhood, inclusive.
+    const x2 = around.x.end - 1;
+    const y2 = around.y.end - 1;
     // Three matching neighbours already rule out anti-aliasing. Check the
     // centre row first, which is usually flat inside filled components.
-    if (x0 != cx and x2 != cx and value.samePixel(p, a.sample(x0, cy)) and value.samePixel(p, a.sample(x2, cy)) and
-        ((y0 != cy and value.samePixel(p, a.sample(cx, y0))) or (y2 != cy and value.samePixel(p, a.sample(cx, y2))))) return false;
+    if (around.x.first != cx and x2 != cx and value.samePixel(p, a.sample(around.x.first, cy)) and value.samePixel(p, a.sample(x2, cy)) and
+        ((around.y.first != cy and value.samePixel(p, a.sample(cx, around.y.first))) or (y2 != cy and value.samePixel(p, a.sample(cx, y2))))) return false;
     const k = distance.checkerboardIndex(a.image, cx, cy);
-    var zeroes: usize = @intFromBool(cx == x0 or cx == x2 or cy == y0 or cy == y2);
+    var zeroes: usize = @intFromBool(cx == around.x.first or cx == x2 or cy == around.y.first or cy == y2);
     var min: f64 = 0;
     var max: f64 = 0;
     var dark: Point = undefined;
     var light: Point = undefined;
-    for (x0..x2 + 1) |nx| {
-        for (y0..y2 + 1) |ny| {
+    for (around.x.first..around.x.end) |nx| {
+        for (around.y.first..around.y.end) |ny| {
             if (nx == cx and ny == cy) continue;
             const q = a.sample(nx, ny);
             const d = if (value.samePixel(p, q)) 0 else lumaDelta(p, q, k);
@@ -83,20 +84,17 @@ fn lumaDelta(a: Pixel, b: Pixel, index: usize) f64 {
 
 fn siblings(a: SampledRaster, p: Point) bool {
     const color = a.sample(p.x, p.y);
-    const x0 = p.x -| 1;
-    const y0 = p.y -| 1;
-    const x1 = @min(p.x + 2, a.image.width);
-    const y1 = @min(p.y + 2, a.image.height);
-    const width = x1 - x0;
+    const around: Neighborhood = .init(p.x, p.y, 1, a.image.size());
+    const width = around.x.len();
     const repeated = a.x_mask == 0;
     const row_len = if (repeated) 1 else width;
     const weight = if (repeated) width else 1;
     // At an image edge, one missing neighbour counts as a match. Include
     // the centre in the scan and use one more than the neighbour threshold.
-    const required: usize = if (width == 3 and y1 - y0 == 3) 4 else 3;
+    const required: usize = if (width == 3 and around.y.len() == 3) 4 else 3;
     var count: usize = 0;
-    for (y0..y1) |y| {
-        const row = a.pixels[a.index(x0, y)..][0..row_len];
+    for (around.y.first..around.y.end) |y| {
+        const row = a.pixels[a.index(around.x.first, y)..][0..row_len];
         for (row) |sample| {
             count += @intFromBool(value.samePixel(color, sample));
         }
