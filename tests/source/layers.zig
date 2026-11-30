@@ -37,6 +37,7 @@ const Rules = struct {
 
     fn deinit(self: *Rules) void {
         self.arena.deinit();
+        self.* = undefined;
     }
 
     fn layerOf(self: Rules, path: []const u8) ?*const Layer {

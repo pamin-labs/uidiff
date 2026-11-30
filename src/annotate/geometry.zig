@@ -122,8 +122,9 @@ pub const Pane = struct {
     }
 
     /// Releases only the sampling table.
-    pub fn deinit(self: Pane, allocator: Allocator) void {
+    pub fn deinit(self: *Pane, allocator: Allocator) void {
         allocator.free(self.samples);
+        self.* = undefined;
     }
 
     /// Reports whether the preview's source has full alpha coverage.

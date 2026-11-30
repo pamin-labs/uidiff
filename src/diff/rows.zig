@@ -40,7 +40,7 @@ pub const Workspace = struct {
         value.freeUnfilled(band.Match, allocator, self.content);
         value.freeUnfilled(search.Diagonal, allocator, self.frontier);
         self.frequencies.deinit(allocator);
-        self.* = .{};
+        self.* = undefined;
     }
 };
 

@@ -30,6 +30,7 @@ pub const Deflater = struct {
     /// Releases the zlib compressor.
     pub fn deinit(self: *Deflater) void {
         endStream(&self.stream);
+        self.* = undefined;
     }
 
     /// Feeds more bytes into the compressed stream.
@@ -79,6 +80,7 @@ pub const Strip = struct {
 
     pub fn deinit(self: *Strip) void {
         endStream(&self.stream);
+        self.* = undefined;
     }
 
     pub fn outputBound(input_len: usize) usize {
