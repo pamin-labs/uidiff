@@ -38,7 +38,7 @@ pub const Workspace = struct {
         return .{ .keys = keys, .bands = try value.allocUnfilled(rows.Band, allocator, row_count + 1) };
     }
 
-    /// Releases every buffer and empties the workspace.
+    /// Releases every buffer.
     pub fn deinit(self: *Workspace, allocator: Allocator) void {
         self.alignment.deinit(allocator);
         value.freeUnfilled(rows.Band, allocator, self.changes);
@@ -46,7 +46,7 @@ pub const Workspace = struct {
         value.freeUnfilled(mask.Cell, allocator, self.mask);
         value.freeUnfilled(rows.Band, allocator, self.bands);
         value.freeUnfilled(u64, allocator, self.keys);
-        self.* = .{};
+        self.* = undefined;
     }
 
     /// Borrows both images' row keys, before's rows first.
@@ -68,6 +68,7 @@ pub const Workspace = struct {
     /// an alignment result borrows.
     pub fn releaseAlignment(self: *Workspace, allocator: Allocator) void {
         self.alignment.deinit(allocator);
+        self.alignment = .{};
     }
 
     /// Grows the mask to area cells and the seeds to the fill's need, and

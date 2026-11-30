@@ -122,8 +122,9 @@ pub const Pane = struct {
     }
 
     /// Releases only the sampling table.
-    pub fn deinit(self: Pane, allocator: Allocator) void {
+    pub fn deinit(self: *Pane, allocator: Allocator) void {
         allocator.free(self.samples);
+        self.* = undefined;
     }
 
     /// Reports whether the preview's source has full alpha coverage.
@@ -195,6 +196,15 @@ pub fn paneRect(x: usize, y: usize, size: Size) SheetRect {
     return .{ .x = x, .y = y, .width = size.width, .height = size.height };
 }
 
+/// Returns the sheet row height rows below top, or SheetTooLarge when that
+/// passes the tallest image a sheet may be. The detail and focus rows grow
+/// with the regions an input brings, so each of them adds through here.
+pub fn sheetAdd(top: usize, height: usize) error{SheetTooLarge}!usize {
+    const end = std.math.add(usize, top, height) catch return error.SheetTooLarge;
+    if (end > value.max_extent) return error.SheetTooLarge;
+    return end;
+}
+
 /// Returns the left sheet coordinate for a focus column.
 pub fn focusColumn(side: value.Side) usize {
     return margin + @as(usize, @backingInt(side)) * (focus_slot_width + focus_gap);
@@ -248,6 +258,12 @@ test "stacked overviews fit both axes at a single scale" {
             try std.testing.expectEqual(expected, pane_layout.preview(source));
         }
     }
+}
+
+test "sheetAdd refuses rows past the tallest sheet" {
+    try std.testing.expectEqual(value.max_extent, try sheetAdd(value.max_extent - 1, 1));
+    try std.testing.expectError(error.SheetTooLarge, sheetAdd(value.max_extent, 1));
+    try std.testing.expectError(error.SheetTooLarge, sheetAdd(1, std.math.maxInt(usize)));
 }
 
 test {

@@ -28,6 +28,8 @@ pub const blocks = "blocks";
 pub const down = " down";
 /// Suffix for moves that all move toward the top.
 pub const up = " up";
+/// The longest word a format string takes as an argument.
+pub const max_word_len = std.mem.max(usize, &.{ before.len, after.len, change.len, changes.len, block.len, blocks.len, down.len, up.len });
 /// Formats a region number for a badge.
 pub const number_format = "{d}";
 /// Formats the pane name when a focus crop is absent.

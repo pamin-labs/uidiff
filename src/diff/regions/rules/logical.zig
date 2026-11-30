@@ -212,14 +212,13 @@ noinline fn shiftEvidence(old: []const value.Pixel, new: []const value.Pixel, st
 }
 
 test "one-sided stacks join across a blank seam but keep painted rows separate" {
-    const width = 55;
-    const height = 52;
-    const paper: value.Pixel = @splat(255);
+    const canvas = @import("uidiff_test_canvas").Painters(Image);
     const ink: value.Pixel = .{ 80, 90, 140, 255 };
-    var pixels: [width * height]value.Pixel = @splat(paper);
-    for (4..12) |y| @memset(pixels[y * width + 4 ..][0..36], ink);
-    for (29..44) |y| @memset(pixels[y * width + 6 ..][0..36], ink);
-    const image: Image = .{ .width = width, .height = height, .pixels = &pixels };
+    const page = try canvas.Canvas.init(55, 52);
+    defer page.deinit();
+    page.fill(4, 4, 36, 8, ink);
+    page.fill(6, 29, 36, 15, ink);
+    const image = page.view;
     const parts = [_]candidate.Candidate{
         .{ .region = .{ .after = Box.fromPixels(4, 4, 36, 8) }, .pixels = 288 },
         .{ .region = .{ .after = Box.fromPixels(6, 29, 36, 15) }, .pixels = 540 },
@@ -228,7 +227,7 @@ test "one-sided stacks join across a blank seam but keep painted rows separate" 
     var pass = Pass.init(.{ .before = image, .after = image }, .one, &.{});
     try std.testing.expectEqual(@as(usize, 1), apply(&pass, &boxes, boxes.len));
     boxes = parts;
-    pixels[20 * width + 20] = ink;
+    page.row(20)[20] = ink;
     try std.testing.expectEqual(@as(usize, 2), apply(&pass, &boxes, boxes.len));
 }
 

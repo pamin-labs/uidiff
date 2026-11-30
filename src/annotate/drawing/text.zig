@@ -1,5 +1,6 @@
 //! Bitmap glyphs, typographic metrics, and formatted sheet labels.
 const std = @import("std");
+const copy = @import("copy.zig");
 
 /// An embedded glyph atlas and its metrics.
 pub const Face = enum {
@@ -22,10 +23,19 @@ pub const Text = struct {
     data: [96]u8 = undefined,
     len: usize = 0,
 
-    /// Formats a label or reports that it exceeds the inline buffer.
-    pub fn format(comptime template: []const u8, args: anytype) error{SheetTooLarge}!Text {
+    /// Formats a label. A comptime check bounds the label by template's
+    /// text, each integer argument at its type's widest and each string
+    /// argument at copy.max_word_len, so every label fits the buffer.
+    /// Asserts each string argument is no longer than copy.max_word_len.
+    pub fn format(comptime template: []const u8, args: anytype) Text {
+        comptime std.debug.assert(maxLen(template, @TypeOf(args)) <= @as(Text, .{}).data.len);
+        inline for (args) |arg| switch (@typeInfo(@TypeOf(arg))) {
+            .pointer => std.debug.assert(arg.len <= copy.max_word_len),
+            else => {},
+        };
         var result: Text = .{};
-        result.len = (std.fmt.bufPrint(&result.data, template, args) catch return error.SheetTooLarge).len;
+        // The comptime check above rules out a label longer than data.
+        result.len = (std.fmt.bufPrint(&result.data, template, args) catch unreachable).len;
         return result;
     }
 
@@ -153,12 +163,61 @@ fn parseFace(comptime table: []const u8) ParsedFace {
     return .{ .entries = entries, .coverage = &kept };
 }
 
+/// The longest label template can print from arguments of Args. Walks the
+/// template at comptime, accepting only `{d}` for an integer, `{s}` for a
+/// copy word and the escapes `{{` and `}}`, so a width, fill or other
+/// specifier, or a placeholder count unequal to the arguments, fails to
+/// compile rather than escape the bound.
+fn maxLen(comptime template: []const u8, comptime Args: type) usize {
+    const types = @typeInfo(Args).@"struct".field_types;
+    var len: usize = 0;
+    var arg: usize = 0;
+    var i: usize = 0;
+    while (i < template.len) {
+        const rest = template[i..];
+        if (std.mem.startsWith(u8, rest, "{{") or std.mem.startsWith(u8, rest, "}}")) {
+            len += 1;
+            i += 2;
+        } else if (std.mem.startsWith(u8, rest, "{d}") or std.mem.startsWith(u8, rest, "{s}")) {
+            if (arg == types.len) @compileError("more placeholders than arguments: " ++ template);
+            len += if (rest[1] == 'd') intWidth(types[arg]) else wordWidth(types[arg]);
+            arg += 1;
+            i += 3;
+        } else if (rest[0] == '{' or rest[0] == '}') {
+            @compileError("a label placeholder is {d} or {s}: " ++ template);
+        } else {
+            len += 1;
+            i += 1;
+        }
+    }
+    if (arg != types.len) @compileError("fewer placeholders than arguments: " ++ template);
+    return len;
+}
+
+fn intWidth(comptime Field: type) usize {
+    return switch (@typeInfo(Field)) {
+        .int => |int| @max(digitCount(std.math.minInt(Field)), digitCount(std.math.maxInt(Field))) + @intFromBool(int.signedness == .signed),
+        .comptime_int => digitCount(std.math.minInt(i128)) + 1,
+        else => @compileError("{d} takes an integer"),
+    };
+}
+
+fn wordWidth(comptime Field: type) usize {
+    return switch (@typeInfo(Field)) {
+        .pointer => copy.max_word_len,
+        else => @compileError("{s} takes a copy word"),
+    };
+}
+
+fn digitCount(comptime number: comptime_int) usize {
+    return std.fmt.comptimePrint("{d}", .{@abs(number)}).len;
+}
+
 fn offsetOf(comptime table: []const u8, c: usize) usize {
     return std.mem.readInt(u16, table[@sizeOf(u16) * (c - ascii_first) ..][0..@sizeOf(u16)], .little);
 }
 
 test "every sheet label can be rendered by its assigned face" {
-    const copy = @import("copy.zig");
     const palette = @import("palette.zig");
     const fg = std.fmt.comptimePrint;
     const digits = "0123456789";
@@ -174,6 +233,15 @@ test "every sheet label can be rendered by its assigned face" {
     for (regular) |label| for (label) |c| try std.testing.expect(findGlyph(.regular, c) != null);
     for (bold) |label| for (label) |c| try std.testing.expect(findGlyph(.bold, c) != null);
     try std.testing.expectEqual(@as(?Glyph, null), findGlyph(.regular, '~'));
+}
+
+test "a label's bound counts escapes, integers at their widest and copy words" {
+    // A width or fill specifier, an unknown placeholder and a placeholder
+    // count unequal to the arguments are compile errors, so only accepted
+    // forms are tested here.
+    try std.testing.expectEqual(6 + copy.max_word_len, comptime maxLen("{{{d}}} {s}", struct { u8, []const u8 }));
+    try std.testing.expectEqual(20, comptime maxLen("{d}", struct { isize }));
+    try std.testing.expectEqual(4, comptime maxLen("a}}b{{", struct {}));
 }
 
 test {

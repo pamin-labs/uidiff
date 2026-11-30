@@ -150,3 +150,7 @@ test "a block grown across the threshold, or aligned past a huge page, never rea
     allocator.free(wide);
     try std.testing.expectEqual(@as(usize, 0), count.large);
 }
+
+test {
+    std.testing.refAllDecls(@This());
+}

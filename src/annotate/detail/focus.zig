@@ -75,20 +75,19 @@ pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize) error{Shee
         }
         for (focus.windows.values, &focus.crops.values, &focus.captions.values, copy.side_names.values, std.enums.values(value.Side)) |window, *crop, *caption, name, side| {
             const from = window orelse {
-                caption.* = try Text.format(copy.name_format, .{name});
+                caption.* = Text.format(copy.name_format, .{name});
                 continue;
             };
             const projected = zoom.apply(from, focusColumn(side), top + focus_caption_height);
             crop.* = projected;
             caption.* = if (zoom.numerator == zoom.denominator)
-                try Text.format(copy.focus_format, .{ name, from.x, from.right() })
+                Text.format(copy.focus_format, .{ name, from.x, from.right() })
             else
-                try Text.format(copy.scaled_focus_format, .{ name, from.x, from.right(), @max(1, (100 * zoom.numerator + zoom.denominator / 2) / zoom.denominator) });
+                Text.format(copy.scaled_focus_format, .{ name, from.x, from.right(), @max(1, (100 * zoom.numerator + zoom.denominator / 2) / zoom.denominator) });
             height = @max(height, projected.target.height);
         }
         focus.height = focus_caption_height + height;
-        top += focus.height + detail_gap;
-        if (top > value.max_extent) return error.SheetTooLarge;
+        top = try geometry.sheetAdd(top, focus.height + detail_gap);
     }
     for (details) |*region_detail| {
         const shown = &region_detail.view.panoramic;

@@ -195,25 +195,31 @@ test "every Zig file declares in order" {
 }
 
 test "the order check rejects each kind of misplacement" {
-    try testing.expectError(error.OutOfOrder, checkText("const std = @import(\"std\");\nconst max = 1;\nconst Box = struct {};\n"));
-    try testing.expectError(error.OutOfOrder, checkText("const std = @import(\"std\");\nfn f() void {}\nconst Box = struct {};\n"));
-    try testing.expectError(error.OutOfOrder, checkText("const std = @import(\"std\");\nconst max = 1;\nconst Alias = std.mem.Allocator;\n"));
-    try testing.expectError(error.OutOfOrder, checkText("const std = @import(\"std\");\ntest {}\nfn f() void {}\n"));
-    try testing.expectError(error.OutOfOrder, checkText("const std = @import(\"std\");\nfn f() void {}\npub fn g() void {}\n"));
-    try testing.expectError(error.OutOfOrder, checkText("const std = @import(\"std\");\nfn f() void {}\nexport fn g() void {}\n"));
-    try testing.expectError(error.OutOfOrder, checkText("const S = struct {\n    pub fn get() void {}\n    pub fn init() void {}\n};\n"));
-    try testing.expectError(error.OutOfOrder, checkText("const S = struct {\n    fn init() void {}\n    fn square() void {}\n    fn deinit() void {}\n};\n"));
-    try testing.expectError(error.OutOfOrder, checkText("const Box = struct {\n    const max = 1;\n    const Inner = struct {};\n};\n"));
-    try testing.expectError(error.TypeUsedBeforeDeclared, checkText("const A = struct { b: B };\nconst B = struct {};\n"));
-    try testing.expectError(error.StdNotFirst, checkText("const a = @import(\"a.zig\");\nconst std = @import(\"std\");\n"));
-    try testing.expectError(error.ImportNameMismatch, checkText("const alias = @import(\"dir/file.zig\");\n"));
-    try testing.expectError(error.ImportNameMismatch, checkText("test { const alias = @import(\"dir/file.zig\"); _ = alias; }\n"));
-    try testing.expectError(error.ImportNameMismatch, checkText("const alias = @import(\"dir/file\\x2ezig\");\n"));
-    try testing.expectError(error.InvalidImportBasename, checkText("const File = @import(\"dir/File.zig\");\n"));
-    try checkText("const a = @import(\"a.zig\");\nconst b = @import(\"b.zig\");\n");
-    try checkText("const Member = @import(\"dir/file.zig\").Member;\n");
-    try checkText("const file = @import(\"dir/\\x66ile.zig\");\n");
-    try checkText("const std = @import(\"std\");\nconst a = @import(\"a.zig\");\nconst B = struct {};\nconst A = struct { b: B, c: a.C };\nconst max = 1;\nfn init() void {}\npub fn g() void {}\nexport fn h() void {}\nfn f() void {}\ntest {}\n");
+    const cases = [_]struct { text: [:0]const u8, refused: ?anyerror = null }{
+        .{ .text = "const std = @import(\"std\");\nconst max = 1;\nconst Box = struct {};\n", .refused = error.OutOfOrder },
+        .{ .text = "const std = @import(\"std\");\nfn f() void {}\nconst Box = struct {};\n", .refused = error.OutOfOrder },
+        .{ .text = "const std = @import(\"std\");\nconst max = 1;\nconst Alias = std.mem.Allocator;\n", .refused = error.OutOfOrder },
+        .{ .text = "const std = @import(\"std\");\ntest {}\nfn f() void {}\n", .refused = error.OutOfOrder },
+        .{ .text = "const std = @import(\"std\");\nfn f() void {}\npub fn g() void {}\n", .refused = error.OutOfOrder },
+        .{ .text = "const std = @import(\"std\");\nfn f() void {}\nexport fn g() void {}\n", .refused = error.OutOfOrder },
+        .{ .text = "const S = struct {\n    pub fn get() void {}\n    pub fn init() void {}\n};\n", .refused = error.OutOfOrder },
+        .{ .text = "const S = struct {\n    fn init() void {}\n    fn square() void {}\n    fn deinit() void {}\n};\n", .refused = error.OutOfOrder },
+        .{ .text = "const Box = struct {\n    const max = 1;\n    const Inner = struct {};\n};\n", .refused = error.OutOfOrder },
+        .{ .text = "const A = struct { b: B };\nconst B = struct {};\n", .refused = error.TypeUsedBeforeDeclared },
+        .{ .text = "const a = @import(\"a.zig\");\nconst std = @import(\"std\");\n", .refused = error.StdNotFirst },
+        .{ .text = "const alias = @import(\"dir/file.zig\");\n", .refused = error.ImportNameMismatch },
+        .{ .text = "test { const alias = @import(\"dir/file.zig\"); _ = alias; }\n", .refused = error.ImportNameMismatch },
+        .{ .text = "const alias = @import(\"dir/file\\x2ezig\");\n", .refused = error.ImportNameMismatch },
+        .{ .text = "const File = @import(\"dir/File.zig\");\n", .refused = error.InvalidImportBasename },
+        .{ .text = "const a = @import(\"a.zig\");\nconst b = @import(\"b.zig\");\n" },
+        .{ .text = "const Member = @import(\"dir/file.zig\").Member;\n" },
+        .{ .text = "const file = @import(\"dir/\\x66ile.zig\");\n" },
+        .{ .text = "const std = @import(\"std\");\nconst a = @import(\"a.zig\");\nconst B = struct {};\nconst A = struct { b: B, c: a.C };\nconst max = 1;\nfn init() void {}\npub fn g() void {}\nexport fn h() void {}\nfn f() void {}\ntest {}\n" },
+    };
+    for (cases) |case| {
+        const result = checkText(case.text);
+        if (case.refused) |refused| try testing.expectError(refused, result) else try result;
+    }
 }
 
 test {

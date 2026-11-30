@@ -10,7 +10,6 @@ const palette = drawing.palette;
 const SheetRect = value.SheetRect;
 const roundSpan = canvas.roundSpan;
 const Badge = @import("../detail.zig").Badge;
-const white = palette.white;
 const Pixel = value.Pixel;
 const Image = value.Image;
 const Crop = geometry.Crop;
@@ -177,10 +176,12 @@ fn paintClearance(image: Image, crop: Crop, area: SheetRect, remaining: *usize, 
 }
 
 test "overview leaders move a blocked badge near the edited box" {
+    const painters = @import("uidiff_test_canvas").Painters(Image);
     const width = 320;
     const height = 200;
-    var pixels: [width * height]Pixel = @splat(white);
-    const image: Image = .{ .width = width, .height = height, .pixels = &pixels };
+    const page = try painters.Canvas.init(width, height);
+    defer page.deinit();
+    const image = page.view;
     const crop: Crop = .{
         .source = .{ .x = 0, .y = 0, .width = width, .height = height },
         .target = .{ .x = 60, .y = 0, .width = width, .height = height },
@@ -189,8 +190,8 @@ test "overview leaders move a blocked badge near the edited box" {
     const aligned: SheetRect = .{ .x = 0, .y = 60, .width = 40, .height = 40 };
     const diagonal: SheetRect = .{ .x = 0, .y = 39, .width = 40, .height = 40 };
     try std.testing.expect(routeBadge(mark, aligned, image, crop, 40, &.{}) == .linked);
-    for (78..83) |y| @memset(pixels[y * width + 20 ..][0..15], palette.ink);
-    for (60..69) |y| @memset(pixels[y * width + 95 ..][0..18], palette.ink);
+    page.fill(20, 78, 15, 5, palette.ink);
+    page.fill(95, 60, 18, 9, palette.ink);
     for ([_]SheetRect{ aligned, diagonal }) |outside| {
         const route = routeBadge(mark, outside, image, crop, 40, &.{});
         try std.testing.expect(route != .linked);
@@ -200,17 +201,19 @@ test "overview leaders move a blocked badge near the edited box" {
 }
 
 test "an in-pane badge avoids text directly above the edited box" {
+    const painters = @import("uidiff_test_canvas").Painters(Image);
     const width = 240;
     const height = 180;
-    var pixels: [width * height]Pixel = @splat(white);
-    const image: Image = .{ .width = width, .height = height, .pixels = &pixels };
+    const page = try painters.Canvas.init(width, height);
+    defer page.deinit();
+    const image = page.view;
     const crop: Crop = .{
         .source = .{ .x = 0, .y = 0, .width = width, .height = height },
         .target = .{ .x = 0, .y = 0, .width = width, .height = height },
     };
     const mark: SheetRect = .{ .x = 20, .y = 104, .width = 80, .height = 30 };
-    for (90..100) |y| @memset(pixels[y * width + 22 ..][0..84], palette.ink);
-    for (140..180) |y| @memset(pixels[y * width + 20 ..][0..82], palette.ink);
+    page.fill(22, 90, 84, 10, palette.ink);
+    page.fill(20, 140, 82, 40, palette.ink);
     const diameter = 40;
     const diagonal: SheetRect = .{ .x = width, .y = 54, .width = diameter, .height = diameter };
     for ([_]?SheetRect{ null, diagonal }) |outside| {

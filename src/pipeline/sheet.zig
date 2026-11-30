@@ -21,7 +21,7 @@ const write_buffer_bytes = 64 * 1024;
 /// compressing a large sheet's strips concurrently through io as
 /// compareFiles does, so both give the same bytes.
 pub fn encode(io: Io, allocator: Allocator, pair: value.Pair, findings: value.Findings, output: *Io.Writer) EncodeError!void {
-    const sheet = try annotate.SheetRows.init(allocator, pair, findings);
+    var sheet = try annotate.SheetRows.init(allocator, pair, findings);
     defer sheet.deinit(allocator);
     try codec.encodePngRows(io, allocator, sheet.size(), sheet, output);
 }

@@ -273,16 +273,17 @@ fn singleCrop(image: Image, box: PixelRect, slot: usize, pane_layout: PaneLayout
 }
 
 test "paired close-ups render enlarged content at the same zoom" {
-    const width = 180;
-    const height = 130;
-    var before_pixels: [width * height]Pixel = @splat(palette.white);
-    var after_pixels = before_pixels;
+    const painters = @import("uidiff_test_canvas").Painters(Image);
+    const before_page = try painters.Canvas.init(180, 130);
+    defer before_page.deinit();
+    const after_page = try painters.Canvas.init(180, 130);
+    defer after_page.deinit();
     const old: PixelRect = .{ .x = 40, .y = 40, .width = 30, .height = 12 };
     const new: PixelRect = .{ .x = 40, .y = 40, .width = 60, .height = 18 };
-    for (old.y..old.bottom()) |y| @memset(before_pixels[y * width + old.x ..][0..old.width], palette.ink);
-    for (new.y..new.bottom()) |y| @memset(after_pixels[y * width + new.x ..][0..new.width], palette.ink);
-    const before: Image = .{ .width = width, .height = height, .pixels = &before_pixels };
-    const after: Image = .{ .width = width, .height = height, .pixels = &after_pixels };
+    before_page.fill(old.x, old.y, old.width, old.height, palette.ink);
+    after_page.fill(new.x, new.y, new.width, new.height, palette.ink);
+    const before = before_page.view;
+    const after = after_page.view;
     const pane_layout: PaneLayout = .{ .arrangement = .side_by_side, .percent = 100, .numerator = 1, .denominator = 1 };
     const pair = cropPair(.{ .before = before, .after = after }, .init(.{ .before = old, .after = new }), .initFill(0), 0, max_crop_width, pane_layout);
     const a = pair.get(.before).?;
@@ -317,25 +318,25 @@ test "close-ups enlarge a tiny edit and average samples when shrinking" {
 }
 
 test "close-up bounds extend outward to nearby blank rows" {
-    const ink = palette.ink;
-    const white = palette.white;
-    var pixels: [52 * 96]Pixel = @splat(white);
-    for (10..21) |y| pixels[y * 52 + 20] = ink;
-    for (64..73) |y| pixels[y * 52 + 20] = ink;
-    const image: Image = .{ .width = 52, .height = 96, .pixels = &pixels };
+    const painters = @import("uidiff_test_canvas").Painters(Image);
+    const page = try painters.Canvas.init(52, 96);
+    defer page.deinit();
+    page.fill(20, 10, 1, 11, palette.ink);
+    page.fill(20, 64, 1, 9, palette.ink);
+    const image = page.view;
     const pane_layout = PaneLayout.init(image.size(), image.size());
     const cut = cropBounds(image, .{ .x = 18, .y = 38, .width = 12, .height = 8 }, pane_layout);
     try std.testing.expectEqual(@as(usize, 9), cut.y);
     try std.testing.expectEqual(@as(usize, 74), cut.y + cut.height);
 }
 test "a narrow close-up keeps the complete labels above and beside an edit" {
-    const width = 140;
-    const height = 110;
-    var pixels: [width * height]Pixel = @splat(palette.white);
+    const painters = @import("uidiff_test_canvas").Painters(Image);
+    const page = try painters.Canvas.init(140, 110);
+    defer page.deinit();
     // The nominal crop starts inside the first line and cuts the label on the right.
-    for (23..35) |y| @memset(pixels[y * width + 53 ..][0..24], palette.ink);
-    for (48..56) |y| @memset(pixels[y * width + 68 ..][0..27], palette.ink);
-    const image: Image = .{ .width = width, .height = height, .pixels = &pixels };
+    page.fill(53, 23, 24, 12, palette.ink);
+    page.fill(68, 48, 27, 8, palette.ink);
+    const image = page.view;
     const pane_layout = PaneLayout.init(image.size(), image.size());
     const crop = singleCrop(image, .{ .x = 62, .y = 50, .width = 6, .height = 5 }, pane_layout.px(90), pane_layout);
     try std.testing.expect(crop.source.y < 23);
@@ -353,13 +354,11 @@ test "detail crop clips the height of a one-pixel-wide source" {
 }
 
 test "close-up edges do not stop in a gap between characters" {
-    const width = 160;
-    const height = 110;
-    var pixels: [width * height]Pixel = @splat(palette.white);
-    for (20..33) |y| {
-        for ([_]usize{ 36, 43, 50, 57, 64, 71 }) |x| @memset(pixels[y * width + x ..][0..5], palette.ink);
-    }
-    const image: Image = .{ .width = width, .height = height, .pixels = &pixels };
+    const painters = @import("uidiff_test_canvas").Painters(Image);
+    const page = try painters.Canvas.init(160, 110);
+    defer page.deinit();
+    for ([_]usize{ 36, 43, 50, 57, 64, 71 }) |x| page.fill(x, 20, 5, 13, palette.ink);
+    const image = page.view;
     const initial: PixelRect = .{ .x = 55, .y = 27, .width = 50, .height = 50 };
     const edit: PixelRect = .{ .x = 75, .y = 48, .width = 12, .height = 8 };
     const result = growContext(image, initial, edit, context_search_px, text_column_search_px);
@@ -368,12 +367,12 @@ test "close-up edges do not stop in a gap between characters" {
 }
 
 test "close-up trims an unattainable text edge while retaining the edit" {
-    const width = 120;
-    const height = 180;
-    var pixels: [width * height]Pixel = @splat(palette.white);
+    const painters = @import("uidiff_test_canvas").Painters(Image);
+    const page = try painters.Canvas.init(120, 180);
+    defer page.deinit();
     // The leading edge starts in ink whose start is beyond the outward reach.
-    for (0..64) |y| pixels[y * width + width / 2] = palette.ink;
-    const image: Image = .{ .width = width, .height = height, .pixels = &pixels };
+    page.fill(60, 0, 1, 64, palette.ink);
+    const image = page.view;
     const initial: PixelRect = .{ .x = 20, .y = 27, .width = 60, .height = 95 };
     const edit: PixelRect = .{ .x = 40, .y = 80, .width = 20, .height = 8 };
     const result = growContext(image, initial, edit, 12, 12);
@@ -383,11 +382,11 @@ test "close-up trims an unattainable text edge while retaining the edit" {
 }
 
 test "a wide close-up keeps a neighboring partial line out of its context" {
-    const width = 560;
-    const height = 220;
-    var pixels: [width * height]Pixel = @splat(palette.white);
-    for (113..153) |y| pixels[y * width + 180] = palette.ink;
-    const image: Image = .{ .width = width, .height = height, .pixels = &pixels };
+    const painters = @import("uidiff_test_canvas").Painters(Image);
+    const page = try painters.Canvas.init(560, 220);
+    defer page.deinit();
+    page.fill(180, 113, 1, 40, palette.ink);
+    const image = page.view;
     const pane_layout: PaneLayout = .{ .arrangement = .side_by_side, .percent = 100, .numerator = 1, .denominator = 1 };
     const edit: PixelRect = .{ .x = 30, .y = 50, .width = 380, .height = 50 };
     const crop = singleCrop(image, edit, max_crop_width, pane_layout);

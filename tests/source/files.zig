@@ -16,6 +16,7 @@ pub const Source = struct {
         self.tree.deinit(allocator);
         allocator.free(self.text);
         allocator.free(self.path);
+        self.* = undefined;
     }
 };
 

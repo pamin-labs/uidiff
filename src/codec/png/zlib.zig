@@ -19,7 +19,10 @@ pub const Deflater = struct {
     output: *Writer,
     out: []u8,
 
-    /// Initializes zlib to write into the supplied chunk buffer.
+    /// Initializes zlib in place to write into the supplied chunk buffer.
+    /// It fills self rather than returning a value because zlib's state
+    /// points back at the stream, so self must not move until deinit; the
+    /// allocator must outlive it too.
     pub fn init(self: *Deflater, allocator: *Allocator, output: *Writer, out: []u8) CompressError!void {
         self.* = .{ .stream = undefined, .output = output, .out = out };
         try initStream(&self.stream, allocator, window_bits);
@@ -27,9 +30,10 @@ pub const Deflater = struct {
         self.stream.avail_out = @intCast(out.len);
     }
 
-    /// Releases the zlib compressor.
+    /// Releases the zlib compressor through the allocator given to init.
     pub fn deinit(self: *Deflater) void {
         endStream(&self.stream);
+        self.* = undefined;
     }
 
     /// Feeds more bytes into the compressed stream.
@@ -73,12 +77,16 @@ pub const Strip = struct {
         input_len: usize,
     };
 
+    /// Initializes zlib in place, as Deflater.init does and for its reason:
+    /// self must not move until deinit, and the allocator must outlive it.
     pub fn init(self: *Strip, allocator: *Allocator) CompressError!void {
         try initStream(&self.stream, allocator, -window_bits);
     }
 
+    /// Releases the compressor through the allocator given to init.
     pub fn deinit(self: *Strip) void {
         endStream(&self.stream);
+        self.* = undefined;
     }
 
     pub fn outputBound(input_len: usize) usize {

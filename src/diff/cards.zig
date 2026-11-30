@@ -153,11 +153,12 @@ fn outlineSides(image: Image, middle: usize, edge: Edge, lane: ColumnRange, reac
 }
 
 test "a one pixel offset cannot establish rounded sides at the bottom row" {
-    const width = 16;
+    const canvas = @import("uidiff_test_canvas").Painters(Image);
     const height = 6;
-    var pixels: [width * height]Pixel = @splat(@splat(255));
-    @memset(pixels[(height - 1) * width + 4 ..][0..8], .{ 130, 134, 140, 255 });
-    const image: Image = .{ .width = width, .height = height, .pixels = &pixels };
+    const page = try canvas.Canvas.init(16, height);
+    defer page.deinit();
+    page.fill(4, height - 1, 8, 1, .{ 130, 134, 140, 255 });
+    const image = page.view;
     try std.testing.expect(!closesRoundedPanel(image, .{ .x = 5, .width = 6 }, height - 1, 1));
 }
 
@@ -166,19 +167,19 @@ test "rounded panel sides connect to the rule rather than nearby ink" {
     const height = 48;
     const y: usize = height - 1;
     const ink: Pixel = .{ 130, 134, 140, 255 };
-    var pixels: [width * height]Pixel = @splat(@splat(255));
-    const image: Image = .{ .width = width, .height = height, .pixels = &pixels };
+    const canvas = @import("uidiff_test_canvas").Painters(Image);
+    const page = try canvas.Canvas.init(width, height);
+    defer page.deinit();
+    const image = page.view;
     const band: ColumnRange = .{ .x = 24, .width = 48 };
-    @memset(pixels[y * width + 20 ..][0..56], ink);
-    for (y - 16..y - 12) |row| {
-        pixels[row * width + 12] = ink;
-        pixels[row * width + 83] = ink;
-    }
+    page.fill(20, y, 56, 1, ink);
+    page.fill(12, y - 16, 1, 4, ink);
+    page.fill(83, y - 16, 1, 4, ink);
     try std.testing.expect(!closesRoundedPanel(image, band, y, 32));
     for (1..17) |rise| {
         const x = @as(usize, 20) - @min(rise, 8);
-        pixels[(y - rise) * width + x] = ink;
-        pixels[(y - rise) * width + width - x - 1] = ink;
+        page.row(y - rise)[x] = ink;
+        page.row(y - rise)[width - x - 1] = ink;
     }
     try std.testing.expect(closesRoundedPanel(image, band, y, 32));
 }
