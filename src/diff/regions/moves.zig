@@ -1,8 +1,11 @@
-//! Retains visible moves outside reported edits.
+//! Retains visible moves outside reported edits and ends each at its last
+//! row of content.
 
 const std = @import("std");
 const candidate = @import("candidate.zig");
 const value = @import("../../value.zig");
+const columns = @import("../columns.zig");
+const pixel = @import("../pixel.zig");
 const Scale = value.Scale;
 const Box = value.Box;
 const Region = value.Region;
@@ -31,6 +34,33 @@ pub fn keepMoves(moves: []value.Move, edits: []const Region, scale: value.Scale,
         len += 1;
     }
     return len;
+}
+
+/// Ends each move at its last row of content: rows at its bottom that show
+/// the bottom row's one color on both sides are backdrop below what moved.
+/// Content cut off at the bottom, such as a bubble under a fixed composer, is
+/// not one color across the move's columns, so its rows stay. Runs after the
+/// moves are kept, so the backdrop still counts toward a move's height there.
+pub fn trimBlankTails(moves: []value.Move, pair: value.Pair) void {
+    for (moves) |*move| {
+        const tail = blankTail(move.*, pair);
+        move.before.height -= tail;
+        move.after.height -= tail;
+    }
+}
+
+fn blankTail(move: value.Move, pair: value.Pair) usize {
+    const span: pixel.Span = .{ .left = move.x, .width = move.width };
+    const before_end = move.before.y + move.before.height;
+    const after_end = move.after.y + move.after.height;
+    if (!columns.blankBand(pair.before, before_end - 1, 1, span)) return 0;
+    const backdrop = span.of(pair.before, before_end - 1);
+    // A move keeps at least one row.
+    var tail: usize = 0;
+    while (tail + 1 < move.before.height and
+        pixel.sameRun(span.of(pair.before, before_end - 1 - tail), backdrop) and
+        pixel.sameRun(span.of(pair.after, after_end - 1 - tail), backdrop)) tail += 1;
+    return tail;
 }
 
 fn insideEdit(move: value.Move, edits: []const Region, slack: f64, short_shift: bool) bool {
@@ -72,6 +102,34 @@ test {
     try std.testing.expectEqual(@as(usize, 3), keepMoves(&moves, &edits, .one, scrollLimit(.one, std.math.inf(f64))));
     try std.testing.expectEqual(@as(usize, 62), moves[0].before.y);
     try std.testing.expectEqual(@as(usize, 80), moves[1].x);
+}
+
+test "a move ends at its last content row, not on the backdrop below it" {
+    const canvas = @import("uidiff_test_canvas").Painters(value.Image);
+    const before = try canvas.Canvas.init(64, 64);
+    defer before.deinit();
+    const after = try canvas.Canvas.init(64, 80);
+    defer after.deinit();
+    before.fill(3, 12, 8, 2, canvas.inkShade(70, 4));
+    after.fill(3, 28, 8, 2, canvas.inkShade(70, 4));
+    var moves = [_]value.Move{.{ .before = .{ .y = 10, .height = 30 }, .after = .{ .y = 26, .height = 30 }, .x = 0, .width = 64 }};
+    trimBlankTails(&moves, .{ .before = before.view, .after = after.view });
+    try std.testing.expectEqual(value.RowRange{ .y = 10, .height = 4 }, moves[0].before);
+    try std.testing.expectEqual(value.RowRange{ .y = 26, .height = 4 }, moves[0].after);
+}
+
+test "a move keeps content cut off at its bottom" {
+    const canvas = @import("uidiff_test_canvas").Painters(value.Image);
+    const before = try canvas.Canvas.init(64, 64);
+    defer before.deinit();
+    const after = try canvas.Canvas.init(64, 80);
+    defer after.deinit();
+    before.fill(3, 34, 40, 6, canvas.inkShade(70, 4));
+    after.fill(3, 50, 40, 6, canvas.inkShade(70, 4));
+    const cut = value.Move{ .before = .{ .y = 10, .height = 30 }, .after = .{ .y = 26, .height = 30 }, .x = 0, .width = 64 };
+    var moves = [_]value.Move{cut};
+    trimBlankTails(&moves, .{ .before = before.view, .after = after.view });
+    try std.testing.expectEqual(cut, moves[0]);
 }
 
 test {

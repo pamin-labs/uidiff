@@ -74,7 +74,7 @@ Each comparison prints one JSON line for scripts, CI and agents: `{"status":1,"r
 }
 ```
 
-Boxes are in device pixels. A region has a box on each side where it exists. A move's offset is its after `y` minus its before `y`, here −190 px and −82 px. `revealed` lists content a scroll brought into view, such as the rows that rise above a fixed footer when an item is deleted, each with its `after` box. That content was on the page before, off screen, so it is never a region. It can be listed without a move: a shifted run that is blank, shorter than 4 CSS px or inside a reported change is not listed as a move, but what the scroll brought into view still is. Version 2 added `revealed`; version 1 reported such content as an `inserted` region.
+Boxes are in device pixels. A region has a box on each side where it exists. A move's offset is its after `y` minus its before `y`, here −190 px and −82 px. `revealed` lists content a scroll brought into view, such as the rows that rise above a fixed footer when an item is deleted, each with its `after` box. That content was on the page before, off screen, so it is never a region. It can be listed without a move: a shifted run that is blank, shorter than 4 CSS px or inside a reported change is not listed as a move, but what the scroll brought into view still is. A move ends at its last row of content: rows below it that are one background color on both sides are left out. Version 2 added `revealed`; version 1 reported such content as an `inserted` region.
 
 ## How it compares
 

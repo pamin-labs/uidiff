@@ -204,7 +204,8 @@ test "insertion above a fixed footer preserves a narrow edit inside the footer" 
     try std.testing.expectEqual(@as(usize, 1), result.moves.len);
     const move = result.moves[0];
     try std.testing.expectEqual(@as(usize, 70), move.after.y - move.before.y);
-    try std.testing.expectEqual(@as(usize, 1487), move.after.y + move.after.height);
+    // The move ends at the last moved content row, not on the backdrop above the footer.
+    try std.testing.expectEqual(@as(usize, 722 + 70), move.after.y + move.after.height);
     try expect.check(after, before, 2, &.{
         .{ .before = Box.fromPixels(249, 468, 282, 34) },
         .{ .before = button, .after = button },

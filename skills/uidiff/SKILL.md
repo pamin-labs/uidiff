@@ -105,7 +105,9 @@ A region's absent side is `null`. A move's signed offset is
 scroll brought into view, each with its `after` box: it was on the page
 before, off screen, so it is not a region and not a change to explain.
 It can appear without a move: a shifted run that is blank, shorter than
-4 CSS px or inside a reported change is not listed as a move. Version 1
+4 CSS px or inside a reported change is not listed as a move. A move
+ends at its last row of content, leaving out the blank background below
+it. Version 1
 reported revealed content as an `inserted` region. Check `version` before
 relying on the shape.
 
