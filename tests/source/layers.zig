@@ -118,15 +118,14 @@ const sample_agents =
     \\| --- | --- |
     \\| `src/diff/regions.zig` | `src/diff/regions/` |
     \\| `src/diff/rows.zig` | `src/diff/rows/` |
+    \\| `src/diff/span.zig` | `src/diff/span/` |
     \\| `src/annotate/sheet.zig` | `src/annotate/sheet/` |
     \\| `src/annotate/drawing.zig` | `src/annotate/drawing/` |
     \\| `src/codec/png.zig` | `src/codec/png/` |
     \\
     \\| Tier | Paths | Holds |
     \\| --- | --- | --- |
-    \\| 4 | `src/diff/span.zig` | |
-    \\| 3 | `src/diff/motion.zig` | |
-    \\| 3 | `src/diff/unpaired.zig` | |
+    \\| 4 | `src/diff/span.zig` `src/diff/span/` | |
     \\| 2 | `src/diff/rows.zig` `src/diff/rows/` | |
     \\| 2 | `src/diff/regions.zig` `src/diff/regions/` | |
     \\| 1 | `src/diff/cards.zig` | |
@@ -477,6 +476,12 @@ test "diff units only import lower tiers and fixtures stay in test scope" {
     try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/cards.zig", "const columns = @import(\"columns.zig\");"));
     try checkWithText("src/diff/yiq.zig", "const mask = @import(\"mask.zig\");");
     try checkWithText("src/diff/rows/band.zig", "const search = @import(\"search.zig\");");
+    try testing.expectError(error.ForbiddenImport, checkWithText("src/diff.zig", "const motion = @import(\"diff/span/motion.zig\");"));
+    try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/span/unpaired.zig", "const span = @import(\"../span.zig\");"));
+    try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/rows.zig", "const motion = @import(\"span/motion.zig\");"));
+    try checkWithText("src/diff/span.zig", "const motion = @import(\"span/motion.zig\");");
+    try checkWithText("src/diff/span/motion.zig", "const rows = @import(\"../rows.zig\");");
+    try checkWithText("src/diff/span/unpaired.zig", "const motion = @import(\"motion.zig\");");
 }
 
 test "layout paths come only from the layout section" {
