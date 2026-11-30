@@ -29,7 +29,7 @@ pub fn compactInsertion(before: band.Keys, after: band.Keys, limit: usize, bands
 // Some panels contain long stretches of repeated paint. Their exact moving
 // rows can account for fewer edits than the stationary background in Myers.
 pub fn panelInsertion(before: band.Keys, after: band.Keys, first: usize, limits: band.Limits, bands: []band.Band) ?[]band.Band {
-    const sample = limits.sample orelse return null;
+    const sample = limits.sample;
     const image = sample.pair.before;
     const last = band.changedEnd(before, after, first, before.len);
     if (last == before.len) return null;

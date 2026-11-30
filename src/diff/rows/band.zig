@@ -30,7 +30,7 @@ pub const Limits = struct {
     replacement: usize,
     narrow_edit: bool = false,
     /// Borrows the sample for the duration of the alignment call.
-    sample: ?*const Sample = null,
+    sample: *const Sample,
 };
 
 /// One run of exactly matched row keys.

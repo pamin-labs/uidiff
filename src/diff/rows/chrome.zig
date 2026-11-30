@@ -52,7 +52,7 @@ pub fn footerStart(matches_: []const band.Match, before: band.Keys, after: band.
     }
     // A return to offset zero can be a deletion in the body. Require
     // separate viewport chrome at the boundary before clipping any rows.
-    const sample = limits.sample orelse return matches_.len;
+    const sample = limits.sample;
     const start = matches_[first].before;
     if (first == 0 or !inFooterZone(start, before.len)) return matches_.len;
     const image = sample.pair.before;
@@ -78,7 +78,7 @@ pub fn footerStart(matches_: []const band.Match, before: band.Keys, after: band.
 
 /// Reports whether a short run contains visible foreground paint.
 pub fn hasVisibleStripe(keys_: band.Keys, background_key: ?u64, limits: band.Limits, start: usize, count: usize) bool {
-    const image = (limits.sample orelse return false).pair.before;
+    const image = limits.sample.pair.before;
     const background_row = background_key orelse return false;
     for (keys_[start..][0..count], start..) |key, y| {
         if (key != background_row) return insetStripe(keys_, background_row, image, y);
@@ -112,7 +112,7 @@ pub fn markSpacing(bands: []band.Band, keys_: band.Keys, background_key: ?u64, i
 
 /// Checks whether the leading clipped rows are fixed header paint.
 pub fn fixedHeaderPadding(limits: band.Limits, start: usize, end: usize) bool {
-    const sample = limits.sample orelse return false;
+    const sample = limits.sample;
     if (sample.columns.width < 2 or start == 0 or !columns.blankBand(sample.pair.before, start, end - start, sample.columns)) return false;
     const left = sample.columns.left;
     const right = left + sample.columns.width - 1;

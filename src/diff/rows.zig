@@ -100,18 +100,16 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, limits:
     const viewport = before.len == after.len;
     if (viewport and main.prefix != 0) {
         if (recolour.positionalPaintBands(before, after, main.prefix, limits, bands)) |aligned| return aligned;
-        if (limits.sample) |sample| {
-            if (insertion.panelInsertion(before, after, main.prefix, limits, bands)) |aligned| return aligned;
-            var reversed = limits;
-            const reversed_sample: band.Sample = .{ .pair = value.reversePair(sample.pair), .columns = sample.columns };
-            reversed.sample = &reversed_sample;
-            if (insertion.panelInsertion(after, before, main.prefix, reversed, bands)) |aligned| {
-                for (aligned) |*row_band| {
-                    std.mem.swap(usize, &row_band.before, &row_band.after);
-                    std.mem.swap(usize, &row_band.removed, &row_band.added);
-                }
-                return aligned;
+        if (insertion.panelInsertion(before, after, main.prefix, limits, bands)) |aligned| return aligned;
+        var reversed = limits;
+        const reversed_sample: band.Sample = .{ .pair = value.reversePair(limits.sample.pair), .columns = limits.sample.columns };
+        reversed.sample = &reversed_sample;
+        if (insertion.panelInsertion(after, before, main.prefix, reversed, bands)) |aligned| {
+            for (aligned) |*row_band| {
+                std.mem.swap(usize, &row_band.before, &row_band.after);
+                std.mem.swap(usize, &row_band.removed, &row_band.added);
             }
+            return aligned;
         }
     }
     const positional = if (viewport)
@@ -150,9 +148,8 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, limits:
         // reaching the end of the column can be an insertion and clipping.
         for (before[edit.end..], after[edit.end..], edit.end..) |old, new, y| {
             if (old == new and anchors.isContent(old, old_background, new_background)) {
-                if (limits.sample) |sample| {
-                    if (chrome.inFooterZone(y, before.len) and columns.blankBand(sample.pair.before, y, 1, .{ .left = 0, .width = sample.pair.before.width })) break;
-                }
+                const image = limits.sample.pair.before;
+                if (chrome.inFooterZone(y, before.len) and columns.blankBand(image, y, 1, .{ .left = 0, .width = image.width })) break;
                 if (edit.cost <= distance + 2 * edit.limit) return null;
                 break;
             }
@@ -238,12 +235,21 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, limits:
     }, frontier, raw, bands);
 }
 
+/// Paints one pixel per key in a one-column image, so the sample's rows
+/// differ exactly where the keys do. Asserts each key fits a channel.
+fn keyRows(row_keys: []const u64, pixels: []value.Pixel) value.Image {
+    for (pixels[0..row_keys.len], row_keys) |*pixel, key| pixel.* = .{ @intCast(key), 0, 0, 255 };
+    return .{ .width = 1, .height = row_keys.len, .pixels = pixels[0..row_keys.len] };
+}
+
 test "a gap can replace every row without losing surrounding anchors" {
     const before = [_]u64{ 1, 2, 10, 3, 4, 5, 6, 7, 8 };
     const replacements = [_][]const u64{ &.{ 20, 21, 22, 11 }, &.{ 20, 21, 22 }, &.{11} };
     var after: [before.len + 3]u64 = undefined;
     var bands: [2 * after.len + 1]band.Band = undefined;
     var filtered: [2 * after.len]u64 = undefined;
+    var before_pixels: [before.len]value.Pixel = undefined;
+    var after_pixels: [after.len]value.Pixel = undefined;
     for (replacements) |new_rows| {
         const size = before.len + new_rows.len - 1;
         @memcpy(after[0..2], before[0..2]);
@@ -251,7 +257,8 @@ test "a gap can replace every row without losing surrounding anchors" {
         @memcpy(after[2 + new_rows.len .. size], before[3..]);
         var scratch: Workspace = .{};
         defer scratch.deinit(std.testing.allocator);
-        const result = try matchBands(std.testing.allocator, &before, after[0..size], .{ .scroll = 2, .replacement = 48 }, &bands, &filtered, &scratch);
+        const sample: band.Sample = .{ .pair = .{ .before = keyRows(&before, &before_pixels), .after = keyRows(after[0..size], &after_pixels) }, .columns = .{ .left = 0, .width = 1 } };
+        const result = try matchBands(std.testing.allocator, &before, after[0..size], .{ .scroll = 2, .replacement = 48, .sample = &sample }, &bands, &filtered, &scratch);
         if (new_rows.len == 1) {
             try std.testing.expect(result == null); // Equal-height positional replacement.
             continue;
@@ -281,7 +288,10 @@ test "a two-row alias does not hide a thirty-row scroll through periodic content
     var filtered: [2 * height]u64 = undefined;
     var scratch: Workspace = .{};
     defer scratch.deinit(std.testing.allocator);
-    const bands = (try matchBands(std.testing.allocator, before, after, .{ .scroll = 2, .replacement = 48 }, &storage, &filtered, &scratch)) orelse return error.NoAlignment;
+    var before_pixels: [height]value.Pixel = undefined;
+    var after_pixels: [height]value.Pixel = undefined;
+    const sample: band.Sample = .{ .pair = .{ .before = keyRows(before, &before_pixels), .after = keyRows(after, &after_pixels) }, .columns = .{ .left = 0, .width = 1 } };
+    const bands = (try matchBands(std.testing.allocator, before, after, .{ .scroll = 2, .replacement = 48, .sample = &sample }, &storage, &filtered, &scratch)) orelse return error.NoAlignment;
     for (bands) |row_band| {
         if (row_band.before == 46 and row_band.after == 16 and @min(row_band.removed, row_band.added) > 0) break;
     } else return error.AnchorMisaligned;
@@ -319,8 +329,8 @@ test "inserting and deleting above a divider preserves the deletion" {
     const limits: band.Limits = .{ .scroll = 2, .replacement = 24, .sample = &.{ .pair = .{ .before = a, .after = b }, .columns = .{ .left = 24, .width = 48 } } };
     var before: [height]u64 = undefined;
     var after: [height]u64 = undefined;
-    keys(a, limits.sample.?.columns.left, limits.sample.?.columns.width, &before);
-    keys(b, limits.sample.?.columns.left, limits.sample.?.columns.width, &after);
+    keys(a, limits.sample.columns.left, limits.sample.columns.width, &before);
+    keys(b, limits.sample.columns.left, limits.sample.columns.width, &after);
     var bands: [2 * height + 1]band.Band = undefined;
     try std.testing.expect(insertion.panelInsertion(&before, &after, first, limits, &bands) == null);
     var workspace: Workspace = .{};

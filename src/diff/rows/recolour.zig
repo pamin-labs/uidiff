@@ -35,7 +35,7 @@ pub fn paintDensity(part: usize, whole: usize) std.math.Order {
 
 /// Keeps separate positional paint edits between stationary rows.
 pub fn positionalPaintBands(before: band.Keys, after: band.Keys, first: usize, limits: band.Limits, bands: []band.Band) ?[]band.Band {
-    const sample = limits.sample orelse return null;
+    const sample = limits.sample;
     const max_rows = @max(paint_cluster_rows, limits.replacement);
     const bounds: pixel.Span = sample.columns;
     const max_width = sample.pair.common().width / narrow_paint_width_divisor;
@@ -80,7 +80,7 @@ pub fn localEditCost(before: band.Keys, after: band.Keys, first: usize, limits: 
     // between equal at their original positions.
     if (paintDensity(replaced, end - first) == .lt) return null;
     if (!limits.narrow_edit) {
-        const sample = limits.sample orelse return null;
+        const sample = limits.sample;
         if (!columns.blankBand(sample.pair.before, first, end - first, sample.columns) and !columns.blankBand(sample.pair.after, first, end - first, sample.columns)) return null;
     }
     return .{ .cost = 2 * replaced, .end = end, .limit = limit };

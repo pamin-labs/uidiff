@@ -34,7 +34,7 @@ pub const max_replacement_rows = 64;
 
 /// Places a one-sided element at the best boundary among equivalent row matches.
 pub fn refineElements(before: band.Keys, after: band.Keys, limits: band.Limits, bands: []band.Band) void {
-    const sample = limits.sample orelse return;
+    const sample = limits.sample;
     if (bands.len < 2) return;
     recoverGrowingEdits(sample.*, limits.scroll, bands);
     refineMixedPaths(sample.*, limits.scroll, bands);
