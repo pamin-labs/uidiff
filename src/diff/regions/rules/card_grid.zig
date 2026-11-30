@@ -1,10 +1,10 @@
 //! Pairs cards that reflow horizontally in a grid.
 
 const std = @import("std");
-const candidate = @import("candidate.zig");
-const bounds = @import("bounds.zig");
-const value = @import("../../value.zig");
-const pixel = @import("../pixel.zig");
+const candidate = @import("../candidate.zig");
+const bounds = @import("../bounds.zig");
+const value = @import("../../../value.zig");
+const pixel = @import("../../pixel.zig");
 const Box = value.Box;
 
 const min_grid_slots = 3;
