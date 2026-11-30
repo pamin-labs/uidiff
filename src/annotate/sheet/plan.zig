@@ -114,7 +114,7 @@ pub const Plan = struct {
         reserveBadgeLanes(&panes, &size, pane_layout, pair, regions);
         const pane_end = @max(panes.get(.before).bottom(), panes.get(.after).bottom());
         size.height = pane_end + pane_layout.toSheet(margin);
-        const detail_x = pane_layout.toSheet(margin) + pane_layout.toSheet(detail_label_w);
+        const detail_x = pane_layout.toSheet(margin) + pane_layout.toSheet(detail_label_width);
         const slot = pane_layout.toSheet(max_crop_width);
         const after_detail_x = detail_x + slot + pane_layout.toSheet(crop_gap);
         if (regions.len != 0) size.width = @max(size.width, after_detail_x + slot + pane_layout.toSheet(margin));
@@ -176,10 +176,10 @@ pub const Plan = struct {
     }
 };
 
-const detail_label_w: BaseUnit = .init(260);
+const detail_label_width: BaseUnit = .init(260);
 const detail_header: BaseUnit = .init(82);
 const crop_gap: BaseUnit = .init(40);
-const min_slot_h: BaseUnit = .init(68);
+const min_slot_height: BaseUnit = .init(68);
 const caption_gap: BaseUnit = .init(16);
 const caption_offset: BaseUnit = .init(48);
 const pane_caption_size: BaseUnit = .init(24);
@@ -237,7 +237,7 @@ fn planDetails(allocator: Allocator, pair: value.Pair, regions: []const Region, 
         const view: DetailView = switch (pane_layout.arrangement) {
             .side_by_side => close_ups: {
                 const crops = cropPair(pair, .init(.{ .before = old, .after = new }), placement.x, top, slot, pane_layout);
-                const height = @max(pane_layout.toSheet(min_slot_h), if (crops.get(.before)) |p| framedHeight(p, pane_layout) else 0, if (crops.get(.after)) |p| framedHeight(p, pane_layout) else 0);
+                const height = @max(pane_layout.toSheet(min_slot_height), if (crops.get(.before)) |p| framedHeight(p, pane_layout) else 0, if (crops.get(.after)) |p| framedHeight(p, pane_layout) else 0);
                 const close_ups: CloseUps = .{ .crops = crops, .top = top, .height = height };
                 top = try geometry.sheetAdd(top, height + pane_layout.toSheet(detail_gap));
                 break :close_ups .{ .side_by_side = close_ups };

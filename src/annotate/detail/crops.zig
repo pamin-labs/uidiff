@@ -105,7 +105,7 @@ const ColumnBatch = struct {
 /// Maximum detail column width.
 pub const max_crop_width: BaseUnit = .init(360);
 
-const max_crop_h: BaseUnit = .init(220);
+const max_crop_height: BaseUnit = .init(220);
 const detail_inset: BaseUnit = .init(3);
 const detail_border: BaseUnit = .init(3);
 const detail_radius: BaseUnit = .init(8);
@@ -130,7 +130,7 @@ const text_column_search = max_crop_width;
 /// Plans both detail crops at the largest common zoom that fits their slots.
 pub fn cropPair(pair: value.Pair, boxes: std.EnumArray(value.Side, ?PixelRect), x: std.EnumArray(value.Side, usize), y: usize, slot: usize, pane_layout: PaneLayout) std.EnumArray(value.Side, ?Crop) {
     const inset = pane_layout.toSheet(detail_inset);
-    const available: value.Size = .{ .width = slot - 2 * inset, .height = pane_layout.toSheet(max_crop_h) - 2 * inset };
+    const available: value.Size = .{ .width = slot - 2 * inset, .height = pane_layout.toSheet(max_crop_height) - 2 * inset };
     const target = pane_layout.toSheet(detail_zoom_target);
     var zoom: Zoom = .{ .numerator = target };
     var windows: std.EnumArray(value.Side, ?PixelRect) = .initFill(null);
@@ -348,13 +348,13 @@ test "a narrow close-up keeps the complete labels above and beside an edit" {
 }
 
 test "detail crop clips the height of a one-pixel-wide source" {
-    const height = 2 * @backingInt(max_crop_h);
+    const height = 2 * @backingInt(max_crop_height);
     const pixels: [height]Pixel = @splat(palette.white);
     const image: Image = .{ .width = 1, .height = height, .pixels = &pixels };
     const pane_layout = PaneLayout.init(image.size(), image.size());
     const crop = singleCrop(image, .{ .x = 0, .y = 0, .width = 1, .height = height }, pane_layout.toSheet(max_crop_width), pane_layout);
     try std.testing.expectEqual(@as(usize, 1), crop.target.width);
-    try std.testing.expectEqual(pane_layout.toSheet(max_crop_h) - 2 * pane_layout.toSheet(detail_inset), crop.target.height);
+    try std.testing.expectEqual(pane_layout.toSheet(max_crop_height) - 2 * pane_layout.toSheet(detail_inset), crop.target.height);
 }
 
 test "close-up edges do not stop in a gap between characters" {
