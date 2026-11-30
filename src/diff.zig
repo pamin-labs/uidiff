@@ -104,13 +104,13 @@ pub fn compareChecked(allocator: Allocator, pair: value.Pair, options: Checked) 
     var revealed: std.ArrayList(value.Revealed) = .empty;
     defer revealed.deinit(allocator);
     if (changed.width != 0) {
-        const scope: Scope = .{ .pair = pair, .span = changed, .bounds = .{ .left = 0, .width = common_width }, .limits = limits };
+        const scope: Scope = .{ .pair = pair, .span = changed, .bounds = .{ .x = 0, .width = common_width }, .limits = limits };
         try span.collect(allocator, &collector, &moves, &revealed, scope);
     }
     if (before.width != after.width) {
         const old = before.width > after.width;
         const box = Box.fromPixels(common_width, 0, width - common_width, if (old) before.height else after.height);
-        collector.addOn(if (old) .before else .after, box);
+        collector.addSide(if (old) .before else .after, box);
     }
     const out = try regions.resolve(allocator, &collector, &moves, pair, options.scale, limits.scroll_px);
     errdefer allocator.free(out);

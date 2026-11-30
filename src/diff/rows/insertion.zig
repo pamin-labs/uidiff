@@ -10,7 +10,7 @@ const pixel = @import("../pixel.zig");
 const min_panel_evidence = 4;
 
 /// Maximum row displacement examined for a clipped or compact panel.
-pub const max_panel_shift = 512;
+pub const max_panel_shift_rows = 512;
 
 const max_panel_candidates = 8;
 
@@ -21,7 +21,7 @@ pub fn compactInsertion(before: band.Keys, after: band.Keys, limit: usize, bands
     if (problem.a.len < 2) return null;
     const aligned = clippedInsertion(problem, limit, bands) orelse return null;
     const gap = aligned[1];
-    if (std.mem.allEqual(u64, after[gap.after .. gap.after + gap.added], after[after.len - 1])) return null;
+    if (std.mem.allEqual(u64, after[gap.after .. gap.after + gap.inserted], after[after.len - 1])) return null;
     return aligned;
 }
 
@@ -33,7 +33,7 @@ pub fn panelInsertion(before: band.Keys, after: band.Keys, first: usize, bounds:
     const image = sample.pair.before;
     const last = band.changedEnd(before, after, first, before.len);
     if (last == before.len) return null;
-    const end = @min(last, first + max_panel_shift + 1);
+    const end = @min(last, first + max_panel_shift_rows + 1);
     var candidate = first + bounds.scroll_px + 1;
     for (0..max_panel_candidates) |_| {
         if (candidate >= end) return null;
@@ -47,7 +47,7 @@ pub fn panelInsertion(before: band.Keys, after: band.Keys, first: usize, bounds:
 
         // A fixed closing rule explains displaced content falling behind
         // the frame. Without that rule, require the lost tail to be paint.
-        const inset: pixel.Span = sample.columns;
+        const inset: pixel.ColumnRange = sample.columns;
         const closed_panel = edge == last and cards.closesRoundedPanel(image, inset, edge, shift);
         if (!closed_panel) {
             if (length < 2 * shift or before[edge - shift - 1] != before[edge - shift] or
@@ -59,10 +59,10 @@ pub fn panelInsertion(before: band.Keys, after: band.Keys, first: usize, bounds:
             if (moved_rows >= min_panel_evidence) break;
         }
         if (moved_rows < min_panel_evidence) continue;
-        bands[0] = .{ .before = 0, .after = 0, .removed = first, .added = first, .mode = .hash_match };
-        bands[1] = .{ .before = first, .after = first, .removed = 0, .added = shift, .mode = if (closed_panel) .element else .regular };
-        bands[2] = .{ .before = first, .after = start, .removed = length, .added = length, .mode = .hash_match };
-        bands[3] = .{ .before = edge, .after = edge, .removed = after.len - edge, .added = after.len - edge, .mode = .hash_match };
+        bands[0] = .{ .before = 0, .after = 0, .removed = first, .inserted = first, .mode = .hash_match };
+        bands[1] = .{ .before = first, .after = first, .removed = 0, .inserted = shift, .mode = if (closed_panel) .element else .regular };
+        bands[2] = .{ .before = first, .after = start, .removed = length, .inserted = length, .mode = .hash_match };
+        bands[3] = .{ .before = edge, .after = edge, .removed = after.len - edge, .inserted = after.len - edge, .mode = .hash_match };
         return bands[0..4];
     }
     return null;
@@ -82,9 +82,9 @@ pub fn clippedInsertion(problem: search.Problem, limit: usize, bands: []band.Ban
     const budget = search.editBudget(old.len + problem.prefix);
     if (shift <= limit or shift > budget / 2 or !std.mem.eql(u64, old[0 .. old.len - shift], new[shift..])) return null;
     const prefix = problem.prefix;
-    bands[0] = .{ .before = 0, .after = 0, .removed = prefix, .added = prefix, .mode = .hash_match };
-    bands[1] = .{ .before = prefix, .after = prefix, .removed = 0, .added = shift };
-    bands[2] = .{ .before = prefix, .after = prefix + shift, .removed = old.len - shift, .added = old.len - shift, .mode = .hash_match };
+    bands[0] = .{ .before = 0, .after = 0, .removed = prefix, .inserted = prefix, .mode = .hash_match };
+    bands[1] = .{ .before = prefix, .after = prefix, .removed = 0, .inserted = shift };
+    bands[2] = .{ .before = prefix, .after = prefix + shift, .removed = old.len - shift, .inserted = old.len - shift, .mode = .hash_match };
     return bands[0..3];
 }
 

@@ -43,7 +43,7 @@ pub fn probe(bytes: []const u8) DecodeError!Header {
 /// Decodes a fallback PNG within stb's worst-case budget for this header,
 /// refusing it when that budget exceeds cap.
 pub fn loadLegacy(allocator: Allocator, bytes: []const u8, header: Header, cap: usize) DecodeError![]Pixel {
-    try beginDecode(allocator, header, bytes.len, cap);
+    try begin(allocator, header, bytes.len, cap);
     defer memory.end();
     return loadStb(bytes, header.size);
 }
@@ -66,7 +66,7 @@ fn loadStb(bytes: []const u8, expected: Size) DecodeError![]Pixel {
     return std.mem.bytesAsSlice(Pixel, allocation[0..used]);
 }
 
-noinline fn beginDecode(allocator: Allocator, header: Header, len: usize, cap: usize) DecodeError!void {
+noinline fn begin(allocator: Allocator, header: Header, len: usize, cap: usize) DecodeError!void {
     const limit = budget(header, len, cap) orelse return error.ImageTooLarge;
     memory.begin(allocator, limit);
 }
@@ -109,7 +109,7 @@ test "PNG headers outside the image limits report ImageTooLarge" {
     for (cases) |case| {
         const dimensions: [8]u8 = @splat(0);
         var header = (png_format.header_prefix ++ dimensions ++
-            [_]u8{ png_format.sample_depth, @backingInt(png_format.Colour.rgba), 0, 0, 0 }).*;
+            [_]u8{ png_format.sample_depth, @backingInt(png_format.Color.rgba), 0, 0, 0 }).*;
         png_format.writeDimensions(header[png_format.dimensions_offset..][0..png_format.dimensions_bytes], case.width, case.height);
         try std.testing.expectError(case.expected, probe(&header));
     }

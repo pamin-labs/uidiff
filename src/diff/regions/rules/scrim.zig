@@ -1,4 +1,4 @@
-//! Models colour transmission through a translucent scrim.
+//! Models color transmission through a translucent scrim.
 
 const std = @import("std");
 const value = @import("../../../value.zig");
@@ -15,7 +15,7 @@ pub const Scrim = struct {
 
     /// Reports whether the pixel matches the predicted shade within rounding.
     pub noinline fn matches(self: Scrim, before: value.Pixel, after: value.Pixel) bool {
-        return value.bothOpaque(before, after) and self.residual(before, after) <= scrim_rounding;
+        return value.bothOpaque(before, after) and self.residual(before, after) <= rounding;
     }
 
     /// Reports whether a pixel matches additional shadow on the predicted shade.
@@ -26,8 +26,8 @@ pub const Scrim = struct {
         const total = @reduce(.Add, predicted);
         if (total <= 0) return false;
         const transmission = @reduce(.Add, actual) / total;
-        return transmission >= scrim_min_shadow_transmission and transmission < 1 and
-            @reduce(.Max, @abs(actual - predicted * @as(@Vector(3, f32), @splat(transmission)))) <= scrim_rounding;
+        return transmission >= min_shadow_transmission and transmission < 1 and
+            @reduce(.Max, @abs(actual - predicted * @as(@Vector(3, f32), @splat(transmission)))) <= rounding;
     }
 
     fn predict(self: Scrim, before: value.Pixel) @Vector(3, f32) {
@@ -36,17 +36,17 @@ pub const Scrim = struct {
 };
 
 /// Maximum channel deviation accepted by the dimming model.
-pub const scrim_rounding = 2.0;
+pub const rounding = 2.0;
 
 /// Lower transmission bound for a shadow over the dimmed background.
-pub const scrim_min_shadow_transmission = 0.82;
+pub const min_shadow_transmission = 0.82;
 
 /// Returns the sum of absolute channel differences.
 pub fn toneDistance(a: value.Pixel, b: value.Pixel) f32 {
     return @reduce(.Add, @abs(tone(a) - tone(b)));
 }
 
-/// Converts the RGB channels to a vector for colour comparisons.
+/// Converts the RGB channels to a vector for color comparisons.
 pub fn tone(p: value.Pixel) @Vector(3, f32) {
     return @floatFromInt(@as(@Vector(3, u8), p[0..3].*));
 }

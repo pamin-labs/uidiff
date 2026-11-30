@@ -15,7 +15,7 @@ pub const merge_gap = value.CssPx.init(12);
 pub const padding = value.CssPx.init(4);
 
 /// Merges two candidates and removes the second from the active slice.
-pub fn join(boxes: []Candidate, len: usize, i: usize, j: usize) usize {
+pub fn merge(boxes: []Candidate, len: usize, i: usize, j: usize) usize {
     boxes[i].region.before = Box.unite(boxes[i].region.before, boxes[j].region.before);
     boxes[i].region.after = Box.unite(boxes[i].region.after, boxes[j].region.after);
     std.mem.copyForwards(Candidate, boxes[j .. len - 1], boxes[j + 1 .. len]);

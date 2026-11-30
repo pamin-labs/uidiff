@@ -93,7 +93,7 @@ const ColumnBatch = struct {
         return .{ .first = first, .count = count, .flags = ~differs };
     }
 
-    /// Answers whether column `at` of `cut` holds one colour, apart from the
+    /// Answers whether column `at` of `cut` holds one color, apart from the
     /// trimmed ends, reading a new batch when `at` lies outside this one.
     fn uniform(self: *ColumnBatch, image: Image, cut: PixelRect, at: usize, walk: Direction) bool {
         if (at < self.first or at - self.first >= self.count) self.* = read(image, cut, at, walk);
@@ -217,11 +217,11 @@ fn growContext(image: Image, initial: PixelRect, edit: PixelRect, reach: usize, 
     return grown;
 }
 
-fn setCropRows(image: Image, crop_: *PixelRect, initial: PixelRect, edit: PixelRect, reach: usize) void {
-    const top = backgroundEdge(.row, .lower, image, crop_.*, initial.y, edit.y, reach);
-    const bottom = backgroundEdge(.row, .higher, image, crop_.*, initial.bottom() - 1, edit.bottom() - 1, reach) + 1;
-    crop_.y = top;
-    crop_.height = bottom - top;
+fn setCropRows(image: Image, grown: *PixelRect, initial: PixelRect, edit: PixelRect, reach: usize) void {
+    const top = backgroundEdge(.row, .lower, image, grown.*, initial.y, edit.y, reach);
+    const bottom = backgroundEdge(.row, .higher, image, grown.*, initial.bottom() - 1, edit.bottom() - 1, reach) + 1;
+    grown.y = top;
+    grown.height = bottom - top;
 }
 
 // Share the search between all four edges of the crop.
@@ -382,7 +382,7 @@ test "close-up trims an unattainable text edge while retaining the edit" {
     try std.testing.expect(result.bottom() >= edit.bottom());
 }
 
-test "a wide close-up keeps a neighbouring partial line out of its context" {
+test "a wide close-up keeps a neighboring partial line out of its context" {
     const width = 560;
     const height = 220;
     var pixels: [width * height]Pixel = @splat(palette.white);

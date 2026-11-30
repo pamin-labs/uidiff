@@ -94,8 +94,8 @@ comptime {
 }
 
 /// Caps the edits a caller's rows could need at `max_edits`.
-pub fn editBudget(rows: usize) usize {
-    return @min(max_edits, rows);
+pub fn editBudget(height: usize) usize {
+    return @min(max_edits, height);
 }
 
 /// Returns the frontier length a search of `edits` edits uses.

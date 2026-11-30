@@ -3,7 +3,7 @@
 const std = @import("std");
 const band = @import("band.zig");
 const insertion = @import("insertion.zig");
-const recolour = @import("recolour.zig");
+const recolor = @import("recolor.zig");
 const columns = @import("../columns.zig");
 const value = @import("../../value.zig");
 const pixel = @import("../pixel.zig");
@@ -17,7 +17,7 @@ const PixelSamples = struct {
 
 const PixelBand = struct { before_y: usize, after_y: usize, height: usize, shift: usize };
 
-const colour_sample_columns = 96;
+const color_sample_columns = 96;
 
 const silhouette_sample_columns = 64;
 
@@ -25,11 +25,11 @@ const sample_rows = 64;
 
 const min_sample_support = 16;
 
-const min_silhouette_band = 32;
+const min_silhouette_band_rows = 32;
 
-const min_mixed_anchor = 4;
+const min_mixed_anchor_rows = 4;
 
-/// Caps the span of a two-sided replacement band.
+/// Caps the rows of a two-sided replacement band.
 pub const max_replacement_rows = 64;
 
 /// Places a one-sided element at the best boundary among equivalent row matches.
@@ -39,18 +39,18 @@ pub fn refineElements(before: band.Keys, after: band.Keys, bounds: band.Bounds, 
     recoverGrowingEdits(sample.*, bounds.scroll_px, bands);
     refineMixedPaths(sample.*, bounds.scroll_px, bands);
     for (bands[0 .. bands.len - 1], bands[1..]) |*row_band, next| {
-        if (row_band.mode != .regular or @min(row_band.removed, row_band.added) != 0) continue;
-        const inserted = row_band.added != 0;
-        const count = @max(row_band.removed, row_band.added);
-        if (count <= 2 * bounds.scroll_px or @min(next.removed, next.added) < count / 2) continue;
-        if (next.before != row_band.before + row_band.removed or next.after != row_band.after + row_band.added) continue;
+        if (row_band.mode != .regular or @min(row_band.removed, row_band.inserted) != 0) continue;
+        const inserted = row_band.inserted != 0;
+        const count = @max(row_band.removed, row_band.inserted);
+        if (count <= 2 * bounds.scroll_px or @min(next.removed, next.inserted) < count / 2) continue;
+        if (next.before != row_band.before + row_band.removed or next.after != row_band.after + row_band.inserted) continue;
         const short = if (inserted) before else after;
         const long = if (inserted) after else before;
         const image = sample.pair.get(if (inserted) .after else .before);
         const original = if (inserted) row_band.after else row_band.before;
         const aligned = if (inserted) row_band.before else row_band.after;
         var distance: usize = 0;
-        const max_distance = @min(aligned, original, count, insertion.max_panel_shift);
+        const max_distance = @min(aligned, original, count, insertion.max_panel_shift_rows);
         while (distance < max_distance) : (distance += 1) {
             const key = short[aligned - distance - 1];
             const y = original - distance - 1;
@@ -71,30 +71,30 @@ fn recoverGrowingEdits(sample: band.Sample, scroll: usize, bands: []band.Band) v
     for (bands[0 .. bands.len - 1], 0..) |*row_band, index| {
         const next = &bands[index + 1];
         const count = row_band.removed;
-        if (count == 0 or count > growth or row_band.added != count + growth or row_band.mode != .regular) continue;
-        if (next.before != row_band.before + count or next.after != row_band.after + row_band.added or
-            next.removed != next.added or next.removed < growth) continue;
+        if (count == 0 or count > growth or row_band.inserted != count + growth or row_band.mode != .regular) continue;
+        if (next.before != row_band.before + count or next.after != row_band.after + row_band.inserted or
+            next.removed != next.inserted or next.removed < growth) continue;
         if (!prefersGrowthOffset(sample, row_band.*, growth)) continue;
-        next.* = .{ .before = row_band.before, .after = row_band.after + growth, .removed = next.removed + count, .added = next.added + count };
+        next.* = .{ .before = row_band.before, .after = row_band.after + growth, .removed = next.removed + count, .inserted = next.inserted + count };
         row_band.removed = 0;
-        row_band.added = growth;
+        row_band.inserted = growth;
     }
 }
 
 fn prefersGrowthOffset(sample: band.Sample, row_band: band.Band, growth: usize) bool {
-    const totals = sampleBand(.colour, sample.pair, sample.columns, .{
+    const totals = sampleBand(.color, sample.pair, sample.columns, .{
         .before_y = row_band.before,
         .after_y = row_band.after,
         .height = row_band.removed,
         .shift = growth,
     }, &.{});
     return totals.positional >= min_sample_support and
-        recolour.paintDensity(totals.shifted, totals.positional) != .gt;
+        recolor.paintDensity(totals.shifted, totals.positional) != .gt;
 }
 
 // Equivalent repeated rows can match at several boundaries. Prefer the
 // smallest enclosure that covers the changed content.
-fn compactElement(image: Image, first: usize, last: usize, count: usize, span: pixel.Span) usize {
+fn compactElement(image: Image, first: usize, last: usize, count: usize, sample_columns: pixel.ColumnRange) usize {
     if (first == last) return last;
     var best = last;
     var best_top = image.height;
@@ -105,10 +105,10 @@ fn compactElement(image: Image, first: usize, last: usize, count: usize, span: p
     for (first..last + 1) |y| {
         const bottom = y + count;
         while (end < bottom) : (end += 1) {
-            if (!columns.blankBand(image, end, 1, span)) bottom_ink = end + 1;
+            if (!columns.blankBand(image, end, 1, sample_columns)) bottom_ink = end + 1;
         }
         top = @max(y, top);
-        while (top < bottom_ink and columns.blankBand(image, top, 1, span)) : (top += 1) {}
+        while (top < bottom_ink and columns.blankBand(image, top, 1, sample_columns)) : (top += 1) {}
         if (bottom_ink <= top) continue;
         const height = bottom_ink - top;
         if (height < best_height or (height == best_height and top <= best_top)) {
@@ -120,7 +120,7 @@ fn compactElement(image: Image, first: usize, last: usize, count: usize, span: p
     return best;
 }
 
-// An opposite one-sided gap can be the tail of a recoloured element
+// An opposite one-sided gap can be the tail of a recolored element
 // that lost its row anchors. Only repack it when the following match
 // supports the final displacement and the foreground silhouette agrees.
 fn refineMixedPaths(sample: band.Sample, scroll: usize, bands: []band.Band) void {
@@ -129,38 +129,38 @@ fn refineMixedPaths(sample: band.Sample, scroll: usize, bands: []band.Band) void
         const first = bands[i];
         const second = bands[i + 1];
         const next = bands[i + 2];
-        if (first.mode != .regular or second.mode != .regular or @min(first.removed, first.added) < min_mixed_anchor) continue;
-        if (second.before != next.before -| second.removed or second.after != next.after -| second.added) continue;
-        if (@min(next.removed, next.added) < min_mixed_anchor) continue;
+        if (first.mode != .regular or second.mode != .regular or @min(first.removed, first.inserted) < min_mixed_anchor_rows) continue;
+        if (second.before != next.before -| second.removed or second.after != next.after -| second.inserted) continue;
+        if (@min(next.removed, next.inserted) < min_mixed_anchor_rows) continue;
         const gap: band.Band = .{
             .before = first.before,
             .after = first.after,
             .removed = next.before - first.before,
-            .added = next.after - first.after,
+            .inserted = next.after - first.after,
         };
-        const inserted = gap.added > gap.removed;
+        const inserted = gap.inserted > gap.removed;
         if (inserted) {
-            if (first.removed <= first.added or second.removed != 0) continue;
-        } else if (first.added <= first.removed or second.added != 0) continue;
-        if (!shapeKeepsOffset(sample, scroll, gap)) continue;
+            if (first.removed <= first.inserted or second.removed != 0) continue;
+        } else if (first.inserted <= first.removed or second.inserted != 0) continue;
+        if (!shapeKeepsShift(sample, scroll, gap)) continue;
 
-        const paired = @min(gap.removed, gap.added);
+        const paired = @min(gap.removed, gap.inserted);
         const removed = gap.removed - paired;
-        const added = gap.added - paired;
-        bands[i] = .{ .before = gap.before, .after = gap.after, .removed = removed, .added = added };
-        bands[i + 1] = .{ .before = gap.before + removed, .after = gap.after + added, .removed = paired, .added = paired };
+        const added = gap.inserted - paired;
+        bands[i] = .{ .before = gap.before, .after = gap.after, .removed = removed, .inserted = added };
+        bands[i + 1] = .{ .before = gap.before + removed, .after = gap.after + added, .removed = paired, .inserted = paired };
     }
 }
 
-// A recoloured element can lose all of its row hashes. Prefer the offset
+// A recolored element can lose all of its row hashes. Prefer the shift
 // that preserves its foreground silhouette when the surrounding hashes
 // already establish a shift.
-fn shapeKeepsOffset(sample: band.Sample, scroll: usize, gap: band.Band) bool {
+fn shapeKeepsShift(sample: band.Sample, scroll: usize, gap: band.Band) bool {
     if (@min(gap.before, gap.after) == 0) return false;
-    const count = @min(gap.removed, gap.added);
-    const shift = @max(gap.removed, gap.added) - count;
-    if (shift <= scroll or count < min_silhouette_band) return false;
-    const inserted = gap.added > gap.removed;
+    const height = @min(gap.removed, gap.inserted);
+    const shift = @max(gap.removed, gap.inserted) - height;
+    if (shift <= scroll or height < min_silhouette_band_rows) return false;
+    const inserted = gap.inserted > gap.removed;
     const long_side: value.Side = if (inserted) .after else .before;
     const short = sample.pair.get(long_side.other());
     const long = sample.pair.get(long_side);
@@ -173,25 +173,25 @@ fn shapeKeepsOffset(sample: band.Sample, scroll: usize, gap: band.Band) bool {
     const totals = sampleBand(.silhouette, .{ .before = short, .after = long }, sample.columns, .{
         .before_y = short_y,
         .after_y = long_y,
-        .height = count,
+        .height = height,
         .shift = shift,
     }, backdrop);
     return totals.appearance >= min_sample_support and totals.positional >= min_sample_support and totals.shifted == 0;
 }
 
-fn sampleBand(comptime mode: enum { colour, silhouette }, pair: value.Pair, span: pixel.Span, row_band: PixelBand, backdrop: []const value.Pixel) PixelSamples {
-    const columns_target = if (mode == .colour) colour_sample_columns else silhouette_sample_columns;
-    const x_step = @max(1, span.width / columns_target);
+fn sampleBand(comptime mode: enum { color, silhouette }, pair: value.Pair, sample_columns: pixel.ColumnRange, row_band: PixelBand, backdrop: []const value.Pixel) PixelSamples {
+    const columns_target = if (mode == .color) color_sample_columns else silhouette_sample_columns;
+    const x_step = @max(1, sample_columns.width / columns_target);
     const y_step = @max(1, row_band.height / sample_rows);
     var totals: PixelSamples = .{};
     var y: usize = 0;
     while (y < row_band.height) : (y += y_step) {
-        const old = span.of(pair.before, row_band.before_y + y);
-        const same = span.of(pair.after, row_band.after_y + y);
-        const moved = span.of(pair.after, row_band.after_y + row_band.shift + y);
+        const old = sample_columns.of(pair.before, row_band.before_y + y);
+        const same = sample_columns.of(pair.after, row_band.after_y + y);
+        const moved = sample_columns.of(pair.after, row_band.after_y + row_band.shift + y);
         var x: usize = 0;
-        while (x < span.width) : (x += x_step) {
-            if (mode == .colour) {
+        while (x < sample_columns.width) : (x += x_step) {
+            if (mode == .color) {
                 totals.positional += @intFromBool(!value.samePixel(old[x], same[x]));
                 totals.shifted += @intFromBool(!value.samePixel(old[x], moved[x]));
             } else {
@@ -223,17 +223,17 @@ test "growth pairs an edited row head with its displaced body" {
     band.keys(before.view, 0, 200, &old);
     band.keys(after.view, 0, 200, &new);
     var bands = [_]band.Band{
-        .{ .before = 0, .after = 0, .removed = 70, .added = 70 },
-        .{ .before = 70, .after = 70, .removed = 32, .added = 72 },
-        .{ .before = 102, .after = 142, .removed = 78, .added = 78 },
+        .{ .before = 0, .after = 0, .removed = 70, .inserted = 70 },
+        .{ .before = 70, .after = 70, .removed = 32, .inserted = 72 },
+        .{ .before = 102, .after = 142, .removed = 78, .inserted = 78 },
     };
-    refineElements(&old, &new, .{ .scroll_px = 2, .replacement_px = 24, .sample = &.{ .pair = .{ .before = before.view, .after = after.view }, .columns = .{ .left = 0, .width = 200 } } }, &bands);
+    refineElements(&old, &new, .{ .scroll_px = 2, .replacement_px = 24, .sample = &.{ .pair = .{ .before = before.view, .after = after.view }, .columns = .{ .x = 0, .width = 200 } } }, &bands);
     try std.testing.expectEqual(@as(usize, 0), bands[1].removed);
-    try std.testing.expectEqual(@as(usize, 40), bands[1].added);
+    try std.testing.expectEqual(@as(usize, 40), bands[1].inserted);
     try std.testing.expectEqual(@as(usize, 110), bands[2].after);
 }
 
-test "an inserted row precedes the moved recolour in an ambiguous alignment" {
+test "an inserted row precedes the moved recolor in an ambiguous alignment" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
     const before = try canvas.Canvas.init(120, 160);
     defer before.deinit();
@@ -248,24 +248,24 @@ test "an inserted row precedes the moved recolour in an ambiguous alignment" {
     var after_keys: [160]u64 = undefined;
     band.keys(before.view, 0, 120, &before_keys);
     band.keys(after.view, 0, 120, &after_keys);
-    // The recolour changes its row hashes. The initial alignment consumes
+    // The recolor changes its row hashes. The initial alignment consumes
     // part of its old silhouette as a positional edit, then catches up.
     var bands = [_]band.Band{
-        .{ .before = 20, .after = 20, .removed = 62, .added = 16 },
-        .{ .before = 90, .after = 40, .removed = 0, .added = 70 },
-        .{ .before = 90, .after = 110, .removed = 12, .added = 12 },
+        .{ .before = 20, .after = 20, .removed = 62, .inserted = 16 },
+        .{ .before = 90, .after = 40, .removed = 0, .inserted = 70 },
+        .{ .before = 90, .after = 110, .removed = 12, .inserted = 12 },
     };
     refineElements(&before_keys, &after_keys, .{
         .scroll_px = 4,
         .replacement_px = 48,
-        .sample = &.{ .pair = .{ .before = before.view, .after = after.view }, .columns = .{ .left = 0, .width = 120 } },
+        .sample = &.{ .pair = .{ .before = before.view, .after = after.view }, .columns = .{ .x = 0, .width = 120 } },
     }, &bands);
     try std.testing.expectEqual(@as(usize, 0), bands[0].removed);
-    try std.testing.expectEqual(@as(usize, 20), bands[0].added);
+    try std.testing.expectEqual(@as(usize, 20), bands[0].inserted);
     try std.testing.expectEqual(@as(usize, 20), bands[1].before);
     try std.testing.expectEqual(@as(usize, 40), bands[1].after);
     try std.testing.expectEqual(@as(usize, 70), bands[1].removed);
-    try std.testing.expectEqual(@as(usize, 70), bands[1].added);
+    try std.testing.expectEqual(@as(usize, 70), bands[1].inserted);
 }
 
 test {

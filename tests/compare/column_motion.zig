@@ -122,7 +122,7 @@ test "added columns and changed overlap survive different strides" {
     try expect.check(before, after, 1, &.{ .{ .after = Box.fromPixels(40 - region_padding, 0, 10 + region_padding, 40) }, .{ .before = mark, .after = mark } });
 }
 
-test "stationary sidebar with a small colour difference does not prevent a 606-pixel column shift" {
+test "stationary sidebar with a small color difference does not prevent a 606-pixel column shift" {
     const height = 1400;
     const at = 80;
     const shift = 606;

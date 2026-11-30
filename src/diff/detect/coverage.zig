@@ -10,26 +10,26 @@ const SampledRaster = @import("raster.zig").SampledRaster;
 const Neighborhood = @import("raster.zig").Neighborhood;
 
 /// Neighboring samples that can establish the shared palette of a moved edge.
-pub const moved_radius = 6;
+pub const moved_radius_px = 6;
 /// A channel delta this many times smaller than the edge contrast is coverage.
 pub const divisor = 3;
 const blend_rounding = 2;
-const min_recoloured_stroke = 9;
+const min_recolored_stroke_px = 9;
 
 /// Removes local redistributions of coverage from aligned moved rows.
-/// Retains the full extent of a uniform stroke recolour with a flagged pixel.
-pub fn clearMovedCoverage(before: Raster, after: Raster, top: usize, cells: []mask.Cell) void {
+/// Retains the full extent of a uniform stroke recolor with a flagged pixel.
+pub fn clearMovedCoverage(before: Raster, after: Raster, y: usize, cells: []mask.Cell) void {
     const a = SampledRaster.init(before);
     const b = SampledRaster.init(after);
     var start: usize = 0;
     while (mask.nextCell(cells, start, .changed)) |index| {
         const x = index % a.width;
-        const y = top + index / a.width;
+        const row_y = y + index / a.width;
         start = index + 1;
-        if (redistributedCoverage(a, b, x, y)) {
+        if (redistributedCoverage(a, b, x, row_y)) {
             cells[index] = .clear;
-        } else if (recolouredStroke(a.row(y), b.row(y), x)) |stroke| {
-            // A uniform colour change along an aliased stroke can be
+        } else if (recoloredStroke(a.row(row_y), b.row(row_y), x)) |stroke| {
+            // A uniform color change along an aliased stroke can be
             // interrupted in the mask where it crosses nearby glyphs.
             const row_start = index - x;
             @memset(cells[row_start + stroke[0] .. row_start + stroke[1]], .changed);
@@ -41,8 +41,8 @@ pub fn clearMovedCoverage(before: Raster, after: Raster, top: usize, cells: []ma
 /// Returns the largest channel contrast across the edge on the sample's own
 /// row. A nearby darker stroke must not lend its contrast to a lighter stroke.
 pub fn edgeContrast(a: SampledRaster, x: usize, y: usize) i32 {
-    const cx = a.left + x;
-    const cy = a.top + y;
+    const cx = a.x + x;
+    const cy = a.y + y;
     const middle = a.sample(cx, cy);
     var min = middle;
     var max = middle;
@@ -60,22 +60,22 @@ pub fn edgeContrast(a: SampledRaster, x: usize, y: usize) i32 {
 }
 
 /// Reports whether the change at (x, y) only redistributes coverage within
-/// its neighbourhood in both images, for rows that did not move.
+/// its neighborhood in both images, for rows that did not move.
 pub fn stationaryCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize) bool {
-    const old_x = a.left + x;
-    const old_y = a.top + y;
+    const old_x = a.x + x;
+    const old_y = a.y + y;
     const pair: value.Pair = .{ .before = a.image, .after = b.image };
-    const around: Neighborhood = .init(old_x, old_y, moved_radius, pair.common());
-    const left = around.x.first;
-    const top = around.y.first;
+    const around: Neighborhood = .init(old_x, old_y, moved_radius_px, pair.common());
+    const origin_x = around.x.first;
+    const origin_y = around.y.first;
     const width = around.x.len();
     const height = around.y.len();
-    const before = SampledRaster.init(.{ .image = a.image, .left = left, .top = top, .width = width, .height = height });
-    const after = SampledRaster.init(.{ .image = b.image, .left = left, .top = top, .width = width, .height = height });
-    return redistributedCoverage(before, after, old_x - left, old_y - top);
+    const before = SampledRaster.init(.{ .image = a.image, .x = origin_x, .y = origin_y, .width = width, .height = height });
+    const after = SampledRaster.init(.{ .image = b.image, .x = origin_x, .y = origin_y, .width = width, .height = height });
+    return redistributedCoverage(before, after, old_x - origin_x, old_y - origin_y);
 }
 
-fn recolouredStroke(old: []const Pixel, new: []const Pixel, x: usize) ?[2]usize {
+fn recoloredStroke(old: []const Pixel, new: []const Pixel, x: usize) ?[2]usize {
     const before = old[x];
     const after = new[x];
     if (!value.bothOpaque(before, after) or distance.channelDelta(before, after) <= distance.faint_speck_delta) return null;
@@ -83,7 +83,7 @@ fn recolouredStroke(old: []const Pixel, new: []const Pixel, x: usize) ?[2]usize 
     while (left > 0 and value.samePixel(old[left - 1], before) and value.samePixel(new[left - 1], after)) left -= 1;
     var right = x + 1;
     while (right < old.len and value.samePixel(old[right], before) and value.samePixel(new[right], after)) right += 1;
-    return if (right - left >= min_recoloured_stroke) .{ left, right } else null;
+    return if (right - left >= min_recolored_stroke_px) .{ left, right } else null;
 }
 
 fn redistributedCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize) bool {
@@ -95,7 +95,7 @@ fn redistributedCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize)
     if (highest_delta * divisor > @max(edgeContrast(a, x, y), edgeContrast(b, x, y)) or
         !coverageEdge(a, x, y, old) or !coverageEdge(b, x, y, new)) return false;
 
-    const around: Neighborhood = .init(x, y, moved_radius, .{ .width = a.width, .height = a.height });
+    const around: Neighborhood = .init(x, y, moved_radius_px, .{ .width = a.width, .height = a.height });
     var dark: Pixel = undefined;
     var light: Pixel = undefined;
     var min: i32 = 3 * 255 + 1;
@@ -129,16 +129,16 @@ fn redistributedCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize)
     // A coverage change near an edge largely redistributes it.
     if (max <= min or @min(gained, lost) * 3 < @max(gained, lost)) return false;
     var channel_index: usize = 0;
-    var contrast: i32 = 0;
+    var max_contrast: i32 = 0;
     inline for (0..3) |c| {
-        const span = @as(i32, light[c]) - dark[c];
-        if (span > contrast) {
-            contrast = span;
+        const contrast = @as(i32, light[c]) - dark[c];
+        if (contrast > max_contrast) {
+            max_contrast = contrast;
             channel_index = c;
         }
     }
-    if (highest_delta * divisor > contrast) return false;
-    return coverageBlend(old, dark, light, channel_index, contrast) and coverageBlend(new, dark, light, channel_index, contrast);
+    if (highest_delta * divisor > max_contrast) return false;
+    return coverageBlend(old, dark, light, channel_index, max_contrast) and coverageBlend(new, dark, light, channel_index, max_contrast);
 }
 
 fn coverageEdge(raster: SampledRaster, x: usize, y: usize, center: Pixel) bool {
@@ -175,7 +175,7 @@ test "moved coverage clears a balanced edge redraw and keeps a stroke weight edi
     const higher: Pixel = .{ 164, 164, 164, 255 };
     var old: [width * height]Pixel = @splat(background);
     for (0..height) |row| old[row * width + edge_x ..][0..3].* = .{ lower, ink, higher };
-    const a: Raster = .{ .image = .{ .width = width, .height = height, .pixels = &old }, .left = 0, .top = 0, .width = width, .height = height };
+    const a: Raster = .{ .image = .{ .width = width, .height = height, .pixels = &old }, .x = 0, .y = 0, .width = width, .height = height };
     for ([_]Pixel{ lower, higher }, [_]mask.Cell{ .clear, .changed }) |right_edge, expected| {
         var new = old;
         for (0..height) |row| new[row * width + edge_x ..][0..3].* = .{ higher, ink, right_edge };

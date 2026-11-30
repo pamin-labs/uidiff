@@ -50,7 +50,7 @@ pub const Collector = struct {
     }
 
     /// Adds a box present exclusively on one side of the comparison.
-    pub fn addOn(self: *Collector, side: value.Side, box: Box) void {
+    pub fn addSide(self: *Collector, side: value.Side, box: Box) void {
         self.add(switch (side) {
             .before => .{ .before = box },
             .after => .{ .after = box },
@@ -172,7 +172,7 @@ const evidence_gap = 1;
 // Bound the initial list and its quadratic merge work on highly fragmented images.
 const max_pending_regions = 4096;
 
-/// The largest row span, in whole device pixels, a local edit replaces: twice
+/// The tallest run of rows, in whole device pixels, a local edit replaces: twice
 /// the merging distance collection starts at, clamped to max_gap_px, the gap
 /// at which every box on a side merges. Asserts gap_px is not negative and
 /// at most max_gap_px, which the caller clamps to the validated image
@@ -198,13 +198,13 @@ fn nearby(a: ?Box, b: ?Box, gap_px: f64) bool {
         p.y <= q.bottom() + gap_px and q.y <= p.bottom() + gap_px;
 }
 
-test "a gap between an insertion and a recolour separates their boxes" {
+test "a gap between an insertion and a recolor separates their boxes" {
     var boxes: [4]candidate.Candidate = undefined;
     var collector: Collector = .{ .boxes = &boxes, .gap_px = @floatFromInt(candidate.merge_gap.count()), .merge_gap_px = candidate.merge_gap.count(), .max_gap_px = 100 };
     const insertion = Box.fromPixels(10, 10, 30, 10);
-    const recolour = Box.fromPixels(12, 32, 26, 5);
+    const recolor = Box.fromPixels(12, 32, 26, 5);
     collector.add(.{ .after = insertion });
-    collector.add(.{ .before = recolour, .after = recolour });
+    collector.add(.{ .before = recolor, .after = recolor });
     collector.growGap();
     try std.testing.expectEqual(@as(usize, 2), collector.len);
 }

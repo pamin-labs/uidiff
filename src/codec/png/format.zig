@@ -41,8 +41,8 @@ pub const Ihdr = struct {
     width: u32,
     height: u32,
     depth: u8,
-    /// The colour type byte, which may name a type outside Colour.
-    colour: u8,
+    /// The color type byte, which may name a type outside Color.
+    color: u8,
     compression_method: u8,
     filter_method: u8,
     interlace_method: u8,
@@ -51,12 +51,12 @@ pub const Ihdr = struct {
     /// do not start with the signature and a complete IHDR.
     pub fn read(bytes: []const u8) ?Ihdr {
         if (bytes.len < header_bytes or !std.mem.startsWith(u8, bytes, header_prefix)) return null;
-        const depth, const colour, const compression_method, const filter_method, const interlace_method = bytes[profile_offset..header_bytes].*;
+        const depth, const color, const compression_method, const filter_method, const interlace_method = bytes[profile_offset..header_bytes].*;
         return .{
             .width = readU32(bytes, dimensions_offset),
             .height = readU32(bytes, dimensions_offset + @sizeOf(u32)),
             .depth = depth,
-            .colour = colour,
+            .color = color,
             .compression_method = compression_method,
             .filter_method = filter_method,
             .interlace_method = interlace_method,
@@ -67,21 +67,21 @@ pub const Ihdr = struct {
     pub fn data(self: Ihdr) [header_data_bytes]u8 {
         var bytes: [header_data_bytes]u8 = undefined;
         writeDimensions(bytes[0..dimensions_bytes], self.width, self.height);
-        bytes[dimensions_bytes..].* = .{ self.depth, self.colour, self.compression_method, self.filter_method, self.interlace_method };
+        bytes[dimensions_bytes..].* = .{ self.depth, self.color, self.compression_method, self.filter_method, self.interlace_method };
         return bytes;
     }
 };
 
-/// The colour types used by the PNG codec.
-pub const Colour = enum(u8) {
+/// The color types used by the PNG codec.
+pub const Color = enum(u8) {
     gray = 0,
     rgb = 2,
     indexed = 3,
     gray_alpha = 4,
     rgba = 6,
 
-    /// Samples per pixel in a scanline of this colour type.
-    pub fn samples(self: Colour) usize {
+    /// Samples per pixel in a scanline of this color type.
+    pub fn samples(self: Color) usize {
         return switch (self) {
             .gray, .indexed => 1,
             .gray_alpha => 2,
@@ -127,13 +127,13 @@ const chunk_overhead = chunk_prefix + @sizeOf(u32);
 
 /// Writes the signature and an eight-bit noninterlaced IHDR. The codec's
 /// chunk writer supplies framing and the CRC implementation.
-pub fn writeHeader(comptime writeChunk: anytype, out: *std.Io.Writer, width: u32, height: u32, colour: Colour) std.Io.Writer.Error!void {
+pub fn writeHeader(comptime writeChunk: anytype, out: *std.Io.Writer, width: u32, height: u32, color: Color) std.Io.Writer.Error!void {
     try out.writeAll(signature);
     const header: Ihdr = .{
         .width = width,
         .height = height,
         .depth = sample_depth,
-        .colour = @backingInt(colour),
+        .color = @backingInt(color),
         .compression_method = 0,
         .filter_method = 0,
         .interlace_method = 0,
@@ -153,7 +153,7 @@ pub fn rewriteHeaderCrc(bytes: *[header_end]u8) void {
     std.mem.writeInt(u32, bytes[header_bytes..header_end], std.hash.Crc32.hash(fields), .big);
 }
 
-/// Chooses the nearest of three neighbouring 8-bit samples widened to i16.
+/// Chooses the nearest of three neighboring 8-bit samples widened to i16.
 pub fn paeth(a: i16, b: i16, c: i16) i16 {
     const left = @abs(b - c);
     const top = @abs(a - c);

@@ -30,18 +30,18 @@ const SampledRaster = @import("detect/raster.zig").SampledRaster;
 
 /// A strided crop or a virtual backdrop over an image.
 pub const Raster = @import("detect/raster.zig").Raster;
-/// Reports whether two pixels differ beyond the colour threshold.
+/// Reports whether two pixels differ beyond the color threshold.
 pub const aboveThreshold = distance.aboveThreshold;
 /// Returns the Pixelmatch checkerboard index of the pixel at (x, y): its RGBA
 /// byte offset in `image`, which picks the backdrop of a translucent sample.
 pub const checkerboardIndex = distance.checkerboardIndex;
 /// Neighboring samples that can establish the shared palette of a moved edge.
-pub const moved_coverage_radius = coverage.moved_radius;
+pub const moved_coverage_radius_px = coverage.moved_radius_px;
 /// Removes local redistributions of coverage from aligned moved rows.
-/// Retains the full extent of a uniform stroke recolour with a flagged pixel.
+/// Retains the full extent of a uniform stroke recolor with a flagged pixel.
 pub const clearMovedCoverage = coverage.clearMovedCoverage;
 
-/// Which lanes writeChangedLanes classifies: ones already past the colour
+/// Which lanes writeChangedLanes classifies: ones already past the color
 /// threshold, or ones that only differ.
 const Classifier = enum { past_threshold, differing };
 const LaneBits = @Int(.unsigned, lanes);
@@ -51,15 +51,15 @@ const LaneCells = [lanes]mask.Cell;
 const ColorLanes = @Vector(lanes, f32);
 
 /// Writes one byte per pixel for the requested rows and reports whether any changed.
-pub fn writeMask(before: Raster, after: Raster, top: usize, rows: usize, out: []mask.Cell) bool {
+pub fn writeMask(before: Raster, after: Raster, y: usize, height: usize, out: []mask.Cell) bool {
     const a = SampledRaster.init(before);
     const b = SampledRaster.init(after);
     var found = false;
     const policy: change.EdgePolicy = .of(a, b);
-    for (top..top + rows) |y| {
-        const old = a.row(y);
-        const new = b.row(y);
-        const output = out[(y - top) * a.width ..][0..a.width];
+    for (y..y + height) |row_y| {
+        const old = a.row(row_y);
+        const new = b.row(row_y);
+        const output = out[(row_y - y) * a.width ..][0..a.width];
         // Aligned bands are usually unchanged across the entire row.
         if (old.len == new.len and pixel.sameRun(old, new)) {
             @memset(output, .clear);
@@ -69,7 +69,7 @@ pub fn writeMask(before: Raster, after: Raster, top: usize, rows: usize, out: []
         const old_blocks = std.mem.bytesAsSlice(LanePixels, std.mem.sliceAsBytes(old[0..end]));
         const mask_blocks = std.mem.bytesAsSlice(LaneCells, std.mem.sliceAsBytes(output[0..end]));
         if (new.len == 1) {
-            if (maskBackdrop(a, b, old, new, old_blocks, mask_blocks, y, policy)) found = true;
+            if (maskBackdrop(a, b, old, new, old_blocks, mask_blocks, row_y, policy)) found = true;
         } else {
             const new_blocks = std.mem.bytesAsSlice(LanePixels, std.mem.sliceAsBytes(new[0..end]));
             for (old_blocks, new_blocks, mask_blocks, 0..) |*old_block, *new_block, *cells, block| {
@@ -82,11 +82,11 @@ pub fn writeMask(before: Raster, after: Raster, top: usize, rows: usize, out: []
                     continue;
                 }
 
-                if (changedLanes(a, b, old, new, pa, pb, equal, x, y, policy, cells)) found = true;
+                if (changedLanes(a, b, old, new, pa, pb, equal, x, row_y, policy, cells)) found = true;
             }
         }
         for (output[end..], end..) |*cell, x| {
-            cell.* = change.scalarChange(a, b, x, y, policy);
+            cell.* = change.scalarChange(a, b, x, row_y, policy);
             found = found or cell.* != .clear;
         }
     }
@@ -135,7 +135,7 @@ noinline fn writeChangedLanes(a: SampledRaster, b: SampledRaster, x: usize, y: u
         const lane = @ctz(remaining);
         remaining &= remaining - 1;
         const cell = switch (classifier) {
-            .past_threshold => change.markChange(a, b, x + lane, y, policy),
+            .past_threshold => change.classifyCell(a, b, x + lane, y, policy),
             .differing => change.scalarChange(a, b, x + lane, y, policy),
         };
         output[lane] = cell;
@@ -144,7 +144,7 @@ noinline fn writeChangedLanes(a: SampledRaster, b: SampledRaster, x: usize, y: u
     return changed;
 }
 
-// Three equal neighbours rule out anti-aliasing. Check all lanes together
+// Three equal neighbors rule out anti-aliasing. Check all lanes together
 // in the interior of solid fills and leave crop edges to the full check.
 inline fn flatLanes(raster: SampledRaster, row: []const Pixel, center: @Vector(lanes, u32), x: usize, y: usize) bool {
     if (x == 0 or x + lanes == raster.width) return false;
@@ -182,7 +182,7 @@ test "mask handles one pixel and a vector tail on the last cropped row" {
     after[lanes + 1] = black;
     after[after.len - 1] = .{ 0, 0, 0, 128 };
     var output: [lanes + 1]mask.Cell = undefined;
-    const left: Raster = .{ .image = .{ .width = lanes + 1, .height = 2, .pixels = &before }, .left = 0, .top = 0, .width = lanes + 1, .height = 2 };
+    const left: Raster = .{ .image = .{ .width = lanes + 1, .height = 2, .pixels = &before }, .x = 0, .y = 0, .width = lanes + 1, .height = 2 };
     var right = left;
     right.image.pixels = &after;
     try std.testing.expect(writeMask(left, right, 1, 1, &output));
@@ -191,7 +191,7 @@ test "mask handles one pixel and a vector tail on the last cropped row" {
     expected[0] = .changed;
     expected[lanes] = .changed;
     try std.testing.expectEqualSlices(mask.Cell, &expected, &output);
-    const a: Raster = .{ .image = .{ .width = 1, .height = 1, .pixels = &.{white} }, .left = 0, .top = 0, .width = 1, .height = 1 };
+    const a: Raster = .{ .image = .{ .width = 1, .height = 1, .pixels = &.{white} }, .x = 0, .y = 0, .width = 1, .height = 1 };
     var b = a;
     b.image.pixels = &.{black};
     try std.testing.expect(writeMask(a, b, 0, 1, output[0..1]));
@@ -210,8 +210,8 @@ test "repeated rows and repeated columns agree across vector blocks and the tail
     const backdrop: [width * height]Pixel = @splat(white);
     const a: Raster = .{
         .image = .{ .width = width, .height = height, .pixels = &pixels },
-        .left = 0,
-        .top = 0,
+        .x = 0,
+        .y = 0,
         .width = width,
         .height = height,
     };

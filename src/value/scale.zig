@@ -6,8 +6,8 @@ pub const CssPx = enum(usize) {
     _,
 
     /// Wraps a CSS-pixel length.
-    pub fn init(count_: usize) CssPx {
-        return @fromBackingInt(@intCast(count_));
+    pub fn init(px: usize) CssPx {
+        return @fromBackingInt(@intCast(px));
     }
 
     /// Returns the underlying CSS-pixel length.

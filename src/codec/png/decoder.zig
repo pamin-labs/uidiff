@@ -32,7 +32,7 @@ pub fn loadStreaming(allocator: Allocator, bytes: []const u8, header: stb.Header
 test "PNG filters preserve RGB8 and RGBA8 across streaming and fallback" {
     const streams = @import("streams.zig");
     const capture = struct {
-        fn checkFilters(comptime channels: usize, colour: png_format.Colour, filters: []const u8) !void {
+        fn checkFilters(comptime channels: usize, color: png_format.Color, filters: []const u8) !void {
             const allocator = std.testing.allocator;
             const width = 7;
             const row_bytes = width * channels;
@@ -48,7 +48,7 @@ test "PNG filters preserve RGB8 and RGBA8 across streaming and fallback" {
 
             var output: Writer.Allocating = .init(allocator);
             defer output.deinit();
-            try streams.writePng(allocator, &output.writer, size, colour, filtered[0 .. filters.len * (1 + row_bytes)]);
+            try streams.writePng(allocator, &output.writer, size, color, filtered[0 .. filters.len * (1 + row_bytes)]);
             const header = try stb.probe(output.written());
             for (filters) |filter_byte| if (filter_byte > @backingInt(png_format.Filter.paeth)) {
                 try std.testing.expectEqual(@as(?[]value.Pixel, null), try loadStreaming(allocator, output.written(), header, value.max_decode_bytes));
@@ -210,7 +210,7 @@ test "RGB8 preserves legacy checksum tolerance" {
     try std.testing.expectEqual(streams.single_rgb_pixel, found[0]);
 }
 
-test "RGB8 transparent colour keys use the legacy decoder" {
+test "RGB8 transparent color keys use the legacy decoder" {
     const streams = @import("streams.zig");
     const allocator = std.testing.allocator;
     const raw = [_]u8{ 0, 23, 57, 91 };
@@ -236,22 +236,22 @@ test "Scanline decoding leaves gray-alpha, packed indices, wide samples and inte
     const allocator = std.testing.allocator;
     const size: value.Size = .{ .width = 1, .height = 1 };
     const profiles = [_]struct {
-        colour: png_format.Colour,
+        color: png_format.Color,
         depth: u8 = png_format.sample_depth,
         interlace: u8 = 0,
         raw: []const u8,
         palette: ?[]const u8 = null,
         expected: value.Pixel,
     }{
-        .{ .colour = .gray_alpha, .raw = &.{ 0, 37, 99 }, .expected = .{ 37, 37, 37, 99 } },
-        .{ .colour = .indexed, .depth = 1, .raw = &.{ 0, 0 }, .palette = &.{ 11, 22, 33 }, .expected = .{ 11, 22, 33, 255 } },
-        .{ .colour = .rgb, .depth = 16, .raw = &.{ 0, 11, 0, 22, 0, 33, 0 }, .expected = .{ 11, 22, 33, 255 } },
-        .{ .colour = .rgba, .interlace = 1, .raw = &.{ 0, 11, 22, 33, 44 }, .expected = .{ 11, 22, 33, 44 } },
+        .{ .color = .gray_alpha, .raw = &.{ 0, 37, 99 }, .expected = .{ 37, 37, 37, 99 } },
+        .{ .color = .indexed, .depth = 1, .raw = &.{ 0, 0 }, .palette = &.{ 11, 22, 33 }, .expected = .{ 11, 22, 33, 255 } },
+        .{ .color = .rgb, .depth = 16, .raw = &.{ 0, 11, 0, 22, 0, 33, 0 }, .expected = .{ 11, 22, 33, 255 } },
+        .{ .color = .rgba, .interlace = 1, .raw = &.{ 0, 11, 22, 33, 44 }, .expected = .{ 11, 22, 33, 44 } },
     };
     for (profiles) |profile| {
         var encoded: Writer.Allocating = .init(allocator);
         defer encoded.deinit();
-        try streams.writePng(allocator, &encoded.writer, size, profile.colour, profile.raw);
+        try streams.writePng(allocator, &encoded.writer, size, profile.color, profile.raw);
 
         var header = encoded.written()[0..streams.header_end].*;
         var fields = png_format.Ihdr.read(&header).?;
@@ -285,7 +285,7 @@ test "Gray8 and indexed PNG reconstruct every filter across split IDATs" {
     const max_width = 259;
     var samples: [height * max_width]u8 = undefined;
     var filtered: [height * (1 + max_width)]u8 = undefined;
-    var colours: [256 * 3]u8 = undefined;
+    var colors: [256 * 3]u8 = undefined;
     var alphas: [256]u8 = undefined;
     var rows: Writer.Allocating = .init(allocator);
     defer rows.deinit();
@@ -297,7 +297,7 @@ test "Gray8 and indexed PNG reconstruct every filter across split IDATs" {
         for ([_]usize{ 1, 17, 67, max_width }, [_]usize{ 19, 1, 255, 256 }) |width, palette_len| {
             const size: value.Size = .{ .width = width, .height = height };
             const used = samples[0 .. width * height];
-            random.bytes(&colours);
+            random.bytes(&colors);
             random.bytes(&alphas);
             if (profile == .indexed) {
                 for (used) |*sample| sample.* = @intCast(random.uintLessThan(u16, @intCast(palette_len)));
@@ -315,7 +315,7 @@ test "Gray8 and indexed PNG reconstruct every filter across split IDATs" {
                 png.clearRetainingCapacity();
                 try streams.writeHeader(&png.writer, size, @fromBackingInt(@backingInt(profile)));
                 if (profile == .indexed) {
-                    try zlib.chunk(&png.writer, png_format.plte_type, colours[0 .. palette_len * 3]);
+                    try zlib.chunk(&png.writer, png_format.plte_type, colors[0 .. palette_len * 3]);
                     if (first % 2 == 0) try zlib.chunk(&png.writer, png_format.trns_type, alphas[0..palette_len]);
                     if (first == 1) try zlib.chunk(&png.writer, png_format.trns_type, alphas[0 .. palette_len / 2]);
                 }
@@ -333,7 +333,7 @@ test "Gray8 and indexed PNG reconstruct every filter across split IDATs" {
     }
 }
 
-test "Gray8 colour keys and invalid palette indices preserve fallback behaviour" {
+test "Gray8 color keys and invalid palette indices preserve fallback behaviour" {
     const streams = @import("streams.zig");
     const allocator = std.testing.allocator;
     const size: value.Size = .{ .width = 1, .height = 1 };
@@ -377,12 +377,12 @@ test "the streaming probe agrees with the PNG header layout" {
     const offset = png_format.dimensions_offset;
     png_format.writeDimensions(header[offset..][0..png_format.dimensions_bytes], 253, 58);
     const profile = header[png_format.profile_offset..];
-    const depth, const colour, const interlace = .{ 0, 1, 4 };
+    const depth, const color, const interlace = .{ 0, 1, 4 };
     profile[depth] = png_format.sample_depth;
-    profile[colour] = @backingInt(png_format.Colour.rgba);
+    profile[color] = @backingInt(png_format.Color.rgba);
     try std.testing.expectEqual(@as(?Profile, .rgba), read.profile(&header));
     try std.testing.expectEqual(@as(?Profile, null), read.profile(header[0 .. header.len - 1]));
-    profile[colour] = @backingInt(png_format.Colour.rgb);
+    profile[color] = @backingInt(png_format.Color.rgb);
     try std.testing.expectEqual(@as(?Profile, .rgb), read.profile(&header));
     profile[depth] = 16;
     try std.testing.expectEqual(@as(?Profile, null), read.profile(&header));
@@ -391,10 +391,10 @@ test "the streaming probe agrees with the PNG header layout" {
     try std.testing.expectEqual(@as(?Profile, null), read.profile(&header));
     profile[interlace] = 0;
     for ([_]Profile{ .indexed, .gray }) |kind| {
-        profile[colour] = @backingInt(kind);
+        profile[color] = @backingInt(kind);
         try std.testing.expectEqual(@as(?Profile, kind), read.profile(&header));
     }
-    profile[colour] = @backingInt(png_format.Colour.rgba);
+    profile[color] = @backingInt(png_format.Color.rgba);
     for (0..png_format.header_prefix.len) |i| {
         header[i] ^= 1;
         try std.testing.expectEqual(@as(?Profile, null), read.profile(&header));
@@ -436,12 +436,12 @@ test "fuzz streaming PNG reconstruction" {
             switch (profile) {
                 .indexed => {
                     // Every reconstructed byte must name a defined palette entry.
-                    var colours: [256 * 3]u8 = undefined;
+                    var colors: [256 * 3]u8 = undefined;
                     var alphas: [256]u8 = undefined;
-                    for (&colours) |*sample| sample.* = smith.value(u8);
+                    for (&colors) |*sample| sample.* = smith.value(u8);
                     const alpha_count = smith.valueRangeAtMost(u16, 1, alphas.len);
                     for (alphas[0..alpha_count]) |*sample| sample.* = smith.value(u8);
-                    try zlib.chunk(&output.writer, png_format.plte_type, &colours);
+                    try zlib.chunk(&output.writer, png_format.plte_type, &colors);
                     try zlib.chunk(&output.writer, png_format.trns_type, alphas[0..alpha_count]);
                 },
                 .gray => if (smith.value(bool)) try zlib.chunk(&output.writer, png_format.trns_type, &.{ 0, smith.value(u8) }),

@@ -25,7 +25,7 @@ fn expectEditAt(before: canvas.Canvas, after: canvas.Canvas, x: usize, y: usize,
     return error.MissingEdit;
 }
 
-test "stroke edits survive row movement, neighbouring dark text and a wider crop" {
+test "stroke edits survive row movement, neighboring dark text and a wider crop" {
     const width = 240;
     const height = 400;
     const first = 40;
@@ -150,7 +150,7 @@ test "edited moved lines still report narrow changes when matching nearby stroke
     try std.testing.expect(expect.hasRegion(edit.regions, .after, 30, 112, .changed));
 }
 
-test "thickened or recoloured underlines on moved text stay local" {
+test "thickened or recolored underlines on moved text stay local" {
     const before = try canvas.Canvas.init(240, 400);
     defer before.deinit();
     before.text(8, 232, 6, 0, 30);
@@ -245,7 +245,7 @@ test "a light stem edit stays visible beside touching dark text" {
     }
 }
 
-test "repeated table rows keep recoloured or deleted cells after a shift" {
+test "repeated table rows keep recolored or deleted cells after a shift" {
     const before = try canvas.Canvas.init(240, 400);
     defer before.deinit();
     var y: usize = 0;

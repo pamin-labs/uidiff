@@ -1,4 +1,4 @@
-//! The YIQ colour distance between two pixels and the channel measures
+//! The YIQ color distance between two pixels and the channel measures
 //! the change rules compare.
 // YIQ and anti-aliasing logic adapted from Pixelmatch.
 // ISC License
@@ -28,10 +28,10 @@ pub const max_delta = 35215 * threshold * threshold;
 /// The largest channel delta still read as speck noise.
 pub const faint_speck_delta = 4;
 
-/// Reports whether two pixels differ beyond the colour threshold.
+/// Reports whether two pixels differ beyond the color threshold.
 pub inline fn aboveThreshold(a: Pixel, b: Pixel, byte_offset: usize) bool {
     if (value.samePixel(a, b)) return false;
-    return aboveColourThreshold(a, b, byte_offset);
+    return aboveColorThreshold(a, b, byte_offset);
 }
 
 /// Returns the Pixelmatch checkerboard index of the pixel at (x, y): its RGBA
@@ -40,14 +40,14 @@ pub fn checkerboardIndex(image: Image, x: usize, y: usize) usize {
     return (y * image.width + x) * @sizeOf(Pixel);
 }
 
-/// Returns the largest absolute difference across the colour channels.
+/// Returns the largest absolute difference across the color channels.
 pub fn channelDelta(a: Pixel, b: Pixel) i32 {
     var delta_max: i32 = 0;
     inline for (0..3) |c| delta_max = @max(delta_max, @as(i32, @intCast(@abs(@as(i32, a[c]) - b[c]))));
     return delta_max;
 }
 
-/// Returns the sum of the colour channels.
+/// Returns the sum of the color channels.
 pub fn brightness(p: Pixel) i32 {
     return @as(i32, p[0]) + p[1] + p[2];
 }
@@ -98,7 +98,7 @@ pub fn yiq(comptime T: type, r: T, g: T, b: T) T {
     return constant(T, 0.5053) * y * y + constant(T, 0.299) * i * i + constant(T, 0.1957) * q * q;
 }
 
-noinline fn aboveColourThreshold(a: Pixel, b: Pixel, byte_offset: usize) bool {
+noinline fn aboveColorThreshold(a: Pixel, b: Pixel, byte_offset: usize) bool {
     const d = delta(a, b, byte_offset);
     return yiq(f64, d[0], d[1], d[2]) > max_delta;
 }

@@ -8,8 +8,8 @@ const Box = value.Box;
 const Region = value.Region;
 
 // Samples around the viewport imply a shared backdrop only when there is
-// enough contrast to distinguish a scrim from a replacement solid colour.
-const min_scrim_extent = 24;
+// enough contrast to distinguish a scrim from a replacement solid color.
+const min_scrim_extent_px = 24;
 
 const scrim_sample_pitch = 4;
 
@@ -27,19 +27,19 @@ const scrim_min_transmission = 0.12;
 
 const scrim_shadow_radius = value.CssPx.init(24);
 
-const max_scrim_shadow_radius = 72;
+const max_scrim_shadow_radius_px = 72;
 
 const scrim_window_contrast = 12.0;
 
 /// Assigns the affected side when a translucent backdrop and a new opaque
 /// panel explain a full-viewport change.
-pub fn classifyOverlay(region: *Region, pair: value.Pair, scale: value.Scale) void {
+pub fn classify(region: *Region, pair: value.Pair, scale: value.Scale) void {
     if (pair.before.width != pair.after.width or pair.before.height != pair.after.height) return;
     const viewport = Box.fromPixels(0, 0, pair.before.width, pair.before.height);
     const old = region.before orelse return;
     const new = region.after orelse return;
     if (!std.meta.eql(old, viewport) or !std.meta.eql(new, viewport)) return;
-    const radius: usize = bounds.deviceIndex(@min(scale.devicePixels(scrim_shadow_radius), max_scrim_shadow_radius));
+    const radius: usize = bounds.deviceIndex(@min(scale.devicePixels(scrim_shadow_radius), max_scrim_shadow_radius_px));
     if (overlaid(pair, radius)) region.before = null else if (overlaid(value.reversePair(pair), radius)) region.after = null;
 }
 
@@ -109,7 +109,7 @@ noinline fn scrimReach(pair: value.Pair, shade: scrim.Scrim, origin: usize, exte
 }
 
 noinline fn fitScrim(pair: value.Pair) ?scrim.Scrim {
-    if (pair.before.width < min_scrim_extent or pair.before.height < min_scrim_extent) return null;
+    if (pair.before.width < min_scrim_extent_px or pair.before.height < min_scrim_extent_px) return null;
     // Sample through the outer page bands so low-contrast viewport chrome
     // cannot determine the transmission for high-contrast content.
     const Channels = @Vector(4, u8);
@@ -146,8 +146,8 @@ noinline fn fitScrim(pair: value.Pair) ?scrim.Scrim {
     const a = pair.before.pixels[0];
     const b = pair.after.pixels[0];
     const base = scrim.tone(b) - scrim.tone(a) * @as(@Vector(3, f32), @splat(transmission));
-    if (@reduce(.Min, base) < -scrim.scrim_rounding or
-        @reduce(.Max, base) > 255 * (1 - transmission) + scrim.scrim_rounding) return null;
+    if (@reduce(.Min, base) < -scrim.rounding or
+        @reduce(.Max, base) > 255 * (1 - transmission) + scrim.rounding) return null;
     return .{ .transmission = transmission, .base = base };
 }
 

@@ -37,7 +37,7 @@ pub const Placement = struct {
     }
 };
 
-/// Inclusive endpoints of a row or column span in the fill.
+/// Inclusive endpoints of a row or column interval in the fill.
 const InclusiveSpan = struct { first: usize, last: usize };
 
 /// A scanline flood fill whose seed stack is bounded. Queued pixels are

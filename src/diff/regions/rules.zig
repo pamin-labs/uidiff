@@ -17,7 +17,7 @@ pub const Pass = @import("rules/pass.zig").Pass;
 
 /// Assigns the affected side when a translucent backdrop and a new opaque
 /// panel explain a full-viewport change. Runs after the regions are final.
-pub const classifyOverlay = overlay.classifyOverlay;
+pub const classifyOverlay = overlay.classify;
 
 /// Each stage declares `apply(pass: *Pass, storage: []Candidate, count: usize) usize`,
 /// which decides itself whether it applies and returns the count of candidates left.

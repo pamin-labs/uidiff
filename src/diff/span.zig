@@ -24,7 +24,7 @@ pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayLis
     defer workspace.deinit(allocator);
     var aligned = try workspace.alignScope(allocator, scope);
     const ambiguous = if (aligned) |whole| mixedShifts(whole.bands) else true;
-    if (scope.span.width > columns.min_gutter and (ambiguous or hasFlatEdge(scope))) {
+    if (scope.span.width > columns.min_gutter_px and (ambiguous or hasFlatEdge(scope))) {
         // columns.partition sets every column first.
         const stationary = try value.allocUnfilled(bool, allocator, scope.span.width);
         defer value.freeUnfilled(bool, allocator, stationary);
@@ -83,16 +83,16 @@ pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayLis
 }
 
 fn mixedShifts(aligned_bands: []const rows.Band) bool {
-    var shift: ?isize = null;
+    var first_displacement: ?isize = null;
     var brief = false;
     var different = false;
     for (aligned_bands) |band| {
-        const length = @min(band.removed, band.added);
-        if (length == 0 or band.before == band.after) continue;
-        const offset = value.displacement(band.before, band.after);
-        if (shift == null) shift = offset;
-        different = different or offset != shift.?;
-        brief = brief or length < short_shift_rows;
+        const height = @min(band.removed, band.inserted);
+        if (height == 0 or band.before == band.after) continue;
+        const displacement = value.displacement(band.before, band.after);
+        if (first_displacement == null) first_displacement = displacement;
+        different = different or displacement != first_displacement.?;
+        brief = brief or height < short_shift_rows;
         if (brief and different) return true;
     }
     return false;
@@ -101,9 +101,9 @@ fn mixedShifts(aligned_bands: []const rows.Band) bool {
 // A blank flank can contain a position-only edit even when the main content
 // has one convincing displacement. Probe those columns before scanning gutters.
 fn hasFlatEdge(scope: Scope) bool {
-    const left: pixel.Span = .{ .left = scope.span.left, .width = 1 };
-    const right: pixel.Span = .{ .left = scope.span.left + scope.span.width - 1, .width = 1 };
-    for ([_]pixel.Span{ left, right }) |edge| {
+    const left: pixel.ColumnRange = .{ .x = scope.span.x, .width = 1 };
+    const right: pixel.ColumnRange = .{ .x = scope.span.x + scope.span.width - 1, .width = 1 };
+    for ([_]pixel.ColumnRange{ left, right }) |edge| {
         for ([_]value.Image{ scope.pair.before, scope.pair.after }) |image| {
             if (pixel.uniformRows(image, edge)) return true;
         }

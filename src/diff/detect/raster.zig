@@ -9,8 +9,8 @@ const Size = value.Size;
 /// A strided crop or a virtual backdrop over an image.
 pub const Raster = struct {
     image: Image,
-    left: usize,
-    top: usize,
+    x: usize,
+    y: usize,
     width: usize,
     height: usize,
     background: Background = .none,
@@ -29,10 +29,10 @@ pub const Raster = struct {
     /// Returns a virtual backdrop over the same crop that repeats `row`.
     /// Asserts the row covers the crop.
     pub fn rowBackdrop(self: Raster, row: []const Pixel) Raster {
-        std.debug.assert(self.left + self.width <= row.len);
+        std.debug.assert(self.x + self.width <= row.len);
         var backdrop = self;
         // The repeated row may come from a narrower image. Limit only the
-        // virtual backdrop's extent, keeping its neighbour loads in bounds.
+        // virtual backdrop's extent, keeping its neighbor loads in bounds.
         backdrop.image.width = @min(self.image.width, row.len);
         backdrop.image.pixels = self.image.pixels[0 .. backdrop.image.width * self.image.height];
         backdrop.background = .{ .row = row };
@@ -43,8 +43,8 @@ pub const Raster = struct {
 /// A raster prepared for sampling: its plane, stride and repeat masks.
 pub const SampledRaster = struct {
     image: Image,
-    left: usize,
-    top: usize,
+    x: usize,
+    y: usize,
     width: usize,
     height: usize,
     pixels: []const Pixel,
@@ -58,13 +58,13 @@ pub const SampledRaster = struct {
     pub fn init(raster: Raster) SampledRaster {
         const stride, const pixels, const x_mask, const offset, const row_len = switch (raster.background) {
             .none => .{ raster.image.width, raster.image.pixels, std.math.maxInt(usize), @as(usize, 0), raster.width },
-            .margin => .{ raster.image.width, raster.image.pixels, @as(usize, 0), raster.left, @as(usize, 1) },
-            .row => |row_| .{ @as(usize, 0), row_, std.math.maxInt(usize), @as(usize, 0), raster.width },
+            .margin => .{ raster.image.width, raster.image.pixels, @as(usize, 0), raster.x, @as(usize, 1) },
+            .row => |repeated| .{ @as(usize, 0), repeated, std.math.maxInt(usize), @as(usize, 0), raster.width },
         };
         return .{
             .image = raster.image,
-            .left = raster.left,
-            .top = raster.top,
+            .x = raster.x,
+            .y = raster.y,
             .width = raster.width,
             .height = raster.height,
             .pixels = pixels,
@@ -80,17 +80,17 @@ pub const SampledRaster = struct {
     pub inline fn row(self: SampledRaster, y: usize) []const Pixel {
         // The crop fits the source image or the selected repeated row.
 
-        return self.pixels[self.index(self.left, self.top + y)..][0..self.row_len];
+        return self.pixels[self.index(self.x, self.y + y)..][0..self.row_len];
     }
 
     /// Returns the pixel at (x, y) in raster coordinates.
     pub inline fn at(self: SampledRaster, x: usize, y: usize) Pixel {
-        return self.sample(self.left + x, self.top + y);
+        return self.sample(self.x + x, self.y + y);
     }
 
     /// Returns the pixel at (x, y) in image coordinates.
     pub inline fn sample(self: SampledRaster, x: usize, y: usize) Pixel {
-        // All neighbour lookups are clamped to the source extent.
+        // All neighbor lookups are clamped to the source extent.
 
         return self.pixels[self.index(x, y)];
     }
@@ -146,8 +146,8 @@ test "prepared sampling preserves cropped, repeated-column and repeated-row coor
     };
     const raster: Raster = .{
         .image = .{ .width = 3, .height = 2, .pixels = &pixels },
-        .left = 1,
-        .top = 0,
+        .x = 1,
+        .y = 0,
         .width = 2,
         .height = 2,
     };
