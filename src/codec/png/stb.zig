@@ -43,7 +43,7 @@ pub fn probe(bytes: []const u8) DecodeError!Header {
 /// Decodes a fallback PNG within stb's worst-case budget for this header,
 /// refusing it when that budget exceeds cap.
 pub fn loadLegacy(allocator: Allocator, bytes: []const u8, header: Header, cap: usize) DecodeError![]Pixel {
-    try beginDecode(allocator, header, bytes.len, cap);
+    try begin(allocator, header, bytes.len, cap);
     defer memory.end();
     return loadStb(bytes, header.size);
 }
@@ -66,7 +66,7 @@ fn loadStb(bytes: []const u8, expected: Size) DecodeError![]Pixel {
     return std.mem.bytesAsSlice(Pixel, allocation[0..used]);
 }
 
-noinline fn beginDecode(allocator: Allocator, header: Header, len: usize, cap: usize) DecodeError!void {
+noinline fn begin(allocator: Allocator, header: Header, len: usize, cap: usize) DecodeError!void {
     const limit = budget(header, len, cap) orelse return error.ImageTooLarge;
     memory.begin(allocator, limit);
 }
