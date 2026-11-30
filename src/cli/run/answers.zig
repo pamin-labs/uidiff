@@ -51,6 +51,7 @@ pub const Answers = struct {
     /// Releases the report buffer.
     pub fn deinit(self: *Answers) void {
         self.report.deinit();
+        self.* = undefined;
     }
 
     /// Compares a loaded request, or reports why it has nothing to compare,
