@@ -4,6 +4,8 @@ const value = @import("../../value.zig");
 const SheetRect = value.SheetRect;
 
 const Search = struct { result: ?SheetRect = null, distance: usize };
+/// The coordinate a probe moves along.
+const Axis = enum { x, y };
 const gap = 6;
 
 /// Finds a badge position near its mark within the supplied bounds.
@@ -35,22 +37,21 @@ fn placeWithin(mark: SheetRect, bounds: SheetRect, diameter: usize, obstacles: [
     var best: Search = .{ .distance = limit };
 
     for ([_]bool{ false, true }) |clamp_edges| {
-        for ([_]bool{ true, false, true, false }, 0..) |vertical, side| {
-            const low = if (vertical) low_x else low_y;
-            const high = if (vertical) max_x else max_y;
-            const cross_low = if (vertical) low_y else low_x;
-            const cross_high = if (vertical) max_y else max_x;
-            const edge = (if (vertical) sides_y else sides_x)[side / 2];
+        // Above, left, below, right: a probe above or below the mark moves along x.
+        for ([_]Axis{ .x, .y, .x, .y }, 0..) |axis, side| {
+            const low, const high, const cross_low, const cross_high, const edge, const points = switch (axis) {
+                .x => .{ low_x, max_x, low_y, max_y, sides_y[side / 2], xs },
+                .y => .{ low_y, max_y, low_x, max_x, sides_x[side / 2], ys },
+            };
             const at = if (clamp_edges) std.math.clamp(edge, cross_low, cross_high) else edge;
-            for (if (vertical) xs else ys) |point| {
+            for (points) |point| {
                 const along = std.math.clamp(point, low, high);
-                considerAcross(mark, bounds, diameter, vertical, along, at, obstacles, &best);
+                considerAcross(mark, bounds, diameter, axis, along, at, obstacles, &best);
             }
             for (obstacles) |b| {
-                const start: isize = @intCast(if (vertical) b.x else b.y);
-                const end: isize = @intCast(if (vertical) b.right() else b.bottom());
-                considerAcross(mark, bounds, diameter, vertical, start - d - gap, at, obstacles, &best);
-                considerAcross(mark, bounds, diameter, vertical, end + gap, at, obstacles, &best);
+                const start, const end = extent(b, axis);
+                considerAcross(mark, bounds, diameter, axis, start - d - gap, at, obstacles, &best);
+                considerAcross(mark, bounds, diameter, axis, end + gap, at, obstacles, &best);
             }
         }
         if (best.result != null) return best.result;
@@ -58,26 +59,35 @@ fn placeWithin(mark: SheetRect, bounds: SheetRect, diameter: usize, obstacles: [
     // Crowded marks may only have room diagonally.
     const edges = 2 + 2 * obstacles.len;
     for (0..edges) |i| {
-        const near_x = axisEdge(obstacles, i, low_x, max_x, d, true);
+        const near_x = axisEdge(obstacles, i, low_x, max_x, d, .x);
         for (0..edges) |j| {
-            const near_y = axisEdge(obstacles, j, low_y, max_y, d, false);
+            const near_y = axisEdge(obstacles, j, low_y, max_y, d, .y);
             consider(mark, bounds, diameter, near_x, near_y, obstacles, &best);
         }
     }
     return best.result;
 }
 
-fn axisEdge(obstacles: []const SheetRect, i: usize, min: isize, max: isize, diameter: isize, horizontal: bool) isize {
+fn axisEdge(obstacles: []const SheetRect, i: usize, min: isize, max: isize, diameter: isize, axis: Axis) isize {
     if (i < 2) return if (i == 0) min else max;
-    const box = obstacles[(i - 2) / 2];
-    const start: isize = @intCast(if (horizontal) box.x else box.y);
-    const end: isize = @intCast(if (horizontal) box.right() else box.bottom());
+    const start, const end = extent(obstacles[(i - 2) / 2], axis);
     return std.math.clamp(if (i % 2 == 0) start - diameter else end, min, max);
 }
 
-fn considerAcross(mark: SheetRect, bounds: SheetRect, diameter: usize, vertical: bool, along: isize, at: isize, obstacles: []const SheetRect, best: *Search) void {
-    const x, const y = if (vertical) .{ along, at } else .{ at, along };
+fn considerAcross(mark: SheetRect, bounds: SheetRect, diameter: usize, axis: Axis, along: isize, at: isize, obstacles: []const SheetRect, best: *Search) void {
+    const x, const y = switch (axis) {
+        .x => .{ along, at },
+        .y => .{ at, along },
+    };
     consider(mark, bounds, diameter, x, y, obstacles, best);
+}
+
+// A rectangle's first coordinate and exclusive end along an axis.
+fn extent(rect: SheetRect, axis: Axis) [2]isize {
+    return switch (axis) {
+        .x => .{ @intCast(rect.x), @intCast(rect.right()) },
+        .y => .{ @intCast(rect.y), @intCast(rect.bottom()) },
+    };
 }
 
 fn consider(mark: SheetRect, bounds: SheetRect, diameter: usize, x: isize, y: isize, obstacles: []const SheetRect, best: *Search) void {
