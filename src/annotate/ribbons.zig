@@ -223,6 +223,24 @@ fn ribbonSpan(line: Line, x: usize, first: usize, end: usize, down: bool, width:
     if (down) line.fill(x + first, x + end, color) else line.fill(x + width - end, x + width - first, color);
 }
 
+fn testLabelBox(pane_width: usize, shift: isize) !struct { usize, LabelBox } {
+    const size = value.Size{ .width = pane_width, .height = 900 };
+    const pane_layout = PaneLayout.init(size, size);
+    const body = pane_layout.px(label_size);
+    const label = try Text.format(copy.positive_shift_format, .{shift});
+    return .{ gutterWidth(pane_layout.panes(size, size)), .{
+        .width = textWidth(.bold, body, label.bytes()),
+        .height = Face.bold.height(body),
+        .margin = pane_layout.px(label_margin),
+    } };
+}
+
+fn testMove(near: usize, far: usize, height: usize, down: bool) PreviewMove {
+    const top: value.SheetRowRange = .{ .y = near, .height = height };
+    const bottom: value.SheetRowRange = .{ .y = far, .height = height };
+    return if (down) .{ .before = top, .after = bottom } else .{ .before = bottom, .after = top };
+}
+
 test {
     std.testing.refAllDecls(@This());
 }
@@ -274,30 +292,50 @@ test "a ribbon too short to hold its shift label still draws it" {
 }
 
 test "a label beside a short ribbon stays off the wedge side and inside the gutter" {
-    const width = 278;
-    const needed = 134;
-    const line_h = 46;
-    const margin = 14;
+    const width, const box = try testLabelBox(1600, 102);
+    const delta = 54;
+    // The first row whose leading edge clears the label and both margins.
+    var clearing: usize = 0;
+    while (edgeColumn(clearing + 1, delta, width) < box.width + 2 * box.margin) clearing += 1;
+    const cutoff = clearing + box.height - delta;
+    try std.testing.expect(cutoff > 1 and cutoff < box.height);
     for ([_]bool{ true, false }) |down| {
-        for (1..line_h) |height| {
+        for (1..box.height) |height| {
             const near: usize = 497;
-            const far = near + 54;
-            const move: PreviewMove = if (down)
-                .{ .before = .{ .y = near, .height = height }, .after = .{ .y = far, .height = height } }
-            else
-                .{ .before = .{ .y = far, .height = height }, .after = .{ .y = near, .height = height } };
+            const far = near + delta;
+            const move = testMove(near, far, height, down);
             // A ribbon spanning fewer rows than the label needs beside it has none.
-            const place = labelPlace(move, width, .{ .width = needed, .height = line_h, .margin = margin }) orelse {
-                try std.testing.expect(height < 31);
+            const place = labelPlace(move, width, box) orelse {
+                try std.testing.expect(height < cutoff);
                 continue;
             };
-            try std.testing.expect(place.column >= margin and place.column + needed + margin <= width);
+            try std.testing.expect(height >= cutoff);
+            try std.testing.expect(place.column >= box.margin and place.column + box.width + box.margin <= width);
             // In ribbon columns, the label ends before the leading edge of its first row.
-            const end = if (down) place.column + needed else width - place.column;
-            try std.testing.expect(end + margin <= edgeColumn(place.rows.y - near + 1, far - near, width));
-            try std.testing.expect(place.rows.y + line_h <= far + height);
+            const end = if (down) place.column + box.width else width - place.column;
+            try std.testing.expect(end + box.margin <= edgeColumn(place.rows.y - near + 1, delta, width));
+            try std.testing.expect(place.rows.y + box.height <= far + height);
         }
     }
+}
+
+test "a label beside a ribbon keeps the centred row when the leading edge already clears it" {
+    const width, const box = try testLabelBox(800, 9);
+    const delta = 1000;
+    const height = box.height;
+    const move = testMove(0, delta, height, true);
+    const centered = (delta + height - box.height) / 2;
+    try std.testing.expect(centered > (box.width + 2 * box.margin - 1) * delta / (width - 1));
+    const place = labelPlace(move, width, box) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(centered, place.rows.y);
+    // The band is too narrow at that row, so the label sits beside it.
+    try std.testing.expect(place.column + box.width + box.margin <= edgeColumn(centered + 1, delta, width));
+}
+
+test "a label wider than the gutter with its margins is not drawn" {
+    const width, const box = try testLabelBox(400, 123456);
+    try std.testing.expect(box.width + 2 * box.margin > width);
+    try std.testing.expectEqual(@as(?LabelPlace, null), labelPlace(testMove(0, 300, 8, true), width, box));
 }
 
 test "a label on rows an earlier-ending ribbon draws is dropped, not torn" {
