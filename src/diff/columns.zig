@@ -73,7 +73,7 @@ pub fn partition(pair: value.Pair, bounds: ColumnRange, stationary: []bool) Part
 }
 
 /// Checks whether an entire band is filled with the same paint. Asserts the
-/// band has a row and the span a column.
+/// band has a row and bounds a column.
 pub fn blankBand(source: Image, y: usize, height: usize, bounds: ColumnRange) bool {
     std.debug.assert(height > 0);
     std.debug.assert(bounds.width > 0);

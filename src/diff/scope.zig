@@ -10,7 +10,7 @@ const ColumnRange = pixel.ColumnRange;
 pub const Limits = struct {
     /// The largest shift treated as a short scroll.
     scroll_px: usize,
-    /// The largest row span a local edit replaces.
+    /// The tallest run of rows a local edit replaces.
     local_px: usize,
 };
 

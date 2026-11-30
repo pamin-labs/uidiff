@@ -172,7 +172,7 @@ const evidence_gap = 1;
 // Bound the initial list and its quadratic merge work on highly fragmented images.
 const max_pending_regions = 4096;
 
-/// The largest row span, in whole device pixels, a local edit replaces: twice
+/// The tallest run of rows, in whole device pixels, a local edit replaces: twice
 /// the merging distance collection starts at, clamped to max_gap_px, the gap
 /// at which every box on a side merges. Asserts gap_px is not negative and
 /// at most max_gap_px, which the caller clamps to the validated image

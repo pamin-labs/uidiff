@@ -51,15 +51,15 @@ pub fn positionalPaintBands(before: band.Keys, after: band.Keys, first: usize, b
         }
         const bottom = end - stable;
         if (bottom == before.len) return null;
-        const span = columns.spanRows(sample.pair, sample_columns, start, bottom);
-        if (span.width == 0 or span.width > max_width) return null;
-        const old_flat = columns.blankBand(sample.pair.before, start, bottom - start, span);
-        const new_flat = columns.blankBand(sample.pair.after, start, bottom - start, span);
+        const changed = columns.spanRows(sample.pair, sample_columns, start, bottom);
+        if (changed.width == 0 or changed.width > max_width) return null;
+        const old_flat = columns.blankBand(sample.pair.before, start, bottom - start, changed);
+        const new_flat = columns.blankBand(sample.pair.after, start, bottom - start, changed);
         // Two distant overpaints can overlap vertically. In that case the
         // bounding rectangle includes paint and untouched space between them.
-        if (!old_flat and !new_flat and !flatChanges(sample.pair, span, start, bottom) and
-            (span.width > sample.pair.common().width / repeated_badge_width_divisor or bottom - start > bounds.replacement_px / repeated_badge_height_divisor or
-                !stationaryContour(sample.pair, span, start, bottom))) return null;
+        if (!old_flat and !new_flat and !flatChanges(sample.pair, changed, start, bottom) and
+            (changed.width > sample.pair.common().width / repeated_badge_width_divisor or bottom - start > bounds.replacement_px / repeated_badge_height_divisor or
+                !stationaryContour(sample.pair, changed, start, bottom))) return null;
         interrupted_ink = interrupted_ink or !(old_flat and new_flat);
         band.append(bands, &len, .{ .before = start, .after = start, .removed = bottom - start, .inserted = bottom - start });
         start = end + (std.mem.indexOfDiff(u64, before[end..], after[end..]) orelse break);
@@ -86,29 +86,29 @@ pub fn localEditCost(before: band.Keys, after: band.Keys, first: usize, bounds: 
     return .{ .cost = 2 * replaced, .end = end, .limit = limit };
 }
 
-fn stationaryContour(pair: value.Pair, span: pixel.ColumnRange, top: usize, bottom: usize) bool {
-    const right = span.x + span.width;
-    if (span.x == 0 or right >= pair.common().width) return false;
+fn stationaryContour(pair: value.Pair, changed: pixel.ColumnRange, top: usize, bottom: usize) bool {
+    const right = changed.x + changed.width;
+    if (changed.x == 0 or right >= pair.common().width) return false;
     for (top..bottom) |y| {
         const old = pair.before.row(y);
         const new = pair.after.row(y);
-        const backdrop = old[span.x - 1];
-        if (!value.samePixel(backdrop, old[right]) or !value.samePixel(backdrop, new[span.x - 1]) or
+        const backdrop = old[changed.x - 1];
+        if (!value.samePixel(backdrop, old[right]) or !value.samePixel(backdrop, new[changed.x - 1]) or
             !value.samePixel(backdrop, new[right])) return false;
-        for (old[span.x..right], new[span.x..right]) |before, after| {
+        for (old[changed.x..right], new[changed.x..right]) |before, after| {
             if (value.samePixel(before, backdrop) != value.samePixel(after, backdrop)) return false;
         }
     }
     return true;
 }
 
-fn flatChanges(pair: value.Pair, span: pixel.ColumnRange, top: usize, bottom: usize) bool {
+fn flatChanges(pair: value.Pair, changed: pixel.ColumnRange, top: usize, bottom: usize) bool {
     var colors: ?[2]value.Pixel = null;
     var old_flat = true;
     var new_flat = true;
     for (top..bottom) |y| {
-        const before = span.of(pair.before, y);
-        const after = span.of(pair.after, y);
+        const before = changed.of(pair.before, y);
+        const after = changed.of(pair.after, y);
         for (before, after) |old, new| {
             if (value.samePixel(old, new)) continue;
             if (colors == null) colors = .{ old, new };

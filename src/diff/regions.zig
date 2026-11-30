@@ -25,7 +25,7 @@ pub const padding = candidate.padding;
 pub const max_fill_seeds = fill.max_fill_seeds;
 /// The largest shift, in device pixels, treated as a short scroll.
 pub const scrollLimit = moves.scrollLimit;
-/// The largest row span, in device pixels, a local edit replaces.
+/// The tallest run of rows, in device pixels, a local edit replaces.
 pub const localLimit = @import("regions/collector.zig").localLimit;
 /// Adds eight-connected components to the collector. Sparse components can
 /// reach the reporting minimum together. Asserts seeds is not empty.

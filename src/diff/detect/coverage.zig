@@ -129,16 +129,16 @@ fn redistributedCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize)
     // A coverage change near an edge largely redistributes it.
     if (max <= min or @min(gained, lost) * 3 < @max(gained, lost)) return false;
     var channel_index: usize = 0;
-    var contrast: i32 = 0;
+    var max_contrast: i32 = 0;
     inline for (0..3) |c| {
-        const span = @as(i32, light[c]) - dark[c];
-        if (span > contrast) {
-            contrast = span;
+        const contrast = @as(i32, light[c]) - dark[c];
+        if (contrast > max_contrast) {
+            max_contrast = contrast;
             channel_index = c;
         }
     }
-    if (highest_delta * divisor > contrast) return false;
-    return coverageBlend(old, dark, light, channel_index, contrast) and coverageBlend(new, dark, light, channel_index, contrast);
+    if (highest_delta * divisor > max_contrast) return false;
+    return coverageBlend(old, dark, light, channel_index, max_contrast) and coverageBlend(new, dark, light, channel_index, max_contrast);
 }
 
 fn coverageEdge(raster: SampledRaster, x: usize, y: usize, center: Pixel) bool {

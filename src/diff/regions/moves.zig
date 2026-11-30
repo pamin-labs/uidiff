@@ -83,28 +83,28 @@ fn containsMove(box: Box, rows: value.RowRange, move: value.Move, slack: f64, sh
 fn blankTail(move: value.Move, pair: value.Pair) usize {
     std.debug.assert(move.before.height > 0);
     std.debug.assert(move.before.height == move.after.height);
-    const span: pixel.ColumnRange = .{ .x = move.x, .width = move.width };
+    const move_columns: pixel.ColumnRange = .{ .x = move.x, .width = move.width };
     const before_end = move.before.y + move.before.height;
     const after_end = move.after.y + move.after.height;
-    if (!columns.blankBand(pair.before, before_end - 1, 1, span)) return 0;
-    const backdrop = span.of(pair.before, before_end - 1);
-    if (!besideShows(pair.before, before_end - 1, span, backdrop[0]) or
-        !besideShows(pair.after, after_end - 1, span, backdrop[0])) return 0;
+    if (!columns.blankBand(pair.before, before_end - 1, 1, move_columns)) return 0;
+    const backdrop = move_columns.of(pair.before, before_end - 1);
+    if (!besideShows(pair.before, before_end - 1, move_columns, backdrop[0]) or
+        !besideShows(pair.after, after_end - 1, move_columns, backdrop[0])) return 0;
     // A move keeps at least one row.
     var tail: usize = 0;
     while (tail + 1 < move.before.height and
-        pixel.sameRun(span.of(pair.before, before_end - 1 - tail), backdrop) and
-        pixel.sameRun(span.of(pair.after, after_end - 1 - tail), backdrop)) tail += 1;
+        pixel.sameRun(move_columns.of(pair.before, before_end - 1 - tail), backdrop) and
+        pixel.sameRun(move_columns.of(pair.after, after_end - 1 - tail), backdrop)) tail += 1;
     return tail;
 }
 
-// Whether the pixels just left and right of the span on row y show color,
+// Whether the pixels just left and right of the move columns on row y show color,
 // where the image has them: a row of one color that the page around the
 // move does not share is content, such as a band drawn across a card.
-fn besideShows(image: value.Image, y: usize, span: pixel.ColumnRange, color: value.Pixel) bool {
+fn besideShows(image: value.Image, y: usize, move_columns: pixel.ColumnRange, color: value.Pixel) bool {
     const row = image.row(y);
-    const right = span.x + span.width;
-    if (span.x > 0 and !value.samePixel(row[span.x - 1], color)) return false;
+    const right = move_columns.x + move_columns.width;
+    if (move_columns.x > 0 and !value.samePixel(row[move_columns.x - 1], color)) return false;
     return right == image.width or value.samePixel(row[right], color);
 }
 

@@ -54,19 +54,19 @@ pub fn findDiff(comptime from: From, a: []const Pixel, b: []const Pixel) ?usize 
 }
 
 /// Reports whether rows [y, y + height) of a valid image all show `expected`
-/// across the span. Asserts the rows are within the image.
-pub fn sameRows(image: Image, y: usize, height: usize, span: ColumnRange, expected: []const Pixel) bool {
+/// across the columns. Asserts the rows are within the image.
+pub fn sameRows(image: Image, y: usize, height: usize, columns: ColumnRange, expected: []const Pixel) bool {
     std.debug.assert(y <= image.height);
     std.debug.assert(height <= image.height - y);
-    for (y..y + height) |row| if (!sameRun(span.of(image, row), expected)) return false;
+    for (y..y + height) |row| if (!sameRun(columns.of(image, row), expected)) return false;
     return true;
 }
 
 /// Reports whether every row of a valid image repeats its first row across
-/// the span. Asserts the image has a row.
-pub fn uniformRows(image: Image, span: ColumnRange) bool {
+/// the columns. Asserts the image has a row.
+pub fn uniformRows(image: Image, columns: ColumnRange) bool {
     std.debug.assert(image.height > 0);
-    return sameRows(image, 1, image.height - 1, span, span.of(image, 0));
+    return sameRows(image, 1, image.height - 1, columns, columns.of(image, 0));
 }
 
 /// Compares one vector step of packed pixels, already loaded as words, with
@@ -120,7 +120,7 @@ test "findDiff finds the difference nearest each end in every tier" {
     try std.testing.expectEqual(original.len - 2, findDiff(.last, &original, &both));
 }
 
-test "row views compare only their span and rows" {
+test "row views compare only their columns and rows" {
     var pixels: [4 * 3]Pixel = @splat(.{ 1, 2, 3, 255 });
     pixels[2 * 4 + 3] = .{ 9, 9, 9, 255 };
     const image: Image = .{ .width = 4, .height = 3, .pixels = &pixels };
