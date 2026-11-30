@@ -23,14 +23,24 @@ pub const Collector = struct {
     min_pixels: usize = min_region_pixels,
     expanding: bool = false,
 
-    /// Initializes collection over caller-owned storage and validated image dimensions.
+    /// Initializes collection over caller-owned storage and validated image
+    /// dimensions. Asserts storage is not empty and gap_px is not negative
+    /// and at most max_gap_px, which the caller clamps to the validated image
+    /// dimensions.
     pub fn init(storage: []candidate.Candidate, before: Size, after: Size, gap_px: f64, max_gap_px: f64) Collector {
-        // gap_px is clamped by the caller to the validated image dimensions.
+        std.debug.assert(storage.len > 0);
+        std.debug.assert(gap_px >= 0);
+        std.debug.assert(gap_px <= max_gap_px);
         return .{ .boxes = storage, .gap_px = gap_px, .merge_gap_px = @intFromFloat(gap_px), .max_gap_px = max_gap_px, .min_pixels = minPixels(before, after) };
     }
 
-    /// Returns scratch capacity for the two validated image sizes.
+    /// Returns scratch capacity for the two validated image sizes. Asserts
+    /// neither size is empty.
     pub fn capacity(before: Size, after: Size, gap_px: usize) usize {
+        std.debug.assert(before.width > 0);
+        std.debug.assert(before.height > 0);
+        std.debug.assert(after.width > 0);
+        std.debug.assert(after.height > 0);
         return @min(max_pending_regions, cells(before, gap_px) + cells(after, gap_px));
     }
 
