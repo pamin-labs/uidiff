@@ -98,7 +98,7 @@ pub fn compareChecked(allocator: Allocator, pair: value.Pair, options: Checked) 
     var evidence: span.Evidence = try .init(allocator, capacity, before.size(), after.size(), gap_px, max_gap_px);
     defer evidence.deinit(allocator);
     if (changed.width != 0) {
-        const scope: Scope = .{ .pair = pair, .span = changed, .limits = limits, .kind = .{ .whole = .{ .x = 0, .width = common_width } } };
+        const scope: Scope = .{ .pair = pair, .span = changed, .limits = limits, .lane = .{ .x = 0, .width = common_width }, .part = .whole };
         try span.collect(allocator, &evidence, scope);
     }
     if (before.width != after.width) {

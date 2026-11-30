@@ -20,33 +20,19 @@ pub const Scope = struct {
     span: ColumnRange,
     /// The comparison's limits, the same for every column group.
     limits: Limits,
-    kind: Kind,
-
+    /// The columns a card search may widen into: the whole scope's bounds, or
+    /// a column group's lane.
+    lane: ColumnRange,
     /// Whether the scope is the whole changed span or one independently
-    /// aligned column group, with the columns each widens into.
-    pub const Kind = union(enum) {
-        /// The whole span, and the columns a gap with no changed pixels is
-        /// drawn against.
-        whole: ColumnRange,
-        /// A column group, and its lane. A gap is drawn against the group's
-        /// own span.
-        group: ColumnRange,
-    };
+    /// aligned column group.
+    part: enum { whole, group },
 
     /// The columns a gap with no changed pixels is drawn against: the whole
-    /// scope's bounds, or a column group's span.
+    /// scope's lane, or a column group's own span.
     pub fn bounds(self: Scope) ColumnRange {
-        return switch (self.kind) {
-            .whole => |columns| columns,
+        return switch (self.part) {
+            .whole => self.lane,
             .group => self.span,
-        };
-    }
-
-    /// The columns a card search may widen into: the column group's lane, or
-    /// the whole bounds. Inline because a call made the Linux musl CLIs larger.
-    pub inline fn lane(self: Scope) ColumnRange {
-        return switch (self.kind) {
-            .whole, .group => |columns| columns,
         };
     }
 };

@@ -45,7 +45,7 @@ pub fn collect(allocator: Allocator, evidence: *Evidence, scope: Scope) Allocato
             var has_movement = false;
             var part = first;
             while (true) {
-                const local: Scope = .{ .pair = scope.pair, .span = part.span, .limits = scope.limits, .kind = .{ .group = part.lane } };
+                const local: Scope = .{ .pair = scope.pair, .span = part.span, .limits = scope.limits, .lane = part.lane, .part = .group };
                 // A strip as narrow as the replacement gap may be only the
                 // edge of a card. Give it the same positional comparison as
                 // a stationary group unless the whole span explains a move.
