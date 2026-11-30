@@ -80,12 +80,12 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
             .side = .before,
             .y = old_tail,
             .height = band.removed - paired,
-            .element = band.mode == .element,
+            .kind = switch (band.mode) {
+                .element => .element,
+                .regular => if (grouped and band.removed > paired) unpaired.sharedBackdrop(scope, band.before + band.removed, new_tail) else .plain,
+                else => .plain,
+            },
             .opposite = new_tail,
-            .background = if (band.mode == .regular and grouped and band.removed > paired)
-                unpaired.sharedBackdrop(scope, band.before + band.removed, new_tail)
-            else
-                null,
         });
         if (band.mode == .revealed) {
             const count = band.inserted - paired;
@@ -99,14 +99,16 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
             });
             continue;
         }
-        const background = switch (band.mode) {
-            .regular => if (grouped and band.inserted > paired)
-                unpaired.sharedBackdrop(scope, old_tail, band.after + band.inserted)
-            else
-                null,
-            else => null,
-        };
-        unpaired.collect(collector, scope, scratch, .{ .side = .after, .y = new_tail, .height = band.inserted - paired, .background = background, .element = band.mode == .element });
+        unpaired.collect(collector, scope, scratch, .{
+            .side = .after,
+            .y = new_tail,
+            .height = band.inserted - paired,
+            .kind = switch (band.mode) {
+                .element => .element,
+                .regular => if (grouped and band.inserted > paired) unpaired.sharedBackdrop(scope, old_tail, band.after + band.inserted) else .plain,
+                else => .plain,
+            },
+        });
     }
     if (aligned == null and extension != 0) {
         const tall = scope.pair.taller();
@@ -117,7 +119,7 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
                     .side = tall,
                     .y = common,
                     .height = extension,
-                    .background = short.row(common - 1),
+                    .kind = .{ .backdrop = short.row(common - 1) },
                 });
             },
             .whole => |bounds| collector.addSide(tall, Box.fromPixels(bounds.x, common, bounds.width, extension)),
