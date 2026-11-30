@@ -59,7 +59,7 @@ pub const SampledRaster = struct {
         const stride, const pixels, const x_mask, const offset, const row_len = switch (raster.background) {
             .none => .{ raster.image.width, raster.image.pixels, std.math.maxInt(usize), @as(usize, 0), raster.width },
             .margin => .{ raster.image.width, raster.image.pixels, @as(usize, 0), raster.x, @as(usize, 1) },
-            .row => |row_| .{ @as(usize, 0), row_, std.math.maxInt(usize), @as(usize, 0), raster.width },
+            .row => |repeated| .{ @as(usize, 0), repeated, std.math.maxInt(usize), @as(usize, 0), raster.width },
         };
         return .{
             .image = raster.image,
