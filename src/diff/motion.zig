@@ -1,6 +1,7 @@
 //! Records row and column moves supported by the alignment.
 const std = @import("std");
 const value = @import("../value.zig");
+const cards = @import("cards.zig");
 const columns = @import("columns.zig");
 const pixel = @import("pixel.zig");
 const rows = @import("rows.zig");
@@ -58,7 +59,7 @@ pub fn gatherMoves(allocator: Allocator, moves: *std.ArrayList(value.Move), scop
             columns.blankBand(scope.pair.after, move.after.y, move.after.height, span)) continue;
         var full = move;
         const pitch = move.shift();
-        if (columns.enclosingCard(scope.pair.before, span, scope.frame orelse scope.bounds, move.before.y, columns.CardSearch.motion(span, pitch))) |card| {
+        if (cards.enclosingCard(scope.pair.before, span, scope.frame orelse scope.bounds, move.before.y, cards.CardSearch.motion(span, pitch))) |card| {
             full.x = card.x;
             full.width = card.width;
         }

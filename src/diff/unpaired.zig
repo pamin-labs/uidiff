@@ -2,6 +2,7 @@
 const std = @import("std");
 const value = @import("../value.zig");
 const mask = @import("mask.zig");
+const cards = @import("cards.zig");
 const columns = @import("columns.zig");
 const pixel = @import("pixel.zig");
 const regions = @import("regions.zig");
@@ -40,7 +41,7 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
     const width = scope.span.width;
     const y = rows.y;
     if (rows.element and rows.background == null) {
-        if (columns.enclosingCard(source, scope.span, scope.frame orelse scope.bounds, y, columns.CardSearch.motion(scope.span, rows.count))) |card| {
+        if (cards.enclosingCard(source, scope.span, scope.frame orelse scope.bounds, y, cards.CardSearch.motion(scope.span, rows.count))) |card| {
             const box = Box.fromPixels(card.x, card.y, card.width, card.height);
             collector.addOn(rows.side, box);
             return;

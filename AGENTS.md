@@ -112,7 +112,8 @@ The diff and annotate internals use tiers. Within a layer, a unit imports anothe
 | 3 | `src/diff/unpaired.zig` | Compares rows aligned to a gap |
 | 2 | `src/diff/rows.zig` `src/diff/rows/` | Row hashing, the band search, chrome detection and refinement |
 | 2 | `src/diff/regions.zig` `src/diff/regions/` | Grouping, visible edit rules, retained moves and final ordering |
-| 1 | `src/diff/columns.zig` | Column analysis and card search |
+| 1 | `src/diff/cards.zig` | Card and panel outlines around aligned ink |
+| 1 | `src/diff/columns.zig` | The changed column span and its gutter partition |
 | 1 | `src/diff/scope.zig` | The compared pair and the columns one comparison covers |
 | 1 | `src/diff/yiq.zig` | YIQ colour distance, antialiasing and writing the change mask |
 | 0 | `src/diff/mask.zig` | Change mask cells, band scratch and byte search |
