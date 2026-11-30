@@ -163,10 +163,10 @@ fn sameLanding(before: band.Keys, after: band.Keys, sample: *const band.Sample, 
 fn shortDetour(next: band.Match, old_y: usize, new_y: usize, limit: usize) bool {
     const removed = next.before - old_y;
     const added = next.after - new_y;
-    const displacement = @max(removed, added) - @min(removed, added);
-    // A returned displacement can still be a real insertion and deletion.
+    const shift = @max(removed, added) - @min(removed, added);
+    // A returned shift can still be a real insertion and deletion.
     // Fold only shifts small enough to be alternate matches for one stroke.
-    return displacement != 0 and (old_y != new_y or displacement <= @max(min_detour_rows, detour_scroll_multiplier * limit));
+    return shift != 0 and (old_y != new_y or shift <= @max(min_detour_rows, detour_scroll_multiplier * limit));
 }
 
 // A brief detour through repeated rows can change the alignment's offset

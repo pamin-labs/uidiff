@@ -71,9 +71,9 @@ pub fn antialiased(a: SampledRaster, b: SampledRaster, x: usize, y: usize) bool 
 fn hasSiblings(a: SampledRaster, b: SampledRaster, p: Point, y: usize) bool {
     // The extremum is at most one row from the centre in the first image.
     const row = b.y + y + 1;
-    const offset = a.y + y + 1 - p.y;
-    if (row < offset or row - offset >= b.image.height or p.x >= b.image.width) return false;
-    const mapped_y = row - offset;
+    const shift = a.y + y + 1 - p.y;
+    if (row < shift or row - shift >= b.image.height or p.x >= b.image.width) return false;
+    const mapped_y = row - shift;
     return siblings(a, p) and siblings(b, .{ .x = p.x, .y = mapped_y });
 }
 

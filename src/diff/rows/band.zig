@@ -205,21 +205,21 @@ test "row keys separate every one-bit change and every length" {
     // Long enough to pass through the chunk, single-state and tail steps.
     // Flipped rows are compared with each other, not only with the row, so
     // two differences that cancel where they meet would show.
-    const length = 2 * chunk_bytes + state_bytes + 4;
-    var row: [length]u8 = undefined;
+    const len = 2 * chunk_bytes + state_bytes + 4;
+    var row: [len]u8 = undefined;
     for (&row, 0..) |*byte, i| byte.* = @truncate(i *% 37);
-    var seen: [length * 8 + 1 + length]u64 = undefined;
+    var seen: [len * 8 + 1 + len]u64 = undefined;
     seen[0] = rowKey(&row);
-    for (0..length * 8) |bit| {
+    for (0..len * 8) |bit| {
         row[bit / 8] ^= @as(u8, 1) << @intCast(bit % 8);
         seen[1 + bit] = rowKey(&row);
         row[bit / 8] ^= @as(u8, 1) << @intCast(bit % 8);
     }
-    const zeros: [length]u8 = @splat(0);
-    for (0..length) |len| seen[1 + length * 8 + len] = rowKey(zeros[0..len]);
+    const zeros: [len]u8 = @splat(0);
+    for (0..len) |prefix| seen[1 + len * 8 + prefix] = rowKey(zeros[0..prefix]);
     std.mem.sort(u64, &seen, {}, std.sort.asc(u64));
     for (seen[1..], seen[0 .. seen.len - 1]) |key, previous| try std.testing.expect(key != previous);
-    var copy: [length + 1]u8 = undefined;
+    var copy: [len + 1]u8 = undefined;
     @memcpy(copy[1..], &row);
     try std.testing.expectEqual(rowKey(&row), rowKey(copy[1..]));
 }

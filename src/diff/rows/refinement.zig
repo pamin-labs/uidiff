@@ -142,7 +142,7 @@ fn refineMixedPaths(sample: band.Sample, scroll: usize, bands: []band.Band) void
         if (inserted) {
             if (first.removed <= first.inserted or second.removed != 0) continue;
         } else if (first.inserted <= first.removed or second.inserted != 0) continue;
-        if (!shapeKeepsOffset(sample, scroll, gap)) continue;
+        if (!shapeKeepsShift(sample, scroll, gap)) continue;
 
         const paired = @min(gap.removed, gap.inserted);
         const removed = gap.removed - paired;
@@ -152,10 +152,10 @@ fn refineMixedPaths(sample: band.Sample, scroll: usize, bands: []band.Band) void
     }
 }
 
-// A recolored element can lose all of its row hashes. Prefer the offset
+// A recolored element can lose all of its row hashes. Prefer the shift
 // that preserves its foreground silhouette when the surrounding hashes
 // already establish a shift.
-fn shapeKeepsOffset(sample: band.Sample, scroll: usize, gap: band.Band) bool {
+fn shapeKeepsShift(sample: band.Sample, scroll: usize, gap: band.Band) bool {
     if (@min(gap.before, gap.after) == 0) return false;
     const count = @min(gap.removed, gap.inserted);
     const shift = @max(gap.removed, gap.inserted) - count;

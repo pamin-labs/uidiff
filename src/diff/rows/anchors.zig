@@ -10,9 +10,9 @@ pub fn hasDisplacedContent(anchors: []const band.Match, before: band.Keys, after
         if (anchor.displacement() == 0) continue;
         var left_source = false;
         var reached_destination = false;
-        for (0..anchor.height) |offset| {
-            const old = anchor.before + offset;
-            const new = anchor.after + offset;
+        for (0..anchor.height) |row| {
+            const old = anchor.before + row;
+            const new = anchor.after + row;
             if (before[old] != after[new]) continue;
             // A repeat left in place is equally good evidence for a local
             // edit. The two ends of a moved solid run can differ on
