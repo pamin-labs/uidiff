@@ -52,6 +52,12 @@ const CompareBuffers = struct {
 const short_shift_rows = 16;
 /// Rows on each side of a replacement that may hold part of a split edit.
 const replacement_context_rows = 4;
+/// The limits of a test scene at scale 1 with a 4 px merging gap, for tests
+/// that build a Scope by hand.
+const test_limits: Limits = .{
+    .scroll_px = regions.scrollLimit(.one, std.math.inf(f64)),
+    .local_px = regions.localLimit(4, 20),
+};
 
 /// Collects changed bands, moves and revealed content across the changed
 /// columns. Asserts the collector, moves and revealed start empty.
@@ -397,7 +403,6 @@ fn CollisionScene(comptime width: usize, comptime before_height: usize, comptime
         const Self = @This();
 
         const backdrop: Pixel = .{ 255, 255, 255, 255 };
-        const limits: Limits = .{ .scroll_px = 2, .local_px = regions.localLimit(4, 20) };
 
         // Paints a row its own color, so its key is distinct.
         fn content(row: *[width]Pixel, id: u8) void {
@@ -429,7 +434,7 @@ fn CollisionScene(comptime width: usize, comptime before_height: usize, comptime
         fn compare(self: *Self, found: *[value.max_regions]Box) ![]const Box {
             const allocator = std.testing.allocator;
             const span: pixel.Span = .{ .left = 0, .width = width };
-            const scope: Scope = .{ .pair = self.pair(), .span = span, .bounds = span, .limits = limits };
+            const scope: Scope = .{ .pair = self.pair(), .span = span, .bounds = span, .limits = test_limits };
             var bands: [before_height + after_height + 1]rows.Band = undefined;
             var filtered: [before_height + after_height]u64 = undefined;
             var workspace: rows.Workspace = .{};
@@ -511,7 +516,7 @@ test "pruneMatched keeps a hash-matched band whose pixels differ" {
         .after = .{ .width = 1, .height = 2, .pixels = &after_pixels },
     };
     const span: pixel.Span = .{ .left = 0, .width = 1 };
-    const scope: Scope = .{ .pair = pair, .span = span, .bounds = span, .limits = .{ .scroll_px = 2, .local_px = 8 } };
+    const scope: Scope = .{ .pair = pair, .span = span, .bounds = span, .limits = test_limits };
     // Alignment marks a band a hash match on equal keys alone, so a collision
     // looks like this to pruneMatched.
     var bands = [_]rows.Band{
@@ -628,7 +633,7 @@ test "a taller button excludes unchanged card borders on unpaired rows" {
         image.line(40, 300, 220 + growth, 6, 28);
     }
     const span: pixel.Span = .{ .left = 24, .width = 298 };
-    const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .bounds = span, .limits = .{ .scroll_px = 2, .local_px = 8 } };
+    const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .bounds = span, .limits = test_limits };
     var storage: [value.max_regions]regions.Candidate = undefined;
     var collector: Collector = .{ .boxes = &storage, .gap_px = 4, .merge_gap_px = 4, .max_gap_px = 20 };
     var buffers: CompareBuffers = .{};

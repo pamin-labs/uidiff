@@ -12,6 +12,7 @@ const Collector = regions.Collector;
 const Image = value.Image;
 const Pixel = value.Pixel;
 const Raster = detect.Raster;
+const Limits = @import("../scope.zig").Limits;
 const Scope = @import("../scope.zig").Scope;
 
 /// Rows one side has and the other does not.
@@ -32,6 +33,12 @@ pub const RevealedRows = struct {
 };
 
 const min_bar_rows = 2;
+/// The limits of a test scene at scale 1 with a 4 px merging gap, for tests
+/// that build a Scope by hand.
+const test_limits: Limits = .{
+    .scroll_px = regions.scrollLimit(.one, std.math.inf(f64)),
+    .local_px = regions.localLimit(4, 20),
+};
 
 /// Collects changes for rows aligned to a gap.
 pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows: Rows) void {
@@ -212,7 +219,7 @@ test "an interior blank run is ignored only if the layout retains its length" {
     after.fill(10, 20, 24, 5, ink);
     after.fill(10, 37, 30, 5, ink);
     const span: pixel.Span = .{ .left = 0, .width = 64 };
-    const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .bounds = span, .limits = .{ .scroll_px = 2, .local_px = 8 } };
+    const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .bounds = span, .limits = test_limits };
     try std.testing.expect(unchangedBlank(scope, span, 20, 25, 8));
     after.fill(10, 31, 30, 6, ink);
     try std.testing.expect(!unchangedBlank(scope, span, 20, 25, 8));
@@ -231,7 +238,7 @@ test "blank space above a fixed input bar does not inherit unrelated sidebar pai
         image.fill(20, 130, 110, 20, canvas.inkShade(190, 4));
         image.line(30, 112, 135, 0, 32);
     }
-    const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = .{ .left = 24, .width = 96 }, .bounds = .{ .left = 0, .width = 144 }, .limits = .{ .scroll_px = 2, .local_px = 0 } };
+    const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = .{ .left = 24, .width = 96 }, .bounds = .{ .left = 0, .width = 144 }, .limits = test_limits };
     var boxes: [2]regions.Candidate = undefined;
     var collector: Collector = .{ .boxes = &boxes, .gap_px = 0, .merge_gap_px = 0, .max_gap_px = 144 };
     var mask_cells: [96 * 20]mask.Cell = undefined;
@@ -254,7 +261,7 @@ test "an equal unpaired bottom margin does not produce a removal" {
             .pair = .{ .before = before.view, .after = after.view },
             .span = .{ .left = 0, .width = 64 },
             .bounds = .{ .left = 0, .width = 64 },
-            .limits = .{ .scroll_px = 2, .local_px = 0 },
+            .limits = test_limits,
         };
         var boxes: [2]regions.Candidate = undefined;
         var collector: Collector = .{ .boxes = &boxes, .gap_px = 0, .merge_gap_px = 0, .max_gap_px = 64 };

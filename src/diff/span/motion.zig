@@ -4,6 +4,7 @@ const value = @import("../../value.zig");
 const cards = @import("../cards.zig");
 const columns = @import("../columns.zig");
 const pixel = @import("../pixel.zig");
+const regions = @import("../regions.zig");
 const rows = @import("../rows.zig");
 const Allocator = std.mem.Allocator;
 const Scope = @import("../scope.zig").Scope;
@@ -93,7 +94,7 @@ test "an aligned blank tail contributes no phantom move" {
     const after = try canvas.Canvas.init(64, 64);
     defer after.deinit();
     const span: pixel.Span = .{ .left = 0, .width = 64 };
-    const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .bounds = span, .limits = .{ .scroll_px = 2, .local_px = 8 } };
+    const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .bounds = span, .limits = .{ .scroll_px = regions.scrollLimit(.one, std.math.inf(f64)), .local_px = regions.localLimit(4, 20) } };
     const band: rows.Band = .{ .before = 26, .after = 58, .removed = 6, .added = 6 };
     var moves: std.ArrayList(value.Move) = .empty;
     defer moves.deinit(std.testing.allocator);
