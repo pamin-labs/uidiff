@@ -43,7 +43,7 @@ pub fn assembleBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, a
             if (replacementEnd(content[i + 1 .. count], old_y, new_y, replacement_limit)) |skip| {
                 const next = content[i + 1 + skip];
                 const length = next.before - old_y;
-                band.append(bands, &len, .{ .before = old_y, .after = new_y, .removed = length, .added = length, .mode = .replacement });
+                band.append(bands, &len, .{ .before = old_y, .after = new_y, .removed = length, .inserted = length, .mode = .replacement });
                 old_y = next.before;
                 new_y = next.after;
                 i += skip;
@@ -71,7 +71,7 @@ pub fn assembleBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, a
                 .before = old_y,
                 .after = new_y,
                 .removed = removed,
-                .added = added,
+                .inserted = added,
                 .mode = if (i != 0 and !end and (old_y != new_y or viewport) and removed <= replacement_limit) .replacement else .regular,
             });
         } else if (viewport and (leading or end or i == footer)) {
@@ -86,7 +86,7 @@ pub fn assembleBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, a
                 .before = if (leading) m.before - paired else old_y,
                 .after = if (leading) m.after - paired else new_y,
                 .removed = visible,
-                .added = visible,
+                .inserted = visible,
             });
             // A short trimmed run can be the footer's own top strip, which
             // hides the rows that scroll under it. Keys cannot tell that strip
@@ -107,18 +107,18 @@ pub fn assembleBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, a
             for (gap) |row| {
                 const a = m.before - removed + row.before;
                 const b = m.after - added + row.after;
-                band.append(bands, &len, .{ .before = old_y, .after = new_y, .removed = a - old_y, .added = b - new_y });
+                band.append(bands, &len, .{ .before = old_y, .after = new_y, .removed = a - old_y, .inserted = b - new_y });
                 old_y = a + 1;
                 new_y = b + 1;
             }
-            band.append(bands, &len, .{ .before = old_y, .after = new_y, .removed = m.before - old_y, .added = m.after - new_y });
+            band.append(bands, &len, .{ .before = old_y, .after = new_y, .removed = m.before - old_y, .inserted = m.after - new_y });
             if (shift != 0) {
                 const inserted = added > removed;
                 chrome.markSpacing(bands[first_band..len], if (inserted) after else before, if (inserted) new_background else old_background, inserted);
             }
         }
         // Same-offset matches span any edits between their first and last row.
-        band.append(bands, &len, .{ .before = m.before, .after = m.after, .removed = m.length, .added = m.length });
+        band.append(bands, &len, .{ .before = m.before, .after = m.after, .removed = m.length, .inserted = m.length });
         old_y = m.before + m.length;
         new_y = m.after + m.length;
     }
@@ -131,7 +131,7 @@ pub fn reveal(bands: []band.Band, len: *usize, after: band.Keys, before_end: usi
         .before = before_end,
         .after = start,
         .removed = 0,
-        .added = after.len - start,
+        .inserted = after.len - start,
         .mode = .{ .revealed = if (key) |background_key| std.mem.indexOfScalar(u64, after[0..start], background_key) orelse start -| 1 else start -| 1 },
     });
 }
@@ -151,7 +151,7 @@ fn trimmedRemoval(before: band.Keys, after: band.Keys, sample: *const band.Sampl
     while (top < dropped and sameLanding(before, after, sample, first_y + top, edge + top)) top += 1;
     var end = dropped;
     while (end > top and sameLanding(before, after, sample, first_y + end - 1, edge + end - 1)) end -= 1;
-    return .{ .before = first_y + top, .after = edge, .removed = end - top, .added = 0 };
+    return .{ .before = first_y + top, .after = edge, .removed = end - top, .inserted = 0 };
 }
 
 // Keys first, so the bytes are read only for rows the keys cannot tell apart.
@@ -226,10 +226,10 @@ test "fixed-header scroll reveals its tail, blank or new paint" {
             .background = .{ a[header], b[header] },
         }, &frontier, &raw, &bands);
         try std.testing.expectEqual(@as(usize, 4), result.len);
-        for (result[0..3]) |row_band| try std.testing.expectEqual(row_band.removed, row_band.added);
+        for (result[0..3]) |row_band| try std.testing.expectEqual(row_band.removed, row_band.inserted);
         try std.testing.expectEqual(@as(usize, scroll), result[2].before - result[2].after);
         try std.testing.expectEqual(@as(usize, height - scroll), result[3].after);
-        try std.testing.expectEqual(@as(usize, scroll), result[3].added);
+        try std.testing.expectEqual(@as(usize, scroll), result[3].inserted);
         try std.testing.expect(result[3].mode == .revealed);
     }
 }
@@ -255,7 +255,7 @@ test "a footer trim's removal reaches dropped rows whose keys alone match" {
         .columns = .{ .left = 0, .width = width },
     };
     const removal = trimmedRemoval(&before_keys, &after_keys, &sample, 0, 4, 4);
-    try std.testing.expectEqual(band.Band{ .before = 0, .after = 4, .removed = 4, .added = 0 }, removal);
+    try std.testing.expectEqual(band.Band{ .before = 0, .after = 4, .removed = 4, .inserted = 0 }, removal);
 }
 
 test {

@@ -87,7 +87,7 @@ fn mixedShifts(aligned_bands: []const rows.Band) bool {
     var brief = false;
     var different = false;
     for (aligned_bands) |band| {
-        const length = @min(band.removed, band.added);
+        const length = @min(band.removed, band.inserted);
         if (length == 0 or band.before == band.after) continue;
         const offset = value.displacement(band.before, band.after);
         if (shift == null) shift = offset;

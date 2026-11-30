@@ -98,8 +98,8 @@ pub fn markSpacing(bands: []band.Band, keys_: band.Keys, background_key: ?u64, i
     const key = background_key orelse return;
     var content = false;
     for (bands) |row_band| {
-        const paired = @min(row_band.removed, row_band.added);
-        const size = if (inserted) row_band.added else row_band.removed;
+        const paired = @min(row_band.removed, row_band.inserted);
+        const size = if (inserted) row_band.inserted else row_band.removed;
         const y = if (inserted) row_band.after else row_band.before;
         if (size > paired and !std.mem.allEqual(u64, keys_[y + paired .. y + size], key)) {
             content = true;
@@ -109,8 +109,8 @@ pub fn markSpacing(bands: []band.Band, keys_: band.Keys, background_key: ?u64, i
     if (!content) return;
     const background_y = std.mem.indexOfScalar(u64, keys_, key) orelse return;
     for (bands) |*row_band| {
-        const size = if (inserted) row_band.added else row_band.removed;
-        const other = if (inserted) row_band.removed else row_band.added;
+        const size = if (inserted) row_band.inserted else row_band.removed;
+        const other = if (inserted) row_band.removed else row_band.inserted;
         const y = if (inserted) row_band.after else row_band.before;
         if (other == 0 and size != 0 and std.mem.allEqual(u64, keys_[y .. y + size], key)) row_band.mode = .{ .spacing = background_y };
     }

@@ -106,7 +106,7 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
         if (insertion.panelInsertion(after, before, main.prefix, reversed, bands)) |aligned| {
             for (aligned) |*row_band| {
                 std.mem.swap(usize, &row_band.before, &row_band.after);
-                std.mem.swap(usize, &row_band.removed, &row_band.added);
+                std.mem.swap(usize, &row_band.removed, &row_band.inserted);
             }
             return aligned;
         }
@@ -193,7 +193,7 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
             first_offset = content[0].offset();
         } else if (count == 1 and explained >= content_rows) {
             var len: usize = 0;
-            band.append(bands, &len, .{ .before = old_start, .after = new_start, .removed = rows, .added = rows });
+            band.append(bands, &len, .{ .before = old_start, .after = new_start, .removed = rows, .inserted = rows });
             if (first_offset < 0) assembly.reveal(bands, &len, after, before.len, rows, new_background);
             return bands[0..len];
         }
@@ -260,9 +260,9 @@ test "a gap can replace every row without losing surrounding anchors" {
         }
         const actual = result orelse return error.ExpectedAlignment;
         const expected = [_]band.Band{
-            .{ .before = 0, .after = 0, .removed = 2, .added = 2 },
-            .{ .before = 2, .after = 2, .removed = 1, .added = new_rows.len },
-            .{ .before = 3, .after = 2 + new_rows.len, .removed = 6, .added = 6 },
+            .{ .before = 0, .after = 0, .removed = 2, .inserted = 2 },
+            .{ .before = 2, .after = 2, .removed = 1, .inserted = new_rows.len },
+            .{ .before = 3, .after = 2 + new_rows.len, .removed = 6, .inserted = 6 },
         };
         try std.testing.expectEqualDeep(@as([]const band.Band, &expected), @as([]const band.Band, actual));
     }
@@ -291,11 +291,11 @@ test "a two-row alias does not hide a thirty-row scroll through periodic content
     const sample: band.Sample = .{ .pair = .{ .before = before_rows.view, .after = after_rows.view }, .columns = .{ .left = 0, .width = 1 } };
     const bands = (try matchBands(std.testing.allocator, before, after, .{ .scroll_px = 2, .replacement_px = 48, .sample = &sample }, &storage, &filtered, &scratch)) orelse return error.NoAlignment;
     for (bands) |row_band| {
-        if (row_band.before == 46 and row_band.after == 16 and @min(row_band.removed, row_band.added) > 0) break;
+        if (row_band.before == 46 and row_band.after == 16 and @min(row_band.removed, row_band.inserted) > 0) break;
     } else return error.AnchorMisaligned;
     const revealed = bands[bands.len - 1];
     try std.testing.expectEqual(@as(usize, 0), revealed.removed);
-    try std.testing.expectEqual(@as(usize, height), revealed.after + revealed.added);
+    try std.testing.expectEqual(@as(usize, height), revealed.after + revealed.inserted);
     try std.testing.expect(revealed.after <= height - scroll);
 }
 
@@ -338,8 +338,8 @@ test "inserting and deleting above a divider preserves the deletion" {
     var removed: usize = 0;
     var added: usize = 0;
     for (aligned) |row_band| {
-        removed += row_band.removed -| row_band.added;
-        added += row_band.added -| row_band.removed;
+        removed += row_band.removed -| row_band.inserted;
+        added += row_band.inserted -| row_band.removed;
     }
     try std.testing.expectEqual(@as(usize, pitch), removed);
     try std.testing.expectEqual(@as(usize, pitch), added);

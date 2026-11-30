@@ -11,10 +11,10 @@ pub const Band = struct {
     before: usize,
     after: usize,
     removed: usize,
-    added: usize,
+    inserted: usize,
     /// A run paired by equal row keys, which the comparison confirms by its
     /// bytes, or a background row on the band's side for a spacing run or
-    /// revealed content. A replacement pairs equal row counts: removed == added.
+    /// revealed content. A replacement pairs equal row counts: removed == inserted.
     mode: union(enum) { regular, hash_match, replacement, spacing: usize, element, revealed: usize } = .regular,
 };
 
@@ -89,7 +89,7 @@ const has_aes = builtin.cpu.has(.aarch64, .aes);
 
 /// Appends a non-empty row band into caller-provided storage.
 pub fn append(bands: []Band, len: *usize, band: Band) void {
-    if (band.removed == 0 and band.added == 0) return;
+    if (band.removed == 0 and band.inserted == 0) return;
     // Each nonempty band consumes at least one distinct row across the two inputs.
     bands[len.*] = band;
     len.* += 1;
@@ -98,11 +98,11 @@ pub fn append(bands: []Band, len: *usize, band: Band) void {
 /// Gives the rows alignment pairs in order between bands[index - 1] and
 /// bands[index], where the images' edges stand in for the bands past either
 /// end of the list. It pairs as many rows as both sides hold, so removed ==
-/// added.
+/// inserted.
 pub fn gapBefore(bands: []const Band, index: usize, before_len: usize, after_len: usize) Band {
     const gap = gapBounds(bands, index, before_len, after_len);
     const count = @min(gap.before_end -| gap.before_y, gap.after_end -| gap.after_y);
-    return .{ .before = gap.before_y, .after = gap.after_y, .removed = count, .added = count };
+    return .{ .before = gap.before_y, .after = gap.after_y, .removed = count, .inserted = count };
 }
 
 /// Gives the rows of the same gap that sit at the same index on both sides.
@@ -112,7 +112,7 @@ pub fn stationaryGap(bands: []const Band, index: usize, before_len: usize, after
     const gap = gapBounds(bands, index, before_len, after_len);
     const top_y = @max(gap.before_y, gap.after_y);
     const count = if (gap.before_y == gap.after_y) 0 else @min(gap.before_end, gap.after_end) -| top_y;
-    return .{ .before = top_y, .after = top_y, .removed = count, .added = count };
+    return .{ .before = top_y, .after = top_y, .removed = count, .inserted = count };
 }
 
 /// Finds the exclusive end after skipping stationary keys in the supplied range.
@@ -182,7 +182,7 @@ fn aesRound(state: State, data: State) State {
 fn gapBounds(bands: []const Band, index: usize, before_len: usize, after_len: usize) GapBounds {
     return .{
         .before_y = if (index == 0) 0 else bands[index - 1].before + bands[index - 1].removed,
-        .after_y = if (index == 0) 0 else bands[index - 1].after + bands[index - 1].added,
+        .after_y = if (index == 0) 0 else bands[index - 1].after + bands[index - 1].inserted,
         .before_end = if (index == bands.len) before_len else bands[index].before,
         .after_end = if (index == bands.len) after_len else bands[index].after,
     };
@@ -226,27 +226,27 @@ test "row keys separate every one-bit change and every length" {
 
 test "the gap before a band pairs as many rows as both sides hold" {
     const bands = [_]Band{
-        .{ .before = 2, .after = 2, .removed = 3, .added = 3 },
-        .{ .before = 9, .after = 6, .removed = 0, .added = 4 },
+        .{ .before = 2, .after = 2, .removed = 3, .inserted = 3 },
+        .{ .before = 9, .after = 6, .removed = 0, .inserted = 4 },
     };
-    try std.testing.expectEqual(Band{ .before = 0, .after = 0, .removed = 2, .added = 2 }, gapBefore(&bands, 0, 20, 20));
-    try std.testing.expectEqual(Band{ .before = 5, .after = 5, .removed = 1, .added = 1 }, gapBefore(&bands, 1, 20, 20));
-    try std.testing.expectEqual(Band{ .before = 9, .after = 10, .removed = 10, .added = 10 }, gapBefore(&bands, 2, 19, 25));
+    try std.testing.expectEqual(Band{ .before = 0, .after = 0, .removed = 2, .inserted = 2 }, gapBefore(&bands, 0, 20, 20));
+    try std.testing.expectEqual(Band{ .before = 5, .after = 5, .removed = 1, .inserted = 1 }, gapBefore(&bands, 1, 20, 20));
+    try std.testing.expectEqual(Band{ .before = 9, .after = 10, .removed = 10, .inserted = 10 }, gapBefore(&bands, 2, 19, 25));
 }
 
 test "the stationary gap holds the rows at the same index on both sides" {
     const bands = [_]Band{
-        .{ .before = 2, .after = 2, .removed = 3, .added = 3 },
-        .{ .before = 9, .after = 10, .removed = 0, .added = 1 },
+        .{ .before = 2, .after = 2, .removed = 3, .inserted = 3 },
+        .{ .before = 9, .after = 10, .removed = 0, .inserted = 1 },
     };
     try std.testing.expectEqual(@as(usize, 0), stationaryGap(&bands, 0, 20, 20).removed);
-    try std.testing.expectEqual(Band{ .before = 11, .after = 11, .removed = 8, .added = 8 }, stationaryGap(&bands, 2, 19, 25));
+    try std.testing.expectEqual(Band{ .before = 11, .after = 11, .removed = 8, .inserted = 8 }, stationaryGap(&bands, 2, 19, 25));
     try std.testing.expectEqual(@as(usize, 0), stationaryGap(&bands, 2, 9, 25).removed);
 }
 
 test "the gap of an empty band list spans both images" {
     const gap = gapBefore(&.{}, 0, 5, 3);
-    try std.testing.expectEqual(Band{ .before = 0, .after = 0, .removed = 3, .added = 3 }, gap);
+    try std.testing.expectEqual(Band{ .before = 0, .after = 0, .removed = 3, .inserted = 3 }, gap);
 }
 
 test "trailing equal keys do not consume rows below the search floor" {

@@ -61,7 +61,7 @@ pub fn positionalPaintBands(before: band.Keys, after: band.Keys, first: usize, b
             (span.width > sample.pair.common().width / repeated_badge_width_divisor or bottom - start > bounds.replacement_px / repeated_badge_height_divisor or
                 !stationaryContour(sample.pair, span, start, bottom))) return null;
         interrupted_ink = interrupted_ink or !(old_flat and new_flat);
-        band.append(bands, &len, .{ .before = start, .after = start, .removed = bottom - start, .added = bottom - start });
+        band.append(bands, &len, .{ .before = start, .after = start, .removed = bottom - start, .inserted = bottom - start });
         start = end + (std.mem.indexOfDiff(u64, before[end..], after[end..]) orelse break);
     }
     return if (len > 1 and interrupted_ink) bands[0..len] else null;
