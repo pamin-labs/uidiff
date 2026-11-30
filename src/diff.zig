@@ -5,6 +5,7 @@ const columns = @import("diff/columns.zig");
 const rows = @import("diff/rows.zig");
 const regions = @import("diff/regions.zig");
 const span = @import("diff/span.zig");
+const Limits = @import("diff/scope.zig").Limits;
 const Scope = @import("diff/scope.zig").Scope;
 const Allocator = std.mem.Allocator;
 const Box = value.Box;
@@ -84,7 +85,10 @@ pub fn compareChecked(allocator: Allocator, pair: value.Pair, options: Checked) 
     const height = combined.height;
     const max_gap_px: f64 = @floatFromInt(@max(width, height));
     const gap_px = @min(options.scale.devicePixels(regions.merge_gap), max_gap_px);
-    const scroll_limit_px = regions.scrollLimit(options.scale, max_gap_px);
+    const limits: Limits = .{
+        .scroll_px = regions.scrollLimit(options.scale, max_gap_px),
+        .local_px = regions.localLimit(gap_px, max_gap_px),
+    };
     const common_width = pair.common().width;
     const changed = columns.span(pair, common_width);
     if (changed.width == 0 and before.width == after.width) {
@@ -102,14 +106,14 @@ pub fn compareChecked(allocator: Allocator, pair: value.Pair, options: Checked) 
     defer revealed.deinit(allocator);
     if (changed.width != 0) {
         const scope: Scope = .{ .pair = pair, .span = changed, .bounds = .{ .left = 0, .width = common_width } };
-        try span.collect(allocator, &collector, &moves, &revealed, scope, scroll_limit_px);
+        try span.collect(allocator, &collector, &moves, &revealed, scope, limits);
     }
     if (before.width != after.width) {
         const old = before.width > after.width;
         const box = Box.fromPixels(common_width, 0, width - common_width, if (old) before.height else after.height);
         collector.addOn(if (old) .before else .after, box);
     }
-    const out = try regions.resolve(allocator, &collector, &moves, pair, options.scale, scroll_limit_px);
+    const out = try regions.resolve(allocator, &collector, &moves, pair, options.scale, limits.scroll_px);
     errdefer allocator.free(out);
     const moved = try moves.toOwnedSlice(allocator);
     errdefer allocator.free(moved);

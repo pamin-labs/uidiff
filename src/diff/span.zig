@@ -14,6 +14,7 @@ const Box = value.Box;
 const Collector = regions.Collector;
 const Pixel = value.Pixel;
 const Raster = detect.Raster;
+const Limits = @import("scope.zig").Limits;
 const Scope = @import("scope.zig").Scope;
 
 const Scratch = mask.Scratch;
@@ -54,7 +55,7 @@ const replacement_context_rows = 4;
 
 /// Collects changed bands, moves and revealed content across the changed
 /// columns. Asserts the collector, moves and revealed start empty.
-pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayList(value.Move), revealed: *std.ArrayList(value.Revealed), scope: Scope, scroll_limit_px: usize) Allocator.Error!void {
+pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayList(value.Move), revealed: *std.ArrayList(value.Revealed), scope: Scope, limits: Limits) Allocator.Error!void {
     const before = scope.pair.before;
     const after = scope.pair.after;
     const row_count = before.height + after.height;
@@ -71,8 +72,7 @@ pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayLis
 
     var buffers: CompareBuffers = .{};
     defer buffers.deinit(allocator);
-    const local_limit_px: usize = collector.localLimit();
-    var aligned = try rows.alignScope(allocator, scope, scroll_limit_px, local_limit_px, before_keys, after_keys, bands, filtered, &buffers.alignment);
+    var aligned = try rows.alignScope(allocator, scope, limits, before_keys, after_keys, bands, filtered, &buffers.alignment);
     const ambiguous = if (aligned) |whole| mixedShifts(whole.bands) else true;
     if (scope.span.width > columns.min_gutter and (ambiguous or hasFlatEdge(scope))) {
         // columns.partition sets every column first.
@@ -82,7 +82,7 @@ pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayLis
         if (parts.next()) |first| if (first.span.width != scope.span.width and
             (ambiguous or hasFlatColumn(scope.pair, first, parts)))
         {
-            if (before.height == after.height and !hasColumnWiderThanLimit(first, parts, local_limit_px)) {
+            if (before.height == after.height and !hasColumnWiderThanLimit(first, parts, limits.local_px)) {
                 buffers.alignment.deinit(allocator);
                 return compareSpan(allocator, collector, revealed, scope, null, &buffers);
             }
@@ -104,12 +104,12 @@ pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayLis
                 // A strip as narrow as the replacement gap may be only the
                 // edge of a card. Give it the same positional comparison as
                 // a stationary group unless the whole span explains a move.
-                const local_aligned = if (part.span.width <= local_limit_px)
+                const local_aligned = if (part.span.width <= limits.local_px)
                     null
                 else
-                    try rows.alignScope(allocator, local, scroll_limit_px, local_limit_px, before_keys, after_keys, bands, filtered, &buffers.alignment);
+                    try rows.alignScope(allocator, local, limits, before_keys, after_keys, bands, filtered, &buffers.alignment);
                 const column_moved = if (local_aligned) |alignment|
-                    try motion.gatherColumnMoves(allocator, moves, local, alignment, scroll_limit_px)
+                    try motion.gatherColumnMoves(allocator, moves, local, alignment, limits.scroll_px)
                 else
                     false;
                 has_movement = has_movement or column_moved;
@@ -397,7 +397,7 @@ fn CollisionScene(comptime width: usize, comptime before_height: usize, comptime
         const Self = @This();
 
         const backdrop: Pixel = .{ 255, 255, 255, 255 };
-        const scroll_limit_px = 2;
+        const limits: Limits = .{ .scroll_px = 2, .local_px = regions.localLimit(4, 20) };
 
         // Paints a row its own color, so its key is distinct.
         fn content(row: *[width]Pixel, id: u8) void {
@@ -438,7 +438,7 @@ fn CollisionScene(comptime width: usize, comptime before_height: usize, comptime
             const after_keys = self.keys[before_height..];
             var storage: [value.max_regions]regions.Candidate = undefined;
             var collector: Collector = .{ .boxes = &storage, .gap_px = 4, .merge_gap_px = 4, .max_gap_px = 20 };
-            const aligned = (try rows.alignKeys(allocator, scope, scroll_limit_px, collector.localLimit(), before_keys, after_keys, &bands, &filtered, &workspace)) orelse return error.NoAlignment;
+            const aligned = (try rows.alignKeys(allocator, scope, limits, before_keys, after_keys, &bands, &filtered, &workspace)) orelse return error.NoAlignment;
             var buffers: CompareBuffers = .{};
             defer buffers.deinit(allocator);
             var revealed: std.ArrayList(value.Revealed) = .empty;
