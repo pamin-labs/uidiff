@@ -129,7 +129,9 @@ const sample_agents =
     \\| 3 | `src/diff/unpaired.zig` | |
     \\| 2 | `src/diff/rows.zig` `src/diff/rows/` | |
     \\| 2 | `src/diff/regions.zig` `src/diff/regions/` | |
+    \\| 1 | `src/diff/cards.zig` | |
     \\| 1 | `src/diff/columns.zig` | |
+    \\| 1 | `src/diff/scope.zig` | |
     \\| 1 | `src/diff/yiq.zig` | |
     \\| 0 | `src/diff/mask.zig` | |
     \\| 0 | `src/diff/pixel.zig` | |
@@ -472,6 +474,7 @@ test "diff units only import lower tiers and fixtures stay in test scope" {
     try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/regions/logical.zig", "test { _ = @import(\"../rows.zig\"); }"));
     try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/mask.zig", "const pixel = @import(\"pixel.zig\");"));
     try testing.expectError(error.UntieredSource, checkWithText("src/diff/extra.zig", "const pixel = @import(\"pixel.zig\");"));
+    try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/cards.zig", "const columns = @import(\"columns.zig\");"));
     try checkWithText("src/diff/yiq.zig", "const mask = @import(\"mask.zig\");");
     try checkWithText("src/diff/rows/band.zig", "const search = @import(\"search.zig\");");
 }

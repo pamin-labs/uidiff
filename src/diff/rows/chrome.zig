@@ -4,6 +4,7 @@ const std = @import("std");
 const band = @import("band.zig");
 const anchors = @import("anchors.zig");
 const value = @import("../../value.zig");
+const cards = @import("../cards.zig");
 const columns = @import("../columns.zig");
 const Image = value.Image;
 
@@ -62,7 +63,7 @@ pub fn footerStart(matches_: []const band.Match, before: band.Keys, after: band.
     for (image.row(start - 1)[0..shared_width], image.row(start)[0..shared_width], sample.pair.after.row(start - 1)[0..shared_width], sample.pair.after.row(start)[0..shared_width]) |above, below, new_above, new_below| {
         edge += @intFromBool(!value.samePixel(above, below) and !value.samePixel(new_above, new_below));
     }
-    if (sample.columns.width != 0 and columns.closesPanel(image, sample.columns, start)) return first;
+    if (sample.columns.width != 0 and cards.closesPanel(image, sample.columns, start)) return first;
     if (insetStripe(before, old_background, image, start)) return matches_.len;
     if (footer_edge_divisor * edge >= shared_width) return first;
     // Clipping can put paint from the moving pane immediately above the

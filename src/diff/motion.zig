@@ -1,11 +1,12 @@
 //! Records row and column moves supported by the alignment.
 const std = @import("std");
 const value = @import("../value.zig");
+const cards = @import("cards.zig");
 const columns = @import("columns.zig");
 const pixel = @import("pixel.zig");
 const rows = @import("rows.zig");
 const Allocator = std.mem.Allocator;
-const Scope = columns.Scope;
+const Scope = @import("scope.zig").Scope;
 
 const min_column_motion_rows = 4;
 const column_motion_scroll_factor = 2;
@@ -58,7 +59,7 @@ pub fn gatherMoves(allocator: Allocator, moves: *std.ArrayList(value.Move), scop
             columns.blankBand(scope.pair.after, move.after.y, move.after.height, span)) continue;
         var full = move;
         const pitch = move.shift();
-        if (columns.enclosingCard(scope.pair.before, span, scope.frame orelse scope.bounds, move.before.y, columns.CardSearch.motion(span, pitch))) |card| {
+        if (cards.enclosingCard(scope.pair.before, span, scope.lane(), move.before.y, cards.CardSearch.motion(span, pitch))) |card| {
             full.x = card.x;
             full.width = card.width;
         }
@@ -92,7 +93,7 @@ test "an aligned blank tail contributes no phantom move" {
     const after = try canvas.Canvas.init(64, 64);
     defer after.deinit();
     const span: pixel.Span = .{ .left = 0, .width = 64 };
-    const scope: columns.Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .bounds = span };
+    const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .bounds = span };
     const band: rows.Band = .{ .before = 26, .after = 58, .removed = 6, .added = 6 };
     var moves: std.ArrayList(value.Move) = .empty;
     defer moves.deinit(std.testing.allocator);

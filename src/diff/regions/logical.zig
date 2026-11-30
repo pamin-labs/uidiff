@@ -5,7 +5,7 @@ const candidate = @import("candidate.zig");
 const bounds = @import("bounds.zig");
 const text_lines = @import("text_lines.zig");
 const value = @import("../../value.zig");
-const columns = @import("../columns.zig");
+const cards = @import("../cards.zig");
 const pixel = @import("../pixel.zig");
 const Scale = value.Scale;
 const Box = value.Box;
@@ -93,11 +93,11 @@ noinline fn commonCard(a: Region, b: Region, pair: value.Pair, scale: value.Scal
     if (ink.height >= max_height or ink.width >= max_width) return null;
     const span: pixel.Span = .{ .left = bounds.deviceIndex(ink.x), .width = bounds.deviceIndex(ink.width) };
     const y: usize = bounds.deviceIndex(ink.y);
-    const search = columns.CardSearch.compact(span, max_height, scale.devicePixels(card_corner_reach));
-    const old_card = columns.enclosingCard(pair.before, span, .{ .left = 0, .width = pair.before.width }, y, search) orelse return null;
+    const search = cards.CardSearch.compact(span, max_height, scale.devicePixels(card_corner_reach));
+    const old_card = cards.enclosingCard(pair.before, span, .{ .left = 0, .width = pair.before.width }, y, search) orelse return null;
     if (old_card.bottom() < @as(usize, bounds.deviceIndex(ink.bottom())) or
         @as(f64, @floatFromInt(old_card.width)) > max_width) return null;
-    const new_card = columns.enclosingCard(pair.after, span, .{ .left = 0, .width = pair.after.width }, y, search) orelse return null;
+    const new_card = cards.enclosingCard(pair.after, span, .{ .left = 0, .width = pair.after.width }, y, search) orelse return null;
     if (!std.meta.eql(old_card, new_card)) return null;
     return Box.fromPixels(old_card.x, old_card.y, old_card.width, old_card.height);
 }
