@@ -1,4 +1,5 @@
-//! SIMD color comparison and anti-aliasing detection over validated image bands.
+//! Writes the change mask over validated image bands: SIMD lanes settle the
+//! common cases, and the parts in `detect/` classify each remaining pixel.
 // YIQ and anti-aliasing logic adapted from Pixelmatch.
 // ISC License
 //
