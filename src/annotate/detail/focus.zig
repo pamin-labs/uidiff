@@ -87,8 +87,7 @@ pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize) error{Shee
             height = @max(height, projected.target.height);
         }
         focus.height = focus_caption_height + height;
-        top += focus.height + detail_gap;
-        if (top > value.max_extent) return error.SheetTooLarge;
+        top = try geometry.sheetAdd(top, focus.height + detail_gap);
     }
     for (details) |*region_detail| {
         const shown = &region_detail.view.panoramic;

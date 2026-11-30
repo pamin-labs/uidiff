@@ -232,8 +232,7 @@ fn planDetails(allocator: Allocator, pair: value.Pair, regions: []const Region, 
                 const crops = cropPair(pair, .init(.{ .before = old, .after = new }), placement.x, top, slot, pane_layout);
                 const height = @max(pane_layout.px(min_slot_h), if (crops.get(.before)) |p| framedHeight(p, pane_layout) else 0, if (crops.get(.after)) |p| framedHeight(p, pane_layout) else 0);
                 const close_ups: CloseUps = .{ .crops = crops, .top = top, .height = height };
-                top = std.math.add(usize, top, height + pane_layout.px(detail_gap)) catch return error.SheetTooLarge;
-                if (top > value.max_extent) return error.SheetTooLarge;
+                top = try geometry.sheetAdd(top, height + pane_layout.px(detail_gap));
                 break :close_ups .{ .side_by_side = close_ups };
             },
             .panoramic => shown: {
