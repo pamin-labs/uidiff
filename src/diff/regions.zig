@@ -36,10 +36,10 @@ pub const groupElement = fill.groupElement;
 pub fn resolve(allocator: Allocator, collector: *Collector, movement: *std.ArrayList(value.Move), pair: value.Pair, scale: value.Scale, scroll_limit_px: usize) Allocator.Error![]value.Region {
     const retained = collector.retain();
     const storage = retained.buffer;
-    var context = rules.Context.init(pair, scale, movement.items);
-    const count = rules.apply(&context, storage, retained.count);
+    var pass = rules.Pass.init(pair, scale, movement.items);
+    const count = rules.apply(&pass, storage, retained.count);
     // A rule that explains the retained moves clears them.
-    if (context.moves.len == 0) movement.clearRetainingCapacity();
+    if (pass.moves.len == 0) movement.clearRetainingCapacity();
     const out = try allocator.alloc(value.Region, count);
     for (out, storage[0..count]) |*region, box| region.* = box.region;
     if (movement.items.len != 0) movement.shrinkRetainingCapacity(moves.keepMoves(movement.items, out, scale, scroll_limit_px));

@@ -3,7 +3,7 @@
 const std = @import("std");
 const candidate = @import("../candidate.zig");
 const bounds = @import("bounds.zig");
-const Context = @import("context.zig").Context;
+const Pass = @import("pass.zig").Pass;
 const scrim = @import("scrim.zig");
 const value = @import("../../../value.zig");
 const Scale = value.Scale;
@@ -31,15 +31,15 @@ const max_corner_rail = value.CssPx.init(2048);
 
 /// Groups stationary corner changes when the unchanged straight edges connect
 /// them. Asserts count is within storage.
-pub noinline fn apply(context: *Context, storage: []candidate.Candidate, count: usize) usize {
+pub noinline fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize) usize {
     std.debug.assert(count <= storage.len);
     if (count <= 1) return count;
     const boxes = storage[0..count];
-    const pair, const scale = .{ context.pair, context.scale };
+    const pair, const scale = .{ pass.pair, pass.scale };
     var len = boxes.len;
-    const limit = context.line_height_px;
+    const limit = pass.line_height_px;
     const max_rail = scale.devicePixels(max_corner_rail);
-    if (len == 2 and croppedCorners(boxes, pair, limit, context.padding_px, max_rail)) return candidate.join(boxes, len, 0, 1);
+    if (len == 2 and croppedCorners(boxes, pair, limit, pass.padding_px, max_rail)) return candidate.join(boxes, len, 0, 1);
     var i: usize = 0;
     while (i + outline_corners <= len) : (i += 1) {
         const first = corner(boxes[i].region, limit) orelse continue;
@@ -226,11 +226,11 @@ test "four corners follow a continuous outline even when its straight edges diff
         edit.* = .{ .region = .{ .before = box, .after = box }, .pixels = 8 };
     }
     var candidates = edits;
-    var context = Context.init(.{ .before = before.view, .after = after.view }, .one, &.{});
-    try std.testing.expectEqual(@as(usize, 1), apply(&context, &candidates, candidates.len));
+    var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &.{});
+    try std.testing.expectEqual(@as(usize, 1), apply(&pass, &candidates, candidates.len));
     for ([_]canvas.Canvas{ before, after }) |image| image.fill(104, 20, 16, 115, canvas.inkShade(255, 4));
     candidates = edits;
-    try std.testing.expectEqual(edits.len, apply(&context, &candidates, candidates.len));
+    try std.testing.expectEqual(edits.len, apply(&pass, &candidates, candidates.len));
     try std.testing.expectEqualDeep(edits, candidates);
 }
 
@@ -264,8 +264,8 @@ test "an outline inside a narrower after image is read with each image's width" 
         after.fill(x + 3, y + 4, 6, 4, canvas.inkShade(80, 4));
         edit.* = .{ .region = .{ .before = box, .after = box }, .pixels = 8 };
     }
-    var context = Context.init(.{ .before = before.view, .after = after.view }, .one, &.{});
-    try std.testing.expectEqual(@as(usize, 1), apply(&context, &candidates, candidates.len));
+    var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &.{});
+    try std.testing.expectEqual(@as(usize, 1), apply(&pass, &candidates, candidates.len));
 }
 
 test "corners outside a narrower after image do not form an outline" {
@@ -288,8 +288,8 @@ test "corners outside a narrower after image do not form an outline" {
     }
     var candidates: [boxes.len]candidate.Candidate = undefined;
     for (boxes, &candidates) |box, *edit| edit.* = .{ .region = .{ .before = box, .after = box }, .pixels = 8 };
-    var context = Context.init(.{ .before = before.view, .after = after.view }, .one, &.{});
-    try std.testing.expectEqual(boxes.len, apply(&context, &candidates, candidates.len));
+    var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &.{});
+    try std.testing.expectEqual(boxes.len, apply(&pass, &candidates, candidates.len));
 }
 
 test "viewport clipped corners join only across a continuous straight edge" {
@@ -312,11 +312,11 @@ test "viewport clipped corners join only across a continuous straight edge" {
         image.fill(205, 55, shape, 9, canvas.inkShade(68, 4));
     }
     var candidates = edits;
-    var context = Context.init(.{ .before = before.view, .after = after.view }, .one, &.{});
-    try std.testing.expectEqual(@as(usize, 1), apply(&context, &candidates, candidates.len));
+    var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &.{});
+    try std.testing.expectEqual(@as(usize, 1), apply(&pass, &candidates, candidates.len));
     for ([_]canvas.Canvas{ before, after }) |image| image.fill(116, 44, 18, 20, canvas.inkShade(255, 4));
     candidates = edits;
-    try std.testing.expectEqual(edits.len, apply(&context, &candidates, candidates.len));
+    try std.testing.expectEqual(edits.len, apply(&pass, &candidates, candidates.len));
     try std.testing.expectEqualDeep(edits, candidates);
 }
 
@@ -338,8 +338,8 @@ test "audit: unrelated bottom-clipped labels on one footer stay separate" {
         .{ .region = .{ .before = b, .after = b }, .pixels = 8 },
     };
     var candidates = edits;
-    var context = Context.init(.{ .before = before.view, .after = after.view }, .one, &.{});
-    try std.testing.expectEqual(edits.len, apply(&context, &candidates, candidates.len));
+    var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &.{});
+    try std.testing.expectEqual(edits.len, apply(&pass, &candidates, candidates.len));
     try std.testing.expectEqualDeep(edits, candidates);
 }
 
@@ -363,8 +363,8 @@ test "round 25 audit: glyph stems below a divider do not close the corners" {
         .{ .region = .{ .before = a, .after = a }, .pixels = 8 },
         .{ .region = .{ .before = b, .after = b }, .pixels = 8 },
     };
-    var context = Context.init(.{ .before = before.view, .after = after.view }, .one, &.{});
-    try std.testing.expectEqual(edits.len, apply(&context, &edits, edits.len));
+    var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &.{});
+    try std.testing.expectEqual(edits.len, apply(&pass, &edits, edits.len));
 }
 
 test "corner rail reach follows logical scale at double density" {
@@ -381,9 +381,9 @@ test "corner rail reach follows logical scale at double density" {
         .{ .region = .{ .before = a, .after = a }, .pixels = 8 },
         .{ .region = .{ .before = b, .after = b }, .pixels = 8 },
     };
-    var single = Context.init(.{ .before = image.view, .after = image.view }, .one, &.{});
+    var single = Pass.init(.{ .before = image.view, .after = image.view }, .one, &.{});
     try std.testing.expectEqual(edits.len, apply(&single, &edits, edits.len));
-    var double = Context.init(.{ .before = image.view, .after = image.view }, Scale.parse("2").?, &.{});
+    var double = Pass.init(.{ .before = image.view, .after = image.view }, Scale.parse("2").?, &.{});
     try std.testing.expectEqual(@as(usize, 1), apply(&double, &edits, edits.len));
 }
 

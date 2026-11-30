@@ -8,7 +8,7 @@ const value = @import("../../../value.zig");
 /// The compared pair, the scale, the moves still retained and the CSS lengths
 /// several rules read, in device pixels at that scale. A rule that explains
 /// the retained moves clears `moves`; the other fields stay fixed.
-pub const Context = struct {
+pub const Pass = struct {
     /// The images the collected edits were found in.
     pair: value.Pair,
     /// Device pixels per CSS pixel.
@@ -21,7 +21,7 @@ pub const Context = struct {
     line_height_px: f64,
 
     /// Starts a pass over one comparison's collected edits. Asserts the scale is valid.
-    pub fn init(pair: value.Pair, scale: value.Scale, moves: []const value.Move) Context {
+    pub fn init(pair: value.Pair, scale: value.Scale, moves: []const value.Move) Pass {
         std.debug.assert(scale.isValid());
         return .{
             .pair = pair,

@@ -3,7 +3,7 @@
 const std = @import("std");
 const candidate = @import("../candidate.zig");
 const bounds = @import("bounds.zig");
-const Context = @import("context.zig").Context;
+const Pass = @import("pass.zig").Pass;
 const value = @import("../../../value.zig");
 const pixel = @import("../../pixel.zig");
 const Box = value.Box;
@@ -12,10 +12,10 @@ const max_swap_pitch = value.CssPx.init(128);
 
 /// Puts a byte-exact exchange of two adjacent row bands into one delta and
 /// clears the moves it explains. Asserts count is within storage.
-pub fn apply(context: *Context, storage: []candidate.Candidate, count: usize) usize {
+pub fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize) usize {
     std.debug.assert(count <= storage.len);
-    const len = mergeSwap(storage[0..count], context.moves, context.pair, context.scale) orelse return count;
-    context.moves = &.{};
+    const len = mergeSwap(storage[0..count], pass.moves, pass.pair, pass.scale) orelse return count;
+    pass.moves = &.{};
     return len;
 }
 

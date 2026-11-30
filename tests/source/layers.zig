@@ -408,7 +408,7 @@ test "the guard rejects reverse imports, submodule imports and foreign bindings"
         .{ .path = "src/diff/regions/fill.zig", .text = "const regions = @import(\"../regions.zig\");" },
         .{ .path = "src/diff/regions.zig", .text = "const corners = @import(\"regions/rules/corners.zig\");" },
         .{ .path = "src/diff/regions/moves.zig", .text = "const bounds = @import(\"rules/bounds.zig\");" },
-        .{ .path = "src/diff/regions/rules/context.zig", .text = "const rules = @import(\"../rules.zig\");" },
+        .{ .path = "src/diff/regions/rules/pass.zig", .text = "const rules = @import(\"../rules.zig\");" },
         .{ .path = "src/diff/regions/rules/swaps.zig", .text = "const rules = @import(\"../rules.zig\");" },
         .{ .path = "src/diff/regions/rules/corners.zig", .text = "const rules = @import(\"../rules.zig\");" },
         .{ .path = "src/diff/regions/rules/logical.zig", .text = "const rules = @import(\"../rules.zig\");" },
