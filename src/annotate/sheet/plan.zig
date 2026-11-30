@@ -154,7 +154,7 @@ pub const Plan = struct {
             .detail_x = .init(.{ .before = detail_x, .after = after_detail_x }),
             .captions = captions,
             .labels = layoutLabels(pane_layout, panes.get(.before).x, pane_end, shown),
-            .heading = try layoutHeading(regions.len, moves),
+            .heading = layoutHeading(regions.len, moves),
         };
     }
 
@@ -307,7 +307,7 @@ fn planRevealed(allocator: Allocator, revealed: []const value.Revealed, pane: Sh
     return allocator.realloc(frames, count);
 }
 
-fn layoutHeading(region_count: usize, moves: []const Move) RenderError!Text {
+fn layoutHeading(region_count: usize, moves: []const Move) Text {
     var down: usize = 0;
     for (moves) |move| if (move.displacement() > 0) {
         down += 1;
