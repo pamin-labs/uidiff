@@ -1,11 +1,11 @@
 //! Joins clipped and fully visible corners along continuous outlines.
 
 const std = @import("std");
-const candidate = @import("candidate.zig");
-const bounds = @import("bounds.zig");
-const scrim = @import("scrim.zig");
-const text_lines = @import("text_lines.zig");
-const value = @import("../../value.zig");
+const candidate = @import("../candidate.zig");
+const bounds = @import("../bounds.zig");
+const scrim = @import("../scrim.zig");
+const text_lines = @import("../text_lines.zig");
+const value = @import("../../../value.zig");
 const Scale = value.Scale;
 const Box = value.Box;
 const Region = value.Region;
