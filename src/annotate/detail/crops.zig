@@ -217,11 +217,11 @@ fn growContext(image: Image, initial: PixelRect, edit: PixelRect, reach: usize, 
     return grown;
 }
 
-fn setCropRows(image: Image, crop_: *PixelRect, initial: PixelRect, edit: PixelRect, reach: usize) void {
-    const top = backgroundEdge(.row, .lower, image, crop_.*, initial.y, edit.y, reach);
-    const bottom = backgroundEdge(.row, .higher, image, crop_.*, initial.bottom() - 1, edit.bottom() - 1, reach) + 1;
-    crop_.y = top;
-    crop_.height = bottom - top;
+fn setCropRows(image: Image, grown: *PixelRect, initial: PixelRect, edit: PixelRect, reach: usize) void {
+    const top = backgroundEdge(.row, .lower, image, grown.*, initial.y, edit.y, reach);
+    const bottom = backgroundEdge(.row, .higher, image, grown.*, initial.bottom() - 1, edit.bottom() - 1, reach) + 1;
+    grown.y = top;
+    grown.height = bottom - top;
 }
 
 // Share the search between all four edges of the crop.
