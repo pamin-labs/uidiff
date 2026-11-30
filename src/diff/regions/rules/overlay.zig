@@ -1,7 +1,7 @@
 //! Recognizes full-viewport scrims and their opaque panels.
 
 const std = @import("std");
-const bounds = @import("../bounds.zig");
+const bounds = @import("bounds.zig");
 const scrim = @import("scrim.zig");
 const value = @import("../../../value.zig");
 const Box = value.Box;

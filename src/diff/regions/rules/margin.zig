@@ -2,7 +2,7 @@
 
 const std = @import("std");
 const candidate = @import("../candidate.zig");
-const bounds = @import("../bounds.zig");
+const bounds = @import("bounds.zig");
 const collector = @import("../collector.zig");
 const scrim = @import("scrim.zig");
 const value = @import("../../../value.zig");
