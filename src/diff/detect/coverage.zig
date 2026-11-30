@@ -11,7 +11,7 @@ const SampledRaster = @import("raster.zig").SampledRaster;
 /// Neighboring samples that can establish the shared palette of a moved edge.
 pub const moved_coverage_radius = 6;
 /// A channel delta this many times smaller than the edge contrast is coverage.
-pub const coverage_divisor = 3;
+pub const divisor = 3;
 const blend_rounding = 2;
 const min_recoloured_stroke = 9;
 
@@ -88,7 +88,7 @@ fn redistributedCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize)
     if (!value.bothOpaque(old, new)) return false;
 
     const highest_delta = distance.channelDelta(old, new);
-    if (highest_delta * coverage_divisor > @max(edgeContrast(a, x, y), edgeContrast(b, x, y)) or
+    if (highest_delta * divisor > @max(edgeContrast(a, x, y), edgeContrast(b, x, y)) or
         !coverageEdge(a, x, y, old) or !coverageEdge(b, x, y, new)) return false;
 
     const x0 = x -| moved_coverage_radius;
@@ -136,7 +136,7 @@ fn redistributedCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize)
             channel_index = c;
         }
     }
-    if (highest_delta * coverage_divisor > contrast) return false;
+    if (highest_delta * divisor > contrast) return false;
     return coverageBlend(old, dark, light, channel_index, contrast) and coverageBlend(new, dark, light, channel_index, contrast);
 }
 

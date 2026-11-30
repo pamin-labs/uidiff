@@ -32,7 +32,7 @@ pub fn markChange(a: SampledRaster, b: SampledRaster, x: usize, y: usize, policy
             // Isolated changes at the edge of the colour threshold are
             // speck noise even on a flat field.
             if (delta_max <= distance.faint_speck_delta) return .needs_support;
-            const difference = delta_max * coverage.coverage_divisor;
+            const difference = delta_max * coverage.divisor;
             if (difference <= 255 and difference <= @max(coverage.edgeContrast(a, x, y), coverage.edgeContrast(b, x, y))) {
                 if (coverage.stationaryCoverage(a, b, x, y)) return .clear;
                 if (betweenNeighbours(a, x, y, old) and betweenNeighbours(b, x, y, new)) return .needs_support;
@@ -64,7 +64,7 @@ fn betweenNeighbours(a: SampledRaster, x: usize, y: usize, color: Pixel) bool {
 fn realChange(a: SampledRaster, b: SampledRaster, x: usize, y: usize) bool {
     if (!antialiased(a, b, x, y) and !antialiased(b, a, x, y)) return true;
     const contrast = @max(coverage.edgeContrast(a, x, y), coverage.edgeContrast(b, x, y));
-    if (distance.channelDelta(a.at(x, y), b.at(x, y)) * coverage.coverage_divisor <= contrast) return false;
+    if (distance.channelDelta(a.at(x, y), b.at(x, y)) * coverage.divisor <= contrast) return false;
     // Preserve solid stroke edits that touch an anti-aliased edge.
     if (straightStroke(a, x, y) and straightStroke(b, x, y)) return true;
     if (!a.real or !b.real) return false;
@@ -94,7 +94,7 @@ fn changedPatch(a: SampledRaster, b: SampledRaster, ax: usize, ay: usize, bx: us
     for (0..2) |dy| {
         for (0..2) |dx| {
             if (!value.samePixel(a.sample(ax + dx, ay + dy), color) or
-                distance.channelDelta(color, b.sample(bx + dx, by + dy)) * coverage.coverage_divisor <= contrast) return false;
+                distance.channelDelta(color, b.sample(bx + dx, by + dy)) * coverage.divisor <= contrast) return false;
         }
     }
     return true;
