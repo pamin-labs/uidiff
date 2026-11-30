@@ -12,7 +12,6 @@ const recolour = @import("rows/recolour.zig");
 const refinement = @import("rows/refinement.zig");
 const columns = @import("columns.zig");
 const value = @import("../value.zig");
-const Limits = @import("scope.zig").Limits;
 const Scope = @import("scope.zig").Scope;
 const Image = value.Image;
 const Allocator = std.mem.Allocator;
@@ -46,22 +45,23 @@ pub const Workspace = struct {
 };
 
 /// Hashes the scope's span in each image row into before_keys and after_keys, then
-/// aligns them: the bands, or null for positional comparison. The bands borrow
+/// aligns them under the scope's limits: the bands, or null for positional
+/// comparison. The bands borrow
 /// bands and the keys. Asserts each key slice holds one key per row of its
 /// image.
-pub fn alignScope(allocator: Allocator, scope: Scope, limits: Limits, before_keys: []u64, after_keys: []u64, bands: []band.Band, filtered: []u64, workspace: *Workspace) Allocator.Error!?band.Aligned {
+pub fn alignScope(allocator: Allocator, scope: Scope, before_keys: []u64, after_keys: []u64, bands: []band.Band, filtered: []u64, workspace: *Workspace) Allocator.Error!?band.Aligned {
     std.debug.assert(before_keys.len == scope.pair.before.height);
     std.debug.assert(after_keys.len == scope.pair.after.height);
     keys(scope.pair.before, scope.span.left, scope.span.width, before_keys);
     keys(scope.pair.after, scope.span.left, scope.span.width, after_keys);
-    return alignKeys(allocator, scope, limits, before_keys, after_keys, bands, filtered, workspace);
+    return alignKeys(allocator, scope, before_keys, after_keys, bands, filtered, workspace);
 }
 
 /// Aligns the scope's rows by keys already hashed from its span, or returns
 /// null for positional comparison. The bands borrow bands and the keys.
 /// Asserts the span is not empty, each key slice holds one key per row of its
 /// image, and bands and filtered fit every row of both.
-pub fn alignKeys(allocator: Allocator, scope: Scope, limits: Limits, before_keys: []const u64, after_keys: []const u64, bands: []band.Band, filtered: []u64, workspace: *Workspace) Allocator.Error!?band.Aligned {
+pub fn alignKeys(allocator: Allocator, scope: Scope, before_keys: []const u64, after_keys: []const u64, bands: []band.Band, filtered: []u64, workspace: *Workspace) Allocator.Error!?band.Aligned {
     std.debug.assert(scope.span.width != 0);
     std.debug.assert(before_keys.len == scope.pair.before.height);
     std.debug.assert(after_keys.len == scope.pair.after.height);
@@ -71,17 +71,17 @@ pub fn alignKeys(allocator: Allocator, scope: Scope, limits: Limits, before_keys
         std.mem.allEqual(u64, after_keys, after_keys[0]))) return null;
     // A compact change is local motion, even if re-pairing its two edges
     // happens to match a few rows at a different offset.
-    const narrow_view = (scope.frame != null or before_keys.len == after_keys.len) and scope.span.width <= limits.local_px;
+    const narrow_view = (scope.frame != null or before_keys.len == after_keys.len) and scope.span.width <= scope.limits.local_px;
     const growing_column = scope.frame != null and before_keys.len != after_keys.len;
     if (narrow_view or growing_column) {
         var end = @min(before_keys.len, after_keys.len);
         const first = std.mem.indexOfDiff(u64, before_keys[0..end], after_keys[0..end]) orelse return null;
         while (end > first and before_keys[end - 1] == after_keys[end - 1]) end -= 1;
-        if (end - first <= limits.local_px) return .{ .bands = insertion.compactInsertion(before_keys, after_keys, limits.scroll_px, bands) orelse return null, .before = before_keys, .after = after_keys };
+        if (end - first <= scope.limits.local_px) return .{ .bands = insertion.compactInsertion(before_keys, after_keys, scope.limits.scroll_px, bands) orelse return null, .before = before_keys, .after = after_keys };
     }
     const band_limits: band.Limits = .{
-        .scroll = limits.scroll_px,
-        .replacement = 2 * limits.local_px,
+        .scroll = scope.limits.scroll_px,
+        .replacement = 2 * scope.limits.local_px,
         // Unchanged columns on the same rows are additional evidence of a
         // local overwrite, especially when repeating lines can match at a pitch.
         .narrow_edit = scope.span.width <= scope.pair.common().width / 2,

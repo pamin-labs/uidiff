@@ -20,6 +20,8 @@ pub const Scope = struct {
     span: Span,
     /// Where to draw a gap with no changed pixels against its background.
     bounds: Span,
+    /// The comparison's limits, the same for every column group.
+    limits: Limits,
     /// The independently aligned column lane, if this is a column group.
     frame: ?Span = null,
 
