@@ -3,7 +3,7 @@
 const std = @import("std");
 const band = @import("band.zig");
 const insertion = @import("insertion.zig");
-const recolour = @import("recolour.zig");
+const recolor = @import("recolor.zig");
 const columns = @import("../columns.zig");
 const value = @import("../../value.zig");
 const pixel = @import("../pixel.zig");
@@ -89,7 +89,7 @@ fn prefersGrowthOffset(sample: band.Sample, row_band: band.Band, growth: usize) 
         .shift = growth,
     }, &.{});
     return totals.positional >= min_sample_support and
-        recolour.paintDensity(totals.shifted, totals.positional) != .gt;
+        recolor.paintDensity(totals.shifted, totals.positional) != .gt;
 }
 
 // Equivalent repeated rows can match at several boundaries. Prefer the

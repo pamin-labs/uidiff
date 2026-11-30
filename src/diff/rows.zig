@@ -8,7 +8,7 @@ const anchors = @import("rows/anchors.zig");
 const assembly = @import("rows/assembly.zig");
 const chrome = @import("rows/chrome.zig");
 const insertion = @import("rows/insertion.zig");
-const recolour = @import("rows/recolour.zig");
+const recolor = @import("rows/recolor.zig");
 const refinement = @import("rows/refinement.zig");
 const columns = @import("columns.zig");
 const value = @import("../value.zig");
@@ -98,7 +98,7 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
     if (@min(main.a.len, main.b.len) == 0) return null;
     const viewport = before.len == after.len;
     if (viewport and main.prefix != 0) {
-        if (recolour.positionalPaintBands(before, after, main.prefix, bounds, bands)) |aligned| return aligned;
+        if (recolor.positionalPaintBands(before, after, main.prefix, bounds, bands)) |aligned| return aligned;
         if (insertion.panelInsertion(before, after, main.prefix, bounds, bands)) |aligned| return aligned;
         var reversed = bounds;
         const reversed_sample: band.Sample = .{ .pair = value.reversePair(bounds.sample.pair), .columns = bounds.sample.columns };
@@ -112,7 +112,7 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
         }
     }
     const positional = if (viewport)
-        recolour.localEditCost(before, after, main.prefix, bounds)
+        recolor.localEditCost(before, after, main.prefix, bounds)
     else
         null;
     if (viewport and positional == null and main.prefix != 0) {
