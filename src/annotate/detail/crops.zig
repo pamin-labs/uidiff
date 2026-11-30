@@ -426,6 +426,22 @@ test "close-up trims an unattainable text edge while retaining the edit" {
     try std.testing.expect(result.bottom() >= edit.bottom());
 }
 
+test "a close-up's blank band is measured in CSS pixels" {
+    const painters = @import("uidiff_test_canvas").Painters(Image);
+    const page = try painters.Canvas.init(80, 120);
+    defer page.deinit();
+    // Ink above the edit with a band of 4 blank rows: 4 CSS pixels at 1x, 2 at 2x.
+    page.fill(20, 0, 1, 40, palette.ink);
+    page.fill(20, 44, 1, 16, palette.ink);
+    const image = page.view;
+    const initial: PixelRect = .{ .x = 5, .y = 50, .width = 50, .height = 20 };
+    const edit: PixelRect = .{ .x = 10, .y = 52, .width = 30, .height = 6 };
+    const snapped = growContext(image, initial, edit, .init(.one, context_search, image));
+    try std.testing.expectEqual(@as(usize, 43), snapped.y);
+    const dense = growContext(image, initial, edit, .init(.{ .factor = 2 }, context_search, image));
+    try std.testing.expectEqual(@as(usize, 0), dense.y);
+}
+
 test "a wide close-up keeps a neighboring partial line out of its context" {
     const painters = @import("uidiff_test_canvas").Painters(Image);
     const page = try painters.Canvas.init(560, 220);
