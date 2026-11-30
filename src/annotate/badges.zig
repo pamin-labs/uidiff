@@ -11,6 +11,7 @@ const text = drawing.text;
 const detail = @import("detail.zig");
 const SheetRect = value.SheetRect;
 const PaneLayout = geometry.PaneLayout;
+const BaseUnit = geometry.BaseUnit;
 const textWidth = text.textWidth;
 const Detail = detail.Detail;
 const Focus = detail.Focus;
@@ -27,21 +28,22 @@ pub const badge = paint.badge;
 /// Whether the gutter carries an alignment ribbon.
 pub const Gutter = enum { plain, ribbons };
 
-const badge_r = 26;
+const badge_r: BaseUnit = .init(26);
 
-const overview_badge_diameter = 2 * (18 + paint.badge_ring) + 1;
+/// Inner radius of a badge over a panoramic sheet's panes.
+const overview_badge_r: BaseUnit = .init(18);
 
 // Keeps overview badges away from the pane and sheet edges on thin sheets.
-const thin_badge_gap = 8;
+const thin_badge_gap: BaseUnit = .init(8);
 
 /// Returns the outside diameter of a detail badge in sheet pixels.
 pub fn badgeDiameter(pane_layout: PaneLayout) usize {
-    return 2 * pane_layout.px(badge_r + paint.badge_ring) + 1;
+    return outerDiameter(badge_r, pane_layout);
 }
 
 /// Returns the outside diameter of a badge over the main panes.
 pub fn overviewDiameter(pane_layout: PaneLayout) usize {
-    return if (pane_layout.arrangement == .panoramic) overview_badge_diameter else badgeDiameter(pane_layout);
+    return outerDiameter(if (pane_layout.arrangement == .panoramic) overview_badge_r else badge_r, pane_layout);
 }
 
 /// Returns how many rows past a pane's top or bottom an overview badge may
@@ -187,6 +189,12 @@ fn placeFocus(details: []Detail, storage: []SheetRect, image: Image, crop: Crop,
             len += 1;
         }
     }
+}
+
+/// A badge's outside diameter: its inner radius and ring on either side of
+/// a center pixel.
+fn outerDiameter(radius: BaseUnit, pane_layout: PaneLayout) usize {
+    return 2 * pane_layout.px(radius.plus(paint.badge_ring)) + 1;
 }
 
 test {

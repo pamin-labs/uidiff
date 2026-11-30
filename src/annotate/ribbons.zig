@@ -8,6 +8,7 @@ const text = drawing.text;
 const canvas = drawing.canvas;
 const palette = drawing.palette;
 const PaneLayout = geometry.PaneLayout;
+const BaseUnit = geometry.BaseUnit;
 const Text = text.Text;
 const Line = canvas.Line;
 const Face = text.Face;
@@ -35,10 +36,10 @@ pub const Ribbon = struct { move: PreviewMove, label: Text, place: ?LabelPlace, 
 /// kept clear on either side.
 const LabelBox = struct { width: usize, height: usize, margin: usize };
 
-/// Ribbon label text size at the base sheet scale.
-const label_size = 20;
+/// Ribbon label text size.
+const label_size: BaseUnit = .init(20);
 /// Space kept clear on either side of a ribbon label.
-const label_margin = 8;
+const label_margin: BaseUnit = .init(8);
 
 /// Projects a device move into sheet rows, dropping subpixel shifts.
 pub fn previewMove(move: Move, pane_layout: PaneLayout) ?PreviewMove {

@@ -10,6 +10,7 @@ const text = drawing.text;
 const palette = drawing.palette;
 const SheetRect = value.SheetRect;
 const PaneLayout = geometry.PaneLayout;
+const BaseUnit = geometry.BaseUnit;
 const Line = canvas.Line;
 const roundSpan = canvas.roundSpan;
 const Badge = @import("../detail.zig").Badge;
@@ -17,8 +18,8 @@ const white = palette.white;
 const Mark = palette.Mark;
 const Pixel = value.Pixel;
 
-/// Width of the badge border at the base sheet scale.
-pub const badge_ring = 3;
+/// Width of the badge border.
+pub const badge_ring: BaseUnit = .init(3);
 
 /// Gap between a mark's rectangle and its tinted frame.
 const frame_outset = 3;
@@ -26,8 +27,8 @@ const frame_outset = 3;
 /// Width of the white halo outside a mark's frame.
 const halo = 2;
 
-/// Corner radius of a mark's frame at the base sheet scale.
-const frame_radius = 6;
+/// Corner radius of a mark's frame.
+const frame_radius: BaseUnit = .init(6);
 
 /// Rows a mark's frame and halo paint beyond its rectangle on each side.
 pub const mark_overhang = frame_outset + halo;

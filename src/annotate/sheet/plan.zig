@@ -11,6 +11,7 @@ const badges = @import("../badges.zig");
 const ribbons = @import("../ribbons.zig");
 const SheetRect = value.SheetRect;
 const PaneLayout = geometry.PaneLayout;
+const BaseUnit = geometry.BaseUnit;
 const Pane = geometry.Pane;
 const margin = geometry.margin;
 const max_sheet_width = geometry.max_sheet_width;
@@ -175,27 +176,27 @@ pub const Plan = struct {
     }
 };
 
-const detail_label_w = 260;
-const detail_header = 82;
-const crop_gap = 40;
-const min_slot_h = 68;
-const caption_gap = 16;
-const caption_offset = 48;
-const pane_caption_size = 24;
+const detail_label_w: BaseUnit = .init(260);
+const detail_header: BaseUnit = .init(82);
+const crop_gap: BaseUnit = .init(40);
+const min_slot_h: BaseUnit = .init(68);
+const caption_gap: BaseUnit = .init(16);
+const caption_offset: BaseUnit = .init(48);
+const pane_caption_size: BaseUnit = .init(24);
 
 const legend_marks = std.enums.values(Mark);
-const title_size = 34;
-const title_top = 34;
-const legend_top = 79;
-const swatch_top = 86;
-const swatch_size = 22;
-const swatch_rounding = 5;
-const legend_text_x = 34;
-const legend_spacing = 56;
-const detail_title_gap = 26;
-const detail_title_size = 30;
-const body_size = 24;
-const detail_kind_gap = 71;
+const title_size: BaseUnit = .init(34);
+const title_top: BaseUnit = .init(34);
+const legend_top: BaseUnit = .init(79);
+const swatch_top: BaseUnit = .init(86);
+const swatch_size: BaseUnit = .init(22);
+const swatch_rounding: BaseUnit = .init(5);
+const legend_text_x: BaseUnit = .init(34);
+const legend_spacing: BaseUnit = .init(56);
+const detail_title_gap: BaseUnit = .init(26);
+const detail_title_size: BaseUnit = .init(30);
+const body_size: BaseUnit = .init(24);
+const detail_kind_gap: BaseUnit = .init(71);
 
 /// Checks the preview dimensions before allocating sheet details.
 pub fn minimumSize(before: Size, after: Size) error{SheetTooLarge}!Size {
@@ -253,7 +254,7 @@ fn planDetails(allocator: Allocator, pair: value.Pair, regions: []const Region, 
             .view = view,
         };
     }
-    if (pane_layout.arrangement == .panoramic) top = try layoutFocus(details, focuses, top);
+    if (pane_layout.arrangement == .panoramic) top = try layoutFocus(details, focuses, top, pane_layout);
     return .{ .details = details, .focuses = focuses, .end = top };
 }
 

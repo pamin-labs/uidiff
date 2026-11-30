@@ -12,6 +12,7 @@ const detail = @import("detail.zig");
 const badges = @import("badges.zig");
 const ribbons = @import("ribbons.zig");
 const PaneLayout = geometry.PaneLayout;
+const BaseUnit = geometry.BaseUnit;
 const gutter = geometry.gutter;
 const max_sheet_width = geometry.max_sheet_width;
 const overview_caption_gap = geometry.overview_caption_gap;
@@ -174,7 +175,7 @@ pub const Rows = struct {
             // past the crop's bottom. Unused merge entries have zero height.
             if (window.height == 0 or line.y + badge_reach < window.top or line.y >= window.top + window.height + focus_reach_below) continue;
             for (std.enums.values(value.Side)) |side| {
-                const x = focusColumn(side);
+                const x = focusColumn(sheet_plan.pane_layout, side);
                 const caption = window.captions.getPtrConst(side);
                 line.text(x, window.top, caption.bytes(), .regular, text.caption_size, secondary);
                 if (window.crops.get(side)) |crop| {
@@ -196,12 +197,19 @@ pub const Rows = struct {
     }
 };
 
-/// How far each pane shadow tone spreads beyond the pane, outermost first,
-/// in base UI pixels; palette.pane_shadow holds their tones.
-const pane_shadow_spreads = [_]usize{ 8, 5, 2 };
+/// How far each pane shadow tone spreads beyond the pane, outermost first;
+/// palette.pane_shadow holds their tones.
+const pane_shadow_spreads = [_]BaseUnit{ .init(8), .init(5), .init(2) };
 
-/// How far the pane shadow drops below the pane, in base UI pixels.
-const pane_shadow_drop = 4;
+/// How far the pane shadow drops below the pane.
+const pane_shadow_drop: BaseUnit = .init(4);
+
+/// Corner radius of a pane preview.
+const pane_radius: BaseUnit = .init(16);
+
+/// Rows beyond a pane's corner radius that drawPane keeps off its fast path,
+/// since the dropped shadow's corners reach past the radius.
+const pane_shadow_corner_reach: BaseUnit = .init(5);
 
 /// Rows a focus crop's outline paints beyond the crop on each side.
 const crop_outline_outset = 1;
@@ -229,7 +237,7 @@ fn nearPane(y: usize, pane: value.SheetRect, pane_layout: PaneLayout) bool {
 
 /// The rectangle one pane shadow tone covers: the pane spread by spread and
 /// dropped by pane_shadow_drop, each scaled on its own.
-fn paneShadow(pane: value.SheetRect, spread: usize, pane_layout: PaneLayout) value.SheetRect {
+fn paneShadow(pane: value.SheetRect, spread: BaseUnit, pane_layout: PaneLayout) value.SheetRect {
     var shadow = pane.outset(pane_layout.px(spread));
     shadow.y += pane_layout.px(pane_shadow_drop);
     return shadow;
@@ -238,11 +246,12 @@ fn paneShadow(pane: value.SheetRect, spread: usize, pane_layout: PaneLayout) val
 /// Copies the visible preview pixels for one row.
 noinline fn drawPane(line: Line, pane: *const Pane, x: usize, y: usize, pane_layout: PaneLayout) void {
     const rect = paneRect(x, y, pane.dimensions);
-    const radius = pane_layout.px(16);
-    if (line.y >= y + radius + pane_layout.px(5) and line.y + radius + pane_layout.px(5) < y + rect.height) {
+    const radius = pane_layout.px(pane_radius);
+    const reach = pane_layout.px(pane_shadow_corner_reach);
+    if (line.y >= y + radius + reach and line.y + radius + reach < y + rect.height) {
         const right = x + rect.width;
         var outer = pane_layout.px(pane_shadow_spreads[0]);
-        for (pane_shadow_spreads[1..] ++ [_]usize{0}, palette.pane_shadow) |inset, tone| {
+        for (pane_shadow_spreads[1..] ++ [_]BaseUnit{.init(0)}, palette.pane_shadow) |inset, tone| {
             const inner = pane_layout.px(inset);
             line.fill(x - outer, x - inner, tone);
             line.fill(right + inner, right + outer, tone);
@@ -370,7 +379,7 @@ test "panoramic focus rows close the crop outline and mark frames below the crop
     try std.testing.expectEqual(page, rows.row(crop.bottom() + focus_reach_below, storage)[middle]);
     // drawFocus paints only the first window a row falls in, so the reach
     // below one window must not meet the next window's badges above it.
-    try std.testing.expect(focusHeaderReach(rows.plan.pane_layout) -| focus_caption_height + focus_reach_below <= geometry.detail_gap);
+    try std.testing.expect(focusHeaderReach(rows.plan.pane_layout) -| focus_caption_height + focus_reach_below <= rows.plan.pane_layout.px(geometry.detail_gap));
 }
 
 test "the pane shadow's last row is drawn when its scaled parts round up" {
@@ -384,7 +393,7 @@ test "the pane shadow's last row is drawn when its scaled parts round up" {
     var rows = try Rows.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{} });
     defer rows.deinit(allocator);
     const pane_layout = rows.plan.pane_layout;
-    try std.testing.expect(pane_layout.px(pane_shadow_spreads[0]) + pane_layout.px(pane_shadow_drop) > pane_layout.px(pane_shadow_spreads[0] + pane_shadow_drop));
+    try std.testing.expect(pane_layout.px(pane_shadow_spreads[0]) + pane_layout.px(pane_shadow_drop) > pane_layout.px(pane_shadow_spreads[0].plus(pane_shadow_drop)));
     const storage = try allocator.alloc(Pixel, rows.plan.size.width);
     defer allocator.free(storage);
     const pane = rows.plan.panes.get(.before);
