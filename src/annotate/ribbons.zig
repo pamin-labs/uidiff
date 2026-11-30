@@ -26,6 +26,10 @@ const PreviewMove = struct { before: value.SheetRowRange, after: value.SheetRowR
 /// One projected move, its label, and the optional inserted or removed wedge.
 pub const Ribbon = struct { move: PreviewMove, label: Text, wedge_top: ?usize };
 
+/// Where a ribbon's shift label is drawn: its first sheet row and its
+/// column from the gutter's left edge.
+const LabelPlace = struct { top: usize, offset: usize };
+
 /// Ribbon label text size at the base sheet scale.
 const label_size = 20;
 /// Space kept clear on either side of a ribbon label.
@@ -95,22 +99,11 @@ pub fn drawGutter(line: Line, y: usize, pane_layout: PaneLayout, panes: geometry
         } else if (ribbon.wedge_top) |top| {
             ribbonSpan(line, x, edgeColumn(low - y, low - top, width), width, down, width, if (down) insert_band else remove_band);
         }
-        // A single signed value leaves space on either side of the ribbon.
         const body = pane_layout.px(label_size);
         const line_h = Face.bold.height(body);
-        if (m.before.height >= line_h) {
-            const top = low + (delta + m.before.height - line_h) / 2;
-            if (y >= top and y - top < line_h) {
-                const first = edgeColumn((top + line_h - low) -| m.before.height, delta, width);
-                const last = edgeColumn(top - low + 1, delta, width);
-                const label = ribbon.label.bytes();
-                const needed = textWidth(.bold, body, label);
-                if (last >= first + needed + 2 * pane_layout.px(label_margin)) {
-                    const offset = if (down) first else width - last;
-                    const label_x = x + offset + (last - first - needed) / 2;
-                    line.text(label_x, panes.get(.before).y + top, label, .bold, body, blue);
-                }
-            }
+        const label = ribbon.label.bytes();
+        if (labelPlace(m, width, textWidth(.bold, body, label), line_h, pane_layout.px(label_margin))) |place| {
+            if (y >= place.top and y - place.top < line_h) line.text(x + place.offset, panes.get(.before).y + place.top, label, .bold, body, blue);
         }
         return;
     }
@@ -126,6 +119,28 @@ pub fn drawGutter(line: Line, y: usize, pane_layout: PaneLayout, panes: geometry
             line.fill(x, x + tail_width, remove_band);
         }
     }
+}
+
+/// Places a move's shift label inside its ribbon, or null when the ribbon
+/// cannot hold it.
+fn labelPlace(move: PreviewMove, width: usize, needed: usize, line_h: usize, margin: usize) ?LabelPlace {
+    const low = @min(move.before.y, move.after.y);
+    const delta = @max(move.before.y, move.after.y) - low;
+    const height = move.before.height;
+    const down = move.after.y > move.before.y;
+    const span = delta + height;
+    if (span < line_h) return null;
+    const centered = (span - line_h) / 2;
+    // A single signed value leaves space on either side of the ribbon.
+    if (height >= line_h) {
+        const first = edgeColumn((centered + line_h) -| height, delta, width);
+        const last = edgeColumn(centered + 1, delta, width);
+        if (last >= first + needed + 2 * margin) {
+            const offset = if (down) first else width - last;
+            return .{ .top = low + centered, .offset = offset + (last - first - needed) / 2 };
+        }
+    }
+    return null;
 }
 
 fn ribbonEnd(ribbon: Ribbon) usize {
