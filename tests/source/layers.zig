@@ -406,6 +406,8 @@ test "the guard rejects reverse imports, submodule imports and foreign bindings"
         .{ .path = "src/diff/regions/grouping.zig", .text = "const regions = @import(\"../regions.zig\");" },
         .{ .path = "src/diff.zig", .text = "const motion = @import(\"diff/span/motion.zig\");" },
         .{ .path = "src/diff/span/unpaired.zig", .text = "const span = @import(\"../span.zig\");" },
+        .{ .path = "src/diff/span/workspace.zig", .text = "const span = @import(\"../span.zig\");" },
+        .{ .path = "src/diff/span/bands.zig", .text = "const span = @import(\"../span.zig\");" },
         .{ .path = "src/diff/span.zig", .text = "const distance = @import(\"detect/distance.zig\");" },
         .{ .path = "src/diff/detect/change.zig", .text = "const detect = @import(\"../detect.zig\");" },
         .{ .path = "src/diff/rows.zig", .text = "const cli = @import(\"../cli/main.zig\");" },
@@ -488,6 +490,8 @@ test "diff units only import lower tiers and fixtures stay in test scope" {
     try checkWithText("src/diff/span.zig", "const motion = @import(\"span/motion.zig\");");
     try checkWithText("src/diff/span/motion.zig", "const rows = @import(\"../rows.zig\");");
     try checkWithText("src/diff/span/unpaired.zig", "const motion = @import(\"motion.zig\");");
+    try checkWithText("src/diff/span/bands.zig", "const workspace = @import(\"workspace.zig\");");
+    try checkWithText("src/diff/span/workspace.zig", "const rows = @import(\"../rows.zig\");");
 }
 
 test "layout paths come only from the layout section" {
