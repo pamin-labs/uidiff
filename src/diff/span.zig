@@ -58,7 +58,7 @@ pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayLis
     const before = scope.pair.before;
     const after = scope.pair.after;
     const row_count = before.height + after.height;
-    // alignSpan writes each row key and filtered key before reading it, and the
+    // rows.alignScope writes each row key and filtered key before reading it, and the
     // band builder writes each band it returns.
     const storage = try value.allocUnfilled(u64, allocator, 2 * row_count);
     defer value.freeUnfilled(u64, allocator, storage);
@@ -72,7 +72,7 @@ pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayLis
     var buffers: CompareBuffers = .{};
     defer buffers.deinit(allocator);
     const local_limit_px: usize = collector.localLimit();
-    var aligned = try alignSpan(allocator, scope, scroll_limit_px, local_limit_px, before_keys, after_keys, bands, filtered, &buffers.alignment);
+    var aligned = try rows.alignScope(allocator, scope, scroll_limit_px, local_limit_px, before_keys, after_keys, bands, filtered, &buffers.alignment);
     const ambiguous = if (aligned) |whole| mixedShifts(whole.bands) else true;
     if (scope.span.width > columns.min_gutter and (ambiguous or hasFlatEdge(scope))) {
         // columns.partition sets every column first.
@@ -107,7 +107,7 @@ pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayLis
                 const local_aligned = if (part.span.width <= local_limit_px)
                     null
                 else
-                    try alignSpan(allocator, local, scroll_limit_px, local_limit_px, before_keys, after_keys, bands, filtered, &buffers.alignment);
+                    try rows.alignScope(allocator, local, scroll_limit_px, local_limit_px, before_keys, after_keys, bands, filtered, &buffers.alignment);
                 const column_moved = if (local_aligned) |alignment|
                     try motion.gatherColumnMoves(allocator, moves, local, alignment, scroll_limit_px)
                 else
@@ -177,40 +177,6 @@ fn hasColumnWiderThanLimit(first: columns.Group, tail: columns.Partition, limit:
     var rest = tail;
     while (group.span.width <= limit) group = rest.next() orelse return false;
     return true;
-}
-
-// Hashes the span's rows into old_keys and new_keys, then aligns them.
-fn alignSpan(allocator: Allocator, scope: Scope, scroll_limit_px: usize, local_limit_px: usize, old_keys: []u64, new_keys: []u64, bands: []rows.Band, filtered: []u64, workspace: *rows.Workspace) Allocator.Error!?rows.Aligned {
-    rows.keys(scope.pair.before, scope.span.left, scope.span.width, old_keys);
-    rows.keys(scope.pair.after, scope.span.left, scope.span.width, new_keys);
-    return alignKeys(allocator, scope, scroll_limit_px, local_limit_px, old_keys, new_keys, bands, filtered, workspace);
-}
-
-// Aligns the span's rows by their keys, or returns null for positional comparison.
-fn alignKeys(allocator: Allocator, scope: Scope, scroll_limit_px: usize, local_limit_px: usize, old_keys: []const u64, new_keys: []const u64, bands: []rows.Band, filtered: []u64, workspace: *rows.Workspace) Allocator.Error!?rows.Aligned {
-    if (scope.frame != null and (std.mem.allEqual(u64, old_keys, old_keys[0]) or
-        std.mem.allEqual(u64, new_keys, new_keys[0]))) return null;
-    // A compact change is local motion, even if re-pairing its two edges
-    // happens to match a few rows at a different offset.
-    const narrow_view = (scope.frame != null or old_keys.len == new_keys.len) and scope.span.width <= local_limit_px;
-    const growing_column = scope.frame != null and old_keys.len != new_keys.len;
-    if (narrow_view or growing_column) {
-        var end = @min(old_keys.len, new_keys.len);
-        const first = std.mem.indexOfDiff(u64, old_keys[0..end], new_keys[0..end]) orelse return null;
-        while (end > first and old_keys[end - 1] == new_keys[end - 1]) end -= 1;
-        if (end - first <= local_limit_px) return .{ .bands = rows.compactInsertion(old_keys, new_keys, scroll_limit_px, bands) orelse return null, .before = old_keys, .after = new_keys };
-    }
-    const limits: rows.Limits = .{
-        .scroll = scroll_limit_px,
-        .replacement = 2 * local_limit_px,
-        // Unchanged columns on the same rows are additional evidence of a
-        // local overwrite, especially when repeating lines can match at a pitch.
-        .narrow_edit = scope.span.width <= scope.pair.common().width / 2,
-        .sample = &.{ .pair = scope.pair, .columns = scope.span },
-    };
-    const aligned = try rows.matchBands(allocator, old_keys, new_keys, limits, bands, filtered, workspace) orelse return null;
-    rows.refineElements(old_keys, new_keys, limits, aligned);
-    return .{ .bands = aligned, .before = old_keys, .after = new_keys };
 }
 
 fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.ArrayList(value.Revealed), scope: Scope, aligned: ?rows.Aligned, buffers: *CompareBuffers) !void {
@@ -472,7 +438,7 @@ fn CollisionScene(comptime width: usize, comptime before_height: usize, comptime
             const after_keys = self.keys[before_height..];
             var storage: [value.max_regions]regions.Candidate = undefined;
             var collector: Collector = .{ .boxes = &storage, .gap_px = 4, .merge_gap_px = 4, .max_gap_px = 20 };
-            const aligned = (try alignKeys(allocator, scope, scroll_limit_px, collector.localLimit(), before_keys, after_keys, &bands, &filtered, &workspace)) orelse return error.NoAlignment;
+            const aligned = (try rows.alignKeys(allocator, scope, scroll_limit_px, collector.localLimit(), before_keys, after_keys, &bands, &filtered, &workspace)) orelse return error.NoAlignment;
             var buffers: CompareBuffers = .{};
             defer buffers.deinit(allocator);
             var revealed: std.ArrayList(value.Revealed) = .empty;

@@ -12,19 +12,14 @@ const recolour = @import("rows/recolour.zig");
 const refinement = @import("rows/refinement.zig");
 const columns = @import("columns.zig");
 const value = @import("../value.zig");
+const Scope = @import("scope.zig").Scope;
 const Image = value.Image;
 const Allocator = std.mem.Allocator;
 
 /// A pair of row ranges, with any surplus treated as one-sided.
 pub const Band = band.Band;
-/// Device-pixel limits for identifying small scrolls and replacements.
-pub const Limits = band.Limits;
 /// Bands from row alignment, and the row keys they pair rows by.
 pub const Aligned = band.Aligned;
-/// Matches a compact insertion when the rest of the column shifts exactly.
-pub const compactInsertion = insertion.compactInsertion;
-/// Places a one-sided element at the best boundary among equivalent row matches.
-pub const refineElements = refinement.refineElements;
 /// Gives the rows between two bands that alignment pairs in order.
 pub const gapBefore = band.gapBefore;
 /// Gives the rows of a gap that sit at the same index on both sides.
@@ -49,8 +44,55 @@ pub const Workspace = struct {
     }
 };
 
-/// Aligns rows into caller-owned bands, or returns null for positional comparison.
-pub fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, limits: band.Limits, bands: []band.Band, filtered: []u64, scratch: *Workspace) Allocator.Error!?[]band.Band {
+/// Hashes the scope's span in each image row into old_keys and new_keys, then
+/// aligns them: the bands, or null for positional comparison. The bands borrow
+/// bands and the keys. Asserts each key slice holds one key per row of its
+/// image.
+pub fn alignScope(allocator: Allocator, scope: Scope, scroll_limit_px: usize, local_limit_px: usize, old_keys: []u64, new_keys: []u64, bands: []band.Band, filtered: []u64, workspace: *Workspace) Allocator.Error!?band.Aligned {
+    std.debug.assert(old_keys.len == scope.pair.before.height);
+    std.debug.assert(new_keys.len == scope.pair.after.height);
+    keys(scope.pair.before, scope.span.left, scope.span.width, old_keys);
+    keys(scope.pair.after, scope.span.left, scope.span.width, new_keys);
+    return alignKeys(allocator, scope, scroll_limit_px, local_limit_px, old_keys, new_keys, bands, filtered, workspace);
+}
+
+/// Aligns the scope's rows by keys already hashed from its span, or returns
+/// null for positional comparison. The bands borrow bands and the keys.
+/// Asserts the span is not empty, each key slice holds one key per row of its
+/// image, and bands and filtered fit every row of both.
+pub fn alignKeys(allocator: Allocator, scope: Scope, scroll_limit_px: usize, local_limit_px: usize, old_keys: []const u64, new_keys: []const u64, bands: []band.Band, filtered: []u64, workspace: *Workspace) Allocator.Error!?band.Aligned {
+    std.debug.assert(scope.span.width != 0);
+    std.debug.assert(old_keys.len == scope.pair.before.height);
+    std.debug.assert(new_keys.len == scope.pair.after.height);
+    std.debug.assert(bands.len > old_keys.len + new_keys.len);
+    std.debug.assert(filtered.len >= old_keys.len + new_keys.len);
+    if (scope.frame != null and (std.mem.allEqual(u64, old_keys, old_keys[0]) or
+        std.mem.allEqual(u64, new_keys, new_keys[0]))) return null;
+    // A compact change is local motion, even if re-pairing its two edges
+    // happens to match a few rows at a different offset.
+    const narrow_view = (scope.frame != null or old_keys.len == new_keys.len) and scope.span.width <= local_limit_px;
+    const growing_column = scope.frame != null and old_keys.len != new_keys.len;
+    if (narrow_view or growing_column) {
+        var end = @min(old_keys.len, new_keys.len);
+        const first = std.mem.indexOfDiff(u64, old_keys[0..end], new_keys[0..end]) orelse return null;
+        while (end > first and old_keys[end - 1] == new_keys[end - 1]) end -= 1;
+        if (end - first <= local_limit_px) return .{ .bands = insertion.compactInsertion(old_keys, new_keys, scroll_limit_px, bands) orelse return null, .before = old_keys, .after = new_keys };
+    }
+    const limits: band.Limits = .{
+        .scroll = scroll_limit_px,
+        .replacement = 2 * local_limit_px,
+        // Unchanged columns on the same rows are additional evidence of a
+        // local overwrite, especially when repeating lines can match at a pitch.
+        .narrow_edit = scope.span.width <= scope.pair.common().width / 2,
+        .sample = &.{ .pair = scope.pair, .columns = scope.span },
+    };
+    const aligned = try matchBands(allocator, old_keys, new_keys, limits, bands, filtered, workspace) orelse return null;
+    refinement.refineElements(old_keys, new_keys, limits, aligned);
+    return .{ .bands = aligned, .before = old_keys, .after = new_keys };
+}
+
+// Aligns rows into caller-owned bands, or returns null for positional comparison.
+fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, limits: band.Limits, bands: []band.Band, filtered: []u64, scratch: *Workspace) Allocator.Error!?[]band.Band {
     const limit = limits.scroll;
     const main = search.Problem.init(before, after);
     if (@min(main.a.len, main.b.len) == 0) return null;

@@ -109,8 +109,8 @@ The diff and annotate internals use tiers. Within a layer, a unit imports anothe
 
 | Tier | Paths | Holds |
 | --- | --- | --- |
-| 4 | `src/diff/span.zig` `src/diff/span/` | Aligns the changed span, walks its bands, gathers moves supported by alignment, compares rows aligned to a gap and owns their scratch buffers |
-| 2 | `src/diff/rows.zig` `src/diff/rows/` | Row hashing, the band search, chrome detection and refinement |
+| 4 | `src/diff/span.zig` `src/diff/span/` | Splits the changed span into column groups, walks the bands `rows` aligns them into, gathers moves supported by alignment, compares rows aligned to a gap and owns their scratch buffers |
+| 2 | `src/diff/rows.zig` `src/diff/rows/` | Row hashing and aligning a scope's rows: the choice between a compact insertion and the band search, chrome detection and refinement |
 | 2 | `src/diff/regions.zig` `src/diff/regions/` | Grouping, visible edit rules, retained moves and final ordering |
 | 1 | `src/diff/cards.zig` | Card and panel outlines around aligned ink |
 | 1 | `src/diff/columns.zig` | The changed column span, its gutter partition and the flat-band check |
