@@ -196,11 +196,11 @@ pub fn paneRect(x: usize, y: usize, size: Size) SheetRect {
     return .{ .x = x, .y = y, .width = size.width, .height = size.height };
 }
 
-/// Returns the sheet row length rows below top, or SheetTooLarge when that
-/// passes the tallest image a sheet may be. The detail rows grow with the
-/// regions an input brings, so every step down the sheet adds through here.
-pub fn sheetAdd(top: usize, length: usize) error{SheetTooLarge}!usize {
-    const end = std.math.add(usize, top, length) catch return error.SheetTooLarge;
+/// Returns the sheet row height rows below top, or SheetTooLarge when that
+/// passes the tallest image a sheet may be. The detail and focus rows grow
+/// with the regions an input brings, so each of them adds through here.
+pub fn sheetAdd(top: usize, height: usize) error{SheetTooLarge}!usize {
+    const end = std.math.add(usize, top, height) catch return error.SheetTooLarge;
     if (end > value.max_extent) return error.SheetTooLarge;
     return end;
 }
