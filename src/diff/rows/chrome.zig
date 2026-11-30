@@ -47,7 +47,7 @@ pub fn footerStart(matches_: []const band.Match, before: band.Keys, after: band.
         if (anchor.offset() != 0) continue;
         const start = anchor.before + anchor.length;
         const end = matches_[first].before;
-        if (end - start > bounds.replacement_px) break;
+        if (!joinsFooter(bounds, end - start)) break;
         first = next;
     }
     // A return to offset zero can be a deletion in the body. Require
@@ -74,6 +74,12 @@ pub fn footerStart(matches_: []const band.Match, before: band.Keys, after: band.
         changed += @intFromBool(!value.samePixel(chrome, body));
     }
     return if (changed >= image.width / footer_edge_divisor) first else matches_.len;
+}
+
+/// Reports whether a stationary run this many rows tall, directly above
+/// footer chrome, can belong to that chrome rather than to the body.
+pub fn joinsFooter(bounds: band.Bounds, rows: usize) bool {
+    return rows <= bounds.replacement_px;
 }
 
 /// Reports whether a short run contains visible foreground paint.
