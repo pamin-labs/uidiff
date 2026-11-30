@@ -141,10 +141,17 @@ pub fn drawGutter(line: Line, y: usize, pane_layout: PaneLayout, panes: geometry
 }
 
 /// Places a move's shift label inside its ribbon when the ribbon holds it,
-/// else beside it on the side away from the wedge, sliding down until the
-/// leading edge leaves room. Null only when the label would leave the rows
-/// the ribbon spans or is wider than the gutter.
+/// else between the gutter edge and the leading edge, away from the wedge,
+/// sliding down until the leading edge leaves room. Null only when the label
+/// would leave the rows the ribbon spans or is wider than the gutter.
 fn labelPlace(move: PreviewMove, width: usize, box: LabelBox) ?LabelPlace {
+    const place = labelPlaceUnchecked(move, width, box) orelse return null;
+    std.debug.assert(place.column >= box.margin);
+    std.debug.assert(place.column + box.width + box.margin <= width);
+    return place;
+}
+
+fn labelPlaceUnchecked(move: PreviewMove, width: usize, box: LabelBox) ?LabelPlace {
     const low = @min(move.before.y, move.after.y);
     const delta = @max(move.before.y, move.after.y) - low;
     const height = move.before.height;
@@ -152,23 +159,30 @@ fn labelPlace(move: PreviewMove, width: usize, box: LabelBox) ?LabelPlace {
     const needed = box.width;
     const line_h = box.height;
     const margin = box.margin;
+    std.debug.assert(delta > 0);
+    std.debug.assert(width > 1);
+    std.debug.assert(needed > 0);
     const span = delta + height;
     if (span < line_h) return null;
     const centered = (span - line_h) / 2;
     // A single signed value leaves space on either side of the ribbon.
     if (height >= line_h) {
         const first = edgeColumn((centered + line_h) -| height, delta, width);
-        const last = edgeColumn(centered + 1, delta, width);
-        if (last >= first + needed + 2 * margin) {
-            const left = if (down) first else width - last;
-            return .{ .rows = .{ .y = low + centered, .height = line_h }, .column = left + (last - first - needed) / 2 };
+        const end = edgeColumn(centered + 1, delta, width);
+        if (end >= first + needed + 2 * margin) {
+            const left = if (down) first else width - end;
+            return .{ .rows = .{ .y = low + centered, .height = line_h }, .column = left + (end - first - needed) / 2 };
         }
     }
     // The wedge lies past the leading edge, so the label keeps to its near
     // side, from the first row whose leading edge clears the label and margins.
     const room = needed + 2 * margin;
     if (room > width) return null;
-    const local = @max(centered, @min(delta, (room - 1) * delta / (width - 1)));
+    // room <= width keeps the first clearing row at or above the ribbon's
+    // last leading-edge row.
+    const clearing = (room - 1) * delta / (width - 1);
+    std.debug.assert(clearing <= delta);
+    const local = @max(centered, clearing);
     if (local + line_h > span) return null;
     const first = edgeColumn(local + 1, delta, width) - margin - needed;
     return .{ .rows = .{ .y = low + local, .height = line_h }, .column = if (down) first else width - first - needed };
