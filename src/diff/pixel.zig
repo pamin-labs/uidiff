@@ -1,4 +1,4 @@
-//! Column spans, row views and the pixel kernels: equality and the first or
+//! Column ranges, row views and the pixel kernels: equality and the first or
 //! last difference of a run, a 64-byte block and one vector step.
 const std = @import("std");
 const value = @import("../value.zig");
@@ -11,8 +11,8 @@ pub const ColumnRange = struct {
     x: usize,
     width: usize,
 
-    /// Borrows the span of row y of a valid image. Asserts y is within the
-    /// image and the span within its width.
+    /// Borrows the range of row y of a valid image. Asserts y is within the
+    /// image and the range within its width.
     pub fn of(self: ColumnRange, image: Image, y: usize) []const Pixel {
         std.debug.assert(y < image.height);
         std.debug.assert(self.x <= image.width);
