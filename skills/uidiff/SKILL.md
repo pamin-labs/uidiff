@@ -108,7 +108,7 @@ It can appear without a move: a shifted run that is blank, shorter than
 4 CSS px or inside a reported change is not listed as a move. A move's
 box leaves out the blank rows at its bottom: a run of at least 4 CSS px
 whose rows show, on both sides, one color the page also shows just left
-and right of the move. The 4 CSS px minimum for listing a move is judged
+and right of the move's bottom row, where the image has columns there. The 4 CSS px minimum for listing a move is judged
 before that trim, so a listed move can be shorter. Version 1
 reported revealed content as an `inserted` region. Check `version` before
 relying on the shape.

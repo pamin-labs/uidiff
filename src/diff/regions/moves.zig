@@ -38,11 +38,13 @@ pub fn keepMoves(moves: []value.Move, edits: []const Region, scale: value.Scale,
 
 /// Ends each move at its last row of content: a run of at least 4 CSS px at
 /// its bottom whose rows show, on both sides, the backdrop color the image
-/// also shows just left and right of the move's columns. Content cut off at
+/// also shows just left and right of the move's bottom row, where it has
+/// columns there. Content cut off at
 /// the bottom, such as a bubble under a fixed composer, is not one color
 /// across the move's columns, and a thin divider is shorter than the run, so
 /// their rows stay. Call it after keepMoves: the minimum height and the edit
-/// containment are judged on the untrimmed move.
+/// containment are judged on the untrimmed move. Asserts each move has rows
+/// and equal heights on both sides.
 pub fn trimBlankTails(moves: []value.Move, pair: value.Pair, scale: Scale) void {
     const shortest = scale.devicePixels(min_move_height);
     for (moves) |*move| {
