@@ -216,12 +216,10 @@ test "repeated rows and repeated columns agree across vector blocks and the tail
     };
     var b = a;
     b.image.pixels = &backdrop;
-    b.background = .{ .row = backdrop[0..width] };
     var rows: [pixels.len]mask.Cell = undefined;
-    try std.testing.expect(writeMask(a, b, 0, height, &rows));
-    b.background = .margin;
+    try std.testing.expect(writeMask(a, b.rowBackdrop(backdrop[0..width]), 0, height, &rows));
     var columns: [pixels.len]mask.Cell = undefined;
-    try std.testing.expect(writeMask(a, b, 0, height, &columns));
+    try std.testing.expect(writeMask(a, b.marginBackdrop(), 0, height, &columns));
     try std.testing.expectEqualSlices(mask.Cell, &rows, &columns);
 }
 

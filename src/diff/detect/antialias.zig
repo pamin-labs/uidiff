@@ -108,7 +108,7 @@ test "sibling count includes a clipped edge and repeats virtual backdrop columns
     const ink: Pixel = .{ 0, 0, 0, 255 };
     const width = 3;
     var pixels: [width * width]Pixel = @splat(white);
-    var raster: Raster = .{
+    const raster: Raster = .{
         .image = .{ .width = width, .height = width, .pixels = &pixels },
         .left = 0,
         .top = 0,
@@ -125,11 +125,11 @@ test "sibling count includes a clipped edge and repeats virtual backdrop columns
     try std.testing.expect(siblings(SampledRaster.init(raster), center));
     try std.testing.expect(siblings(SampledRaster.init(raster), .{ .x = 0, .y = 0 }));
 
-    raster.background = .margin;
+    const margin = raster.marginBackdrop();
     pixels[0] = white;
-    try std.testing.expect(!siblings(SampledRaster.init(raster), center));
+    try std.testing.expect(!siblings(SampledRaster.init(margin), center));
     pixels[0] = ink;
-    try std.testing.expect(siblings(SampledRaster.init(raster), center));
+    try std.testing.expect(siblings(SampledRaster.init(margin), center));
 }
 
 test "antialiasing retains the first equally bright extremum" {

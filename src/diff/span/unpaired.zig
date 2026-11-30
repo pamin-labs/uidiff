@@ -48,10 +48,9 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
         }
     }
     const a: Raster = .{ .image = source, .left = left, .top = y, .width = width, .height = rows.count };
-    var b = a;
-    b.background = .margin;
+    var b = a.marginBackdrop();
     if (rows.background) |background| {
-        b = againstRow(a, background);
+        b = a.rowBackdrop(background);
     } else if (y > 0 and y + rows.count < source.height) {
         const above = scope.span.of(source, y - 1);
         const below = scope.span.of(source, y + rows.count);
@@ -59,7 +58,7 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
         if (pixel.sameRun(above, below) or
             (rows.element and pixel.sameRun(above, last)))
         {
-            b.background = .{ .row = source.row(y - 1) };
+            b = a.rowBackdrop(source.row(y - 1));
         }
     }
     const mask_cells = scratch.cells[0 .. width * rows.count];
@@ -98,7 +97,7 @@ pub fn revealed(allocator: std.mem.Allocator, list: *std.ArrayList(value.Reveale
     const width = scope.span.width;
     const a: Raster = .{ .image = scope.pair.after, .left = scope.span.left, .top = y, .width = width, .height = count };
     const cells = scratch.cells[0 .. width * count];
-    if (!detect.writeMask(a, againstRow(a, rows.background), 0, count, cells)) return;
+    if (!detect.writeMask(a, a.rowBackdrop(rows.background), 0, count, cells)) return;
     var top: usize = 0;
     while (top < count) {
         while (top < count and clearRow(cells, width, top)) top += 1;
@@ -139,16 +138,6 @@ pub fn sharedBackdrop(scope: Scope, old_y: usize, new_y: usize) ?[]const Pixel {
     for (new[border .. new.len - border]) |p| if (!value.samePixel(p, fill)) return null;
     if (!pixel.sameRun(span.of(scope.pair.before, old_y), new)) return null;
     return scope.pair.after.row(new_y);
-}
-
-fn againstRow(rows: Raster, background: []const Pixel) Raster {
-    var backdrop = rows;
-    // The repeated row may come from a narrower image. Limit only the
-    // virtual backdrop's extent, keeping its neighbour loads in bounds.
-    backdrop.image.width = @min(rows.image.width, background.len);
-    backdrop.image.pixels = rows.image.pixels[0 .. backdrop.image.width * rows.image.height];
-    backdrop.background = .{ .row = background };
-    return backdrop;
 }
 
 fn clearRow(cells: []const mask.Cell, width: usize, y: usize) bool {

@@ -16,7 +16,26 @@ pub const Raster = struct {
     background: Background = .none,
 
     /// Supplies regular pixels, a row margin, or a repeated row.
-    pub const Background = union(enum) { none, margin, row: []const Pixel };
+    const Background = union(enum) { none, margin, row: []const Pixel };
+
+    /// Returns a virtual backdrop over the same crop that repeats its first
+    /// column along each row.
+    pub fn marginBackdrop(self: Raster) Raster {
+        var backdrop = self;
+        backdrop.background = .margin;
+        return backdrop;
+    }
+
+    /// Returns a virtual backdrop over the same crop that repeats `row`.
+    pub fn rowBackdrop(self: Raster, row: []const Pixel) Raster {
+        var backdrop = self;
+        // The repeated row may come from a narrower image. Limit only the
+        // virtual backdrop's extent, keeping its neighbour loads in bounds.
+        backdrop.image.width = @min(self.image.width, row.len);
+        backdrop.image.pixels = self.image.pixels[0 .. backdrop.image.width * self.image.height];
+        backdrop.background = .{ .row = row };
+        return backdrop;
+    }
 };
 
 /// A raster prepared for sampling: its plane, stride and repeat masks.
@@ -117,7 +136,7 @@ test "prepared sampling preserves cropped, repeated-column and repeated-row coor
         .{ 11, 0, 0, 255 }, .{ 22, 0, 0, 255 }, .{ 33, 0, 0, 255 },
         .{ 44, 0, 0, 255 }, .{ 55, 0, 0, 255 }, .{ 66, 0, 0, 255 },
     };
-    var raster: Raster = .{
+    const raster: Raster = .{
         .image = .{ .width = 3, .height = 2, .pixels = &pixels },
         .left = 1,
         .top = 0,
@@ -128,13 +147,11 @@ test "prepared sampling preserves cropped, repeated-column and repeated-row coor
     try std.testing.expectEqualSlices(Pixel, pixels[4..6], cropped.row(1));
     try std.testing.expectEqual(pixels[5], cropped.at(1, 1));
 
-    raster.background = .margin;
-    const margin = SampledRaster.init(raster);
+    const margin = SampledRaster.init(raster.marginBackdrop());
     try std.testing.expectEqualSlices(Pixel, pixels[4..5], margin.row(1));
     try std.testing.expectEqual(pixels[4], margin.at(1, 1));
 
-    raster.background = .{ .row = pixels[0..3] };
-    const repeated = SampledRaster.init(raster);
+    const repeated = SampledRaster.init(raster.rowBackdrop(pixels[0..3]));
     try std.testing.expectEqualSlices(Pixel, pixels[1..3], repeated.row(1));
     try std.testing.expectEqual(pixels[2], repeated.at(1, 1));
 }
