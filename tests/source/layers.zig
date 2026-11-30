@@ -130,6 +130,7 @@ const sample_agents =
     \\| 2 | `src/diff/rows.zig` `src/diff/rows/` | |
     \\| 2 | `src/diff/regions.zig` `src/diff/regions/` | |
     \\| 1 | `src/diff/columns.zig` | |
+    \\| 1 | `src/diff/scope.zig` | |
     \\| 1 | `src/diff/yiq.zig` | |
     \\| 0 | `src/diff/mask.zig` | |
     \\| 0 | `src/diff/pixel.zig` | |

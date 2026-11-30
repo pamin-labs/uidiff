@@ -9,16 +9,6 @@ const Span = pixel.Span;
 /// A changed span and the columns available up to the middle of its gutters.
 pub const Group = struct { span: Span, lane: Span };
 
-/// The compared pair and the column span holding every change, in device pixels.
-pub const Scope = struct {
-    pair: value.Pair,
-    span: Span,
-    /// Where to draw a gap with no changed pixels against its background.
-    bounds: Span,
-    /// The independently aligned column lane, if this is a column group.
-    frame: ?Span = null,
-};
-
 /// Bounds the rule and corner probes for one card search.
 pub const CardSearch = struct {
     reach: usize,

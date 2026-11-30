@@ -5,6 +5,7 @@ const columns = @import("diff/columns.zig");
 const rows = @import("diff/rows.zig");
 const regions = @import("diff/regions.zig");
 const span = @import("diff/span.zig");
+const Scope = @import("diff/scope.zig").Scope;
 const Allocator = std.mem.Allocator;
 const Box = value.Box;
 const Collector = regions.Collector;
@@ -100,7 +101,7 @@ pub fn compareChecked(allocator: Allocator, pair: value.Pair, options: Checked) 
     var revealed: std.ArrayList(value.Revealed) = .empty;
     defer revealed.deinit(allocator);
     if (changed.width != 0) {
-        const scope: columns.Scope = .{ .pair = pair, .span = changed, .bounds = .{ .left = 0, .width = common_width } };
+        const scope: Scope = .{ .pair = pair, .span = changed, .bounds = .{ .left = 0, .width = common_width } };
         try span.collect(allocator, &collector, &moves, &revealed, scope, scroll_limit_px);
     }
     if (before.width != after.width) {

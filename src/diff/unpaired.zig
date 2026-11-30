@@ -11,7 +11,7 @@ const Collector = regions.Collector;
 const Image = value.Image;
 const Pixel = value.Pixel;
 const Raster = yiq.Raster;
-const Scope = columns.Scope;
+const Scope = @import("scope.zig").Scope;
 
 /// Rows one side has and the other does not.
 pub const Rows = struct { side: value.Side, y: usize, count: usize, background: ?[]const Pixel = null, element: bool = false, opposite: ?usize = null };
