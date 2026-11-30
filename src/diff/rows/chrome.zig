@@ -142,7 +142,7 @@ pub fn scrollPersists(remaining: []const band.Match, first: usize) bool {
 }
 
 // A band's first row and row count on one side.
-fn onSide(row_band: band.Band, side: value.Side) struct { y: usize, height: usize } {
+fn onSide(row_band: band.Band, side: value.Side) value.RowRange {
     return switch (side) {
         .before => .{ .y = row_band.before, .height = row_band.removed },
         .after => .{ .y = row_band.after, .height = row_band.inserted },
