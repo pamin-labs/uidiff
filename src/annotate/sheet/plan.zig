@@ -131,7 +131,7 @@ pub const Plan = struct {
         const captions = layoutCaptions(pane_layout, panes, size.width);
         try placeBadges(allocator, details, focuses, panes, pair, size, pane_layout, captions.bounds, if (moves.len != 0 and pane_layout.arrangement == .side_by_side) .ribbons else .plain);
         if (details.len != 0) size.height = content.end + pane_layout.px(margin) - pane_layout.px(detail_gap);
-        if (size.width > max_sheet_width or size.pixelCount() == null) return error.SheetTooLarge;
+        try checkSize(size);
 
         const planned_ribbons = try planRibbons(allocator, moves, details, pane_layout, panes);
         errdefer allocator.free(planned_ribbons);
@@ -209,8 +209,14 @@ pub fn minimumSize(before: Size, after: Size) error{SheetTooLarge}!Size {
             @max(panes.get(.before).right(), panes.get(.after).right()) + pane_layout.px(margin),
         .height = @max(panes.get(.before).bottom(), panes.get(.after).bottom()) + pane_layout.px(margin),
     };
-    if (size.width > max_sheet_width or size.pixelCount() == null) return error.SheetTooLarge;
+    try checkSize(size);
     return size;
+}
+
+/// Refuses a sheet wider than max_sheet_width or with more pixels than an
+/// image may hold.
+fn checkSize(size: Size) error{SheetTooLarge}!void {
+    if (size.width > max_sheet_width or size.pixelCount() == null) return error.SheetTooLarge;
 }
 
 fn planDetails(allocator: Allocator, pair: value.Pair, regions: []const Region, placement: DetailPlacement) RenderError!DetailPlan {
