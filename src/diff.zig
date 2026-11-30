@@ -38,7 +38,7 @@ pub const Comparison = struct {
     /// The larger height of the two inputs, in device pixels.
     height: usize,
     /// Device pixels per CSS pixel of the compared images.
-    scale: Scale,
+    scale: Scale = .one,
 
     /// Releases the regions, moves and revealed content with the allocator
     /// passed to compare or compareFiles.
