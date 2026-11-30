@@ -46,7 +46,7 @@ pub fn focusWindow(box: ?PixelRect, size: Size) ?PixelRect {
 
 /// Groups overlapping source windows and lays out the focus rows. Asserts
 /// every detail is shown on a focus.
-pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize) error{SheetTooLarge}!usize {
+pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize, pane_layout: geometry.PaneLayout) error{SheetTooLarge}!usize {
     // Find connected crop windows on either side. Keep the first region's
     // position in the sheet when merging a group.
     for (focuses, 0..) |focus, i| {
@@ -78,7 +78,7 @@ pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize) error{Shee
                 caption.* = Text.format(copy.name_format, .{name});
                 continue;
             };
-            const projected = zoom.apply(from, focusColumn(side), top + focus_caption_height);
+            const projected = zoom.apply(from, focusColumn(pane_layout, side), top + focus_caption_height);
             crop.* = projected;
             caption.* = if (zoom.numerator == zoom.denominator)
                 Text.format(copy.focus_format, .{ name, from.x, from.right() })
@@ -87,7 +87,7 @@ pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize) error{Shee
             height = @max(height, projected.target.height);
         }
         focus.height = focus_caption_height + height;
-        top = try geometry.sheetAdd(top, focus.height + detail_gap);
+        top = try geometry.sheetAdd(top, focus.height + pane_layout.toSheet(detail_gap));
     }
     for (details) |*region_detail| {
         const shown = &region_detail.view.panoramic;

@@ -8,6 +8,7 @@ const text = drawing.text;
 const canvas = drawing.canvas;
 const palette = drawing.palette;
 const PaneLayout = geometry.PaneLayout;
+const BaseUnit = geometry.BaseUnit;
 const Text = text.Text;
 const Line = canvas.Line;
 const Face = text.Face;
@@ -35,18 +36,18 @@ pub const Ribbon = struct { move: PreviewMove, label: Text, place: ?LabelPlace, 
 /// kept clear on either side.
 const LabelBox = struct { width: usize, height: usize, margin: usize };
 
-/// Ribbon label text size at the base sheet scale.
-const label_size = 20;
+/// Ribbon label text size.
+const label_size: BaseUnit = .init(20);
 /// Space kept clear on either side of a ribbon label.
-const label_margin = 8;
+const label_margin: BaseUnit = .init(8);
 
 /// Projects a device move into sheet rows, dropping subpixel shifts.
 pub fn previewMove(move: Move, pane_layout: PaneLayout) ?PreviewMove {
-    const before_y = pane_layout.position(move.before.y);
-    const after_y = pane_layout.position(move.after.y);
+    const before_y = pane_layout.toPreview(move.before.y);
+    const after_y = pane_layout.toPreview(move.after.y);
     const height = @min(
-        pane_layout.position(move.before.y + move.before.height) - before_y,
-        pane_layout.position(move.after.y + move.after.height) - after_y,
+        pane_layout.toPreview(move.before.y + move.before.height) - before_y,
+        pane_layout.toPreview(move.after.y + move.after.height) - after_y,
     );
     if (height == 0 or before_y == after_y) return null;
     return .{
@@ -90,12 +91,12 @@ pub fn placeLabels(ribbons: []Ribbon, pane_layout: PaneLayout, panes: geometry.S
     if (ribbons.len == 0) return;
     std.debug.assert(pane_layout.arrangement == .side_by_side);
     const width = gutterWidth(panes);
-    const body = pane_layout.px(label_size);
+    const body = pane_layout.toSheet(label_size);
     for (ribbons, 0..) |*ribbon, index| {
         const box: LabelBox = .{
             .width = textWidth(.bold, body, ribbon.label.bytes()),
             .height = Face.bold.height(body),
-            .margin = pane_layout.px(label_margin),
+            .margin = pane_layout.toSheet(label_margin),
         };
         ribbon.place = labelPlace(ribbon.move, width, box);
         if (ribbon.place) |place| {
@@ -125,7 +126,7 @@ pub fn drawGutter(line: Line, y: usize, pane_layout: PaneLayout, panes: geometry
         }
         if (ribbon.place) |place| {
             const rows = place.rows;
-            if (y >= rows.y and y - rows.y < rows.height) line.text(x + place.column, panes.get(.before).y + rows.y, ribbon.label.bytes(), .bold, pane_layout.px(label_size), blue);
+            if (y >= rows.y and y - rows.y < rows.height) line.text(x + place.column, panes.get(.before).y + rows.y, ribbon.label.bytes(), .bold, pane_layout.toSheet(label_size), blue);
         }
         return;
     }
@@ -237,12 +238,12 @@ fn ribbonSpan(line: Line, x: usize, first: usize, end: usize, down: bool, width:
 fn testLabelBox(pane_width: usize, shift: isize) !struct { usize, LabelBox } {
     const size = value.Size{ .width = pane_width, .height = 900 };
     const pane_layout = PaneLayout.init(size, size);
-    const body = pane_layout.px(label_size);
+    const body = pane_layout.toSheet(label_size);
     const label = Text.format(copy.positive_shift_format, .{shift});
     return .{ gutterWidth(pane_layout.panes(size, size)), .{
         .width = textWidth(.bold, body, label.bytes()),
         .height = Face.bold.height(body),
-        .margin = pane_layout.px(label_margin),
+        .margin = pane_layout.toSheet(label_margin),
     } };
 }
 
@@ -275,7 +276,7 @@ test "a three-digit shift label leaves space at both gutter edges" {
         for (pixels, 0..) |pixel, x| {
             if (!value.samePixel(pixel, blue)) continue;
             painted = true;
-            try std.testing.expect(x >= panes.get(.before).right() + pane_layout.px(label_margin) and x < panes.get(.after).x - pane_layout.px(label_margin));
+            try std.testing.expect(x >= panes.get(.before).right() + pane_layout.toSheet(label_margin) and x < panes.get(.after).x - pane_layout.toSheet(label_margin));
         }
     }
     try std.testing.expect(painted);

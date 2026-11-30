@@ -25,6 +25,23 @@ pub const Arrangement = enum {
     panoramic,
 };
 
+/// A sheet length at the base UI scale, where a pane is ui_base_width sheet
+/// pixels wide. Only PaneLayout.toSheet turns it into sheet pixels, so a length
+/// is scaled exactly once.
+pub const BaseUnit = enum(usize) {
+    _,
+
+    /// Wraps a length at the base UI scale.
+    pub fn init(length: usize) BaseUnit {
+        return @fromBackingInt(length);
+    }
+
+    /// Adds two base lengths, so their sum is rounded once when scaled.
+    pub fn plus(self: BaseUnit, other: BaseUnit) BaseUnit {
+        return .init(@backingInt(self) + @backingInt(other));
+    }
+};
+
 /// Preview scale, UI scale, and pane arrangement for a sheet.
 pub const PaneLayout = struct {
     percent: usize,
@@ -56,12 +73,12 @@ pub const PaneLayout = struct {
     }
 
     /// Converts a base UI length into sheet pixels.
-    pub fn px(self: PaneLayout, n: usize) usize {
-        return (n * self.percent + 50) / 100;
+    pub fn toSheet(self: PaneLayout, length: BaseUnit) usize {
+        return (@backingInt(length) * self.percent + 50) / 100;
     }
 
     /// Projects a device coordinate into preview pixels.
-    pub fn position(self: PaneLayout, n: usize) usize {
+    pub fn toPreview(self: PaneLayout, n: usize) usize {
         return n * self.numerator / self.denominator;
     }
 
@@ -84,8 +101,8 @@ pub const PaneLayout = struct {
 
     /// Returns the two overview rectangles in sheet coordinates.
     pub fn panes(self: PaneLayout, before: Size, after: Size) SideRects {
-        const x = self.px(margin);
-        const y = self.px(pane_top);
+        const x = self.toSheet(margin);
+        const y = self.toSheet(pane_top);
         const a = paneRect(x, y, self.preview(before));
         const after_size = self.preview(after);
         const b = paneRect(
@@ -97,10 +114,10 @@ pub const PaneLayout = struct {
     }
 
     fn gutterFor(self: PaneLayout, before: usize, after: usize) usize {
-        return @max(min_gutter, @min(self.px(gutter), @min(before, after) / 4));
+        return @max(min_gutter, @min(self.toSheet(gutter), @min(before, after) / 4));
     }
     fn extent(self: PaneLayout, n: usize) usize {
-        return @max(1, self.position(n));
+        return @max(1, self.toPreview(n));
     }
 };
 
@@ -143,14 +160,14 @@ pub const Pane = struct {
     }
 };
 
-/// Base outer margin around the sheet, in sheet pixels.
-pub const margin = 48;
+/// Outer margin around the sheet.
+pub const margin: BaseUnit = .init(48);
 
-/// Base sheet row where the overview begins.
-const pane_top = 182;
+/// Sheet row where the overview begins.
+const pane_top: BaseUnit = .init(182);
 
-/// Preferred base width of the alignment gutter.
-pub const gutter = 160;
+/// Preferred width of the alignment gutter.
+pub const gutter: BaseUnit = .init(160);
 
 /// Narrowest alignment gutter, in sheet pixels.
 pub const min_gutter = 48;
@@ -189,7 +206,7 @@ pub const focus_slot_width = (overview_width - focus_gap) / 2;
 pub const focus_caption_height = 36;
 
 /// Vertical space between consecutive detail rows.
-pub const detail_gap = 30;
+pub const detail_gap: BaseUnit = .init(30);
 
 /// Creates a sheet rectangle at the supplied position and size.
 pub fn paneRect(x: usize, y: usize, size: Size) SheetRect {
@@ -206,8 +223,8 @@ pub fn sheetAdd(top: usize, height: usize) error{SheetTooLarge}!usize {
 }
 
 /// Returns the left sheet coordinate for a focus column.
-pub fn focusColumn(side: value.Side) usize {
-    return margin + @as(usize, @backingInt(side)) * (focus_slot_width + focus_gap);
+pub fn focusColumn(pane_layout: PaneLayout, side: value.Side) usize {
+    return pane_layout.toSheet(margin) + @as(usize, @backingInt(side)) * (focus_slot_width + focus_gap);
 }
 
 /// Projects a source rectangle onto a pane showing the complete image.
