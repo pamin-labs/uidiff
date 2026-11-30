@@ -243,8 +243,8 @@ test "JSON includes moved device-pixel rows at the current version" {
     try testing.expectEqual(@as(usize, 1), actual.moves.len);
     const move = actual.moves[0];
     try testing.expectEqualDeep(uidiff.report.Move{
-        .before = .{ .y = 320, .height = 864 },
-        .after = .{ .y = 416, .height = 864 },
+        .before = .{ .y = 320, .height = 848 },
+        .after = .{ .y = 416, .height = 848 },
         .x = 128,
         .width = 616,
     }, move);
