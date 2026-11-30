@@ -5,156 +5,14 @@ const mask = @import("../mask.zig");
 const Cell = mask.Cell;
 const Mask = mask.Mask;
 const candidate = @import("candidate.zig");
+const Collector = @import("collector.zig").Collector;
+const min_region_pixels = @import("collector.zig").min_region_pixels;
 const value = @import("../../value.zig");
-const Size = value.Size;
 const Box = value.Box;
 const Region = value.Region;
 
 /// Whether a band's mask contributed pixels and met the reporting minimum.
 pub const GroupResult = enum { empty, sparse, kept };
-
-/// Accumulates nearby boxes in caller-provided scratch space.
-pub const Collector = struct {
-    boxes: []candidate.Candidate,
-    len: usize = 0,
-    /// Current merging distance in device pixels.
-    gap_px: f64,
-    /// The merging distance collection started at, in whole device pixels;
-    /// expand never changes it, so rules that read it do not depend on how
-    /// many regions came first.
-    merge_gap_px: usize,
-    /// The gap at which every box on a side merges.
-    max_gap_px: f64,
-    /// Minimum changed pixels in a merged region, from minPixels.
-    min_pixels: usize = min_region_pixels,
-    expanding: bool = false,
-
-    /// Initializes collection over caller-owned storage and validated image dimensions.
-    pub fn init(storage: []candidate.Candidate, before: Size, after: Size, gap_px: f64, max_gap_px: f64) Collector {
-        // gap_px is clamped by the caller to the validated image dimensions.
-        return .{ .boxes = storage, .gap_px = gap_px, .merge_gap_px = @intFromFloat(gap_px), .max_gap_px = max_gap_px, .min_pixels = minPixels(before, after) };
-    }
-
-    /// Returns scratch capacity for the two validated image sizes.
-    pub fn capacity(before: Size, after: Size, gap_px: usize) usize {
-        return @min(max_pending_regions, cells(before, gap_px) + cells(after, gap_px));
-    }
-
-    /// Keeps a region established by geometry rather than by the pixel mask.
-    pub fn add(self: *Collector, region: Region) void {
-        _ = self.addPixels(region, self.min_pixels);
-    }
-
-    /// Adds a box present exclusively on one side of the comparison.
-    pub fn addOn(self: *Collector, side: value.Side, box: Box) void {
-        self.add(switch (side) {
-            .before => .{ .before = box },
-            .after => .{ .after = box },
-        });
-    }
-
-    /// Reports whether changed pixels meet the collection threshold.
-    pub fn supports(self: Collector, count: usize) bool {
-        return count >= self.min_pixels;
-    }
-
-    /// Compacts the candidates and lends their storage to the resolution pass.
-    pub fn retain(self: *Collector) struct { buffer: []candidate.Candidate, count: usize } {
-        self.growGap();
-        return .{ .buffer = self.boxes, .count = self.len };
-    }
-
-    /// Merges nearby evidence, discards noise, and bounds the output count.
-    fn growGap(self: *Collector) void {
-        self.discardSparse();
-        while (self.len > candidate.max_regions) self.expand();
-    }
-
-    fn addPixels(self: *Collector, region: Region, pixels: usize) bool {
-        var box = self.absorb(.{ .region = region, .pixels = @min(pixels, self.min_pixels) });
-        if (self.len == self.boxes.len) self.discardSparse();
-        while (self.len == self.boxes.len) {
-            const widest = self.gap_px >= self.max_gap_px;
-            self.expand();
-            box = self.absorb(box);
-            // At the widest gap, stored boxes of different kinds that share no
-            // side can still fill the storage, and no further pass would make
-            // room. Stored boxes are never sparse, so a box that is not sparse
-            // joins one of them across kinds, as expand does. A sparse box that
-            // still finds no room is dropped, as growGap would drop it.
-            if (widest and self.len == self.boxes.len) {
-                box = self.absorbAcrossKinds(box);
-                if (self.len == self.boxes.len) {
-                    std.debug.assert(box.pixels < self.min_pixels);
-                    return false;
-                }
-            }
-        }
-        self.boxes[self.len] = box;
-        self.len += 1;
-        return box.pixels >= self.min_pixels;
-    }
-
-    fn discardSparse(self: *Collector) void {
-        var kept: usize = 0;
-        for (self.boxes[0..self.len]) |box| {
-            if (box.pixels < self.min_pixels) continue;
-            self.boxes[kept] = box;
-            kept += 1;
-        }
-        self.len = kept;
-    }
-
-    fn cells(size: Size, gap_px: usize) usize {
-        // Two boxes on the same side cannot survive in the same grid cell.
-        return (1 + (size.width - 1) / (gap_px + 1)) * (1 + (size.height - 1) / (gap_px + 1));
-    }
-
-    fn absorb(self: *Collector, incoming: candidate.Candidate) candidate.Candidate {
-        var box = incoming;
-        var i: usize = 0;
-        while (i < self.len) {
-            const other = self.boxes[i];
-            // Sparse evidence may join across one empty device pixel. The
-            // larger reporting gap is for regions that already have evidence.
-            const a = box.region;
-            const b = other.region;
-            const same_kind = (a.before == null) == (b.before == null) and (a.after == null) == (b.after == null);
-            const supported_gap = if (box.pixels < self.min_pixels or other.pixels < self.min_pixels) @min(self.gap_px, evidence_gap) else self.gap_px;
-            const gap_px = if (!same_kind and !self.expanding) @min(supported_gap, self.gap_px / 2) else supported_gap;
-            if (nearby(box.region.before, other.region.before, gap_px) or nearby(box.region.after, other.region.after, gap_px)) {
-                box.region.before = Box.unite(box.region.before, other.region.before);
-                box.region.after = Box.unite(box.region.after, other.region.after);
-                box.pixels = @min(self.min_pixels, box.pixels + other.pixels);
-                self.len -= 1;
-                std.mem.copyForwards(candidate.Candidate, self.boxes[i..self.len], self.boxes[i + 1 .. self.len + 1]);
-                i = 0;
-            } else i += 1;
-        }
-        return box;
-    }
-
-    fn absorbAcrossKinds(self: *Collector, incoming: candidate.Candidate) candidate.Candidate {
-        self.expanding = true;
-        defer self.expanding = false;
-        return self.absorb(incoming);
-    }
-
-    fn expand(self: *Collector) void {
-        // The maximum spans either image. At that gap all boxes sharing a
-        // side merge, leaving at most one box per side.
-        self.gap_px = if (self.gap_px < 0.5) std.math.frexp(self.gap_px).significand else @min(self.gap_px * 2, self.max_gap_px);
-        self.expanding = true;
-        defer self.expanding = false;
-        const input = self.boxes[0..self.len];
-        self.len = 0;
-        for (input) |region| {
-            const box = self.absorb(region);
-            self.boxes[self.len] = box;
-            self.len += 1;
-        }
-    }
-};
 
 /// Where a band's mask sits in device pixels: its first column, and its first
 /// row on each side that shows it.
@@ -256,16 +114,6 @@ const Fill = struct {
     }
 };
 
-/// Merged regions with fewer changed pixels are ignored as noise.
-pub const min_region_pixels = 4;
-
-const single_pixel_area = 1024;
-
-const evidence_gap = 1;
-
-// Bound the initial list and its quadratic merge work on highly fragmented images.
-const max_pending_regions = 4096;
-
 /// Seeds the flood fill keeps at once (4 bytes each); more are found again by
 /// rescanning their rows, so memory stays fixed however large the mask.
 pub const max_fill_seeds = 64 * 1024;
@@ -309,25 +157,6 @@ pub fn groupElement(collector: *Collector, change_cells: Mask, at: Placement) bo
     return true;
 }
 
-/// The largest row span, in whole device pixels, a local edit replaces: twice
-/// the merging distance collection starts at, clamped to max_gap_px, the gap
-/// at which every box on a side merges. Asserts gap_px is not negative and
-/// at most max_gap_px, which the caller clamps to the validated image
-/// dimensions, so the result fits.
-pub fn localLimit(gap_px: f64, max_gap_px: f64) usize {
-    std.debug.assert(gap_px >= 0);
-    std.debug.assert(gap_px <= max_gap_px);
-    return @intFromFloat(@min(max_gap_px, 2 * gap_px));
-}
-
-// Faint specks and weak edges cannot gain evidence just by touching
-// diagonally. Keep the original cardinal support before joining corners.
-// The component minimum is one for small captures.
-fn minPixels(before: Size, after: Size) usize {
-    const smallest = @min(before.width * before.height, after.width * after.height);
-    return if (smallest <= single_pixel_area) 1 else min_region_pixels;
-}
-
 fn discardUnsupported(change_cells: Mask, minimum: usize) void {
     var start: usize = 0;
     while (mask.nextCell(change_cells.cells, start, .needs_support)) |index| {
@@ -366,13 +195,6 @@ fn discardUnsupported(change_cells: Mask, minimum: usize) void {
     }
 }
 
-fn nearby(a: ?Box, b: ?Box, gap_px: f64) bool {
-    const p = a orelse return false;
-    const q = b orelse return false;
-    return p.x <= q.right() + gap_px and q.x <= p.right() + gap_px and
-        p.y <= q.bottom() + gap_px and q.y <= p.bottom() + gap_px;
-}
-
 fn widen(range: ?InclusiveSpan, more: InclusiveSpan) InclusiveSpan {
     const known = range orelse return more;
     return .{ .first = @min(known.first, more.first), .last = @max(known.last, more.last) };
@@ -382,46 +204,6 @@ fn translated(box: Box, top: usize) Box {
     var adjusted = box;
     adjusted.y += @floatFromInt(top);
     return adjusted;
-}
-
-test "a gap between an insertion and a recolour separates their boxes" {
-    var boxes: [4]candidate.Candidate = undefined;
-    var collector: Collector = .{ .boxes = &boxes, .gap_px = @floatFromInt(candidate.merge_gap.count()), .merge_gap_px = candidate.merge_gap.count(), .max_gap_px = 100 };
-    const insertion = Box.fromPixels(10, 10, 30, 10);
-    const recolour = Box.fromPixels(12, 32, 26, 5);
-    collector.add(.{ .after = insertion });
-    collector.add(.{ .before = recolour, .after = recolour });
-    collector.growGap();
-    try std.testing.expectEqual(@as(usize, 2), collector.len);
-}
-
-test "a full pending buffer expands and accepts another distinct box" {
-    var storage: [max_pending_regions]candidate.Candidate = undefined;
-    var collector: Collector = .{ .boxes = &storage, .gap_px = @floatFromInt(candidate.merge_gap.count()), .merge_gap_px = candidate.merge_gap.count(), .max_gap_px = 65_536 };
-    for (0..storage.len + 1) |i| collector.add(.{ .after = Box.fromPixels(i * 15, 0, 1, 1) });
-    collector.growGap();
-    try std.testing.expectEqual(@as(usize, 1), collector.len);
-    try std.testing.expectEqual(@as(f64, 61_441), collector.boxes[0].region.after.?.width);
-}
-
-test "a full buffer of one-sided boxes takes a paired box at the widest gap" {
-    var storage: [2]candidate.Candidate = undefined;
-    var collector: Collector = .{ .boxes = &storage, .gap_px = 12, .merge_gap_px = 12, .max_gap_px = 13, .min_pixels = 1 };
-    collector.add(.{ .before = Box.fromPixels(0, 0, 2, 2) });
-    collector.add(.{ .after = Box.fromPixels(11, 0, 2, 2) });
-    collector.add(.{ .before = Box.fromPixels(0, 11, 2, 2), .after = Box.fromPixels(0, 11, 2, 2) });
-    // The paired box shares a side with each one-sided box and joins both.
-    try std.testing.expectEqual(@as(usize, 1), collector.len);
-    try std.testing.expectEqualDeep(Box.fromPixels(0, 0, 13, 13), collector.boxes[0].region.after.?);
-}
-
-test "a full buffer of one-sided boxes drops a sparse paired box at the widest gap" {
-    var storage: [2]candidate.Candidate = undefined;
-    var collector: Collector = .{ .boxes = &storage, .gap_px = 12, .merge_gap_px = 12, .max_gap_px = 13, .min_pixels = 4 };
-    collector.add(.{ .before = Box.fromPixels(0, 0, 2, 2) });
-    collector.add(.{ .after = Box.fromPixels(11, 0, 2, 2) });
-    try std.testing.expect(!collector.addPixels(.{ .before = Box.fromPixels(0, 11, 2, 2), .after = Box.fromPixels(0, 11, 2, 2) }, 1));
-    try std.testing.expectEqual(@as(usize, 2), collector.len);
 }
 
 test "a serpentine larger than the seed stack is one component" {
@@ -459,11 +241,6 @@ test "band placement translates only the sides present in the mask" {
         try std.testing.expectEqual(item.before, region.before);
         try std.testing.expectEqual(item.after, region.after);
     }
-}
-
-test "an image smaller than the noise minimum keeps single-pixel changes" {
-    try std.testing.expectEqual(@as(usize, 1), minPixels(.{ .width = 1, .height = 1 }, .{ .width = 64, .height = 64 }));
-    try std.testing.expectEqual(@as(usize, min_region_pixels), minPixels(.{ .width = 33, .height = 33 }, .{ .width = 33, .height = 33 }));
 }
 
 test {

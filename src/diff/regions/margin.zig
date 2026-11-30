@@ -3,7 +3,7 @@
 const std = @import("std");
 const candidate = @import("candidate.zig");
 const bounds = @import("bounds.zig");
-const grouping = @import("grouping.zig");
+const collector = @import("collector.zig");
 const scrim = @import("scrim.zig");
 const value = @import("../../value.zig");
 const Box = value.Box;
@@ -77,7 +77,7 @@ fn shadeMargin(pair: value.Pair, area: value.PixelRect, extent: usize, edge: bou
             if (mark.right - mark.x > max_mark_width) return null;
         }
     } else return null;
-    if (evidence < grouping.min_region_pixels or strongest < shade_mark_residual) return null;
+    if (evidence < collector.min_region_pixels or strongest < shade_mark_residual) return null;
     // Evidence comes only from included runs, so the mark is not empty.
     const found = mark.rect().?;
     const box = Box.fromPixels(found.x, found.y, found.width, found.height);

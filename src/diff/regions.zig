@@ -18,7 +18,7 @@ const moves = @import("regions/moves.zig");
 /// A pending region and the number of changed pixels supporting it.
 pub const Candidate = candidate.Candidate;
 /// Accumulates nearby boxes in caller-provided scratch space.
-pub const Collector = grouping.Collector;
+pub const Collector = @import("regions/collector.zig").Collector;
 /// Where a band's mask sits in device pixels: its first column, and its first
 /// row on each side that shows it.
 pub const Placement = grouping.Placement;
@@ -32,7 +32,7 @@ pub const max_fill_seeds = grouping.max_fill_seeds;
 /// The largest shift, in device pixels, treated as a short scroll.
 pub const scrollLimit = moves.scrollLimit;
 /// The largest row span, in device pixels, a local edit replaces.
-pub const localLimit = grouping.localLimit;
+pub const localLimit = @import("regions/collector.zig").localLimit;
 /// Adds eight-connected components to the collector. Sparse components can
 /// reach the reporting minimum together. Asserts seeds is not empty.
 pub const group = grouping.group;
