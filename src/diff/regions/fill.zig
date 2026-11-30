@@ -13,7 +13,7 @@ const Box = value.Box;
 const Region = value.Region;
 
 /// Whether a band's mask contributed pixels and met the reporting minimum.
-pub const GroupResult = enum { empty, sparse, kept };
+const GroupResult = enum { empty, sparse, kept };
 
 /// Where a band's mask sits in device pixels: its first column, and its first
 /// row on each side that shows it.
