@@ -1,19 +1,30 @@
 //! Recognizes byte-exact row exchanges.
 
 const std = @import("std");
-const candidate = @import("candidate.zig");
+const candidate = @import("../candidate.zig");
 const bounds = @import("bounds.zig");
-const value = @import("../../value.zig");
-const pixel = @import("../pixel.zig");
+const Pass = @import("pass.zig").Pass;
+const value = @import("../../../value.zig");
+const pixel = @import("../../pixel.zig");
 const Box = value.Box;
 
 const max_swap_pitch = value.CssPx.init(128);
 
-/// Puts a byte-exact exchange of two adjacent row bands into one delta.
-pub fn mergeSwap(boxes: []candidate.Candidate, moves: []const value.Move, pair: value.Pair, scale: value.Scale) ?usize {
+/// Puts a byte-exact exchange of two adjacent row bands into one delta and
+/// clears the moves it explains. Applies when both images have one size and
+/// either one move is retained over two candidates, or no move is retained
+/// over three to max_regions candidates. Asserts count is within storage.
+pub fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize) usize {
+    std.debug.assert(count <= storage.len);
+    const len = mergeSwap(storage[0..count], pass.moves, pass.pair, pass.scale) orelse return count;
+    pass.moves = &.{};
+    return len;
+}
+
+fn mergeSwap(boxes: []candidate.Candidate, moves: []const value.Move, pair: value.Pair, scale: value.Scale) ?usize {
     if (pair.before.width != pair.after.width or pair.before.height != pair.after.height) return null;
     if (moves.len == 1 and boxes.len == 2) return reciprocalMove(boxes, moves[0], pair);
-    if (moves.len != 0 or boxes.len < 3 or boxes.len > candidate.max_regions) return null;
+    if (moves.len != 0 or boxes.len < 3 or boxes.len > value.max_regions) return null;
     return positionalSwap(boxes, pair, scale.devicePixels(max_swap_pitch));
 }
 
@@ -37,7 +48,7 @@ fn reciprocalMove(boxes: []candidate.Candidate, move: value.Move, pair: value.Pa
 }
 
 fn positionalSwap(boxes: []candidate.Candidate, pair: value.Pair, max_pitch: f64) ?usize {
-    var storage: [candidate.max_regions]Box = undefined;
+    var storage: [value.max_regions]Box = undefined;
     const stationary = candidate.stationaryBoxes(boxes, &storage) orelse return null;
     var top = stationary[0];
     var whole = top;

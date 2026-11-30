@@ -1,10 +1,11 @@
 //! Pairs cards that reflow horizontally in a grid.
 
 const std = @import("std");
-const candidate = @import("candidate.zig");
+const candidate = @import("../candidate.zig");
 const bounds = @import("bounds.zig");
-const value = @import("../../value.zig");
-const pixel = @import("../pixel.zig");
+const Pass = @import("pass.zig").Pass;
+const value = @import("../../../value.zig");
+const pixel = @import("../../pixel.zig");
 const Box = value.Box;
 
 const min_grid_slots = 3;
@@ -16,9 +17,18 @@ const min_grid_card_extent = value.CssPx.init(32);
 const max_grid_gutter = value.CssPx.init(48);
 
 /// Pairs horizontally reflowed cards and leaves the unmatched card one-sided.
-pub fn pairCardGrid(boxes: []candidate.Candidate, pair: value.Pair, scale: value.Scale) void {
+/// Applies when no move is retained over three or four candidates, each the
+/// same box on both sides. Asserts count is within storage.
+pub fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize) usize {
+    std.debug.assert(count <= storage.len);
+    if (pass.moves.len == 0) pairCardGrid(storage[0..count], pass);
+    return count;
+}
+
+fn pairCardGrid(boxes: []candidate.Candidate, pass: *const Pass) void {
+    const pair, const scale = .{ pass.pair, pass.scale };
     if (boxes.len < min_grid_slots or boxes.len > max_grid_slots) return;
-    var slots: [candidate.max_regions]Box = undefined;
+    var slots: [value.max_regions]Box = undefined;
     const row = candidate.stationaryBoxes(boxes, &slots) orelse return;
     std.sort.insertion(Box, row, {}, boxLeftOf);
     const first = row[0];
@@ -26,7 +36,7 @@ pub fn pairCardGrid(boxes: []candidate.Candidate, pair: value.Pair, scale: value
     const gutter = pitch - first.width;
     const min_extent = scale.devicePixels(min_grid_card_extent);
     if (gutter <= 0 or gutter > scale.devicePixels(max_grid_gutter) or first.width < min_extent) return;
-    const slack = scale.devicePixels(candidate.padding);
+    const slack = pass.padding_px;
     var top = first.y;
     var bottom = first.bottom();
     for (row, 0..) |slot, index| {

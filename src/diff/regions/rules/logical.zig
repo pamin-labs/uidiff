@@ -1,12 +1,13 @@
 //! Joins stacked, shifted and tightly enclosed parts of a visible edit.
 
 const std = @import("std");
-const candidate = @import("candidate.zig");
+const candidate = @import("../candidate.zig");
 const bounds = @import("bounds.zig");
+const Pass = @import("pass.zig").Pass;
 const text_lines = @import("text_lines.zig");
-const value = @import("../../value.zig");
-const cards = @import("../cards.zig");
-const pixel = @import("../pixel.zig");
+const value = @import("../../../value.zig");
+const cards = @import("../../cards.zig");
+const pixel = @import("../../pixel.zig");
 const Scale = value.Scale;
 const Box = value.Box;
 const Region = value.Region;
@@ -29,7 +30,7 @@ const compact_card_height = value.CssPx.init(128);
 const compact_card_width = value.CssPx.init(360);
 
 // Bound outline work across merge restarts.
-const max_card_probes = candidate.max_regions * candidate.max_regions;
+const max_card_probes = value.max_regions * value.max_regions;
 
 const card_corner_reach = value.CssPx.init(20);
 
@@ -44,16 +45,21 @@ const shift_columns = 512;
 const shift_min_pixels = 16;
 
 /// Joins the retained boxes that together describe a single visible edit.
-pub noinline fn mergeLogical(boxes: []candidate.Candidate, pair: value.Pair, scale: value.Scale, moves: []const value.Move) usize {
+/// Applies to more than one candidate. Asserts count is within storage.
+pub noinline fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize) usize {
+    std.debug.assert(count <= storage.len);
+    if (count <= 1) return count;
+    const boxes = storage[0..count];
+    const pair, const scale = .{ pass.pair, pass.scale };
     var len = boxes.len;
-    var card_probes: usize = if (moves.len == 0) max_card_probes else 0;
+    var card_probes: usize = if (pass.moves.len == 0) max_card_probes else 0;
     var i: usize = 0;
     while (i < len) {
         var j = i + 1;
         while (j < len) {
             const a = boxes[i].region;
             const b = boxes[j].region;
-            const related = text_lines.sameLine(a, b, pair, scale.devicePixels(text_lines.line_height)) or
+            const related = text_lines.sameLine(a, b, pair, pass.line_height_px) or
                 stacked(a, b, pair, scale.devicePixels(stack_gap)) or
                 shiftedSideways(a, b, pair);
             const card = if (related or card_probes == 0) null else card: {
@@ -219,15 +225,16 @@ test "one-sided stacks join across a blank seam but keep painted rows separate" 
         .{ .region = .{ .after = Box.fromPixels(6, 29, 36, 15) }, .pixels = 540 },
     };
     var boxes = parts;
-    try std.testing.expectEqual(@as(usize, 1), mergeLogical(&boxes, .{ .before = image, .after = image }, .one, &.{}));
+    var pass = Pass.init(.{ .before = image, .after = image }, .one, &.{});
+    try std.testing.expectEqual(@as(usize, 1), apply(&pass, &boxes, boxes.len));
     boxes = parts;
     pixels[20 * width + 20] = ink;
-    try std.testing.expectEqual(@as(usize, 2), mergeLogical(&boxes, .{ .before = image, .after = image }, .one, &.{}));
+    try std.testing.expectEqual(@as(usize, 2), apply(&pass, &boxes, boxes.len));
 }
 
 test {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const moves = @import("moves.zig");
+    const moves = @import("../moves.zig");
     const before, const after = try canvas.compactCardEdits();
     defer before.deinit();
     defer after.deinit();
@@ -243,10 +250,11 @@ test {
         .x = 160,
         .width = 24,
     }};
-    const len = mergeLogical(&candidates, .{ .before = before.view, .after = after.view }, .one, &row_moves);
+    var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &row_moves);
+    const len = apply(&pass, &candidates, candidates.len);
     var edits: [candidates.len]value.Region = undefined;
     for (edits[0..len], candidates[0..len]) |*edit, entry| edit.* = entry.region;
-    try std.testing.expectEqual(@as(usize, 1), moves.keepMoves(&row_moves, edits[0..len], .one, moves.scrollLimit(.one, std.math.inf(f64))));
+    try std.testing.expectEqual(@as(usize, 1), moves.keepMoves(&row_moves, edits[0..len], .one, pass.padding_px, moves.scrollLimit(.one, std.math.inf(f64))));
 }
 
 test {

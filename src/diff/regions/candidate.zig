@@ -4,8 +4,6 @@ const std = @import("std");
 const value = @import("../../value.zig");
 const Box = value.Box;
 const Region = value.Region;
-/// The most regions a comparison reports; nearby ones merge to fit.
-pub const max_regions = value.max_regions;
 
 /// A pending region and the number of changed pixels supporting it.
 pub const Candidate = struct { region: Region, pixels: usize };
@@ -31,7 +29,7 @@ pub fn collapse(boxes: []Candidate, cover: Box) usize {
 }
 
 /// Copies stationary candidate bounds into caller-owned storage.
-pub fn stationaryBoxes(boxes: []const Candidate, storage: *[max_regions]Box) ?[]Box {
+pub fn stationaryBoxes(boxes: []const Candidate, storage: *[value.max_regions]Box) ?[]Box {
     if (boxes.len > storage.len) return null;
     const result = storage[0..boxes.len];
     for (boxes, result) |candidate, *box| box.* = stationaryBox(candidate.region) orelse return null;

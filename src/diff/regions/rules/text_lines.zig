@@ -2,7 +2,7 @@
 
 const std = @import("std");
 const bounds = @import("bounds.zig");
-const value = @import("../../value.zig");
+const value = @import("../../../value.zig");
 const Box = value.Box;
 const Region = value.Region;
 

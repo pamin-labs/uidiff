@@ -1,11 +1,11 @@
 //! Recognizes tab indicator and label transfers.
 
 const std = @import("std");
-const candidate = @import("candidate.zig");
+const candidate = @import("../candidate.zig");
 const bounds = @import("bounds.zig");
+const Pass = @import("pass.zig").Pass;
 const scrim = @import("scrim.zig");
-const text_lines = @import("text_lines.zig");
-const value = @import("../../value.zig");
+const value = @import("../../../value.zig");
 const Box = value.Box;
 const Image = value.Image;
 
@@ -16,14 +16,19 @@ const tab_indicator_height = value.CssPx.init(6);
 const tab_label_gap = value.CssPx.init(16);
 
 /// Joins a tab indicator transfer with its reciprocal label restyling.
-pub fn mergeTabSelection(boxes: []candidate.Candidate, pair: value.Pair, scale: value.Scale) usize {
+/// Applies to exactly three candidates, each the same box on both sides.
+/// Asserts count is within storage.
+pub fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize) usize {
+    std.debug.assert(count <= storage.len);
+    const boxes = storage[0..count];
+    const pair, const scale = .{ pass.pair, pass.scale };
     if (boxes.len != tab_parts) return boxes.len;
-    var stationary: [candidate.max_regions]Box = undefined;
+    var stationary: [value.max_regions]Box = undefined;
     const parts = candidate.stationaryBoxes(boxes, &stationary) orelse return boxes.len;
     std.sort.insertion(Box, parts, {}, boxAbove);
     const label, const first, const last = parts[0..tab_parts].*;
     const a, const b = if (first.x < last.x) .{ first, last } else .{ last, first };
-    if (label.height > scale.devicePixels(text_lines.line_height) or a.y != b.y or a.height != b.height or
+    if (label.height > pass.line_height_px or a.y != b.y or a.height != b.height or
         a.height > scale.devicePixels(tab_indicator_height) or a.y < label.bottom() or
         a.y - label.bottom() > scale.devicePixels(tab_label_gap) or a.right() >= b.x) return boxes.len;
     const background = indicatorTransfer(pair, a, b) orelse return boxes.len;

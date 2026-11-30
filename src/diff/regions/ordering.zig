@@ -1,22 +1,21 @@
 //! Orders, numbers and pads the finalized regions.
 
 const std = @import("std");
-const candidate = @import("candidate.zig");
 const value = @import("../../value.zig");
 const Size = value.Size;
 const Box = value.Box;
 const Region = value.Region;
 
-/// Sorts by the before box when present, then assigns numbers and padding.
-pub fn finish(output: []Region, before: Size, after: Size, scale: value.Scale) void {
+/// Sorts by the before box when present, then assigns numbers and pads each
+/// box by padding_px device pixels, clipped to its image.
+pub fn finish(output: []Region, before: Size, after: Size, padding_px: f64) void {
     // The collector caps output at max_regions. Stable insertion sort keeps
     // the ordering rule without linking a general-purpose sort into the CLI.
     std.sort.insertion(Region, output, {}, lessThan);
-    const space = scale.devicePixels(candidate.padding);
     for (output, 1..) |*region, number| {
         region.number = number;
-        if (region.before) |box| region.before = pad(box, before, space);
-        if (region.after) |box| region.after = pad(box, after, space);
+        if (region.before) |box| region.before = pad(box, before, padding_px);
+        if (region.after) |box| region.after = pad(box, after, padding_px);
     }
 }
 

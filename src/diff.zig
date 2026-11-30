@@ -12,6 +12,8 @@ const Box = value.Box;
 const Collector = regions.Collector;
 const Image = value.Image;
 const Scale = value.Scale;
+/// Space added around each reported box, in CSS pixels.
+pub const padding = regions.padding;
 
 const ScaleError = error{InvalidScale};
 
@@ -59,9 +61,6 @@ pub const Comparison = struct {
 
 /// Input and scratch-space failures reported by the comparison domain.
 pub const CompareError = Allocator.Error || ScaleError || value.Image.Invalid;
-
-/// Space added around each reported box, in CSS pixels.
-pub const region_padding = regions.padding.count();
 
 /// Rejects a non-positive or non-finite scale before comparison.
 pub fn checkOptions(options: Options) ScaleError!Checked {

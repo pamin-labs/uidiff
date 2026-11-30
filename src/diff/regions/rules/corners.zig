@@ -1,17 +1,20 @@
 //! Joins clipped and fully visible corners along continuous outlines.
 
 const std = @import("std");
-const candidate = @import("candidate.zig");
+const candidate = @import("../candidate.zig");
 const bounds = @import("bounds.zig");
+const Pass = @import("pass.zig").Pass;
 const scrim = @import("scrim.zig");
-const text_lines = @import("text_lines.zig");
-const value = @import("../../value.zig");
+const value = @import("../../../value.zig");
 const Scale = value.Scale;
 const Box = value.Box;
 const Region = value.Region;
 const Image = value.Image;
 
-const RailDirection = struct { axis: bounds.RailAxis, exterior: bounds.RailEnd };
+/// Selects the horizontal or vertical coordinate order.
+const RailAxis = enum { horizontal, vertical };
+
+const RailDirection = struct { axis: RailAxis, exterior: bounds.RailEnd };
 
 /// A complete rectangular outline has a mark at each of its corners.
 const outline_corners = 4;
@@ -26,12 +29,17 @@ const corner_join_reach_px = 4;
 
 const max_corner_rail = value.CssPx.init(2048);
 
-/// Groups stationary corner changes when the unchanged straight edges connect them.
-pub noinline fn mergeCorners(boxes: []candidate.Candidate, pair: value.Pair, scale: value.Scale) usize {
+/// Groups stationary corner changes when the unchanged straight edges connect
+/// them. Applies to more than one candidate. Asserts count is within storage.
+pub noinline fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize) usize {
+    std.debug.assert(count <= storage.len);
+    if (count <= 1) return count;
+    const boxes = storage[0..count];
+    const pair, const scale = .{ pass.pair, pass.scale };
     var len = boxes.len;
-    const limit = scale.devicePixels(text_lines.line_height);
+    const limit = pass.line_height_px;
     const max_rail = scale.devicePixels(max_corner_rail);
-    if (len == 2 and croppedCorners(boxes, pair, limit, scale.devicePixels(candidate.padding), max_rail)) return candidate.join(boxes, len, 0, 1);
+    if (len == 2 and croppedCorners(boxes, pair, limit, pass.padding_px, max_rail)) return candidate.join(boxes, len, 0, 1);
     var i: usize = 0;
     while (i + outline_corners <= len) : (i += 1) {
         const first = corner(boxes[i].region, limit) orelse continue;
@@ -145,7 +153,7 @@ fn rail(pair: value.Pair, start: Box, end: Box, direction: RailDirection, max_ra
 }
 
 /// The pixel at position x along a rail on the given line of an axis.
-fn railPixel(image: Image, axis: bounds.RailAxis, line: usize, x: usize) value.Pixel {
+fn railPixel(image: Image, axis: RailAxis, line: usize, x: usize) value.Pixel {
     return switch (axis) {
         .horizontal => image.row(line)[x],
         .vertical => image.row(x)[line],
@@ -218,10 +226,11 @@ test "four corners follow a continuous outline even when its straight edges diff
         edit.* = .{ .region = .{ .before = box, .after = box }, .pixels = 8 };
     }
     var candidates = edits;
-    try std.testing.expectEqual(@as(usize, 1), mergeCorners(&candidates, .{ .before = before.view, .after = after.view }, .one));
+    var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &.{});
+    try std.testing.expectEqual(@as(usize, 1), apply(&pass, &candidates, candidates.len));
     for ([_]canvas.Canvas{ before, after }) |image| image.fill(104, 20, 16, 115, canvas.inkShade(255, 4));
     candidates = edits;
-    try std.testing.expectEqual(edits.len, mergeCorners(&candidates, .{ .before = before.view, .after = after.view }, .one));
+    try std.testing.expectEqual(edits.len, apply(&pass, &candidates, candidates.len));
     try std.testing.expectEqualDeep(edits, candidates);
 }
 
@@ -255,7 +264,8 @@ test "an outline inside a narrower after image is read with each image's width" 
         after.fill(x + 3, y + 4, 6, 4, canvas.inkShade(80, 4));
         edit.* = .{ .region = .{ .before = box, .after = box }, .pixels = 8 };
     }
-    try std.testing.expectEqual(@as(usize, 1), mergeCorners(&candidates, .{ .before = before.view, .after = after.view }, .one));
+    var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &.{});
+    try std.testing.expectEqual(@as(usize, 1), apply(&pass, &candidates, candidates.len));
 }
 
 test "corners outside a narrower after image do not form an outline" {
@@ -278,7 +288,8 @@ test "corners outside a narrower after image do not form an outline" {
     }
     var candidates: [boxes.len]candidate.Candidate = undefined;
     for (boxes, &candidates) |box, *edit| edit.* = .{ .region = .{ .before = box, .after = box }, .pixels = 8 };
-    try std.testing.expectEqual(boxes.len, mergeCorners(&candidates, .{ .before = before.view, .after = after.view }, .one));
+    var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &.{});
+    try std.testing.expectEqual(boxes.len, apply(&pass, &candidates, candidates.len));
 }
 
 test "viewport clipped corners join only across a continuous straight edge" {
@@ -301,10 +312,11 @@ test "viewport clipped corners join only across a continuous straight edge" {
         image.fill(205, 55, shape, 9, canvas.inkShade(68, 4));
     }
     var candidates = edits;
-    try std.testing.expectEqual(@as(usize, 1), mergeCorners(&candidates, .{ .before = before.view, .after = after.view }, .one));
+    var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &.{});
+    try std.testing.expectEqual(@as(usize, 1), apply(&pass, &candidates, candidates.len));
     for ([_]canvas.Canvas{ before, after }) |image| image.fill(116, 44, 18, 20, canvas.inkShade(255, 4));
     candidates = edits;
-    try std.testing.expectEqual(edits.len, mergeCorners(&candidates, .{ .before = before.view, .after = after.view }, .one));
+    try std.testing.expectEqual(edits.len, apply(&pass, &candidates, candidates.len));
     try std.testing.expectEqualDeep(edits, candidates);
 }
 
@@ -326,7 +338,8 @@ test "audit: unrelated bottom-clipped labels on one footer stay separate" {
         .{ .region = .{ .before = b, .after = b }, .pixels = 8 },
     };
     var candidates = edits;
-    try std.testing.expectEqual(edits.len, mergeCorners(&candidates, .{ .before = before.view, .after = after.view }, .one));
+    var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &.{});
+    try std.testing.expectEqual(edits.len, apply(&pass, &candidates, candidates.len));
     try std.testing.expectEqualDeep(edits, candidates);
 }
 
@@ -350,7 +363,8 @@ test "round 25 audit: glyph stems below a divider do not close the corners" {
         .{ .region = .{ .before = a, .after = a }, .pixels = 8 },
         .{ .region = .{ .before = b, .after = b }, .pixels = 8 },
     };
-    try std.testing.expectEqual(edits.len, mergeCorners(&edits, .{ .before = before.view, .after = after.view }, .one));
+    var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &.{});
+    try std.testing.expectEqual(edits.len, apply(&pass, &edits, edits.len));
 }
 
 test "corner rail reach follows logical scale at double density" {
@@ -367,8 +381,10 @@ test "corner rail reach follows logical scale at double density" {
         .{ .region = .{ .before = a, .after = a }, .pixels = 8 },
         .{ .region = .{ .before = b, .after = b }, .pixels = 8 },
     };
-    try std.testing.expectEqual(edits.len, mergeCorners(&edits, .{ .before = image.view, .after = image.view }, .one));
-    try std.testing.expectEqual(@as(usize, 1), mergeCorners(&edits, .{ .before = image.view, .after = image.view }, Scale.parse("2").?));
+    var single = Pass.init(.{ .before = image.view, .after = image.view }, .one, &.{});
+    try std.testing.expectEqual(edits.len, apply(&single, &edits, edits.len));
+    var double = Pass.init(.{ .before = image.view, .after = image.view }, Scale.parse("2").?, &.{});
+    try std.testing.expectEqual(@as(usize, 1), apply(&double, &edits, edits.len));
 }
 
 test {

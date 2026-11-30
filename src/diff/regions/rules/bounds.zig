@@ -3,9 +3,6 @@
 const std = @import("std");
 const builtin = @import("builtin");
 
-/// Selects the horizontal or vertical coordinate order.
-pub const RailAxis = enum { horizontal, vertical };
-
 /// Selects the start or end edge along an axis.
 pub const RailEnd = enum { start, end };
 

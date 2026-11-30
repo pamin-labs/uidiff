@@ -117,6 +117,7 @@ const sample_agents =
     \\| Submodule root | Implementation directory |
     \\| --- | --- |
     \\| `src/diff/regions.zig` | `src/diff/regions/` |
+    \\| `src/diff/regions/rules.zig` | `src/diff/regions/rules/` |
     \\| `src/diff/rows.zig` | `src/diff/rows/` |
     \\| `src/diff/detect.zig` | `src/diff/detect/` |
     \\| `src/diff/span.zig` | `src/diff/span/` |
@@ -405,6 +406,19 @@ test "the guard rejects reverse imports, submodule imports and foreign bindings"
         .{ .path = "src/diff/span.zig", .text = "const fill = @import(\"regions/fill.zig\");" },
         .{ .path = "src/diff/regions/collector.zig", .text = "const regions = @import(\"../regions.zig\");" },
         .{ .path = "src/diff/regions/fill.zig", .text = "const regions = @import(\"../regions.zig\");" },
+        .{ .path = "src/diff/regions.zig", .text = "const corners = @import(\"regions/rules/corners.zig\");" },
+        .{ .path = "src/diff/regions/moves.zig", .text = "const bounds = @import(\"rules/bounds.zig\");" },
+        .{ .path = "src/diff/regions/rules/pass.zig", .text = "const rules = @import(\"../rules.zig\");" },
+        .{ .path = "src/diff/regions/rules/swaps.zig", .text = "const rules = @import(\"../rules.zig\");" },
+        .{ .path = "src/diff/regions/rules/corners.zig", .text = "const rules = @import(\"../rules.zig\");" },
+        .{ .path = "src/diff/regions/rules/logical.zig", .text = "const rules = @import(\"../rules.zig\");" },
+        .{ .path = "src/diff/regions/rules/tabs.zig", .text = "const rules = @import(\"../rules.zig\");" },
+        .{ .path = "src/diff/regions/rules/card_grid.zig", .text = "const rules = @import(\"../rules.zig\");" },
+        .{ .path = "src/diff/regions/rules/margin.zig", .text = "const rules = @import(\"../rules.zig\");" },
+        .{ .path = "src/diff/regions/rules/overlay.zig", .text = "const rules = @import(\"../rules.zig\");" },
+        .{ .path = "src/diff/regions/rules/bounds.zig", .text = "const rules = @import(\"../rules.zig\");" },
+        .{ .path = "src/diff/regions/rules/scrim.zig", .text = "const rules = @import(\"../rules.zig\");" },
+        .{ .path = "src/diff/regions/rules/text_lines.zig", .text = "const rules = @import(\"../rules.zig\");" },
         .{ .path = "src/diff.zig", .text = "const motion = @import(\"diff/span/motion.zig\");" },
         .{ .path = "src/diff/span/unpaired.zig", .text = "const span = @import(\"../span.zig\");" },
         .{ .path = "src/diff/span/workspace.zig", .text = "const span = @import(\"../span.zig\");" },
@@ -450,6 +464,9 @@ test "the guard rejects reverse imports, submodule imports and foreign bindings"
     try checkWithText("src/diff/regions.zig", "const fill = @import(\"regions/fill.zig\");");
     try checkWithText("src/diff/regions/collector.zig", "const candidate = @import(\"candidate.zig\");");
     try checkWithText("src/diff/regions/fill.zig", "const Collector = @import(\"collector.zig\").Collector;");
+    try checkWithText("src/diff/regions.zig", "const rules = @import(\"regions/rules.zig\");");
+    try checkWithText("src/diff/regions/rules.zig", "const corners = @import(\"rules/corners.zig\");");
+    try checkWithText("src/diff/regions/rules/margin.zig", "const collector = @import(\"../collector.zig\");");
     try checkWithText("src/diff/span.zig", "const regions = @import(\"regions.zig\");");
     try checkWithText("src/diff/rows.zig", "const values = @import(\"../value.zig\");");
     try checkWithText("src/diff.zig", "const rows = @import(\"diff/rows.zig\");");
@@ -480,7 +497,7 @@ test "diff units only import lower tiers and fixtures stay in test scope" {
     try testing.expectError(error.ForbiddenImport, checkWithText("bench/main.zig", "const sample = @import(\"../src/testing/jpeg.zig\");"));
     try testing.expectError(error.ForbiddenImport, checkWithText("src/codec.zig", "fn f() void { _ = @import(\"testing/jpeg.zig\"); }"));
     try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/rows.zig", "const regions = @import(\"regions.zig\");"));
-    try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/regions/logical.zig", "test { _ = @import(\"../rows.zig\"); }"));
+    try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/regions/rules/logical.zig", "test { _ = @import(\"../../rows.zig\"); }"));
     try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/mask.zig", "const pixel = @import(\"pixel.zig\");"));
     try testing.expectError(error.UntieredSource, checkWithText("src/diff/extra.zig", "const pixel = @import(\"pixel.zig\");"));
     try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/cards.zig", "const columns = @import(\"columns.zig\");"));
