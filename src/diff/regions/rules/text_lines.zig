@@ -1,8 +1,8 @@
 //! Keeps text lines together without crossing a stationary divider.
 
 const std = @import("std");
-const bounds = @import("bounds.zig");
-const value = @import("../../value.zig");
+const bounds = @import("../bounds.zig");
+const value = @import("../../../value.zig");
 const Box = value.Box;
 const Region = value.Region;
 
