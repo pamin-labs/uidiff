@@ -10,7 +10,7 @@ const pixel = @import("../pixel.zig");
 const min_panel_evidence = 4;
 
 /// Maximum row displacement examined for a clipped or compact panel.
-pub const max_panel_shift = 512;
+pub const max_panel_shift_rows = 512;
 
 const max_panel_candidates = 8;
 
@@ -33,7 +33,7 @@ pub fn panelInsertion(before: band.Keys, after: band.Keys, first: usize, bounds:
     const image = sample.pair.before;
     const last = band.changedEnd(before, after, first, before.len);
     if (last == before.len) return null;
-    const end = @min(last, first + max_panel_shift + 1);
+    const end = @min(last, first + max_panel_shift_rows + 1);
     var candidate = first + bounds.scroll_px + 1;
     for (0..max_panel_candidates) |_| {
         if (candidate >= end) return null;

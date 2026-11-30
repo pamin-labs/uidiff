@@ -50,7 +50,7 @@ pub fn refineElements(before: band.Keys, after: band.Keys, bounds: band.Bounds, 
         const original = if (inserted) row_band.after else row_band.before;
         const aligned = if (inserted) row_band.before else row_band.after;
         var distance: usize = 0;
-        const max_distance = @min(aligned, original, count, insertion.max_panel_shift);
+        const max_distance = @min(aligned, original, count, insertion.max_panel_shift_rows);
         while (distance < max_distance) : (distance += 1) {
             const key = short[aligned - distance - 1];
             const y = original - distance - 1;

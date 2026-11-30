@@ -24,7 +24,7 @@ pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayLis
     defer workspace.deinit(allocator);
     var aligned = try workspace.alignScope(allocator, scope);
     const ambiguous = if (aligned) |whole| mixedShifts(whole.bands) else true;
-    if (scope.span.width > columns.min_gutter and (ambiguous or hasFlatEdge(scope))) {
+    if (scope.span.width > columns.min_gutter_px and (ambiguous or hasFlatEdge(scope))) {
         // columns.partition sets every column first.
         const stationary = try value.allocUnfilled(bool, allocator, scope.span.width);
         defer value.freeUnfilled(bool, allocator, stationary);

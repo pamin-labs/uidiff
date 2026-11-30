@@ -14,38 +14,38 @@ pub const CardSearch = struct {
 
     /// Allows a displaced band to recover the full card outline.
     pub fn motion(ink: ColumnRange, pitch: usize) CardSearch {
-        return .{ .reach = @min(pitch, max_motion_card_search), .minimum_width = 2 * ink.width, .corner_reach = motion_corner_reach };
+        return .{ .reach = @min(pitch, max_motion_card_search_px), .minimum_width = 2 * ink.width, .corner_reach = motion_corner_reach_px };
     }
 
     /// Allows nearby fragments to recover a common compact outline.
     pub fn compact(ink: ColumnRange, reach: f64, corner_reach: f64) CardSearch {
         return .{
-            .reach = @intFromFloat(@min(reach, max_compact_card_search)),
+            .reach = @intFromFloat(@min(reach, max_compact_card_search_px)),
             .minimum_width = ink.width,
-            .corner_reach = @intFromFloat(@min(corner_reach, max_panel_corner_radius)),
+            .corner_reach = @intFromFloat(@min(corner_reach, max_panel_corner_radius_px)),
         };
     }
 };
 
 const Edge = struct { left: usize, right: usize, color: Pixel };
 
-const max_motion_card_search = 192;
+const max_motion_card_search_px = 192;
 // How far a displaced card's side may sit outside its top and bottom rules.
-const motion_corner_reach = 16;
-const max_compact_card_search = 512;
+const motion_corner_reach_px = 16;
+const max_compact_card_search_px = 512;
 // Limit the number of top rules that can each trigger a bottom-rule scan.
 const max_card_top_rules = 24;
 const panel_corner_pitch_divisor = 2;
-const max_panel_corner_radius = 48;
-const max_corner_step = 4;
+const max_panel_corner_radius_px = 48;
+const max_corner_step_px = 4;
 // Rasterized corners may have a few rows with no exact border color.
-const max_corner_gap = 4;
-const min_card_height = 12;
+const max_corner_gap_rows = 4;
+const min_card_height_px = 12;
 
 /// Finds a card around a text-width alignment by requiring matching top and
 /// bottom rules plus the two sides between them.
 pub fn enclosingCard(image: Image, ink: ColumnRange, lane: ColumnRange, y: usize, search: CardSearch) ?value.PixelRect {
-    if (search.minimum_width >= lane.width or search.reach < min_card_height) return null;
+    if (search.minimum_width >= lane.width or search.reach < min_card_height_px) return null;
     var rules: usize = 0;
     for (0..search.reach + 1) |distance| {
         if (distance > y) break;
@@ -56,7 +56,7 @@ pub fn enclosingCard(image: Image, ink: ColumnRange, lane: ColumnRange, y: usize
         if (rules == max_card_top_rules) return null;
         rules += 1;
         const lower_limit = @min(image.height, top + search.reach + 1);
-        for (@max(y, top + min_card_height)..@max(@max(y, top + min_card_height), lower_limit)) |bottom| {
+        for (@max(y, top + min_card_height_px)..@max(@max(y, top + min_card_height_px), lower_limit)) |bottom| {
             if (!value.samePixel(image.row(bottom)[center], edge.color) or
                 value.samePixel(image.row(bottom - 1)[center], edge.color)) continue;
             const lower = horizontalEdge(image, bottom, ink, lane, search.minimum_width) orelse continue;
@@ -89,7 +89,7 @@ pub fn closesPanel(image: Image, ink: ColumnRange, y: usize) bool {
 pub fn closesRoundedPanel(image: Image, ink: ColumnRange, y: usize, pitch: usize) bool {
     const lane: ColumnRange = .{ .x = 0, .width = image.width };
     const edge = horizontalEdge(image, y, ink, lane, ink.width) orelse return false;
-    const reach = @min(pitch / panel_corner_pitch_divisor, max_panel_corner_radius);
+    const reach = @min(pitch / panel_corner_pitch_divisor, max_panel_corner_radius_px);
     if (reach < 2 or y < reach) return false;
     const center = ink.x + ink.width / 2;
     if (value.samePixel(image.row(y - 1)[center], edge.color)) return false;
@@ -104,13 +104,13 @@ noinline fn followsCorner(image: Image, y: usize, start: usize, ink: Pixel, reac
     const extent = @min(reach, if (side == .left) start else image.width - 1 - start);
     for (1..reach + 1) |rise| {
         const row = image.row(y - rise);
-        const limit = @min(extent, offset + max_corner_step * (gap + 1));
+        const limit = @min(extent, offset + max_corner_step_px * (gap + 1));
         const found = for (offset..limit + 1) |dx| {
             const x = if (side == .left) start - dx else start + dx;
             if (value.samePixel(row[x], ink)) break dx;
         } else {
             gap += 1;
-            if (rise == 1 or gap > max_corner_gap) return false;
+            if (rise == 1 or gap > max_corner_gap_rows) return false;
             vertical = 0;
             continue;
         };

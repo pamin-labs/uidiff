@@ -20,12 +20,12 @@ pub const Partition = struct {
     /// Returns the next changed span between stationary gutters.
     pub fn next(self: *Partition) ?Group {
         const start = std.mem.indexOfScalarPos(bool, self.stationary, self.start, false) orelse return null;
-        const first = if (start - self.start >= min_gutter) start else self.start;
+        const first = if (start - self.start >= min_gutter_px) start else self.start;
         self.start = start;
         while (std.mem.indexOfScalarPos(bool, self.stationary, self.start, true)) |at| {
             const end = std.mem.indexOfScalarPos(bool, self.stationary, at + 1, false) orelse self.stationary.len;
             self.start = end;
-            if (end - at >= min_gutter or end == self.stationary.len) {
+            if (end - at >= min_gutter_px or end == self.stationary.len) {
                 const lane_end = if (end == self.stationary.len) self.extent else self.left + at + (end - at) / 2;
                 return self.take(first, at, lane_end);
             }
@@ -42,7 +42,7 @@ pub const Partition = struct {
 };
 
 /// The narrowest stationary strip that can separate independently moving columns.
-pub const min_gutter = 16;
+pub const min_gutter_px = 16;
 // A periodic check avoids scanning the rest of a solid full-width comparison.
 const gutter_check_rows = 32;
 
@@ -107,8 +107,8 @@ fn setChanged(stationary: []bool, before: []const Pixel, after: []const Pixel) v
 
 fn hasGutter(stationary: []const bool) bool {
     var x: usize = 0;
-    while (x + min_gutter <= stationary.len) {
-        const changed = std.mem.findScalarLast(bool, stationary[x..][0..min_gutter], false) orelse return true;
+    while (x + min_gutter_px <= stationary.len) {
+        const changed = std.mem.findScalarLast(bool, stationary[x..][0..min_gutter_px], false) orelse return true;
         x += changed + 1;
     }
     return false;
