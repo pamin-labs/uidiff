@@ -530,3 +530,22 @@ test "a clipped list shifts by one row without reporting the obscured tail" {
     try std.testing.expectEqual(@as(usize, 1), result.moves.len);
     try std.testing.expectEqual(@as(usize, 48), result.moves[0].shift());
 }
+
+test "rows deleted above a fixed footer while the body shifts are boxed" {
+    const before = try canvas.Canvas.init(64, 200);
+    defer before.deinit();
+    const after = try canvas.Canvas.init(64, 200);
+    defer after.deinit();
+    // After inserts ten rows below a header and deletes the body's last
+    // four rows; blank backdrop runs from the body down to a fixed footer.
+    const deleted = 56;
+    for (0..60) |y| before.fill(4, y, 56, 1, .{ @intCast(y), 90, 40, 255 });
+    for (170..200) |y| before.fill(4, y, 56, 1, .{ @intCast(y), 90, 40, 255 });
+    after.copyRows(0, before, 0, 10);
+    for (10..20) |y| after.fill(4, y, 56, 1, .{ @intCast(100 + y), 90, 40, 255 });
+    after.copyRows(20, before, 10, deleted);
+    after.copyRows(170, before, 170, 200);
+    const result = try expect.compareCanvases(before, after, 1);
+    defer result.deinit(std.testing.allocator);
+    for (deleted..60) |y| try std.testing.expect(expect.hasRegion(result.regions, .before, 32, y, .removed));
+}
