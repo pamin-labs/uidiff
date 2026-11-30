@@ -5,6 +5,7 @@ const band = @import("band.zig");
 const search = @import("search.zig");
 const chrome = @import("chrome.zig");
 const refinement = @import("refinement.zig");
+const pixel = @import("../pixel.zig");
 
 const Anchors = struct {
     rows: []const band.Match,
@@ -88,8 +89,11 @@ pub fn assembleBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, a
                 .added = visible,
             });
             // A short trimmed run can be the footer's own top strip, which
-            // hides the rows that scroll under it.
-            if (!chrome.joinsFooter(bounds, paired - visible)) band.append(bands, &len, trimmedRemoval(before, after, old_y + visible, new_y + visible, paired - visible));
+            // hides the rows that scroll under it. Keys cannot tell that strip
+            // from body backdrop, so a deletion landing in a trimmed run of at
+            // most replacement_px rows stays unreported, and a footer strip
+            // taller than replacement_px gets a spurious removed box.
+            if (!chrome.joinsFooter(bounds, paired - visible)) band.append(bands, &len, trimmedRemoval(before, after, bounds.sample, old_y + visible, new_y + visible, paired - visible));
             if ((end or i == footer) and added > paired) {
                 // A blank tail of paint already shown is dropped by the span's
                 // compare, which owns that rule; every tail is revealed here.
@@ -133,15 +137,27 @@ pub fn reveal(bands: []band.Band, len: *usize, after: band.Keys, before_end: usi
 }
 
 // The before rows a footer trim drops would have scrolled onto stationary
-// rows, so whatever they held is gone; a row whose key equals the row it
-// would have landed on held nothing more. Stationary before rows from the
-// first trimmed after row on are left to the gap, which pairs them in place.
-fn trimmedRemoval(before: band.Keys, after: band.Keys, old_y: usize, edge: usize, count: usize) band.Band {
-    const old = before[old_y..][0..@min(count, edge - old_y)];
-    const landed = after[edge..][0..old.len];
-    const first = std.mem.indexOfDiff(u64, old, landed) orelse return .{ .before = old_y, .after = edge, .removed = 0, .added = 0 };
-    const end = band.changedEnd(old, landed, first, old.len);
-    return .{ .before = old_y + first, .after = edge, .removed = end - first, .added = 0 };
+// rows, so whatever they held is gone; a row whose bytes equal the row it
+// would have landed on held nothing more. Every other dropped row between the
+// first and last such row is removed. Stationary before rows from the first
+// trimmed after row on are left to the gap, which pairs them in place.
+fn trimmedRemoval(before: band.Keys, after: band.Keys, sample: *const band.Sample, first_y: usize, edge: usize, count: usize) band.Band {
+    std.debug.assert(first_y <= edge);
+    std.debug.assert(count != 0);
+    const dropped = @min(count, edge - first_y);
+    std.debug.assert(first_y + dropped <= before.len);
+    std.debug.assert(edge + dropped <= after.len);
+    var top: usize = 0;
+    while (top < dropped and sameLanding(before, after, sample, first_y + top, edge + top)) top += 1;
+    var end = dropped;
+    while (end > top and sameLanding(before, after, sample, first_y + end - 1, edge + end - 1)) end -= 1;
+    return .{ .before = first_y + top, .after = edge, .removed = end - top, .added = 0 };
+}
+
+// Keys first, so the bytes are read only for rows the keys cannot tell apart.
+fn sameLanding(before: band.Keys, after: band.Keys, sample: *const band.Sample, before_y: usize, after_y: usize) bool {
+    return before[before_y] == after[after_y] and
+        pixel.sameRun(sample.columns.of(sample.pair.before, before_y), sample.columns.of(sample.pair.after, after_y));
 }
 
 fn shortDetour(next: band.Match, old_y: usize, new_y: usize, limit: usize) bool {
