@@ -283,7 +283,7 @@ fn planRibbons(allocator: Allocator, moves: []const Move, details: []const Detai
             if (move.x != chosen.x or move.width != chosen.width) continue;
             const drawn = previewMove(move, pane_layout) orelse continue;
             const delta = move.displacement();
-            const wedge = wedgeTop(details, move, delta > 0);
+            const wedge = wedgeTop(details, move);
             planned_ribbons[index] = .{ .move = drawn, .place = null, .wedge_top = if (wedge) |y| pane_layout.position(y) else null, .label = if (delta >= 0)
                 Text.format(copy.positive_shift_format, .{delta})
             else

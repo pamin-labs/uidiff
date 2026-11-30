@@ -15,8 +15,27 @@ const Raster = detect.Raster;
 const Limits = @import("../scope.zig").Limits;
 const Scope = @import("../scope.zig").Scope;
 
+/// What rows aligned to a gap are compared against.
+pub const Against = union(enum) {
+    /// Against their margin, or the row above them when it repeats below.
+    plain,
+    /// Against a row both images show; rows that differ from it are reported
+    /// only by their changed pixels.
+    backdrop: []const Pixel,
+    /// As one element: its enclosing card, else its one component, else as
+    /// plain rows.
+    element,
+};
+
 /// Rows one side has and the other does not.
-pub const Rows = struct { side: value.Side, y: usize, height: usize, background: ?[]const Pixel = null, element: bool = false, opposite: ?usize = null };
+pub const Rows = struct {
+    side: value.Side,
+    y: usize,
+    height: usize,
+    against: Against = .plain,
+    /// For removed rows, the after-side row where their gap lands.
+    opposite: ?usize = null,
+};
 
 /// The rows scrolled into view that `revealed` bounds, and its limits.
 pub const RevealedRows = struct {
@@ -47,8 +66,8 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
     const left = scope.span.x;
     const width = scope.span.width;
     const y = rows.y;
-    if (rows.element and rows.background == null) {
-        if (cards.enclosingCard(source, scope.span, scope.lane(), y, cards.CardSearch.motion(scope.span, rows.height))) |card| {
+    if (rows.against == .element) {
+        if (cards.enclosingCard(source, scope.span, scope.lane, y, cards.CardSearch.motion(scope.span, rows.height))) |card| {
             const box = Box.fromPixels(card.x, card.y, card.width, card.height);
             collector.addSide(rows.side, box);
             return;
@@ -56,17 +75,18 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
     }
     const a: Raster = .{ .image = source, .x = left, .y = y, .width = width, .height = rows.height };
     var b = a.marginBackdrop();
-    if (rows.background) |background| {
-        b = a.rowBackdrop(background);
-    } else if (y > 0 and y + rows.height < source.height) {
-        const above = scope.span.of(source, y - 1);
-        const below = scope.span.of(source, y + rows.height);
-        const last = scope.span.of(source, y + rows.height - 1);
-        if (pixel.sameRun(above, below) or
-            (rows.element and pixel.sameRun(above, last)))
-        {
-            b = a.rowBackdrop(source.row(y - 1));
-        }
+    switch (rows.against) {
+        .backdrop => |row| b = a.rowBackdrop(row),
+        .plain, .element => if (y > 0 and y + rows.height < source.height) {
+            const above = scope.span.of(source, y - 1);
+            const below = scope.span.of(source, y + rows.height);
+            const last = scope.span.of(source, y + rows.height - 1);
+            if (pixel.sameRun(above, below) or
+                (rows.against == .element and pixel.sameRun(above, last)))
+            {
+                b = a.rowBackdrop(source.row(y - 1));
+            }
+        },
     }
     const mask_cells = scratch.cells[0 .. width * rows.height];
     const at: regions.Placement = .{
@@ -75,18 +95,19 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
     };
     if (detect.writeMask(a, b, 0, rows.height, mask_cells)) {
         const cells: mask.Mask = .{ .cells = mask_cells, .width = width };
-        if (rows.element) {
+        if (rows.against == .element) {
             if (regions.groupElement(collector, cells, at)) return;
         } else if (regions.group(collector, cells, scratch.seeds, at) != .empty) return;
     }
-    if (rows.background != null) return;
-    const blank = columns.blankBand(source, y, rows.height, scope.bounds);
+    if (rows.against == .backdrop) return;
+    const scope_bounds = scope.bounds();
+    const blank = columns.blankBand(source, y, rows.height, scope_bounds);
     // An empty band that changes layout spans its column.
-    const bounds = if (blank) scope.bounds else scope.span;
+    const bounds = if (blank) scope_bounds else scope.span;
     if (rows.side == .before) if (rows.opposite) |opposite| {
         // Unchanged columns outside the reported span can contain unrelated
         // paint. Test the same columns that the fallback would report.
-        if ((blank or (bounds.width != scope.bounds.width and columns.blankBand(source, y, rows.height, bounds))) and
+        if ((blank or (bounds.width != scope_bounds.width and columns.blankBand(source, y, rows.height, bounds))) and
             unchangedBlank(scope, bounds, y, opposite, rows.height)) return;
     };
     const box = Box.fromPixels(bounds.x, y, bounds.width, rows.height);
@@ -129,22 +150,23 @@ pub fn revealed(allocator: std.mem.Allocator, list: *std.ArrayList(value.Reveale
 }
 
 /// A resized edit can leave an unpaired tail against an unchanged background.
-/// Verify the paint across both images before reusing it, including any vertical border.
-pub fn sharedBackdrop(scope: Scope, old_y: usize, new_y: usize) ?[]const Pixel {
-    if (old_y >= scope.pair.before.height or new_y >= scope.pair.after.height) return null;
+/// Compares the tail against that background's row when the paint matches
+/// across both images, including any vertical border, else as plain rows.
+pub fn sharedBackdrop(scope: Scope, old_y: usize, new_y: usize) Against {
+    if (old_y >= scope.pair.before.height or new_y >= scope.pair.after.height) return .plain;
     const span = scope.span;
     const new = span.of(scope.pair.after, new_y);
     // The ordinary gap comparison already handles flat paint. Reuse a row
     // across the edit when both sides of the span show the same card edge.
     const edge = new[0];
     const fill = new[new.len / 2];
-    if (value.samePixel(edge, fill) or !value.samePixel(edge, new[new.len - 1])) return null;
+    if (value.samePixel(edge, fill) or !value.samePixel(edge, new[new.len - 1])) return .plain;
     var border: usize = 1;
     while (value.samePixel(edge, new[border])) : (border += 1) {}
-    for (new[new.len - border ..]) |p| if (!value.samePixel(p, edge)) return null;
-    for (new[border .. new.len - border]) |p| if (!value.samePixel(p, fill)) return null;
-    if (!pixel.sameRun(span.of(scope.pair.before, old_y), new)) return null;
-    return scope.pair.after.row(new_y);
+    for (new[new.len - border ..]) |p| if (!value.samePixel(p, edge)) return .plain;
+    for (new[border .. new.len - border]) |p| if (!value.samePixel(p, fill)) return .plain;
+    if (!pixel.sameRun(span.of(scope.pair.before, old_y), new)) return .plain;
+    return .{ .backdrop = scope.pair.after.row(new_y) };
 }
 
 fn clearRow(cells: []const mask.Cell, width: usize, y: usize) bool {
@@ -219,7 +241,7 @@ test "an interior blank run is ignored only if the layout retains its length" {
     after.fill(10, 20, 24, 5, ink);
     after.fill(10, 37, 30, 5, ink);
     const span: pixel.ColumnRange = .{ .x = 0, .width = 64 };
-    const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .bounds = span, .limits = test_limits };
+    const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .limits = test_limits, .lane = span, .part = .whole };
     try std.testing.expect(unchangedBlank(scope, span, 20, 25, 8));
     after.fill(10, 31, 30, 6, ink);
     try std.testing.expect(!unchangedBlank(scope, span, 20, 25, 8));
@@ -238,7 +260,7 @@ test "blank space above a fixed input bar does not inherit unrelated sidebar pai
         image.fill(20, 130, 110, 20, canvas.inkShade(190, 4));
         image.line(30, 112, 135, 0, 32);
     }
-    const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = .{ .x = 24, .width = 96 }, .bounds = .{ .x = 0, .width = 144 }, .limits = test_limits };
+    const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = .{ .x = 24, .width = 96 }, .limits = test_limits, .lane = .{ .x = 0, .width = 144 }, .part = .whole };
     var boxes: [2]regions.Candidate = undefined;
     var collector: Collector = .{ .boxes = &boxes, .gap_px = 0, .merge_gap_px = 0, .max_gap_px = 144 };
     var mask_cells: [96 * 20]mask.Cell = undefined;
@@ -260,8 +282,9 @@ test "an equal unpaired bottom margin does not produce a removal" {
         const scope: Scope = .{
             .pair = .{ .before = before.view, .after = after.view },
             .span = .{ .x = 0, .width = 64 },
-            .bounds = .{ .x = 0, .width = 64 },
             .limits = test_limits,
+            .lane = .{ .x = 0, .width = 64 },
+            .part = .whole,
         };
         var boxes: [2]regions.Candidate = undefined;
         var collector: Collector = .{ .boxes = &boxes, .gap_px = 0, .merge_gap_px = 0, .max_gap_px = 64 };

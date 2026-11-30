@@ -18,17 +18,23 @@ pub const Limits = struct {
 pub const Scope = struct {
     pair: value.Pair,
     span: ColumnRange,
-    /// Where to draw a gap with no changed pixels against its background.
-    bounds: ColumnRange,
     /// The comparison's limits, the same for every column group.
     limits: Limits,
-    /// The independently aligned column lane, if this is a column group.
-    frame: ?ColumnRange = null,
+    /// The columns a card search may widen into: the whole scope's bounds, or
+    /// a column group's lane.
+    lane: ColumnRange,
+    /// Whether the scope is the whole changed span or one independently
+    /// aligned column group.
+    part: enum { whole, group },
 
-    /// The columns a card search may widen into: the column group's lane, or
-    /// the whole bounds. Inline because a call made the Linux musl CLIs larger.
-    pub inline fn lane(self: Scope) ColumnRange {
-        return self.frame orelse self.bounds;
+    /// The columns a gap with no changed pixels is drawn against: the whole
+    /// scope's lane, or a column group's own span. Inline because a call
+    /// made the x86_64 Linux musl CLI 112 bytes larger.
+    pub inline fn bounds(self: Scope) ColumnRange {
+        return switch (self.part) {
+            .whole => self.lane,
+            .group => self.span,
+        };
     }
 };
 

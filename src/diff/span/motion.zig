@@ -59,7 +59,7 @@ pub fn gatherMoves(allocator: Allocator, moves: *std.ArrayList(value.Move), scop
             columns.blankBand(scope.pair.after, move.after.y, move.after.height, span)) continue;
         var full = move;
         const pitch = move.shift();
-        if (cards.enclosingCard(scope.pair.before, span, scope.lane(), move.before.y, cards.CardSearch.motion(span, pitch))) |card| {
+        if (cards.enclosingCard(scope.pair.before, span, scope.lane, move.before.y, cards.CardSearch.motion(span, pitch))) |card| {
             full.x = card.x;
             full.width = card.width;
         }
@@ -94,7 +94,7 @@ test "an aligned blank tail contributes no phantom move" {
     const after = try canvas.Canvas.init(64, 64);
     defer after.deinit();
     const span: pixel.ColumnRange = .{ .x = 0, .width = 64 };
-    const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .bounds = span, .limits = .{ .scroll_px = regions.scrollLimit(.one, std.math.inf(f64)), .local_px = regions.localLimit(4, 20) } };
+    const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .limits = .{ .scroll_px = regions.scrollLimit(.one, std.math.inf(f64)), .local_px = regions.localLimit(4, 20) }, .lane = span, .part = .whole };
     const band: rows.Band = .{ .before = 26, .after = 58, .removed = 6, .inserted = 6 };
     var moves: std.ArrayList(value.Move) = .empty;
     defer moves.deinit(std.testing.allocator);

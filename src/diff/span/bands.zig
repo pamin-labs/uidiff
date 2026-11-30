@@ -48,7 +48,7 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
         &.{.{ .before = 0, .after = 0, .removed = common, .inserted = common }};
 
     const extension = scope.pair.canvas().height - common;
-    var max_rows: usize = if (scope.frame != null and aligned == null) extension else 0;
+    var max_rows: usize = if (scope.part == .group and aligned == null) extension else 0;
     for (changes) |band| max_rows = @max(max_rows, band.removed, band.inserted);
     // Each band lies within at least one validated image, so its area fits the pixel cap.
     const scratch = try workspace.prepare(allocator, width * max_rows);
@@ -72,7 +72,13 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
                 const cells: mask.Mask = .{ .cells = changed, .width = width };
                 grouped = regions.group(collector, cells, seeds, .{ .left = left, .rows = .{ .paired = .{ .before = band.before, .after = band.after } } }) == .kept;
             }
-            if (band.mode == .replacement) compareReplacement(collector, scope, band, if (grouped) .kept else .none);
+            if (band.mode == .replacement) if (findReplacement(collector, scope, band)) |found| {
+                // Edge filtering can leave a thin stroke split into several
+                // groups. A kept component leaves only a one-row edit unfound.
+                // findReplacement sets both boxes from whole pixels, so the
+                // height compares exactly.
+                if (!grouped or found.before.?.height == 1) collector.add(found);
+            };
         }
         const old_tail = band.before + paired;
         const new_tail = band.after + paired;
@@ -80,12 +86,8 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
             .side = .before,
             .y = old_tail,
             .height = band.removed - paired,
-            .element = band.mode == .element,
+            .against = unpairedAgainst(scope, band, grouped, .before),
             .opposite = new_tail,
-            .background = if (band.mode == .regular and grouped and band.removed > paired)
-                unpaired.sharedBackdrop(scope, band.before + band.removed, new_tail)
-            else
-                null,
         });
         if (band.mode == .revealed) {
             const count = band.inserted - paired;
@@ -99,28 +101,26 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
             });
             continue;
         }
-        const background = switch (band.mode) {
-            .regular => if (grouped and band.inserted > paired)
-                unpaired.sharedBackdrop(scope, old_tail, band.after + band.inserted)
-            else
-                null,
-            else => null,
-        };
-        unpaired.collect(collector, scope, scratch, .{ .side = .after, .y = new_tail, .height = band.inserted - paired, .background = background, .element = band.mode == .element });
+        unpaired.collect(collector, scope, scratch, .{
+            .side = .after,
+            .y = new_tail,
+            .height = band.inserted - paired,
+            .against = unpairedAgainst(scope, band, grouped, .after),
+        });
     }
     if (aligned == null and extension != 0) {
         const tall = scope.pair.taller();
-        if (scope.frame != null) {
-            const short = scope.pair.get(tall.other());
-            unpaired.collect(collector, scope, scratch, .{
-                .side = tall,
-                .y = common,
-                .height = extension,
-                .background = short.row(common - 1),
-            });
-        } else {
-            const box = Box.fromPixels(scope.bounds.x, common, scope.bounds.width, extension);
-            collector.addSide(tall, box);
+        switch (scope.part) {
+            .group => {
+                const short = scope.pair.get(tall.other());
+                unpaired.collect(collector, scope, scratch, .{
+                    .side = tall,
+                    .y = common,
+                    .height = extension,
+                    .against = .{ .backdrop = short.row(common - 1) },
+                });
+            },
+            .whole => collector.addSide(tall, Box.fromPixels(scope.lane.x, common, scope.lane.width, extension)),
         }
     }
 }
@@ -137,10 +137,25 @@ fn knownPaint(image: value.Image, first: usize, count: usize, bounds: pixel.Colu
     return false;
 }
 
-// Edge filtering can hide pieces of a replacement stroke. Recover the
-// raw threshold bounds when no component survives or when the edit is
-// confined to one row.
-fn compareReplacement(collector: *Collector, scope: Scope, band: rows.Band, grouping: enum { none, kept }) void {
+// What a band's unpaired rows on `side` are compared against. When a
+// regular band's paired rows kept a component, its unpaired rows may share a
+// card edge with the other image.
+fn unpairedAgainst(scope: Scope, band: rows.Band, grouped: bool, side: value.Side) unpaired.Against {
+    const paired = @min(band.removed, band.inserted);
+    return switch (band.mode) {
+        .element => .element,
+        .regular => if (!grouped) .plain else switch (side) {
+            .before => if (band.removed > paired) unpaired.sharedBackdrop(scope, band.before + band.removed, band.after + paired) else .plain,
+            .after => if (band.inserted > paired) unpaired.sharedBackdrop(scope, band.before + paired, band.after + band.inserted) else .plain,
+        },
+        .hash_match, .replacement, .spacing, .revealed => .plain,
+    };
+}
+
+// Edge filtering can hide pieces of a replacement stroke. Finds the raw
+// threshold bounds of the band's changed pixels on both sides, when the
+// band's own rows change and enough pixels change to be reported.
+fn findReplacement(collector: *const Collector, scope: Scope, band: rows.Band) ?value.Region {
     std.debug.assert(band.removed == band.inserted);
     const rows_replaced = band.removed;
     const left = scope.span.x;
@@ -165,15 +180,13 @@ fn compareReplacement(collector: *Collector, scope: Scope, band: rows.Band, grou
             changed.includeRun(x, x + 1, y);
         }
     }
-    if (!inside or !collector.supports(pixels_changed)) return;
+    if (!inside or !collector.supports(pixels_changed)) return null;
     // Inside means at least one changed pixel was included.
     const found = changed.rect().?;
-    // Edge filtering can leave a thin stroke split into several groups.
-    if (grouping == .kept and found.height != 1) return;
-    collector.add(.{
+    return .{
         .before = Box.fromPixels(left + found.x, first_old + found.y, found.width, found.height),
         .after = Box.fromPixels(left + found.x, first_new + found.y, found.width, found.height),
-    });
+    };
 }
 
 // Alignment pairs rows on equal keys alone, and keys can collide, so a key
@@ -289,7 +302,7 @@ fn CollisionScene(comptime width: usize, comptime before_height: usize, comptime
         fn compareOn(self: *Self, side: value.Side, found: *[value.max_regions]Box) ![]const Box {
             const allocator = std.testing.allocator;
             const span: pixel.ColumnRange = .{ .x = 0, .width = width };
-            const scope: Scope = .{ .pair = self.pair(), .span = span, .bounds = span, .limits = test_limits };
+            const scope: Scope = .{ .pair = self.pair(), .span = span, .limits = test_limits, .lane = span, .part = .whole };
             var bands: [before_height + after_height + 1]rows.Band = undefined;
             var filtered: [before_height + after_height]u64 = undefined;
             var alignment: rows.Workspace = .{};
@@ -331,7 +344,7 @@ test "pruneMatched keeps a hash-matched band whose pixels differ" {
         .after = .{ .width = 1, .height = 2, .pixels = &after_pixels },
     };
     const span: pixel.ColumnRange = .{ .x = 0, .width = 1 };
-    const scope: Scope = .{ .pair = pair, .span = span, .bounds = span, .limits = test_limits };
+    const scope: Scope = .{ .pair = pair, .span = span, .limits = test_limits, .lane = span, .part = .whole };
     // Alignment marks a band a hash match on equal keys alone, so a collision
     // looks like this to pruneMatched.
     var bands = [_]rows.Band{
@@ -476,7 +489,7 @@ test "a taller button excludes unchanged card borders on unpaired rows" {
         image.line(40, 300, 220 + growth, 6, 28);
     }
     const span: pixel.ColumnRange = .{ .x = 24, .width = 298 };
-    const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .bounds = span, .limits = test_limits };
+    const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .limits = test_limits, .lane = span, .part = .whole };
     var storage: [value.max_regions]regions.Candidate = undefined;
     var collector: Collector = .{ .boxes = &storage, .gap_px = 4, .merge_gap_px = 4, .max_gap_px = 20 };
     var workspace: Workspace = .{};
