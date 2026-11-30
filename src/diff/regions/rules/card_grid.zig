@@ -27,7 +27,7 @@ pub fn apply(context: *Context, storage: []candidate.Candidate, count: usize) us
 fn pairCardGrid(boxes: []candidate.Candidate, context: *const Context) void {
     const pair, const scale = .{ context.pair, context.scale };
     if (boxes.len < min_grid_slots or boxes.len > max_grid_slots) return;
-    var slots: [candidate.max_regions]Box = undefined;
+    var slots: [value.max_regions]Box = undefined;
     const row = candidate.stationaryBoxes(boxes, &slots) orelse return;
     std.sort.insertion(Box, row, {}, boxLeftOf);
     const first = row[0];

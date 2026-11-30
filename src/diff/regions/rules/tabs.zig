@@ -22,7 +22,7 @@ pub fn apply(context: *Context, storage: []candidate.Candidate, count: usize) us
     const boxes = storage[0..count];
     const pair, const scale = .{ context.pair, context.scale };
     if (boxes.len != tab_parts) return boxes.len;
-    var stationary: [candidate.max_regions]Box = undefined;
+    var stationary: [value.max_regions]Box = undefined;
     const parts = candidate.stationaryBoxes(boxes, &stationary) orelse return boxes.len;
     std.sort.insertion(Box, parts, {}, boxAbove);
     const label, const first, const last = parts[0..tab_parts].*;

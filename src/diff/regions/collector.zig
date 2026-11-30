@@ -98,7 +98,7 @@ pub const Collector = struct {
     /// Merges nearby evidence, discards noise, and bounds the output count.
     fn growGap(self: *Collector) void {
         self.discardSparse();
-        while (self.len > candidate.max_regions) self.expand();
+        while (self.len > value.max_regions) self.expand();
     }
 
     fn discardSparse(self: *Collector) void {

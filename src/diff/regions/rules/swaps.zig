@@ -22,7 +22,7 @@ pub fn apply(context: *Context, storage: []candidate.Candidate, count: usize) us
 fn mergeSwap(boxes: []candidate.Candidate, moves: []const value.Move, pair: value.Pair, scale: value.Scale) ?usize {
     if (pair.before.width != pair.after.width or pair.before.height != pair.after.height) return null;
     if (moves.len == 1 and boxes.len == 2) return reciprocalMove(boxes, moves[0], pair);
-    if (moves.len != 0 or boxes.len < 3 or boxes.len > candidate.max_regions) return null;
+    if (moves.len != 0 or boxes.len < 3 or boxes.len > value.max_regions) return null;
     return positionalSwap(boxes, pair, scale.devicePixels(max_swap_pitch));
 }
 
@@ -46,7 +46,7 @@ fn reciprocalMove(boxes: []candidate.Candidate, move: value.Move, pair: value.Pa
 }
 
 fn positionalSwap(boxes: []candidate.Candidate, pair: value.Pair, max_pitch: f64) ?usize {
-    var storage: [candidate.max_regions]Box = undefined;
+    var storage: [value.max_regions]Box = undefined;
     const stationary = candidate.stationaryBoxes(boxes, &storage) orelse return null;
     var top = stationary[0];
     var whole = top;

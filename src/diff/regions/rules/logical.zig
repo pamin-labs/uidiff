@@ -30,7 +30,7 @@ const compact_card_height = value.CssPx.init(128);
 const compact_card_width = value.CssPx.init(360);
 
 // Bound outline work across merge restarts.
-const max_card_probes = candidate.max_regions * candidate.max_regions;
+const max_card_probes = value.max_regions * value.max_regions;
 
 const card_corner_reach = value.CssPx.init(20);
 
