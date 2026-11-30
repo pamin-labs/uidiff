@@ -159,6 +159,8 @@ pub fn groupElement(collector: *Collector, change_cells: Mask, at: Placement) bo
 }
 
 fn discardUnsupported(change_cells: Mask, minimum: usize) void {
+    std.debug.assert(minimum > 0);
+    std.debug.assert(minimum <= min_region_pixels);
     var start: usize = 0;
     while (mask.nextCell(change_cells.cells, start, .needs_support)) |index| {
         start = index + 1;
