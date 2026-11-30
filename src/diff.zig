@@ -120,6 +120,20 @@ test "invalid borrowed shapes and non-finite scales fail at the comparison bound
     try std.testing.expectError(error.InvalidScale, compare(std.testing.allocator, .{ .before = one, .after = one }, .{ .scale = .{ .factor = std.math.nan(f64) } }));
 }
 
+test "a comparison's findings carry its scale to the sheet" {
+    const old = [_]value.Pixel{ .{ 0, 0, 0, 255 }, .{ 10, 0, 0, 255 } };
+    const new = [_]value.Pixel{ .{ 0, 0, 0, 255 }, .{ 64, 0, 0, 255 } };
+    const before: Image = .{ .width = 1, .height = old.len, .pixels = &old };
+    const after: Image = .{ .width = 1, .height = new.len, .pixels = &new };
+    const scale: Scale = .{ .factor = 2 };
+    // Equal images return early; changed ones run the whole comparison.
+    for ([_]Image{ before, after }) |target| {
+        const result = try compare(std.testing.allocator, .{ .before = before, .after = target }, .{ .scale = scale });
+        defer result.deinit(std.testing.allocator);
+        try std.testing.expectEqual(scale.factor, result.findings().scale.factor);
+    }
+}
+
 test "comparison releases each allocation on failure" {
     const fixture = struct {
         fn comparePair(allocator: Allocator, before: Image, after: Image) !void {
