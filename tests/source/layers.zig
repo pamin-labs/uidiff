@@ -113,7 +113,7 @@ const sample_agents =
     \\| `export` | `src/codec/png/stb.zig` |
     \\| `cases` | `tests/fuzz/` |
     \\| `uidiff_testing` | `tests/decode.zig` |
-    \\| `uidiff_test_canvas` | `src/diff/` `src/testing.zig` `src/testing/expect.zig` |
+    \\| `uidiff_test_canvas` | `src/diff/` `src/testing.zig` `src/testing/expect.zig` `src/annotate/` |
     \\
     \\| Submodule root | Implementation directory |
     \\| --- | --- |
@@ -494,6 +494,8 @@ test "diff units only import lower tiers and fixtures stay in test scope" {
         .{ .path = "src/diff/rows/assembly.zig", .text = "test { _ = @import(\"../../testing/fuzz.zig\"); }", .refused = error.ForbiddenImport },
         .{ .path = "src/diff/rows/assembly.zig", .text = "const canvas = @import(\"uidiff_test_canvas\");", .refused = error.ForbiddenImport },
         .{ .path = "src/diff/rows/assembly.zig", .text = "test { _ = @import(\"uidiff_test_canvas\"); }" },
+        .{ .path = "src/annotate/ribbons.zig", .text = "const canvas = @import(\"uidiff_test_canvas\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/annotate/ribbons.zig", .text = "test { _ = @import(\"uidiff_test_canvas\"); }" },
         .{ .path = "tests/decode.zig", .text = "const sample = @import(\"../src/testing/jpeg.zig\");", .refused = error.ForbiddenImport },
         .{ .path = "tests/decode.zig", .text = "test { _ = @import(\"../src/testing/canvas.zig\"); }", .refused = error.ForbiddenImport },
         .{ .path = "src/testing/expect.zig", .text = "const api = @import(\"../root.zig\");", .refused = error.ForbiddenImport },
