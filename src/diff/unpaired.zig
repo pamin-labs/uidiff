@@ -41,7 +41,7 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
     const width = scope.span.width;
     const y = rows.y;
     if (rows.element and rows.background == null) {
-        if (cards.enclosingCard(source, scope.span, scope.frame orelse scope.bounds, y, cards.CardSearch.motion(scope.span, rows.count))) |card| {
+        if (cards.enclosingCard(source, scope.span, scope.lane(), y, cards.CardSearch.motion(scope.span, rows.count))) |card| {
             const box = Box.fromPixels(card.x, card.y, card.width, card.height);
             collector.addOn(rows.side, box);
             return;

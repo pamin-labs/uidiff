@@ -11,4 +11,10 @@ pub const Scope = struct {
     bounds: Span,
     /// The independently aligned column lane, if this is a column group.
     frame: ?Span = null,
+
+    /// The columns a card search may widen into: the column group's lane, or
+    /// the whole bounds. Inline because a call made the Linux musl CLIs larger.
+    pub inline fn lane(self: Scope) Span {
+        return self.frame orelse self.bounds;
+    }
 };
