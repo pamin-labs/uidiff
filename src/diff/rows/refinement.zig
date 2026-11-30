@@ -94,7 +94,7 @@ fn prefersGrowthOffset(sample: band.Sample, row_band: band.Band, growth: usize) 
 
 // Equivalent repeated rows can match at several boundaries. Prefer the
 // smallest enclosure that covers the changed content.
-fn compactElement(image: Image, first: usize, last: usize, count: usize, bounds: pixel.ColumnRange) usize {
+fn compactElement(image: Image, first: usize, last: usize, count: usize, sample_columns: pixel.ColumnRange) usize {
     if (first == last) return last;
     var best = last;
     var best_top = image.height;
@@ -105,10 +105,10 @@ fn compactElement(image: Image, first: usize, last: usize, count: usize, bounds:
     for (first..last + 1) |y| {
         const bottom = y + count;
         while (end < bottom) : (end += 1) {
-            if (!columns.blankBand(image, end, 1, bounds)) bottom_ink = end + 1;
+            if (!columns.blankBand(image, end, 1, sample_columns)) bottom_ink = end + 1;
         }
         top = @max(y, top);
-        while (top < bottom_ink and columns.blankBand(image, top, 1, bounds)) : (top += 1) {}
+        while (top < bottom_ink and columns.blankBand(image, top, 1, sample_columns)) : (top += 1) {}
         if (bottom_ink <= top) continue;
         const height = bottom_ink - top;
         if (height < best_height or (height == best_height and top <= best_top)) {
@@ -157,9 +157,9 @@ fn refineMixedPaths(sample: band.Sample, scroll: usize, bands: []band.Band) void
 // already establish a shift.
 fn shapeKeepsShift(sample: band.Sample, scroll: usize, gap: band.Band) bool {
     if (@min(gap.before, gap.after) == 0) return false;
-    const count = @min(gap.removed, gap.inserted);
-    const shift = @max(gap.removed, gap.inserted) - count;
-    if (shift <= scroll or count < min_silhouette_band_rows) return false;
+    const height = @min(gap.removed, gap.inserted);
+    const shift = @max(gap.removed, gap.inserted) - height;
+    if (shift <= scroll or height < min_silhouette_band_rows) return false;
     const inserted = gap.inserted > gap.removed;
     const long_side: value.Side = if (inserted) .after else .before;
     const short = sample.pair.get(long_side.other());
@@ -173,24 +173,24 @@ fn shapeKeepsShift(sample: band.Sample, scroll: usize, gap: band.Band) bool {
     const totals = sampleBand(.silhouette, .{ .before = short, .after = long }, sample.columns, .{
         .before_y = short_y,
         .after_y = long_y,
-        .height = count,
+        .height = height,
         .shift = shift,
     }, backdrop);
     return totals.appearance >= min_sample_support and totals.positional >= min_sample_support and totals.shifted == 0;
 }
 
-fn sampleBand(comptime mode: enum { color, silhouette }, pair: value.Pair, bounds: pixel.ColumnRange, row_band: PixelBand, backdrop: []const value.Pixel) PixelSamples {
+fn sampleBand(comptime mode: enum { color, silhouette }, pair: value.Pair, sample_columns: pixel.ColumnRange, row_band: PixelBand, backdrop: []const value.Pixel) PixelSamples {
     const columns_target = if (mode == .color) color_sample_columns else silhouette_sample_columns;
-    const x_step = @max(1, bounds.width / columns_target);
+    const x_step = @max(1, sample_columns.width / columns_target);
     const y_step = @max(1, row_band.height / sample_rows);
     var totals: PixelSamples = .{};
     var y: usize = 0;
     while (y < row_band.height) : (y += y_step) {
-        const old = bounds.of(pair.before, row_band.before_y + y);
-        const same = bounds.of(pair.after, row_band.after_y + y);
-        const moved = bounds.of(pair.after, row_band.after_y + row_band.shift + y);
+        const old = sample_columns.of(pair.before, row_band.before_y + y);
+        const same = sample_columns.of(pair.after, row_band.after_y + y);
+        const moved = sample_columns.of(pair.after, row_band.after_y + row_band.shift + y);
         var x: usize = 0;
-        while (x < bounds.width) : (x += x_step) {
+        while (x < sample_columns.width) : (x += x_step) {
             if (mode == .color) {
                 totals.positional += @intFromBool(!value.samePixel(old[x], same[x]));
                 totals.shifted += @intFromBool(!value.samePixel(old[x], moved[x]));

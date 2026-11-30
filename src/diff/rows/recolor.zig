@@ -86,10 +86,10 @@ pub fn localEditCost(before: band.Keys, after: band.Keys, first: usize, bounds: 
     return .{ .cost = 2 * replaced, .end = end, .limit = limit };
 }
 
-fn stationaryContour(pair: value.Pair, changed: pixel.ColumnRange, top: usize, bottom: usize) bool {
+fn stationaryContour(pair: value.Pair, changed: pixel.ColumnRange, first: usize, end: usize) bool {
     const right = changed.x + changed.width;
     if (changed.x == 0 or right >= pair.common().width) return false;
-    for (top..bottom) |y| {
+    for (first..end) |y| {
         const old = pair.before.row(y);
         const new = pair.after.row(y);
         const backdrop = old[changed.x - 1];
@@ -102,11 +102,11 @@ fn stationaryContour(pair: value.Pair, changed: pixel.ColumnRange, top: usize, b
     return true;
 }
 
-fn flatChanges(pair: value.Pair, changed: pixel.ColumnRange, top: usize, bottom: usize) bool {
+fn flatChanges(pair: value.Pair, changed: pixel.ColumnRange, first: usize, end: usize) bool {
     var colors: ?[2]value.Pixel = null;
     var old_flat = true;
     var new_flat = true;
-    for (top..bottom) |y| {
+    for (first..end) |y| {
         const before = changed.of(pair.before, y);
         const after = changed.of(pair.after, y);
         for (before, after) |old, new| {

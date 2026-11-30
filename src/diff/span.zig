@@ -83,15 +83,15 @@ pub fn collect(allocator: Allocator, collector: *Collector, moves: *std.ArrayLis
 }
 
 fn mixedShifts(aligned_bands: []const rows.Band) bool {
-    var shift: ?isize = null;
+    var first_displacement: ?isize = null;
     var brief = false;
     var different = false;
     for (aligned_bands) |band| {
         const height = @min(band.removed, band.inserted);
         if (height == 0 or band.before == band.after) continue;
         const displacement = value.displacement(band.before, band.after);
-        if (shift == null) shift = displacement;
-        different = different or displacement != shift.?;
+        if (first_displacement == null) first_displacement = displacement;
+        different = different or displacement != first_displacement.?;
         brief = brief or height < short_shift_rows;
         if (brief and different) return true;
     }
