@@ -3,6 +3,7 @@
 const std = @import("std");
 const candidate = @import("../candidate.zig");
 const bounds = @import("bounds.zig");
+const Context = @import("context.zig").Context;
 const scrim = @import("scrim.zig");
 const text_lines = @import("text_lines.zig");
 const value = @import("../../../value.zig");
@@ -26,8 +27,13 @@ const corner_join_reach_px = 4;
 
 const max_corner_rail = value.CssPx.init(2048);
 
-/// Groups stationary corner changes when the unchanged straight edges connect them.
-pub noinline fn mergeCorners(boxes: []candidate.Candidate, pair: value.Pair, scale: value.Scale) usize {
+/// Groups stationary corner changes when the unchanged straight edges connect
+/// them. Asserts count is within storage.
+pub noinline fn apply(context: *Context, storage: []candidate.Candidate, count: usize) usize {
+    std.debug.assert(count <= storage.len);
+    if (count <= 1) return count;
+    const boxes = storage[0..count];
+    const pair, const scale = .{ context.pair, context.scale };
     var len = boxes.len;
     const limit = scale.devicePixels(text_lines.line_height);
     const max_rail = scale.devicePixels(max_corner_rail);
@@ -218,10 +224,11 @@ test "four corners follow a continuous outline even when its straight edges diff
         edit.* = .{ .region = .{ .before = box, .after = box }, .pixels = 8 };
     }
     var candidates = edits;
-    try std.testing.expectEqual(@as(usize, 1), mergeCorners(&candidates, .{ .before = before.view, .after = after.view }, .one));
+    var context = Context.init(.{ .before = before.view, .after = after.view }, .one, &.{});
+    try std.testing.expectEqual(@as(usize, 1), apply(&context, &candidates, candidates.len));
     for ([_]canvas.Canvas{ before, after }) |image| image.fill(104, 20, 16, 115, canvas.inkShade(255, 4));
     candidates = edits;
-    try std.testing.expectEqual(edits.len, mergeCorners(&candidates, .{ .before = before.view, .after = after.view }, .one));
+    try std.testing.expectEqual(edits.len, apply(&context, &candidates, candidates.len));
     try std.testing.expectEqualDeep(edits, candidates);
 }
 
@@ -255,7 +262,8 @@ test "an outline inside a narrower after image is read with each image's width" 
         after.fill(x + 3, y + 4, 6, 4, canvas.inkShade(80, 4));
         edit.* = .{ .region = .{ .before = box, .after = box }, .pixels = 8 };
     }
-    try std.testing.expectEqual(@as(usize, 1), mergeCorners(&candidates, .{ .before = before.view, .after = after.view }, .one));
+    var context = Context.init(.{ .before = before.view, .after = after.view }, .one, &.{});
+    try std.testing.expectEqual(@as(usize, 1), apply(&context, &candidates, candidates.len));
 }
 
 test "corners outside a narrower after image do not form an outline" {
@@ -278,7 +286,8 @@ test "corners outside a narrower after image do not form an outline" {
     }
     var candidates: [boxes.len]candidate.Candidate = undefined;
     for (boxes, &candidates) |box, *edit| edit.* = .{ .region = .{ .before = box, .after = box }, .pixels = 8 };
-    try std.testing.expectEqual(boxes.len, mergeCorners(&candidates, .{ .before = before.view, .after = after.view }, .one));
+    var context = Context.init(.{ .before = before.view, .after = after.view }, .one, &.{});
+    try std.testing.expectEqual(boxes.len, apply(&context, &candidates, candidates.len));
 }
 
 test "viewport clipped corners join only across a continuous straight edge" {
@@ -301,10 +310,11 @@ test "viewport clipped corners join only across a continuous straight edge" {
         image.fill(205, 55, shape, 9, canvas.inkShade(68, 4));
     }
     var candidates = edits;
-    try std.testing.expectEqual(@as(usize, 1), mergeCorners(&candidates, .{ .before = before.view, .after = after.view }, .one));
+    var context = Context.init(.{ .before = before.view, .after = after.view }, .one, &.{});
+    try std.testing.expectEqual(@as(usize, 1), apply(&context, &candidates, candidates.len));
     for ([_]canvas.Canvas{ before, after }) |image| image.fill(116, 44, 18, 20, canvas.inkShade(255, 4));
     candidates = edits;
-    try std.testing.expectEqual(edits.len, mergeCorners(&candidates, .{ .before = before.view, .after = after.view }, .one));
+    try std.testing.expectEqual(edits.len, apply(&context, &candidates, candidates.len));
     try std.testing.expectEqualDeep(edits, candidates);
 }
 
@@ -326,7 +336,8 @@ test "audit: unrelated bottom-clipped labels on one footer stay separate" {
         .{ .region = .{ .before = b, .after = b }, .pixels = 8 },
     };
     var candidates = edits;
-    try std.testing.expectEqual(edits.len, mergeCorners(&candidates, .{ .before = before.view, .after = after.view }, .one));
+    var context = Context.init(.{ .before = before.view, .after = after.view }, .one, &.{});
+    try std.testing.expectEqual(edits.len, apply(&context, &candidates, candidates.len));
     try std.testing.expectEqualDeep(edits, candidates);
 }
 
@@ -350,7 +361,8 @@ test "round 25 audit: glyph stems below a divider do not close the corners" {
         .{ .region = .{ .before = a, .after = a }, .pixels = 8 },
         .{ .region = .{ .before = b, .after = b }, .pixels = 8 },
     };
-    try std.testing.expectEqual(edits.len, mergeCorners(&edits, .{ .before = before.view, .after = after.view }, .one));
+    var context = Context.init(.{ .before = before.view, .after = after.view }, .one, &.{});
+    try std.testing.expectEqual(edits.len, apply(&context, &edits, edits.len));
 }
 
 test "corner rail reach follows logical scale at double density" {
@@ -367,8 +379,10 @@ test "corner rail reach follows logical scale at double density" {
         .{ .region = .{ .before = a, .after = a }, .pixels = 8 },
         .{ .region = .{ .before = b, .after = b }, .pixels = 8 },
     };
-    try std.testing.expectEqual(edits.len, mergeCorners(&edits, .{ .before = image.view, .after = image.view }, .one));
-    try std.testing.expectEqual(@as(usize, 1), mergeCorners(&edits, .{ .before = image.view, .after = image.view }, Scale.parse("2").?));
+    var single = Context.init(.{ .before = image.view, .after = image.view }, .one, &.{});
+    try std.testing.expectEqual(edits.len, apply(&single, &edits, edits.len));
+    var double = Context.init(.{ .before = image.view, .after = image.view }, Scale.parse("2").?, &.{});
+    try std.testing.expectEqual(@as(usize, 1), apply(&double, &edits, edits.len));
 }
 
 test {

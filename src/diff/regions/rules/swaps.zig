@@ -3,14 +3,23 @@
 const std = @import("std");
 const candidate = @import("../candidate.zig");
 const bounds = @import("bounds.zig");
+const Context = @import("context.zig").Context;
 const value = @import("../../../value.zig");
 const pixel = @import("../../pixel.zig");
 const Box = value.Box;
 
 const max_swap_pitch = value.CssPx.init(128);
 
-/// Puts a byte-exact exchange of two adjacent row bands into one delta.
-pub fn mergeSwap(boxes: []candidate.Candidate, moves: []const value.Move, pair: value.Pair, scale: value.Scale) ?usize {
+/// Puts a byte-exact exchange of two adjacent row bands into one delta and
+/// clears the moves it explains. Asserts count is within storage.
+pub fn apply(context: *Context, storage: []candidate.Candidate, count: usize) usize {
+    std.debug.assert(count <= storage.len);
+    const len = mergeSwap(storage[0..count], context.moves, context.pair, context.scale) orelse return count;
+    context.moves = &.{};
+    return len;
+}
+
+fn mergeSwap(boxes: []candidate.Candidate, moves: []const value.Move, pair: value.Pair, scale: value.Scale) ?usize {
     if (pair.before.width != pair.after.width or pair.before.height != pair.after.height) return null;
     if (moves.len == 1 and boxes.len == 2) return reciprocalMove(boxes, moves[0], pair);
     if (moves.len != 0 or boxes.len < 3 or boxes.len > candidate.max_regions) return null;

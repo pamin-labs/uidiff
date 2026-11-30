@@ -3,6 +3,7 @@
 const std = @import("std");
 const candidate = @import("../candidate.zig");
 const bounds = @import("bounds.zig");
+const Context = @import("context.zig").Context;
 const text_lines = @import("text_lines.zig");
 const value = @import("../../../value.zig");
 const cards = @import("../../cards.zig");
@@ -44,9 +45,14 @@ const shift_columns = 512;
 const shift_min_pixels = 16;
 
 /// Joins the retained boxes that together describe a single visible edit.
-pub noinline fn mergeLogical(boxes: []candidate.Candidate, pair: value.Pair, scale: value.Scale, moves: []const value.Move) usize {
+/// Asserts count is within storage.
+pub noinline fn apply(context: *Context, storage: []candidate.Candidate, count: usize) usize {
+    std.debug.assert(count <= storage.len);
+    if (count <= 1) return count;
+    const boxes = storage[0..count];
+    const pair, const scale = .{ context.pair, context.scale };
     var len = boxes.len;
-    var card_probes: usize = if (moves.len == 0) max_card_probes else 0;
+    var card_probes: usize = if (context.moves.len == 0) max_card_probes else 0;
     var i: usize = 0;
     while (i < len) {
         var j = i + 1;
@@ -219,10 +225,11 @@ test "one-sided stacks join across a blank seam but keep painted rows separate" 
         .{ .region = .{ .after = Box.fromPixels(6, 29, 36, 15) }, .pixels = 540 },
     };
     var boxes = parts;
-    try std.testing.expectEqual(@as(usize, 1), mergeLogical(&boxes, .{ .before = image, .after = image }, .one, &.{}));
+    var context = Context.init(.{ .before = image, .after = image }, .one, &.{});
+    try std.testing.expectEqual(@as(usize, 1), apply(&context, &boxes, boxes.len));
     boxes = parts;
     pixels[20 * width + 20] = ink;
-    try std.testing.expectEqual(@as(usize, 2), mergeLogical(&boxes, .{ .before = image, .after = image }, .one, &.{}));
+    try std.testing.expectEqual(@as(usize, 2), apply(&context, &boxes, boxes.len));
 }
 
 test {
@@ -243,7 +250,8 @@ test {
         .x = 160,
         .width = 24,
     }};
-    const len = mergeLogical(&candidates, .{ .before = before.view, .after = after.view }, .one, &row_moves);
+    var context = Context.init(.{ .before = before.view, .after = after.view }, .one, &row_moves);
+    const len = apply(&context, &candidates, candidates.len);
     var edits: [candidates.len]value.Region = undefined;
     for (edits[0..len], candidates[0..len]) |*edit, entry| edit.* = entry.region;
     try std.testing.expectEqual(@as(usize, 1), moves.keepMoves(&row_moves, edits[0..len], .one, moves.scrollLimit(.one, std.math.inf(f64))));

@@ -3,6 +3,7 @@
 const std = @import("std");
 const candidate = @import("../candidate.zig");
 const bounds = @import("bounds.zig");
+const Context = @import("context.zig").Context;
 const value = @import("../../../value.zig");
 const pixel = @import("../../pixel.zig");
 const Box = value.Box;
@@ -15,8 +16,15 @@ const min_grid_card_extent = value.CssPx.init(32);
 
 const max_grid_gutter = value.CssPx.init(48);
 
-/// Pairs horizontally reflowed cards and leaves the unmatched card one-sided.
-pub fn pairCardGrid(boxes: []candidate.Candidate, pair: value.Pair, scale: value.Scale) void {
+/// Pairs horizontally reflowed cards, when no move is retained, and leaves the
+/// unmatched card one-sided. Asserts count is within storage.
+pub fn apply(context: *Context, storage: []candidate.Candidate, count: usize) usize {
+    std.debug.assert(count <= storage.len);
+    if (context.moves.len == 0) pairCardGrid(storage[0..count], context.pair, context.scale);
+    return count;
+}
+
+fn pairCardGrid(boxes: []candidate.Candidate, pair: value.Pair, scale: value.Scale) void {
     if (boxes.len < min_grid_slots or boxes.len > max_grid_slots) return;
     var slots: [candidate.max_regions]Box = undefined;
     const row = candidate.stationaryBoxes(boxes, &slots) orelse return;

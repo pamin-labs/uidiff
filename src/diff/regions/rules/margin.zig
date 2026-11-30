@@ -4,6 +4,7 @@ const std = @import("std");
 const candidate = @import("../candidate.zig");
 const bounds = @import("bounds.zig");
 const collector = @import("../collector.zig");
+const Context = @import("context.zig").Context;
 const scrim = @import("scrim.zig");
 const value = @import("../../../value.zig");
 const Box = value.Box;
@@ -21,9 +22,20 @@ const shade_support_divisor = 2;
 // A small drift in shadow transmission is insufficient to separate an edit.
 const shade_mark_residual: f32 = 6;
 
-/// Finds a separate colour edit embedded in a flat dimmed margin. The enclosing
+/// Adds a separate colour edit embedded in the flat dimmed margin of the one
+/// candidate, when no move is retained and storage has room. The enclosing
 /// region remains available to account for the rest of the changed pixels.
-pub fn shadeMarginEdit(region: Region, pair: value.Pair, scale: value.Scale) ?candidate.Candidate {
+/// Asserts count is within storage.
+pub fn apply(context: *Context, storage: []candidate.Candidate, count: usize) usize {
+    std.debug.assert(count <= storage.len);
+    if (count != 1 or context.moves.len != 0 or storage.len <= 1) return count;
+    // This smaller edit has independent evidence inside the shaded extent.
+    // It must bypass the normal nearby-box merger.
+    storage[1] = shadeMarginEdit(storage[0].region, context.pair, context.scale) orelse return count;
+    return 2;
+}
+
+fn shadeMarginEdit(region: Region, pair: value.Pair, scale: value.Scale) ?candidate.Candidate {
     if (pair.before.width != pair.after.width or pair.before.height != pair.after.height) return null;
     const box = candidate.stationaryBox(region) orelse return null;
     const viewport = Box.fromPixels(0, 0, pair.before.width, pair.before.height);

@@ -3,6 +3,7 @@
 const std = @import("std");
 const candidate = @import("../candidate.zig");
 const bounds = @import("bounds.zig");
+const Context = @import("context.zig").Context;
 const scrim = @import("scrim.zig");
 const text_lines = @import("text_lines.zig");
 const value = @import("../../../value.zig");
@@ -16,7 +17,11 @@ const tab_indicator_height = value.CssPx.init(6);
 const tab_label_gap = value.CssPx.init(16);
 
 /// Joins a tab indicator transfer with its reciprocal label restyling.
-pub fn mergeTabSelection(boxes: []candidate.Candidate, pair: value.Pair, scale: value.Scale) usize {
+/// Asserts count is within storage.
+pub fn apply(context: *Context, storage: []candidate.Candidate, count: usize) usize {
+    std.debug.assert(count <= storage.len);
+    const boxes = storage[0..count];
+    const pair, const scale = .{ context.pair, context.scale };
     if (boxes.len != tab_parts) return boxes.len;
     var stationary: [candidate.max_regions]Box = undefined;
     const parts = candidate.stationaryBoxes(boxes, &stationary) orelse return boxes.len;

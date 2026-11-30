@@ -5,13 +5,7 @@ const value = @import("../value.zig");
 const Allocator = std.mem.Allocator;
 const candidate = @import("regions/candidate.zig");
 const fill = @import("regions/fill.zig");
-const swaps = @import("regions/rules/swaps.zig");
-const tabs = @import("regions/rules/tabs.zig");
-const card_grid = @import("regions/rules/card_grid.zig");
-const overlay = @import("regions/rules/overlay.zig");
-const margin = @import("regions/rules/margin.zig");
-const corners = @import("regions/rules/corners.zig");
-const logical = @import("regions/rules/logical.zig");
+const rules = @import("regions/rules.zig");
 const ordering = @import("regions/ordering.zig");
 const moves = @import("regions/moves.zig");
 
@@ -42,28 +36,15 @@ pub const groupElement = fill.groupElement;
 pub fn resolve(allocator: Allocator, collector: *Collector, movement: *std.ArrayList(value.Move), pair: value.Pair, scale: value.Scale, scroll_limit_px: usize) Allocator.Error![]value.Region {
     const retained = collector.retain();
     const storage = retained.buffer;
-    var count = retained.count;
-    if (swaps.mergeSwap(storage[0..count], movement.items, pair, scale)) |len| {
-        count = len;
-        movement.clearRetainingCapacity();
-    }
-    if (count > 1) count = corners.mergeCorners(storage[0..count], pair, scale);
-    if (count > 1) count = logical.mergeLogical(storage[0..count], pair, scale, movement.items);
-    count = tabs.mergeTabSelection(storage[0..count], pair, scale);
-    if (movement.items.len == 0) card_grid.pairCardGrid(storage[0..count], pair, scale);
-    if (count == 1 and movement.items.len == 0 and storage.len > 1) {
-        if (margin.shadeMarginEdit(storage[0].region, pair, scale)) |mark| {
-            // This smaller edit has independent evidence inside the shaded
-            // extent. It must bypass the normal nearby-box merger.
-            storage[1] = mark;
-            count = 2;
-        }
-    }
+    var context = rules.Context.init(pair, scale, movement.items);
+    const count = rules.apply(&context, storage, retained.count);
+    // A rule that explains the retained moves clears them.
+    if (context.moves.len == 0) movement.clearRetainingCapacity();
     const out = try allocator.alloc(value.Region, count);
     for (out, storage[0..count]) |*region, box| region.* = box.region;
     if (movement.items.len != 0) movement.shrinkRetainingCapacity(moves.keepMoves(movement.items, out, scale, scroll_limit_px));
     moves.trimBlankTails(movement.items, pair, scale);
-    if (out.len == 1 and movement.items.len == 0) overlay.classifyOverlay(&out[0], pair, scale);
+    if (out.len == 1 and movement.items.len == 0) rules.classifyOverlay(&out[0], pair, scale);
     ordering.finish(out, pair.before.size(), pair.after.size(), scale);
     return out;
 }
