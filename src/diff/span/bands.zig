@@ -11,7 +11,6 @@ const unpaired = @import("unpaired.zig");
 const Allocator = std.mem.Allocator;
 const Box = value.Box;
 const Collector = regions.Collector;
-const Evidence = @import("evidence.zig").Evidence;
 const Workspace = @import("workspace.zig").Workspace;
 const Pixel = value.Pixel;
 const Raster = detect.Raster;
@@ -31,8 +30,7 @@ const test_limits: Limits = .{
 /// each unpaired run against the gap it is aligned to, and, without an
 /// alignment, the rows past the shorter image. Null compares rows by position.
 /// Asserts an alignment's key slices hold one key per row of each image.
-pub fn compareSpan(allocator: Allocator, evidence: *Evidence, scope: Scope, aligned: ?rows.Aligned, workspace: *Workspace) Allocator.Error!void {
-    const collector = &evidence.collector;
+pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.ArrayList(value.Revealed), scope: Scope, aligned: ?rows.Aligned, workspace: *Workspace) Allocator.Error!void {
     const before = scope.pair.before;
     const after = scope.pair.after;
     if (aligned) |alignment| {
@@ -92,7 +90,7 @@ pub fn compareSpan(allocator: Allocator, evidence: *Evidence, scope: Scope, alig
         if (band.mode == .revealed) {
             const count = band.inserted - paired;
             if (knownPaint(after, new_tail, count, scope.span)) continue;
-            try unpaired.revealed(allocator, &evidence.revealed, scope, scratch, .{
+            try unpaired.revealed(allocator, revealed, scope, scratch, .{
                 .y = new_tail,
                 .height = count,
                 .background = after.row(band.mode.revealed),
@@ -299,14 +297,14 @@ fn CollisionScene(comptime width: usize, comptime before_height: usize, comptime
             const before_keys = self.keys[0..before_height];
             const after_keys = self.keys[before_height..];
             var storage: [value.max_regions]regions.Candidate = undefined;
-            // Over stack storage, so only the revealed list is freed.
-            var evidence: Evidence = .{ .collector = .{ .boxes = &storage, .gap_px = 4, .merge_gap_px = 4, .max_gap_px = 20 } };
-            defer evidence.revealed.deinit(allocator);
+            var collector: Collector = .{ .boxes = &storage, .gap_px = 4, .merge_gap_px = 4, .max_gap_px = 20 };
             const aligned = (try rows.alignKeys(allocator, scope, before_keys, after_keys, &bands, &filtered, &alignment)) orelse return error.NoAlignment;
             var workspace: Workspace = .{};
             defer workspace.deinit(allocator);
-            try compareSpan(allocator, &evidence, scope, aligned, &workspace);
-            const retained = evidence.collector.retain();
+            var revealed: std.ArrayList(value.Revealed) = .empty;
+            defer revealed.deinit(allocator);
+            try compareSpan(allocator, &collector, &revealed, scope, aligned, &workspace);
+            const retained = collector.retain();
             var count: usize = 0;
             for (retained.buffer[0..retained.count]) |candidate| {
                 found[count] = candidate.region.boxOn(side) orelse continue;
@@ -480,17 +478,17 @@ test "a taller button excludes unchanged card borders on unpaired rows" {
     const span: pixel.ColumnRange = .{ .x = 24, .width = 298 };
     const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .bounds = span, .limits = test_limits };
     var storage: [value.max_regions]regions.Candidate = undefined;
-    // Over stack storage, so only the revealed list is freed.
-    var evidence: Evidence = .{ .collector = .{ .boxes = &storage, .gap_px = 4, .merge_gap_px = 4, .max_gap_px = 20 } };
-    defer evidence.revealed.deinit(allocator);
+    var collector: Collector = .{ .boxes = &storage, .gap_px = 4, .merge_gap_px = 4, .max_gap_px = 20 };
     var workspace: Workspace = .{};
     defer workspace.deinit(allocator);
     var bands = [_]rows.Band{.{ .before = 107, .after = 107, .removed = 26, .inserted = 40 }};
+    var revealed: std.ArrayList(value.Revealed) = .empty;
+    defer revealed.deinit(allocator);
     var keys: [2 * height]u64 = undefined;
     rows.keys(scope.pair.before, span.x, span.width, keys[0..height]);
     rows.keys(scope.pair.after, span.x, span.width, keys[height..]);
-    try compareSpan(allocator, &evidence, scope, .{ .bands = &bands, .before = keys[0..height], .after = keys[height..] }, &workspace);
-    const retained = evidence.collector.retain();
+    try compareSpan(allocator, &collector, &revealed, scope, .{ .bands = &bands, .before = keys[0..height], .after = keys[height..] }, &workspace);
+    const retained = collector.retain();
     try std.testing.expectEqual(@as(usize, 1), retained.count);
     const region = retained.buffer[0].region;
     const old = region.before.?;

@@ -34,7 +34,7 @@ pub fn collect(allocator: Allocator, evidence: *Evidence, scope: Scope) Allocato
         {
             if (before.height == after.height and !hasColumnWiderThanLimit(first, parts, scope.limits.local_px)) {
                 workspace.releaseAlignment(allocator);
-                return bands.compareSpan(allocator, evidence, scope, null, &workspace);
+                return bands.compareSpan(allocator, &evidence.collector, &evidence.revealed, scope, null, &workspace);
             }
             const preserved = if (aligned) |global| try allocator.dupe(rows.Band, global.bands) else &.{};
             defer allocator.free(preserved);
@@ -58,7 +58,7 @@ pub fn collect(allocator: Allocator, evidence: *Evidence, scope: Scope) Allocato
                 else
                     false;
                 has_movement = has_movement or column_moved;
-                try bands.compareSpan(allocator, evidence, local, if (column_moved) local_aligned else null, &workspace);
+                try bands.compareSpan(allocator, &evidence.collector, &evidence.revealed, local, if (column_moved) local_aligned else null, &workspace);
                 part = parts.next() orelse break;
             }
             if (has_movement) return;
@@ -72,7 +72,7 @@ pub fn collect(allocator: Allocator, evidence: *Evidence, scope: Scope) Allocato
     }
     workspace.releaseAlignment(allocator);
     if (aligned) |alignment| try motion.gatherMoves(allocator, &evidence.moves, scope, alignment.bands);
-    try bands.compareSpan(allocator, evidence, scope, aligned, &workspace);
+    try bands.compareSpan(allocator, &evidence.collector, &evidence.revealed, scope, aligned, &workspace);
 }
 
 fn mixedShifts(aligned_bands: []const rows.Band) bool {
