@@ -27,7 +27,9 @@ pub const Raster = struct {
     }
 
     /// Returns a virtual backdrop over the same crop that repeats `row`.
+    /// Asserts the row covers the crop.
     pub fn rowBackdrop(self: Raster, row: []const Pixel) Raster {
+        std.debug.assert(self.left + self.width <= row.len);
         var backdrop = self;
         // The repeated row may come from a narrower image. Limit only the
         // virtual backdrop's extent, keeping its neighbour loads in bounds.
@@ -111,11 +113,16 @@ pub const Neighborhood = struct {
 
     /// One axis of a neighborhood: `first` up to the exclusive `end`.
     pub const Interval = struct {
+        /// The first index in the interval.
         first: usize,
+        /// The index just past the interval.
         end: usize,
 
-        /// Returns the indices within `radius` of `center` that lie below `limit`.
+        /// Returns the indices within `radius` of `center` that lie below
+        /// `limit`. Asserts the center is below the limit, so the interval
+        /// holds it.
         pub fn around(center: usize, radius: usize, limit: usize) Interval {
+            std.debug.assert(center < limit);
             // Adding radius + 1 at once leaves one overflow check for a constant radius.
             return .{ .first = center -| radius, .end = @min(center + (radius + 1), limit) };
         }
