@@ -103,12 +103,17 @@ test "faint shadow variation at the margin is not a separate color edit" {
     const shade: value.Pixel = .{ 19, 21, 28, 255 };
     const near_corner: value.Pixel = .{ 22, 24, 32, 255 };
     const fill: value.Pixel = .{ 45, 50, 62, 255 };
-    const old: [width * height]value.Pixel = @splat(base);
-    var new: [width * height]value.Pixel = @splat(shade);
-    @memset(new[width * 4 ..][0 .. width * 16], fill);
-    for (0..4) |y| @memset(new[y * width ..][0..8], near_corner);
-    const before: Image = .{ .pixels = &old, .width = width, .height = height };
-    const after: Image = .{ .pixels = &new, .width = width, .height = height };
+    const canvas = @import("uidiff_test_canvas").Painters(Image);
+    const before_page = try canvas.Canvas.init(width, height);
+    defer before_page.deinit();
+    before_page.fill(0, 0, width, height, base);
+    const after_page = try canvas.Canvas.init(width, height);
+    defer after_page.deinit();
+    after_page.fill(0, 0, width, height, shade);
+    after_page.fill(0, 4, width, 16, fill);
+    after_page.fill(0, 0, 8, 4, near_corner);
+    const before = before_page.view;
+    const after = after_page.view;
     const area: value.PixelRect = .{ .x = 0, .y = 0, .width = width, .height = height };
     try std.testing.expectEqual(null, shadeMargin(.{ .before = before, .after = after }, area, 8, .start));
 }

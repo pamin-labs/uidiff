@@ -273,16 +273,17 @@ fn singleCrop(image: Image, box: PixelRect, slot: usize, pane_layout: PaneLayout
 }
 
 test "paired close-ups render enlarged content at the same zoom" {
-    const width = 180;
-    const height = 130;
-    var before_pixels: [width * height]Pixel = @splat(palette.white);
-    var after_pixels = before_pixels;
+    const painters = @import("uidiff_test_canvas").Painters(Image);
+    const before_page = try painters.Canvas.init(180, 130);
+    defer before_page.deinit();
+    const after_page = try painters.Canvas.init(180, 130);
+    defer after_page.deinit();
     const old: PixelRect = .{ .x = 40, .y = 40, .width = 30, .height = 12 };
     const new: PixelRect = .{ .x = 40, .y = 40, .width = 60, .height = 18 };
-    for (old.y..old.bottom()) |y| @memset(before_pixels[y * width + old.x ..][0..old.width], palette.ink);
-    for (new.y..new.bottom()) |y| @memset(after_pixels[y * width + new.x ..][0..new.width], palette.ink);
-    const before: Image = .{ .width = width, .height = height, .pixels = &before_pixels };
-    const after: Image = .{ .width = width, .height = height, .pixels = &after_pixels };
+    before_page.fill(old.x, old.y, old.width, old.height, palette.ink);
+    after_page.fill(new.x, new.y, new.width, new.height, palette.ink);
+    const before = before_page.view;
+    const after = after_page.view;
     const pane_layout: PaneLayout = .{ .arrangement = .side_by_side, .percent = 100, .numerator = 1, .denominator = 1 };
     const pair = cropPair(.{ .before = before, .after = after }, .init(.{ .before = old, .after = new }), .initFill(0), 0, max_crop_width, pane_layout);
     const a = pair.get(.before).?;
