@@ -60,16 +60,21 @@ pub fn earlierRibbonEnd(_: void, a: Ribbon, b: Ribbon) bool {
     return ribbonEnd(a) < ribbonEnd(b);
 }
 
-/// Finds the source row where the insert or removal meets the ribbon.
-pub fn wedgeTop(details: []const Detail, move: Move, down: bool) ?usize {
-    const kind: value.Kind = if (down) .inserted else .removed;
+/// Finds the source row where the insert or removal meets the ribbon: an
+/// insert on the after side for a move down, else a removal on the before side.
+pub fn wedgeTop(details: []const Detail, move: Move) ?usize {
+    const side: value.Side = if (move.displacement() > 0) .after else .before;
+    const kind: value.Kind = switch (side) {
+        .after => .inserted,
+        .before => .removed,
+    };
     const low = @min(move.before.y, move.after.y);
     const high = @max(move.before.y, move.after.y);
     const y0: f64 = @floatFromInt(low -| (high - low));
     const y1: f64 = @floatFromInt(high);
     for (details) |region_detail| {
         if (region_detail.region.kind() != kind) continue;
-        if (region_detail.region.boxOn(if (down) .after else .before)) |b| {
+        if (region_detail.region.boxOn(side)) |b| {
             if (b.y >= 0 and b.y <= y1 and b.bottom() >= y0) {
                 return @max(low -| (high - low), @min(low, @as(usize, @intFromFloat(b.y))));
             }
