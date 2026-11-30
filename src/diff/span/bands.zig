@@ -72,7 +72,11 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
                 const cells: mask.Mask = .{ .cells = changed, .width = width };
                 grouped = regions.group(collector, cells, seeds, .{ .left = left, .rows = .{ .paired = .{ .before = band.before, .after = band.after } } }) == .kept;
             }
-            if (band.mode == .replacement) compareReplacement(collector, scope, band, if (grouped) .kept else .none);
+            if (band.mode == .replacement) if (findReplacement(collector, scope, band)) |found| {
+                // Edge filtering can leave a thin stroke split into several
+                // groups. A kept component leaves only a one-row edit unfound.
+                if (!grouped or found.height == 1) collector.add(found.region);
+            };
         }
         const old_tail = band.before + paired;
         const new_tail = band.after + paired;
@@ -139,10 +143,10 @@ fn knownPaint(image: value.Image, first: usize, count: usize, bounds: pixel.Colu
     return false;
 }
 
-// Edge filtering can hide pieces of a replacement stroke. Recover the
-// raw threshold bounds when no component survives or when the edit is
-// confined to one row.
-fn compareReplacement(collector: *Collector, scope: Scope, band: rows.Band, grouping: enum { none, kept }) void {
+// Edge filtering can hide pieces of a replacement stroke. Finds the raw
+// threshold bounds of the band's changed pixels and their height in rows,
+// when the band's own rows change and enough pixels change to be reported.
+fn findReplacement(collector: *const Collector, scope: Scope, band: rows.Band) ?struct { region: value.Region, height: usize } {
     std.debug.assert(band.removed == band.inserted);
     const rows_replaced = band.removed;
     const left = scope.span.x;
@@ -167,15 +171,13 @@ fn compareReplacement(collector: *Collector, scope: Scope, band: rows.Band, grou
             changed.includeRun(x, x + 1, y);
         }
     }
-    if (!inside or !collector.supports(pixels_changed)) return;
+    if (!inside or !collector.supports(pixels_changed)) return null;
     // Inside means at least one changed pixel was included.
     const found = changed.rect().?;
-    // Edge filtering can leave a thin stroke split into several groups.
-    if (grouping == .kept and found.height != 1) return;
-    collector.add(.{
+    return .{ .region = .{
         .before = Box.fromPixels(left + found.x, first_old + found.y, found.width, found.height),
         .after = Box.fromPixels(left + found.x, first_new + found.y, found.width, found.height),
-    });
+    }, .height = found.height };
 }
 
 // Alignment pairs rows on equal keys alone, and keys can collide, so a key
