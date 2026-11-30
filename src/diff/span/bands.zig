@@ -72,7 +72,7 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
                 const cells: mask.Mask = .{ .cells = changed, .width = width };
                 grouped = regions.group(collector, cells, seeds, .{ .left = left, .rows = .{ .paired = .{ .before = band.before, .after = band.after } } }) == .kept;
             }
-            if (band.mode == .replacement) compareReplacement(collector, scope, band, if (grouped) .single_row else .unreported);
+            if (band.mode == .replacement) compareReplacement(collector, scope, band, if (grouped) .kept else .none);
         }
         const old_tail = band.before + paired;
         const new_tail = band.after + paired;
@@ -140,7 +140,7 @@ fn knownPaint(image: value.Image, first: usize, count: usize, bounds: pixel.Colu
 // Edge filtering can hide pieces of a replacement stroke. Recover the
 // raw threshold bounds when no component survives or when the edit is
 // confined to one row.
-fn compareReplacement(collector: *Collector, scope: Scope, band: rows.Band, support: enum { unreported, single_row }) void {
+fn compareReplacement(collector: *Collector, scope: Scope, band: rows.Band, grouping: enum { none, kept }) void {
     std.debug.assert(band.removed == band.inserted);
     const rows_replaced = band.removed;
     const left = scope.span.x;
@@ -169,7 +169,7 @@ fn compareReplacement(collector: *Collector, scope: Scope, band: rows.Band, supp
     // Inside means at least one changed pixel was included.
     const found = changed.rect().?;
     // Edge filtering can leave a thin stroke split into several groups.
-    if (support == .single_row and found.height != 1) return;
+    if (grouping == .kept and found.height != 1) return;
     collector.add(.{
         .before = Box.fromPixels(left + found.x, first_old + found.y, found.width, found.height),
         .after = Box.fromPixels(left + found.x, first_new + found.y, found.width, found.height),
