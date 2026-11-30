@@ -39,6 +39,8 @@ pub const Comparison = struct {
     width: usize,
     /// The larger height of the two inputs, in device pixels.
     height: usize,
+    /// Device pixels per CSS pixel of the compared images.
+    scale: Scale,
 
     /// Releases the regions, moves and revealed content with the allocator
     /// passed to compare or compareFiles.
@@ -50,7 +52,7 @@ pub const Comparison = struct {
 
     /// Borrows the regions, moves and revealed content for a report or a sheet.
     pub fn findings(self: Comparison) value.Findings {
-        return .{ .regions = self.regions, .moves = self.moves, .revealed = self.revealed };
+        return .{ .regions = self.regions, .moves = self.moves, .revealed = self.revealed, .scale = self.scale };
     }
 
     /// Returns the combined canvas dimensions.
@@ -91,7 +93,7 @@ pub fn compareChecked(allocator: Allocator, pair: value.Pair, options: Checked) 
     const common_width = pair.common().width;
     const changed = columns.span(pair, common_width);
     if (changed.width == 0 and before.width == after.width) {
-        return .{ .regions = &.{}, .width = width, .height = height };
+        return .{ .regions = &.{}, .width = width, .height = height, .scale = options.scale };
     }
     // The integer gap and scroll tolerance are clamped to validated image dimensions.
     const capacity = if (changed.width == 0) 1 else Collector.capacity(before.size(), after.size(), @intFromFloat(gap_px));
@@ -110,7 +112,7 @@ pub fn compareChecked(allocator: Allocator, pair: value.Pair, options: Checked) 
     errdefer allocator.free(out);
     const moved = try evidence.moves.toOwnedSlice(allocator);
     errdefer allocator.free(moved);
-    return .{ .regions = out, .moves = moved, .revealed = try evidence.revealed.toOwnedSlice(allocator), .width = width, .height = height };
+    return .{ .regions = out, .moves = moved, .revealed = try evidence.revealed.toOwnedSlice(allocator), .width = width, .height = height, .scale = options.scale };
 }
 
 test "invalid borrowed shapes and non-finite scales fail at the comparison boundary" {

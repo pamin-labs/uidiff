@@ -9,6 +9,7 @@ const PixelRect = geometry.PixelRect;
 const RowRange = geometry.RowRange;
 const Side = geometry.Side;
 const Sizes = geometry.Sizes;
+const Scale = @import("scale.zig").Scale;
 
 /// Which side contains the difference. Non-exhaustive, so a later release
 /// may add a kind (a moved block, say) without breaking callers; a switch
@@ -118,11 +119,13 @@ pub const Region = struct {
 };
 
 /// Borrows what a comparison found: its numbered regions, its moves and the
-/// content its scrolls revealed.
+/// content its scrolls revealed, with the device scale its boxes are in.
 pub const Findings = struct {
     regions: []const Region = &.{},
     moves: []const Move = &.{},
     revealed: []const Revealed = &.{},
+    /// Device pixels per CSS pixel of the compared images.
+    scale: Scale = .one,
 
     /// A region, move or revealed box that fails its check.
     pub const CheckError = Region.CheckError || Move.CheckError || Revealed.CheckError;

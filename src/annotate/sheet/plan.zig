@@ -76,7 +76,7 @@ const Labels = struct {
     body_size: usize,
 };
 
-const DetailPlacement = struct { pane_layout: PaneLayout, panes: geometry.SideRects, top: usize, slot: usize, x: std.EnumArray(value.Side, usize) };
+const DetailPlacement = struct { pane_layout: PaneLayout, scale: value.Scale, panes: geometry.SideRects, top: usize, slot: usize, x: std.EnumArray(value.Side, usize) };
 const DetailPlan = struct { details: []Detail, focuses: []Focus, end: usize };
 
 /// Owns placements and borrows the source images. Release with deinit.
@@ -120,6 +120,7 @@ pub const Plan = struct {
         if (regions.len != 0) size.width = @max(size.width, after_detail_x + slot + pane_layout.toSheet(margin));
         const content = try planDetails(allocator, pair, regions, .{
             .pane_layout = pane_layout,
+            .scale = findings.scale,
             .panes = panes,
             .top = pane_end + pane_layout.toSheet(detail_header),
             .slot = slot,
@@ -236,7 +237,7 @@ fn planDetails(allocator: Allocator, pair: value.Pair, regions: []const Region, 
         const after_mark = offsetMark(new, panes.get(.after), pair.after.size());
         const view: DetailView = switch (pane_layout.arrangement) {
             .side_by_side => close_ups: {
-                const crops = cropPair(pair, .init(.{ .before = old, .after = new }), placement.x, top, slot, pane_layout);
+                const crops = cropPair(pair, .init(.{ .before = old, .after = new }), placement.x, top, slot, pane_layout, placement.scale);
                 const height = @max(pane_layout.toSheet(min_slot_height), if (crops.get(.before)) |p| framedHeight(p, pane_layout) else 0, if (crops.get(.after)) |p| framedHeight(p, pane_layout) else 0);
                 const close_ups: CloseUps = .{ .crops = crops, .top = top, .height = height };
                 top = try geometry.sheetAdd(top, height + pane_layout.toSheet(detail_gap));
