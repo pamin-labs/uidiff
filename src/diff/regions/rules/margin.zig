@@ -1,11 +1,11 @@
 //! Recovers distinct colour edits embedded in dimmed margins.
 
 const std = @import("std");
-const candidate = @import("candidate.zig");
-const bounds = @import("bounds.zig");
-const collector = @import("collector.zig");
-const scrim = @import("scrim.zig");
-const value = @import("../../value.zig");
+const candidate = @import("../candidate.zig");
+const bounds = @import("../bounds.zig");
+const collector = @import("../collector.zig");
+const scrim = @import("../scrim.zig");
+const value = @import("../../../value.zig");
 const Box = value.Box;
 const Region = value.Region;
 const Image = value.Image;
