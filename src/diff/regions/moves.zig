@@ -126,13 +126,15 @@ test {
 
 test "a move ends at its last content row, not on the backdrop below it" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
+    const shortest: usize = @intFromFloat(Scale.one.devicePixels(min_move_height));
     const before = try canvas.Canvas.init(64, 64);
     defer before.deinit();
     const after = try canvas.Canvas.init(64, 80);
     defer after.deinit();
     before.fill(3, 12, 8, 2, canvas.inkShade(70, 4));
     after.fill(3, 28, 8, 2, canvas.inkShade(70, 4));
-    var moves = [_]value.Move{.{ .before = .{ .y = 10, .height = 30 }, .after = .{ .y = 26, .height = 30 }, .x = 0, .width = 64 }};
+    const height = 4 + shortest + 1;
+    var moves = [_]value.Move{.{ .before = .{ .y = 10, .height = height }, .after = .{ .y = 26, .height = height }, .x = 0, .width = 64 }};
     trimBlankTails(&moves, .{ .before = before.view, .after = after.view }, .one);
     try std.testing.expectEqual(value.RowRange{ .y = 10, .height = 4 }, moves[0].before);
     try std.testing.expectEqual(value.RowRange{ .y = 26, .height = 4 }, moves[0].after);
@@ -152,17 +154,19 @@ test "a move keeps content cut off at its bottom" {
     try std.testing.expectEqual(cut, moves[0]);
 }
 
-test "a thin divider at a move's bottom stays in the move" {
+test "a divider thinner than a move at a move's bottom stays in the move" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
+    const shortest: usize = @intFromFloat(Scale.one.devicePixels(min_move_height));
     const before = try canvas.Canvas.init(64, 64);
     defer before.deinit();
     const after = try canvas.Canvas.init(64, 80);
     defer after.deinit();
+    const height = 4 + shortest + 2 + shortest - 1;
     before.fill(3, 12, 8, 2, canvas.inkShade(70, 4));
     after.fill(3, 28, 8, 2, canvas.inkShade(70, 4));
-    before.fill(0, 38, 64, 2, canvas.inkShade(200, 4));
-    after.fill(0, 54, 64, 2, canvas.inkShade(200, 4));
-    const divided = value.Move{ .before = .{ .y = 10, .height = 30 }, .after = .{ .y = 26, .height = 30 }, .x = 0, .width = 64 };
+    before.fill(0, 10 + height - (shortest - 1), 64, shortest - 1, canvas.inkShade(200, 4));
+    after.fill(0, 26 + height - (shortest - 1), 64, shortest - 1, canvas.inkShade(200, 4));
+    const divided = value.Move{ .before = .{ .y = 10, .height = height }, .after = .{ .y = 26, .height = height }, .x = 0, .width = 64 };
     var moves = [_]value.Move{divided};
     trimBlankTails(&moves, .{ .before = before.view, .after = after.view }, .one);
     try std.testing.expectEqual(divided, moves[0]);
@@ -170,33 +174,63 @@ test "a thin divider at a move's bottom stays in the move" {
 
 test "a band of one color the page beside the move does not show stays in the move" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
+    const shortest: usize = @intFromFloat(Scale.one.devicePixels(min_move_height));
     const before = try canvas.Canvas.init(64, 64);
     defer before.deinit();
     const after = try canvas.Canvas.init(64, 80);
     defer after.deinit();
+    const band = shortest + 1;
+    const height = 4 + band;
     before.fill(11, 12, 8, 2, canvas.inkShade(70, 4));
     after.fill(11, 28, 8, 2, canvas.inkShade(70, 4));
-    before.fill(8, 30, 48, 10, canvas.inkShade(200, 4));
-    after.fill(8, 46, 48, 10, canvas.inkShade(200, 4));
-    const card = value.Move{ .before = .{ .y = 10, .height = 30 }, .after = .{ .y = 26, .height = 30 }, .x = 8, .width = 48 };
+    before.fill(8, 10 + 4, 48, band, canvas.inkShade(200, 4));
+    after.fill(8, 26 + 4, 48, band, canvas.inkShade(200, 4));
+    const card = value.Move{ .before = .{ .y = 10, .height = height }, .after = .{ .y = 26, .height = height }, .x = 8, .width = 48 };
     var moves = [_]value.Move{card};
     trimBlankTails(&moves, .{ .before = before.view, .after = after.view }, .one);
     try std.testing.expectEqual(card, moves[0]);
 }
 
+test "a blank tail stays when the page beside one side's bottom row differs" {
+    const canvas = @import("uidiff_test_canvas").Painters(value.Image);
+    const shortest: usize = @intFromFloat(Scale.one.devicePixels(min_move_height));
+    const height = 4 + shortest + 1;
+    const card = value.Move{ .before = .{ .y = 10, .height = height }, .after = .{ .y = 26, .height = height }, .x = 8, .width = 48 };
+    // Each case marks one pixel beside one side's bottom row: the before
+    // image's left neighbour, then the after image's right neighbour.
+    for ([_]struct { side: value.Side, x: usize }{ .{ .side = .before, .x = 7 }, .{ .side = .after, .x = 56 } }) |case| {
+        const before = try canvas.Canvas.init(64, 64);
+        defer before.deinit();
+        const after = try canvas.Canvas.init(64, 80);
+        defer after.deinit();
+        before.fill(11, 12, 8, 2, canvas.inkShade(70, 4));
+        after.fill(11, 28, 8, 2, canvas.inkShade(70, 4));
+        switch (case.side) {
+            .before => before.fill(case.x, 10 + height - 1, 1, 1, canvas.inkShade(200, 4)),
+            .after => after.fill(case.x, 26 + height - 1, 1, 1, canvas.inkShade(200, 4)),
+        }
+        var moves = [_]value.Move{card};
+        trimBlankTails(&moves, .{ .before = before.view, .after = after.view }, .one);
+        try std.testing.expectEqual(card, moves[0]);
+    }
+}
+
 test "a blank tail ends where either side shows content" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
+    const shortest: usize = @intFromFloat(Scale.one.devicePixels(min_move_height));
     const before = try canvas.Canvas.init(64, 64);
     defer before.deinit();
     const after = try canvas.Canvas.init(64, 80);
     defer after.deinit();
+    const tail = shortest + 1;
+    const height = 4 + 3 + 2 + tail;
     before.fill(3, 12, 8, 2, canvas.inkShade(70, 4));
     after.fill(3, 28, 8, 2, canvas.inkShade(70, 4));
-    after.fill(3, 44, 8, 2, canvas.inkShade(70, 4));
-    var moves = [_]value.Move{.{ .before = .{ .y = 10, .height = 30 }, .after = .{ .y = 26, .height = 30 }, .x = 0, .width = 64 }};
+    after.fill(3, 26 + height - tail - 2, 8, 2, canvas.inkShade(70, 4));
+    var moves = [_]value.Move{.{ .before = .{ .y = 10, .height = height }, .after = .{ .y = 26, .height = height }, .x = 0, .width = 64 }};
     trimBlankTails(&moves, .{ .before = before.view, .after = after.view }, .one);
-    try std.testing.expectEqual(value.RowRange{ .y = 10, .height = 20 }, moves[0].before);
-    try std.testing.expectEqual(value.RowRange{ .y = 26, .height = 20 }, moves[0].after);
+    try std.testing.expectEqual(value.RowRange{ .y = 10, .height = height - tail }, moves[0].before);
+    try std.testing.expectEqual(value.RowRange{ .y = 26, .height = height - tail }, moves[0].after);
 }
 
 test "a move of backdrop alone keeps one row" {
