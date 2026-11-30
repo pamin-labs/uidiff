@@ -60,7 +60,7 @@ pub fn resolve(allocator: Allocator, collector: *Collector, movement: *std.Array
     const out = try allocator.alloc(value.Region, count);
     for (out, storage[0..count]) |*region, box| region.* = box.region;
     if (movement.items.len != 0) movement.shrinkRetainingCapacity(moves.keepMoves(movement.items, out, scale, scroll_limit_px));
-    moves.trimBlankTails(movement.items, pair);
+    moves.trimBlankTails(movement.items, pair, scale);
     if (out.len == 1 and movement.items.len == 0) overlay.classifyOverlay(&out[0], pair, scale);
     ordering.finish(out, pair.before.size(), pair.after.size(), scale);
     return out;
