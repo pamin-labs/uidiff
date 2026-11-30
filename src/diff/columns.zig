@@ -82,11 +82,11 @@ pub fn blankBand(source: Image, first: usize, rows: usize, bounds: ColumnRange) 
 }
 
 /// Finds changed columns within a shared, validated rectangle.
-pub fn spanRows(pair: value.Pair, bounds: ColumnRange, top: usize, bottom: usize) ColumnRange {
+pub fn spanRows(pair: value.Pair, bounds: ColumnRange, first: usize, end: usize) ColumnRange {
     const width = bounds.width;
     var left = width;
     var right: usize = 0;
-    for (top..bottom) |y| {
+    for (first..end) |y| {
         if (left == 0 and right == width) break;
         const a = bounds.of(pair.before, y);
         const b = bounds.of(pair.after, y);
