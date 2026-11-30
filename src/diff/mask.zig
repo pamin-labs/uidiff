@@ -11,7 +11,7 @@ pub const Cell = enum(u8) {
 };
 
 /// A change mask over a band: one byte per pixel, row-major. Zero is
-/// unchanged and one changed; grouping clears it as it goes.
+/// unchanged and one changed; the fill clears it as it goes.
 pub const Mask = struct {
     cells: []Cell,
     /// Columns per row.
