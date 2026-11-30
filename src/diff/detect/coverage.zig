@@ -10,7 +10,7 @@ const SampledRaster = @import("raster.zig").SampledRaster;
 const Neighborhood = @import("raster.zig").Neighborhood;
 
 /// Neighboring samples that can establish the shared palette of a moved edge.
-pub const moved_coverage_radius = 6;
+pub const moved_radius = 6;
 /// A channel delta this many times smaller than the edge contrast is coverage.
 pub const divisor = 3;
 const blend_rounding = 2;
@@ -65,7 +65,7 @@ pub fn stationaryCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize
     const old_x = a.left + x;
     const old_y = a.top + y;
     const pair: value.Pair = .{ .before = a.image, .after = b.image };
-    const around: Neighborhood = .init(old_x, old_y, moved_coverage_radius, pair.common());
+    const around: Neighborhood = .init(old_x, old_y, moved_radius, pair.common());
     const left = around.x.first;
     const top = around.y.first;
     const width = around.x.len();
@@ -95,7 +95,7 @@ fn redistributedCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize)
     if (highest_delta * divisor > @max(edgeContrast(a, x, y), edgeContrast(b, x, y)) or
         !coverageEdge(a, x, y, old) or !coverageEdge(b, x, y, new)) return false;
 
-    const around: Neighborhood = .init(x, y, moved_coverage_radius, .{ .width = a.width, .height = a.height });
+    const around: Neighborhood = .init(x, y, moved_radius, .{ .width = a.width, .height = a.height });
     var dark: Pixel = undefined;
     var light: Pixel = undefined;
     var min: i32 = 3 * 255 + 1;
