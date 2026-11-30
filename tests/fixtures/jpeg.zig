@@ -32,7 +32,7 @@ pub const width = 37;
 /// The generator's frame height, in pixels.
 pub const height = 21;
 
-/// Profiles spanning both chroma upsamplers, progressive scans and colour conversions.
+/// Profiles spanning both chroma upsamplers, progressive scans and color conversions.
 pub const profiles = [_]Profile{
     Profile.load("4:2:0", "420.jpg", "155ab91af36853d416287c39981199af21aeef97ec597a034759246b2056adeb", .{ .color = .ycbcr, .vertical_samples = 2 }),
     Profile.load("4:2:2", "422.jpg", "77eda7d32955839ae96f284e2e1581432139e3aaa70f77d71edc45c7dab274d9", .{ .color = .ycbcr }),

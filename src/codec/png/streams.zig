@@ -26,14 +26,14 @@ pub fn singleRgbPng(allocator: Allocator) zlib.CompressError!Writer.Allocating {
 }
 
 /// Writes a complete PNG from already filtered rows.
-pub fn writePng(allocator: Allocator, out: *Writer, size: value.Size, colour: png_format.Colour, filtered_rows: []const u8) zlib.CompressError!void {
-    try writeHeader(out, size, colour);
+pub fn writePng(allocator: Allocator, out: *Writer, size: value.Size, color: png_format.Color, filtered_rows: []const u8) zlib.CompressError!void {
+    try writeHeader(out, size, color);
     try writeData(allocator, out, filtered_rows);
 }
 
 /// Writes the signature and an eight-bit, noninterlaced IHDR.
-pub fn writeHeader(out: *Writer, size: value.Size, colour: png_format.Colour) zlib.CompressError!void {
-    try png_format.writeHeader(zlib.chunk, out, @intCast(size.width), @intCast(size.height), colour);
+pub fn writeHeader(out: *Writer, size: value.Size, color: png_format.Color) zlib.CompressError!void {
+    try png_format.writeHeader(zlib.chunk, out, @intCast(size.width), @intCast(size.height), color);
 }
 
 /// Compresses the given rows and terminates the PNG stream.

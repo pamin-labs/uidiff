@@ -13,22 +13,22 @@ const ByteSpan = struct { start: usize, length: usize };
 const Block = @Vector(scanline_bytes, u8);
 const BlockBytes = [scanline_bytes]u8;
 
-/// Colour types accepted by the noninterlaced 8-bit decoder.
+/// Color types accepted by the noninterlaced 8-bit decoder.
 pub const Profile = enum(u8) {
-    gray = @backingInt(format.Colour.gray),
-    rgb = @backingInt(format.Colour.rgb),
-    indexed = @backingInt(format.Colour.indexed),
-    rgba = @backingInt(format.Colour.rgba),
+    gray = @backingInt(format.Color.gray),
+    rgb = @backingInt(format.Color.rgb),
+    indexed = @backingInt(format.Color.indexed),
+    rgba = @backingInt(format.Color.rgba),
 
     comptime {
         for (std.enums.values(Profile)) |profile| {
-            std.debug.assert(std.enums.fromInt(format.Colour, @backingInt(profile)) != null);
+            std.debug.assert(std.enums.fromInt(format.Color, @backingInt(profile)) != null);
         }
     }
 
     pub fn samplesPerPixel(self: Profile) usize {
-        // Every profile's value is a colour type's, as the block above asserts.
-        return @as(format.Colour, @fromBackingInt(@backingInt(self))).samples();
+        // Every profile's value is a color type's, as the block above asserts.
+        return @as(format.Color, @fromBackingInt(@backingInt(self))).samples();
     }
 };
 
@@ -40,11 +40,11 @@ const Chunks = struct {
 const Samples = struct {
     current: []u8,
     previous: []u8,
-    colour: union(enum) { gray, indexed: []const value.Pixel },
+    color: union(enum) { gray, indexed: []const value.Pixel },
 
     fn expand(self: *const Samples, dst: []u8) bool {
         const pixels = std.mem.bytesAsSlice(value.Pixel, dst);
-        switch (self.colour) {
+        switch (self.color) {
             .gray => for (pixels, self.current) |*out, gray| {
                 out.* = .{ gray, gray, gray, 255 };
             },
@@ -168,7 +168,7 @@ const InPlace = struct {
 };
 
 const channels = @sizeOf(value.Pixel);
-const rgb_samples = format.Colour.rgb.samples();
+const rgb_samples = format.Color.rgb.samples();
 // A PLTE entry is one red, green and blue byte.
 const palette_entry_bytes = 3;
 const rgb_block_bytes = scanline_bytes / channels * rgb_samples;
@@ -184,7 +184,7 @@ pub const in_place_step = 256 * 1024;
 /// Recognizes a noninterlaced 8-bit profile from its IHDR fields.
 pub fn streamingProfile(header: format.Ihdr) ?Profile {
     if (header.depth != format.sample_depth or header.compression_method != 0 or header.filter_method != 0 or header.interlace_method != 0) return null;
-    return std.enums.fromInt(Profile, header.colour);
+    return std.enums.fromInt(Profile, header.color);
 }
 
 /// Decodes a validated size into codec-budget-owned pixels, or returns null
@@ -244,8 +244,8 @@ fn decodeRows(idat: []const u8, size: value.Size, samples: RowSamples) memory.Er
         .partial = scratch[inflate_bytes..][0..input_bytes],
         .expansion = switch (samples) {
             .rgb => .{ .rgb = expansion },
-            .gray => .{ .samples = .{ .current = expansion[0..width], .previous = expansion[width..], .colour = .gray } },
-            .indexed => |palette| .{ .samples = .{ .current = expansion[0..width], .previous = expansion[width..], .colour = .{ .indexed = palette } } },
+            .gray => .{ .samples = .{ .current = expansion[0..width], .previous = expansion[width..], .color = .gray } },
+            .indexed => |palette| .{ .samples = .{ .current = expansion[0..width], .previous = expansion[width..], .color = .{ .indexed = palette } } },
         },
         .stride = stride,
     };

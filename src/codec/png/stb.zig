@@ -109,7 +109,7 @@ test "PNG headers outside the image limits report ImageTooLarge" {
     for (cases) |case| {
         const dimensions: [8]u8 = @splat(0);
         var header = (png_format.header_prefix ++ dimensions ++
-            [_]u8{ png_format.sample_depth, @backingInt(png_format.Colour.rgba), 0, 0, 0 }).*;
+            [_]u8{ png_format.sample_depth, @backingInt(png_format.Color.rgba), 0, 0, 0 }).*;
         png_format.writeDimensions(header[png_format.dimensions_offset..][0..png_format.dimensions_bytes], case.width, case.height);
         try std.testing.expectError(case.expected, probe(&header));
     }

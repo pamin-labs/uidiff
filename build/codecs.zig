@@ -126,8 +126,8 @@ const webp_decoder = [_][]const u8{
     "src/dec/webp_dec.c",
 };
 
-/// Decoder sources that read the output colourspace. Outside the fixture
-/// generator, addWebpRgbaOutput compiles them with that colourspace fixed.
+/// Decoder sources that read the output colorspace. Outside the fixture
+/// generator, addWebpRgbaOutput compiles them with that colorspace fixed.
 const webp_output = [_][]const u8{ webp_buffer, webp_io, webp_lossless_decoder, webp_lossless };
 const webp_buffer = "src/dec/buffer_dec.c";
 const webp_io = "src/dec/io_dec.c";
@@ -366,8 +366,8 @@ fn addJpegDecoder(b: *Build, module: *Build.Module, target: Build.ResolvedTarget
     backing.replaceExactly(b.allocator, "free(object);", "uidiff_codec_free(object);", 2);
     module.addCSourceFile(.{ .file = files.add("jmemnobs.c", modifiedJpeg(b, backing.text)), .flags = vendor_flags });
 
-    var colour = readDependencySource(b, jpeg, "src/jdcolor.c");
-    colour.replaceRange(b.allocator, "  switch (cinfo->out_color_space) {\n  case JCS_GRAYSCALE:", "  case JCS_CMYK:\n#ifdef D_LOSSLESS_SUPPORTED",
+    var color = readDependencySource(b, jpeg, "src/jdcolor.c");
+    color.replaceRange(b.allocator, "  switch (cinfo->out_color_space) {\n  case JCS_GRAYSCALE:", "  case JCS_CMYK:\n#ifdef D_LOSSLESS_SUPPORTED",
         \\  switch (cinfo->out_color_space) {
         \\  case JCS_EXT_RGBA:
         \\    cinfo->out_color_components = 4;
@@ -395,8 +395,8 @@ fn addJpegDecoder(b: *Build, module: *Build.Module, target: Build.ResolvedTarget
         \\
         \\
     );
-    colour.replaceRange(b.allocator, "    /* Permit null conversion to same output space */", "\n  }\n\n  if (cinfo->quantize_colors)", "    ERREXIT(cinfo, JERR_CONVERSION_NOTIMPL);");
-    module.addCSourceFile(.{ .file = files.add("jdcolor.c", modifiedJpeg(b, colour.text)), .flags = vendor_flags });
+    color.replaceRange(b.allocator, "    /* Permit null conversion to same output space */", "\n  }\n\n  if (cinfo->quantize_colors)", "    ERREXIT(cinfo, JERR_CONVERSION_NOTIMPL);");
+    module.addCSourceFile(.{ .file = files.add("jdcolor.c", modifiedJpeg(b, color.text)), .flags = vendor_flags });
 
     // Upstream's x86 paths need NASM. Its Arm64 paths use C intrinsics.
     if (neon) addJpegNeon(b, jpeg, files, module, vendor_flags);
@@ -660,7 +660,7 @@ fn webpFlags(b: *Build, extra: []const []const u8) []const []const u8 {
     return std.mem.concat(b.allocator, []const u8, &.{ &base, extra }) catch @panic("OOM");
 }
 
-// uidiff calls only WebPDecodeRGBAInto, so the decoder's output colourspace
+// uidiff calls only WebPDecodeRGBAInto, so the decoder's output colorspace
 // is always MODE_RGBA. Reading it as that constant lets the compiler drop the
 // YUV, premultiplied, RGBA4444 and RGB565 output paths.
 fn addWebpRgbaOutput(b: *Build, module: *Build.Module, webp: *Build.Dependency, flags: []const []const u8) void {

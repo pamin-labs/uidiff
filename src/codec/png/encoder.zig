@@ -41,7 +41,7 @@ const filter_sample_pixels = 6;
 
 const filter_switch_margin = 4;
 
-const rgb_samples = png_format.Colour.rgb.samples();
+const rgb_samples = png_format.Color.rgb.samples();
 
 /// Encodes a valid image. Allocates the compressor and its row buffers.
 pub fn encode(allocator: Allocator, image: Image, output: *Writer) EncodeError!void {
@@ -65,11 +65,11 @@ pub fn encodeRows(io: ?Io, allocator: Allocator, size: value.Size, source: anyty
         @compileError("a PNG row source must declare staged as a comptime bool");
     if (size.pixelCount() == null) return error.InvalidImage;
     const rgb_only = source.isOpaque();
-    const colour: png_format.Colour = if (rgb_only) .rgb else .rgba;
+    const color: png_format.Color = if (rgb_only) .rgb else .rgba;
     // Valid images have at most max_extent pixels per axis, which fits u32.
-    try png_format.writeHeader(zlib.chunk, output, @intCast(size.width), @intCast(size.height), colour);
+    try png_format.writeHeader(zlib.chunk, output, @intCast(size.width), @intCast(size.height), color);
 
-    const encoded_row_bytes = 1 + size.width * colour.samples();
+    const encoded_row_bytes = 1 + size.width * color.samples();
     // The image's size alone picks the encoder, so a sheet's bytes do not
     // depend on the machine or on whether the caller passed an Io.
     if (encoded_row_bytes * size.height >= parallel_min_bytes) {

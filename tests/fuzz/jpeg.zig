@@ -1,4 +1,4 @@
-//! Exercises JPEG header, scan and colour decoding across the fixture profiles.
+//! Exercises JPEG header, scan and color decoding across the fixture profiles.
 const std = @import("std");
 const uidiff = @import("uidiff");
 const fixtures = @import("fixtures");
