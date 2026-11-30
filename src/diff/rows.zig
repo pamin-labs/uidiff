@@ -336,13 +336,13 @@ test "inserting and deleting above a divider preserves the deletion" {
     var filtered: [2 * height]u64 = undefined;
     const aligned = (try matchBands(std.testing.allocator, &before, &after, bounds, &bands, &filtered, &workspace)) orelse return error.TestUnexpectedResult;
     var removed: usize = 0;
-    var added: usize = 0;
+    var inserted: usize = 0;
     for (aligned) |row_band| {
         removed += row_band.removed -| row_band.inserted;
-        added += row_band.inserted -| row_band.removed;
+        inserted += row_band.inserted -| row_band.removed;
     }
     try std.testing.expectEqual(@as(usize, pitch), removed);
-    try std.testing.expectEqual(@as(usize, pitch), added);
+    try std.testing.expectEqual(@as(usize, pitch), inserted);
 }
 
 test {
