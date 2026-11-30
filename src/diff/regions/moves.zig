@@ -54,6 +54,8 @@ pub fn trimBlankTails(moves: []value.Move, pair: value.Pair, scale: Scale) void 
 }
 
 fn blankTail(move: value.Move, pair: value.Pair) usize {
+    std.debug.assert(move.before.height > 0);
+    std.debug.assert(move.before.height == move.after.height);
     const span: pixel.Span = .{ .left = move.x, .width = move.width };
     const before_end = move.before.y + move.before.height;
     const after_end = move.after.y + move.after.height;
@@ -178,6 +180,33 @@ test "a band of one color the page beside the move does not show stays in the mo
     var moves = [_]value.Move{card};
     trimBlankTails(&moves, .{ .before = before.view, .after = after.view }, .one);
     try std.testing.expectEqual(card, moves[0]);
+}
+
+test "a blank tail ends where either side shows content" {
+    const canvas = @import("uidiff_test_canvas").Painters(value.Image);
+    const before = try canvas.Canvas.init(64, 64);
+    defer before.deinit();
+    const after = try canvas.Canvas.init(64, 80);
+    defer after.deinit();
+    before.fill(3, 12, 8, 2, canvas.inkShade(70, 4));
+    after.fill(3, 28, 8, 2, canvas.inkShade(70, 4));
+    after.fill(3, 44, 8, 2, canvas.inkShade(70, 4));
+    var moves = [_]value.Move{.{ .before = .{ .y = 10, .height = 30 }, .after = .{ .y = 26, .height = 30 }, .x = 0, .width = 64 }};
+    trimBlankTails(&moves, .{ .before = before.view, .after = after.view }, .one);
+    try std.testing.expectEqual(value.RowRange{ .y = 10, .height = 20 }, moves[0].before);
+    try std.testing.expectEqual(value.RowRange{ .y = 26, .height = 20 }, moves[0].after);
+}
+
+test "a move of backdrop alone keeps one row" {
+    const canvas = @import("uidiff_test_canvas").Painters(value.Image);
+    const before = try canvas.Canvas.init(64, 64);
+    defer before.deinit();
+    const after = try canvas.Canvas.init(64, 80);
+    defer after.deinit();
+    var moves = [_]value.Move{.{ .before = .{ .y = 10, .height = 30 }, .after = .{ .y = 26, .height = 30 }, .x = 0, .width = 64 }};
+    trimBlankTails(&moves, .{ .before = before.view, .after = after.view }, .one);
+    try std.testing.expectEqual(value.RowRange{ .y = 10, .height = 1 }, moves[0].before);
+    try std.testing.expectEqual(value.RowRange{ .y = 26, .height = 1 }, moves[0].after);
 }
 
 test {
