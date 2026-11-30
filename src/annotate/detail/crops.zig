@@ -93,7 +93,7 @@ const ColumnBatch = struct {
         return .{ .first = first, .count = count, .flags = ~differs };
     }
 
-    /// Answers whether column `at` of `cut` holds one colour, apart from the
+    /// Answers whether column `at` of `cut` holds one color, apart from the
     /// trimmed ends, reading a new batch when `at` lies outside this one.
     fn uniform(self: *ColumnBatch, image: Image, cut: PixelRect, at: usize, walk: Direction) bool {
         if (at < self.first or at - self.first >= self.count) self.* = read(image, cut, at, walk);
@@ -382,7 +382,7 @@ test "close-up trims an unattainable text edge while retaining the edit" {
     try std.testing.expect(result.bottom() >= edit.bottom());
 }
 
-test "a wide close-up keeps a neighbouring partial line out of its context" {
+test "a wide close-up keeps a neighboring partial line out of its context" {
     const width = 560;
     const height = 220;
     var pixels: [width * height]Pixel = @splat(palette.white);

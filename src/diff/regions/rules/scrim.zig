@@ -1,4 +1,4 @@
-//! Models colour transmission through a translucent scrim.
+//! Models color transmission through a translucent scrim.
 
 const std = @import("std");
 const value = @import("../../../value.zig");
@@ -46,7 +46,7 @@ pub fn toneDistance(a: value.Pixel, b: value.Pixel) f32 {
     return @reduce(.Add, @abs(tone(a) - tone(b)));
 }
 
-/// Converts the RGB channels to a vector for colour comparisons.
+/// Converts the RGB channels to a vector for color comparisons.
 pub fn tone(p: value.Pixel) @Vector(3, f32) {
     return @floatFromInt(@as(@Vector(3, u8), p[0..3].*));
 }

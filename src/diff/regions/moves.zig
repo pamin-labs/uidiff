@@ -198,7 +198,7 @@ test "a blank tail stays when the page beside one side's bottom row differs" {
     const height = 4 + shortest + 1;
     const card = value.Move{ .before = .{ .y = 10, .height = height }, .after = .{ .y = 26, .height = height }, .x = 8, .width = 48 };
     // Each case marks one pixel beside one side's bottom row: the before
-    // image's left neighbour, then the after image's right neighbour.
+    // image's left neighbor, then the after image's right neighbor.
     for ([_]struct { side: value.Side, x: usize }{ .{ .side = .before, .x = 7 }, .{ .side = .after, .x = 56 } }) |case| {
         const before = try canvas.Canvas.init(64, 64);
         defer before.deinit();

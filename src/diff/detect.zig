@@ -30,7 +30,7 @@ const SampledRaster = @import("detect/raster.zig").SampledRaster;
 
 /// A strided crop or a virtual backdrop over an image.
 pub const Raster = @import("detect/raster.zig").Raster;
-/// Reports whether two pixels differ beyond the colour threshold.
+/// Reports whether two pixels differ beyond the color threshold.
 pub const aboveThreshold = distance.aboveThreshold;
 /// Returns the Pixelmatch checkerboard index of the pixel at (x, y): its RGBA
 /// byte offset in `image`, which picks the backdrop of a translucent sample.
@@ -38,10 +38,10 @@ pub const checkerboardIndex = distance.checkerboardIndex;
 /// Neighboring samples that can establish the shared palette of a moved edge.
 pub const moved_coverage_radius = coverage.moved_radius;
 /// Removes local redistributions of coverage from aligned moved rows.
-/// Retains the full extent of a uniform stroke recolour with a flagged pixel.
+/// Retains the full extent of a uniform stroke recolor with a flagged pixel.
 pub const clearMovedCoverage = coverage.clearMovedCoverage;
 
-/// Which lanes writeChangedLanes classifies: ones already past the colour
+/// Which lanes writeChangedLanes classifies: ones already past the color
 /// threshold, or ones that only differ.
 const Classifier = enum { past_threshold, differing };
 const LaneBits = @Int(.unsigned, lanes);
@@ -144,7 +144,7 @@ noinline fn writeChangedLanes(a: SampledRaster, b: SampledRaster, x: usize, y: u
     return changed;
 }
 
-// Three equal neighbours rule out anti-aliasing. Check all lanes together
+// Three equal neighbors rule out anti-aliasing. Check all lanes together
 // in the interior of solid fills and leave crop edges to the full check.
 inline fn flatLanes(raster: SampledRaster, row: []const Pixel, center: @Vector(lanes, u32), x: usize, y: usize) bool {
     if (x == 0 or x + lanes == raster.width) return false;

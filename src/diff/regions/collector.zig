@@ -198,13 +198,13 @@ fn nearby(a: ?Box, b: ?Box, gap_px: f64) bool {
         p.y <= q.bottom() + gap_px and q.y <= p.bottom() + gap_px;
 }
 
-test "a gap between an insertion and a recolour separates their boxes" {
+test "a gap between an insertion and a recolor separates their boxes" {
     var boxes: [4]candidate.Candidate = undefined;
     var collector: Collector = .{ .boxes = &boxes, .gap_px = @floatFromInt(candidate.merge_gap.count()), .merge_gap_px = candidate.merge_gap.count(), .max_gap_px = 100 };
     const insertion = Box.fromPixels(10, 10, 30, 10);
-    const recolour = Box.fromPixels(12, 32, 26, 5);
+    const recolor = Box.fromPixels(12, 32, 26, 5);
     collector.add(.{ .after = insertion });
-    collector.add(.{ .before = recolour, .after = recolour });
+    collector.add(.{ .before = recolor, .after = recolor });
     collector.growGap();
     try std.testing.expectEqual(@as(usize, 2), collector.len);
 }

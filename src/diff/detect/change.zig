@@ -1,4 +1,4 @@
-//! Whether one pixel past the colour threshold is a real change, speck noise
+//! Whether one pixel past the color threshold is a real change, speck noise
 //! that needs support, or coverage to ignore.
 // YIQ and anti-aliasing logic adapted from Pixelmatch.
 // ISC License
@@ -39,7 +39,7 @@ pub const EdgePolicy = enum {
     }
 };
 
-/// Classifies the pixel at (x, y) of two rasters, testing the colour threshold first.
+/// Classifies the pixel at (x, y) of two rasters, testing the color threshold first.
 pub fn scalarChange(a: SampledRaster, b: SampledRaster, x: usize, y: usize, policy: EdgePolicy) mask.Cell {
     // The mask loop bounds x and y to both rasters and their validated pixel count.
 
@@ -47,7 +47,7 @@ pub fn scalarChange(a: SampledRaster, b: SampledRaster, x: usize, y: usize, poli
     return markChange(a, b, x, y, policy);
 }
 
-/// Classifies the pixel at (x, y) of two rasters once it is past the colour threshold.
+/// Classifies the pixel at (x, y) of two rasters once it is past the color threshold.
 pub fn markChange(a: SampledRaster, b: SampledRaster, x: usize, y: usize, policy: EdgePolicy) mask.Cell {
     if (!realChange(a, b, x, y)) return .clear;
     if (policy == .stationary) {
@@ -55,20 +55,20 @@ pub fn markChange(a: SampledRaster, b: SampledRaster, x: usize, y: usize, policy
         const new = b.at(x, y);
         if (value.bothOpaque(old, new)) {
             const delta_max = distance.channelDelta(old, new);
-            // Isolated changes at the edge of the colour threshold are
+            // Isolated changes at the edge of the color threshold are
             // speck noise even on a flat field.
             if (delta_max <= distance.faint_speck_delta) return .needs_support;
             const difference = delta_max * coverage.divisor;
             if (difference <= 255 and difference <= @max(coverage.edgeContrast(a, x, y), coverage.edgeContrast(b, x, y))) {
                 if (coverage.stationaryCoverage(a, b, x, y)) return .clear;
-                if (betweenNeighbours(a, x, y, old) and betweenNeighbours(b, x, y, new)) return .needs_support;
+                if (betweenNeighbors(a, x, y, old) and betweenNeighbors(b, x, y, new)) return .needs_support;
             }
         }
     }
     return .changed;
 }
 
-fn betweenNeighbours(a: SampledRaster, x: usize, y: usize, color: Pixel) bool {
+fn betweenNeighbors(a: SampledRaster, x: usize, y: usize, color: Pixel) bool {
     const cx = a.left + x;
     const cy = a.top + y;
     const lightness = distance.brightness(color);
@@ -77,9 +77,9 @@ fn betweenNeighbours(a: SampledRaster, x: usize, y: usize, color: Pixel) bool {
     const around: Neighborhood = .init(cx, cy, 1, a.image.size());
     for (around.y.first..around.y.end) |ny| {
         for (around.x.first..around.x.end) |nx| {
-            const neighbour = a.sample(nx, ny);
-            if (!value.isOpaquePixel(neighbour)) continue;
-            const level = distance.brightness(neighbour);
+            const neighbor = a.sample(nx, ny);
+            if (!value.isOpaquePixel(neighbor)) continue;
+            const level = distance.brightness(neighbor);
             darker = darker or level < lightness;
             lighter = lighter or level > lightness;
             if (darker and lighter) return true;

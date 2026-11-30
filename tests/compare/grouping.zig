@@ -147,7 +147,7 @@ test "size changes survive the noise minimum and padding clips at canvas edges" 
     try expect.check(before, after, 1, &.{.{ .before = mark, .after = mark }});
 }
 
-test "an insertion stays separate from a nearby recolour" {
+test "an insertion stays separate from a nearby recolor" {
     const before = try canvas.Canvas.init(80, 104);
     defer before.deinit();
     before.red(8, 0, 20, 6, 0);

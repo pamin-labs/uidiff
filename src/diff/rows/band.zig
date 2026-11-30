@@ -35,7 +35,7 @@ pub const Bounds = struct {
     /// unchanged columns beside them are evidence of a local overwrite.
     narrow_edit: bool = false,
     /// The pixels the keys were hashed from. Required: chrome, insertion,
-    /// recolour and refinement checks read it. Borrowed for the duration of
+    /// recolor and refinement checks read it. Borrowed for the duration of
     /// the alignment call.
     sample: *const Sample,
 };

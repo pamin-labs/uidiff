@@ -1,4 +1,4 @@
-//! End-to-end pixel evidence for noise, edges, colour and alpha.
+//! End-to-end pixel evidence for noise, edges, color and alpha.
 
 const std = @import("std");
 const uidiff = @import("uidiff");
@@ -46,7 +46,7 @@ test "one-step noise and two-step red variation are ignored" {
     try expect.count(before, after, 0);
 }
 
-test "eight-step token colour and grey block or stroke changes are detected" {
+test "eight-step token color and grey block or stroke changes are detected" {
     const before = try canvas.Canvas.square();
     defer before.deinit();
     const after = try canvas.Canvas.square();
@@ -102,7 +102,7 @@ test "thin aliased diagonals, dotted lines and crosses survive grouping" {
     }
 }
 
-test "weak edge recolours need cardinal support before sample.diagonal grouping" {
+test "weak edge recolors need cardinal support before sample.diagonal grouping" {
     const before = try canvas.Canvas.square();
     defer before.deinit();
     const after = try canvas.Canvas.square();
@@ -148,7 +148,7 @@ test "isolated low-amplitude specks stay below the reporting minimum" {
     }
 }
 
-test "recolouring diags, dots, stems and crosses preserves thin aliased marks" {
+test "recoloring diags, dots, stems and crosses preserves thin aliased marks" {
     const before = try canvas.Canvas.init(200, 200);
     defer before.deinit();
     const after = try canvas.Canvas.init(200, 200);
@@ -213,7 +213,7 @@ test "substantial changes in each RGBA channel are detected" {
     }
 }
 
-test "subpixel glyph coverage changes preserve borders and pale recolours" {
+test "subpixel glyph coverage changes preserve borders and pale recolors" {
     const before = try canvas.Canvas.init(70, 56);
     defer before.deinit();
     const after = try canvas.Canvas.init(70, 56);

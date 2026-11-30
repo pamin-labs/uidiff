@@ -17,7 +17,7 @@ const PixelSamples = struct {
 
 const PixelBand = struct { before_y: usize, after_y: usize, height: usize, shift: usize };
 
-const colour_sample_columns = 96;
+const color_sample_columns = 96;
 
 const silhouette_sample_columns = 64;
 
@@ -82,7 +82,7 @@ fn recoverGrowingEdits(sample: band.Sample, scroll: usize, bands: []band.Band) v
 }
 
 fn prefersGrowthOffset(sample: band.Sample, row_band: band.Band, growth: usize) bool {
-    const totals = sampleBand(.colour, sample.pair, sample.columns, .{
+    const totals = sampleBand(.color, sample.pair, sample.columns, .{
         .before_y = row_band.before,
         .after_y = row_band.after,
         .height = row_band.removed,
@@ -120,7 +120,7 @@ fn compactElement(image: Image, first: usize, last: usize, count: usize, span: p
     return best;
 }
 
-// An opposite one-sided gap can be the tail of a recoloured element
+// An opposite one-sided gap can be the tail of a recolored element
 // that lost its row anchors. Only repack it when the following match
 // supports the final displacement and the foreground silhouette agrees.
 fn refineMixedPaths(sample: band.Sample, scroll: usize, bands: []band.Band) void {
@@ -152,7 +152,7 @@ fn refineMixedPaths(sample: band.Sample, scroll: usize, bands: []band.Band) void
     }
 }
 
-// A recoloured element can lose all of its row hashes. Prefer the offset
+// A recolored element can lose all of its row hashes. Prefer the offset
 // that preserves its foreground silhouette when the surrounding hashes
 // already establish a shift.
 fn shapeKeepsOffset(sample: band.Sample, scroll: usize, gap: band.Band) bool {
@@ -179,8 +179,8 @@ fn shapeKeepsOffset(sample: band.Sample, scroll: usize, gap: band.Band) bool {
     return totals.appearance >= min_sample_support and totals.positional >= min_sample_support and totals.shifted == 0;
 }
 
-fn sampleBand(comptime mode: enum { colour, silhouette }, pair: value.Pair, span: pixel.Span, row_band: PixelBand, backdrop: []const value.Pixel) PixelSamples {
-    const columns_target = if (mode == .colour) colour_sample_columns else silhouette_sample_columns;
+fn sampleBand(comptime mode: enum { color, silhouette }, pair: value.Pair, span: pixel.Span, row_band: PixelBand, backdrop: []const value.Pixel) PixelSamples {
+    const columns_target = if (mode == .color) color_sample_columns else silhouette_sample_columns;
     const x_step = @max(1, span.width / columns_target);
     const y_step = @max(1, row_band.height / sample_rows);
     var totals: PixelSamples = .{};
@@ -191,7 +191,7 @@ fn sampleBand(comptime mode: enum { colour, silhouette }, pair: value.Pair, span
         const moved = span.of(pair.after, row_band.after_y + row_band.shift + y);
         var x: usize = 0;
         while (x < span.width) : (x += x_step) {
-            if (mode == .colour) {
+            if (mode == .color) {
                 totals.positional += @intFromBool(!value.samePixel(old[x], same[x]));
                 totals.shifted += @intFromBool(!value.samePixel(old[x], moved[x]));
             } else {
@@ -233,7 +233,7 @@ test "growth pairs an edited row head with its displaced body" {
     try std.testing.expectEqual(@as(usize, 110), bands[2].after);
 }
 
-test "an inserted row precedes the moved recolour in an ambiguous alignment" {
+test "an inserted row precedes the moved recolor in an ambiguous alignment" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
     const before = try canvas.Canvas.init(120, 160);
     defer before.deinit();
@@ -248,7 +248,7 @@ test "an inserted row precedes the moved recolour in an ambiguous alignment" {
     var after_keys: [160]u64 = undefined;
     band.keys(before.view, 0, 120, &before_keys);
     band.keys(after.view, 0, 120, &after_keys);
-    // The recolour changes its row hashes. The initial alignment consumes
+    // The recolor changes its row hashes. The initial alignment consumes
     // part of its old silhouette as a positional edit, then catches up.
     var bands = [_]band.Band{
         .{ .before = 20, .after = 20, .removed = 62, .added = 16 },

@@ -8,7 +8,7 @@ const Box = value.Box;
 const Region = value.Region;
 
 // Samples around the viewport imply a shared backdrop only when there is
-// enough contrast to distinguish a scrim from a replacement solid colour.
+// enough contrast to distinguish a scrim from a replacement solid color.
 const min_scrim_extent = 24;
 
 const scrim_sample_pitch = 4;

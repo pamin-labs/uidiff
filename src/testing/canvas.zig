@@ -89,7 +89,7 @@ pub fn Painters(comptime Image: type) type {
                 self.red(x, y, block_size, block_size, 0);
             }
 
-            /// Fills a rectangle with a single RGBA colour.
+            /// Fills a rectangle with a single RGBA color.
             pub fn fill(self: Canvas, x: usize, y: usize, w: usize, h: usize, color: Pixel) void {
                 for (y..y + h) |j| @memset(self.row(j)[x..][0..w], color);
             }

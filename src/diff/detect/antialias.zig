@@ -37,7 +37,7 @@ pub fn antialiased(a: SampledRaster, b: SampledRaster, x: usize, y: usize) bool 
     // The last column and row of the neighborhood, inclusive.
     const x2 = around.x.end - 1;
     const y2 = around.y.end - 1;
-    // Three matching neighbours already rule out anti-aliasing. Check the
+    // Three matching neighbors already rule out anti-aliasing. Check the
     // centre row first, which is usually flat inside filled components.
     if (around.x.first != cx and x2 != cx and value.samePixel(p, a.sample(around.x.first, cy)) and value.samePixel(p, a.sample(x2, cy)) and
         ((around.y.first != cy and value.samePixel(p, a.sample(cx, around.y.first))) or (y2 != cy and value.samePixel(p, a.sample(cx, y2))))) return false;
@@ -89,8 +89,8 @@ fn siblings(a: SampledRaster, p: Point) bool {
     const repeated = a.x_mask == 0;
     const row_len = if (repeated) 1 else width;
     const weight = if (repeated) width else 1;
-    // At an image edge, one missing neighbour counts as a match. Include
-    // the centre in the scan and use one more than the neighbour threshold.
+    // At an image edge, one missing neighbor counts as a match. Include
+    // the centre in the scan and use one more than the neighbor threshold.
     const required: usize = if (width == 3 and around.y.len() == 3) 4 else 3;
     var count: usize = 0;
     for (around.y.first..around.y.end) |y| {

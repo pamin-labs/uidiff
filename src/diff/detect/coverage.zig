@@ -14,10 +14,10 @@ pub const moved_radius = 6;
 /// A channel delta this many times smaller than the edge contrast is coverage.
 pub const divisor = 3;
 const blend_rounding = 2;
-const min_recoloured_stroke = 9;
+const min_recolored_stroke = 9;
 
 /// Removes local redistributions of coverage from aligned moved rows.
-/// Retains the full extent of a uniform stroke recolour with a flagged pixel.
+/// Retains the full extent of a uniform stroke recolor with a flagged pixel.
 pub fn clearMovedCoverage(before: Raster, after: Raster, top: usize, cells: []mask.Cell) void {
     const a = SampledRaster.init(before);
     const b = SampledRaster.init(after);
@@ -28,8 +28,8 @@ pub fn clearMovedCoverage(before: Raster, after: Raster, top: usize, cells: []ma
         start = index + 1;
         if (redistributedCoverage(a, b, x, y)) {
             cells[index] = .clear;
-        } else if (recolouredStroke(a.row(y), b.row(y), x)) |stroke| {
-            // A uniform colour change along an aliased stroke can be
+        } else if (recoloredStroke(a.row(y), b.row(y), x)) |stroke| {
+            // A uniform color change along an aliased stroke can be
             // interrupted in the mask where it crosses nearby glyphs.
             const row_start = index - x;
             @memset(cells[row_start + stroke[0] .. row_start + stroke[1]], .changed);
@@ -60,7 +60,7 @@ pub fn edgeContrast(a: SampledRaster, x: usize, y: usize) i32 {
 }
 
 /// Reports whether the change at (x, y) only redistributes coverage within
-/// its neighbourhood in both images, for rows that did not move.
+/// its neighborhood in both images, for rows that did not move.
 pub fn stationaryCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize) bool {
     const old_x = a.left + x;
     const old_y = a.top + y;
@@ -75,7 +75,7 @@ pub fn stationaryCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize
     return redistributedCoverage(before, after, old_x - left, old_y - top);
 }
 
-fn recolouredStroke(old: []const Pixel, new: []const Pixel, x: usize) ?[2]usize {
+fn recoloredStroke(old: []const Pixel, new: []const Pixel, x: usize) ?[2]usize {
     const before = old[x];
     const after = new[x];
     if (!value.bothOpaque(before, after) or distance.channelDelta(before, after) <= distance.faint_speck_delta) return null;
@@ -83,7 +83,7 @@ fn recolouredStroke(old: []const Pixel, new: []const Pixel, x: usize) ?[2]usize 
     while (left > 0 and value.samePixel(old[left - 1], before) and value.samePixel(new[left - 1], after)) left -= 1;
     var right = x + 1;
     while (right < old.len and value.samePixel(old[right], before) and value.samePixel(new[right], after)) right += 1;
-    return if (right - left >= min_recoloured_stroke) .{ left, right } else null;
+    return if (right - left >= min_recolored_stroke) .{ left, right } else null;
 }
 
 fn redistributedCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize) bool {

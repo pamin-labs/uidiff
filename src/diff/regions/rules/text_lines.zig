@@ -21,7 +21,7 @@ pub fn sameLine(a: Region, b: Region, pair: value.Pair, max_height: f64) bool {
     const q = b.before orelse return false;
     const r = a.after orelse return false;
     const s = b.after orelse return false;
-    if (!lineNeighbours(p, q, max_height) or !lineNeighbours(r, s, max_height)) return false;
+    if (!lineNeighbors(p, q, max_height) or !lineNeighbors(r, s, max_height)) return false;
     return !betweenDividers(pair, p, q, r, s);
 }
 
@@ -53,7 +53,7 @@ fn betweenDividers(pair: value.Pair, p: Box, q: Box, r: Box, s: Box) bool {
     return false;
 }
 
-fn lineNeighbours(a: Box, b: Box, max_height: f64) bool {
+fn lineNeighbors(a: Box, b: Box, max_height: f64) bool {
     const tallest = @max(a.height, b.height);
     const overlap = @min(a.bottom(), b.bottom()) - @max(a.y, b.y);
     const gap_px = @max(a.x, b.x) - @min(a.right(), b.right());

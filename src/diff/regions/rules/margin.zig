@@ -1,4 +1,4 @@
-//! Recovers distinct colour edits embedded in dimmed margins.
+//! Recovers distinct color edits embedded in dimmed margins.
 
 const std = @import("std");
 const candidate = @import("../candidate.zig");
@@ -96,7 +96,7 @@ fn shadeMargin(pair: value.Pair, area: value.PixelRect, extent: usize, edge: bou
     return .{ .region = .{ .before = box, .after = box }, .pixels = evidence };
 }
 
-test "faint shadow variation at the margin is not a separate colour edit" {
+test "faint shadow variation at the margin is not a separate color edit" {
     const width = 96;
     const height = 24;
     const base: value.Pixel = .{ 22, 25, 33, 255 };

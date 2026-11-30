@@ -32,7 +32,7 @@ pub const Raster = struct {
         std.debug.assert(self.left + self.width <= row.len);
         var backdrop = self;
         // The repeated row may come from a narrower image. Limit only the
-        // virtual backdrop's extent, keeping its neighbour loads in bounds.
+        // virtual backdrop's extent, keeping its neighbor loads in bounds.
         backdrop.image.width = @min(self.image.width, row.len);
         backdrop.image.pixels = self.image.pixels[0 .. backdrop.image.width * self.image.height];
         backdrop.background = .{ .row = row };
@@ -90,7 +90,7 @@ pub const SampledRaster = struct {
 
     /// Returns the pixel at (x, y) in image coordinates.
     pub inline fn sample(self: SampledRaster, x: usize, y: usize) Pixel {
-        // All neighbour lookups are clamped to the source extent.
+        // All neighbor lookups are clamped to the source extent.
 
         return self.pixels[self.index(x, y)];
     }

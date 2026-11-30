@@ -38,7 +38,7 @@ const max_card_top_rules = 24;
 const panel_corner_pitch_divisor = 2;
 const max_panel_corner_radius = 48;
 const max_corner_step = 4;
-// Rasterized corners may have a few rows with no exact border colour.
+// Rasterized corners may have a few rows with no exact border color.
 const max_corner_gap = 4;
 const min_card_height = 12;
 
