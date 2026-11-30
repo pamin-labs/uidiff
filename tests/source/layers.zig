@@ -403,6 +403,8 @@ test "the guard rejects reverse imports, submodule imports and foreign bindings"
     const cases = [_]struct { path: []const u8, text: [:0]const u8 }{
         .{ .path = "src/diff/span.zig", .text = "const groups = @import(\"regions/grouping.zig\");" },
         .{ .path = "src/diff/regions/grouping.zig", .text = "const regions = @import(\"../regions.zig\");" },
+        .{ .path = "src/diff.zig", .text = "const motion = @import(\"diff/span/motion.zig\");" },
+        .{ .path = "src/diff/span/unpaired.zig", .text = "const span = @import(\"../span.zig\");" },
         .{ .path = "src/diff/rows.zig", .text = "const cli = @import(\"../cli/main.zig\");" },
         .{ .path = "src/diff/rows.zig", .text = "const diff = @import(\"../diff.zig\");" },
         .{ .path = "src/diff/rows.zig", .text = "const labels = @import(\"../annotate/labels.zig\");" },
@@ -476,9 +478,6 @@ test "diff units only import lower tiers and fixtures stay in test scope" {
     try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/cards.zig", "const columns = @import(\"columns.zig\");"));
     try checkWithText("src/diff/yiq.zig", "const mask = @import(\"mask.zig\");");
     try checkWithText("src/diff/rows/band.zig", "const search = @import(\"search.zig\");");
-    try testing.expectError(error.ForbiddenImport, checkWithText("src/diff.zig", "const motion = @import(\"diff/span/motion.zig\");"));
-    try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/span/unpaired.zig", "const span = @import(\"../span.zig\");"));
-    try testing.expectError(error.ForbiddenImport, checkWithText("src/diff/rows.zig", "const motion = @import(\"span/motion.zig\");"));
     try checkWithText("src/diff/span.zig", "const motion = @import(\"span/motion.zig\");");
     try checkWithText("src/diff/span/motion.zig", "const rows = @import(\"../rows.zig\");");
     try checkWithText("src/diff/span/unpaired.zig", "const motion = @import(\"motion.zig\");");
