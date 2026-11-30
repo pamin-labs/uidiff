@@ -302,11 +302,12 @@ fn cropBounds(image: Image, box: PixelRect, slot: usize, scale: Scale) PixelRect
     return growContext(image, from, box, .init(scale, search, image));
 }
 
-/// Converts a CSS distance into whole device pixels, at least one and at
-/// most the image's longer side, beyond which no search reaches.
+/// Converts a CSS distance into whole device pixels, truncated as the
+/// comparison's thresholds are, at least one and at most the image's longer
+/// side, beyond which no search reaches.
 fn wholeDevicePixels(scale: Scale, distance: CssPx, image: Image) usize {
     const longest: f64 = @floatFromInt(@max(image.width, image.height));
-    return @max(1, @as(usize, @intFromFloat(@round(@min(scale.devicePixels(distance), longest)))));
+    return @max(1, @as(usize, @intFromFloat(@min(scale.devicePixels(distance), longest))));
 }
 
 fn singleCrop(image: Image, box: PixelRect, slot: usize, pane_layout: PaneLayout) Crop {
