@@ -368,3 +368,35 @@ test "a label on rows an earlier-ending ribbon draws is dropped, not torn" {
     try std.testing.expect(ribbons[0].place != null);
     try std.testing.expectEqual(@as(?LabelPlace, null), ribbons[1].place);
 }
+
+test "a label on rows only an earlier ribbon's wedge draws is dropped" {
+    const size = value.Size{ .width = 400, .height = 500 };
+    const pane_layout = PaneLayout.init(size, size);
+    const panes = pane_layout.panes(size, size);
+    const short: Ribbon = .{
+        .move = .{ .before = .{ .y = 300, .height = 10 }, .after = .{ .y = 550, .height = 10 } },
+        .label = try Text.format(copy.positive_shift_format, .{250}),
+        .place = null,
+        .wedge_top = null,
+    };
+    var alone = [_]Ribbon{short};
+    placeLabels(&alone, pane_layout, panes);
+    const rows = (alone[0].place orelse return error.TestUnexpectedResult).rows;
+    // The earlier ribbon's moved rows start below the label; only its wedge
+    // reaches up over the label's rows.
+    const below = rows.y + rows.height;
+    const earlier: Ribbon = .{
+        .move = .{ .before = .{ .y = below, .height = 1 }, .after = .{ .y = below + 1, .height = 1 } },
+        .label = try Text.format(copy.positive_shift_format, .{1}),
+        .place = null,
+        .wedge_top = rows.y,
+    };
+    try std.testing.expect(ribbonEnd(earlier) <= ribbonEnd(short));
+    var without_wedge = [_]Ribbon{ earlier, short };
+    without_wedge[0].wedge_top = null;
+    placeLabels(&without_wedge, pane_layout, panes);
+    try std.testing.expect(without_wedge[1].place != null);
+    var with_wedge = [_]Ribbon{ earlier, short };
+    placeLabels(&with_wedge, pane_layout, panes);
+    try std.testing.expectEqual(@as(?LabelPlace, null), with_wedge[1].place);
+}
