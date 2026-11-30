@@ -1,7 +1,7 @@
 //! Models colour transmission through a translucent scrim.
 
 const std = @import("std");
-const value = @import("../../value.zig");
+const value = @import("../../../value.zig");
 
 /// An affine dimming model for opaque pixels.
 pub const Scrim = struct {
