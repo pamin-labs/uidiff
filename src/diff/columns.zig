@@ -116,8 +116,11 @@ pub fn partition(pair: value.Pair, bounds: Span, stationary: []bool) Partition {
     return .{ .left = bounds.left, .stationary = stationary, .extent = pair.common().width };
 }
 
-/// Checks whether an entire band is filled with the same paint.
+/// Checks whether an entire band is filled with the same paint. Asserts the
+/// band has a row and the span a column.
 pub fn blankBand(source: Image, first: usize, rows: usize, bounds: Span) bool {
+    std.debug.assert(rows > 0);
+    std.debug.assert(bounds.width > 0);
     const head = bounds.of(source, first);
     return pixel.sameRun(head[1..], head[0 .. head.len - 1]) and pixel.sameRows(source, first + 1, rows - 1, bounds, head);
 }

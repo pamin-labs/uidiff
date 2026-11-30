@@ -11,9 +11,12 @@ pub const Span = struct {
     left: usize,
     width: usize,
 
-    /// Borrows the span of row y. Requires a valid image, y less than its
-    /// height and the span within its width.
+    /// Borrows the span of row y of a valid image. Asserts y is within the
+    /// image and the span within its width.
     pub fn of(self: Span, image: Image, y: usize) []const Pixel {
+        std.debug.assert(y < image.height);
+        std.debug.assert(self.left <= image.width);
+        std.debug.assert(self.width <= image.width - self.left);
         return image.rowSegment(y, self.left, self.width);
     }
 };
@@ -29,9 +32,9 @@ pub noinline fn sameRun(a: []const Pixel, b: []const Pixel) bool {
     return a.len == b.len and findDiff(.first, a, b) == null;
 }
 
-/// Finds the index nearest the first or last pixel where two runs of equal
-/// length differ. Scans whole blocks, then vector steps, then single pixels,
-/// all from that pixel.
+/// Finds the index nearest the first or last pixel where two runs differ.
+/// Scans whole blocks, then vector steps, then single pixels, all from that
+/// pixel. Asserts both runs have equal length.
 pub inline fn findDiff(comptime from: From, a: []const Pixel, b: []const Pixel) ?usize {
     std.debug.assert(a.len == b.len);
     var remaining = a.len;
@@ -51,8 +54,10 @@ pub inline fn findDiff(comptime from: From, a: []const Pixel, b: []const Pixel) 
 }
 
 /// Reports whether rows [y, y + count) of a valid image all show `expected`
-/// across the span.
+/// across the span. Asserts the rows are within the image.
 pub fn sameRows(image: Image, y: usize, count: usize, span: Span, expected: []const Pixel) bool {
+    std.debug.assert(y <= image.height);
+    std.debug.assert(count <= image.height - y);
     for (y..y + count) |row| if (!sameRun(span.of(image, row), expected)) return false;
     return true;
 }
@@ -85,6 +90,8 @@ inline fn sameBlock(a: *const [block_pixels]Pixel, b: *const [block_pixels]Pixel
 // The start of the next `count` pixels a scan from `from` reads, with
 // `remaining` pixels of a run of length `len` not yet read.
 inline fn next(comptime from: From, len: usize, remaining: usize, count: usize) usize {
+    std.debug.assert(remaining <= len);
+    std.debug.assert(count <= remaining);
     return if (from == .first) len - remaining else remaining - count;
 }
 
