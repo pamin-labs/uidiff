@@ -1,10 +1,10 @@
 //! Recognizes byte-exact row exchanges.
 
 const std = @import("std");
-const candidate = @import("candidate.zig");
-const bounds = @import("bounds.zig");
-const value = @import("../../value.zig");
-const pixel = @import("../pixel.zig");
+const candidate = @import("../candidate.zig");
+const bounds = @import("../bounds.zig");
+const value = @import("../../../value.zig");
+const pixel = @import("../../pixel.zig");
 const Box = value.Box;
 
 const max_swap_pitch = value.CssPx.init(128);
