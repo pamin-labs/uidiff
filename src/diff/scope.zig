@@ -28,8 +28,9 @@ pub const Scope = struct {
     part: enum { whole, group },
 
     /// The columns a gap with no changed pixels is drawn against: the whole
-    /// scope's lane, or a column group's own span.
-    pub fn bounds(self: Scope) ColumnRange {
+    /// scope's lane, or a column group's own span. Inline because a call
+    /// made the x86_64 Linux musl CLI 112 bytes larger.
+    pub inline fn bounds(self: Scope) ColumnRange {
         return switch (self.part) {
             .whole => self.lane,
             .group => self.span,
