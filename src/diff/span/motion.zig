@@ -4,7 +4,6 @@ const value = @import("../../value.zig");
 const cards = @import("../cards.zig");
 const columns = @import("../columns.zig");
 const pixel = @import("../pixel.zig");
-const regions = @import("../regions.zig");
 const rows = @import("../rows.zig");
 const Allocator = std.mem.Allocator;
 const Scope = @import("../scope.zig").Scope;
@@ -88,6 +87,7 @@ fn columnMotion(scope: Scope, aligned: rows.Aligned, move: value.Move) bool {
 }
 
 test "an aligned blank tail contributes no phantom move" {
+    const regions = @import("../regions.zig");
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
     const before = try canvas.Canvas.init(64, 32);
     defer before.deinit();
