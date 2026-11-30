@@ -27,7 +27,7 @@ pub const CardSearch = struct {
 
     /// Allows a displaced band to recover the full card outline.
     pub fn motion(ink: Span, pitch: usize) CardSearch {
-        return .{ .reach = @min(pitch, max_motion_card_search), .minimum_width = 2 * ink.width, .corner_reach = min_gutter };
+        return .{ .reach = @min(pitch, max_motion_card_search), .minimum_width = 2 * ink.width, .corner_reach = motion_corner_reach };
     }
 
     /// Allows nearby fragments to recover a common compact outline.
@@ -77,6 +77,8 @@ pub const Partition = struct {
 /// The narrowest stationary strip that can separate independently moving columns.
 pub const min_gutter = 16;
 const max_motion_card_search = 192;
+// How far a displaced card's side may sit outside its top and bottom rules.
+const motion_corner_reach = 16;
 const max_compact_card_search = 512;
 // Limit the number of top rules that can each trigger a bottom-rule scan.
 const max_card_top_rules = 24;
