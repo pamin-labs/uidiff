@@ -3,7 +3,6 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const value = @import("../../value.zig");
-const columns = @import("../columns.zig");
 const pixel = @import("../pixel.zig");
 const Image = value.Image;
 
