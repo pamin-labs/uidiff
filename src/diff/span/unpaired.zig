@@ -80,13 +80,14 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
         } else if (regions.group(collector, cells, scratch.seeds, at) != .empty) return;
     }
     if (rows.background != null) return;
-    const blank = columns.blankBand(source, y, rows.height, scope.bounds);
+    const scope_bounds = scope.bounds();
+    const blank = columns.blankBand(source, y, rows.height, scope_bounds);
     // An empty band that changes layout spans its column.
-    const bounds = if (blank) scope.bounds else scope.span;
+    const bounds = if (blank) scope_bounds else scope.span;
     if (rows.side == .before) if (rows.opposite) |opposite| {
         // Unchanged columns outside the reported span can contain unrelated
         // paint. Test the same columns that the fallback would report.
-        if ((blank or (bounds.width != scope.bounds.width and columns.blankBand(source, y, rows.height, bounds))) and
+        if ((blank or (bounds.width != scope_bounds.width and columns.blankBand(source, y, rows.height, bounds))) and
             unchangedBlank(scope, bounds, y, opposite, rows.height)) return;
     };
     const box = Box.fromPixels(bounds.x, y, bounds.width, rows.height);
@@ -219,7 +220,7 @@ test "an interior blank run is ignored only if the layout retains its length" {
     after.fill(10, 20, 24, 5, ink);
     after.fill(10, 37, 30, 5, ink);
     const span: pixel.ColumnRange = .{ .x = 0, .width = 64 };
-    const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .bounds = span, .limits = test_limits };
+    const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .limits = test_limits, .kind = .{ .whole = span } };
     try std.testing.expect(unchangedBlank(scope, span, 20, 25, 8));
     after.fill(10, 31, 30, 6, ink);
     try std.testing.expect(!unchangedBlank(scope, span, 20, 25, 8));
@@ -238,7 +239,7 @@ test "blank space above a fixed input bar does not inherit unrelated sidebar pai
         image.fill(20, 130, 110, 20, canvas.inkShade(190, 4));
         image.line(30, 112, 135, 0, 32);
     }
-    const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = .{ .x = 24, .width = 96 }, .bounds = .{ .x = 0, .width = 144 }, .limits = test_limits };
+    const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = .{ .x = 24, .width = 96 }, .limits = test_limits, .kind = .{ .whole = .{ .x = 0, .width = 144 } } };
     var boxes: [2]regions.Candidate = undefined;
     var collector: Collector = .{ .boxes = &boxes, .gap_px = 0, .merge_gap_px = 0, .max_gap_px = 144 };
     var mask_cells: [96 * 20]mask.Cell = undefined;
@@ -260,8 +261,8 @@ test "an equal unpaired bottom margin does not produce a removal" {
         const scope: Scope = .{
             .pair = .{ .before = before.view, .after = after.view },
             .span = .{ .x = 0, .width = 64 },
-            .bounds = .{ .x = 0, .width = 64 },
             .limits = test_limits,
+            .kind = .{ .whole = .{ .x = 0, .width = 64 } },
         };
         var boxes: [2]regions.Candidate = undefined;
         var collector: Collector = .{ .boxes = &boxes, .gap_px = 0, .merge_gap_px = 0, .max_gap_px = 64 };

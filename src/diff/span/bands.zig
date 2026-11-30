@@ -48,7 +48,7 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
         &.{.{ .before = 0, .after = 0, .removed = common, .inserted = common }};
 
     const extension = scope.pair.canvas().height - common;
-    var max_rows: usize = if (scope.frame != null and aligned == null) extension else 0;
+    var max_rows: usize = if (scope.kind == .group and aligned == null) extension else 0;
     for (changes) |band| max_rows = @max(max_rows, band.removed, band.inserted);
     // Each band lies within at least one validated image, so its area fits the pixel cap.
     const scratch = try workspace.prepare(allocator, width * max_rows);
@@ -110,17 +110,17 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
     }
     if (aligned == null and extension != 0) {
         const tall = scope.pair.taller();
-        if (scope.frame != null) {
-            const short = scope.pair.get(tall.other());
-            unpaired.collect(collector, scope, scratch, .{
-                .side = tall,
-                .y = common,
-                .height = extension,
-                .background = short.row(common - 1),
-            });
-        } else {
-            const box = Box.fromPixels(scope.bounds.x, common, scope.bounds.width, extension);
-            collector.addSide(tall, box);
+        switch (scope.kind) {
+            .group => {
+                const short = scope.pair.get(tall.other());
+                unpaired.collect(collector, scope, scratch, .{
+                    .side = tall,
+                    .y = common,
+                    .height = extension,
+                    .background = short.row(common - 1),
+                });
+            },
+            .whole => |bounds| collector.addSide(tall, Box.fromPixels(bounds.x, common, bounds.width, extension)),
         }
     }
 }
@@ -289,7 +289,7 @@ fn CollisionScene(comptime width: usize, comptime before_height: usize, comptime
         fn compareOn(self: *Self, side: value.Side, found: *[value.max_regions]Box) ![]const Box {
             const allocator = std.testing.allocator;
             const span: pixel.ColumnRange = .{ .x = 0, .width = width };
-            const scope: Scope = .{ .pair = self.pair(), .span = span, .bounds = span, .limits = test_limits };
+            const scope: Scope = .{ .pair = self.pair(), .span = span, .limits = test_limits, .kind = .{ .whole = span } };
             var bands: [before_height + after_height + 1]rows.Band = undefined;
             var filtered: [before_height + after_height]u64 = undefined;
             var alignment: rows.Workspace = .{};
@@ -331,7 +331,7 @@ test "pruneMatched keeps a hash-matched band whose pixels differ" {
         .after = .{ .width = 1, .height = 2, .pixels = &after_pixels },
     };
     const span: pixel.ColumnRange = .{ .x = 0, .width = 1 };
-    const scope: Scope = .{ .pair = pair, .span = span, .bounds = span, .limits = test_limits };
+    const scope: Scope = .{ .pair = pair, .span = span, .limits = test_limits, .kind = .{ .whole = span } };
     // Alignment marks a band a hash match on equal keys alone, so a collision
     // looks like this to pruneMatched.
     var bands = [_]rows.Band{
@@ -476,7 +476,7 @@ test "a taller button excludes unchanged card borders on unpaired rows" {
         image.line(40, 300, 220 + growth, 6, 28);
     }
     const span: pixel.ColumnRange = .{ .x = 24, .width = 298 };
-    const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .bounds = span, .limits = test_limits };
+    const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .limits = test_limits, .kind = .{ .whole = span } };
     var storage: [value.max_regions]regions.Candidate = undefined;
     var collector: Collector = .{ .boxes = &storage, .gap_px = 4, .merge_gap_px = 4, .max_gap_px = 20 };
     var workspace: Workspace = .{};
