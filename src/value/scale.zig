@@ -21,6 +21,9 @@ pub const Scale = struct {
     /// Device pixels per CSS pixel. A usable factor is finite and positive.
     factor: f64,
 
+    /// A factor that is not finite and positive.
+    pub const Invalid = error{InvalidScale};
+
     /// One device pixel per CSS pixel.
     pub const one: Scale = .{ .factor = 1 };
 

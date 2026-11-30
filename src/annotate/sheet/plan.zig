@@ -487,7 +487,7 @@ test {
     try std.testing.expectEqual(plan.focuses[0].crops.get(.after).?.target.y, focus_badge.bottom());
 }
 
-test "plans refuse invalid caller regions and moves before laying out" {
+test "plans refuse invalid caller regions, moves and scales before laying out" {
     const page = palette.page;
     const Pixel = value.Pixel;
     const allocator = std.testing.allocator;
@@ -501,6 +501,10 @@ test "plans refuse invalid caller regions and moves before laying out" {
     try std.testing.expectError(error.TooManyRegions, Plan.init(allocator, pair, .{ .regions = &many }));
     try std.testing.expectError(error.InvalidRegionBox, Plan.init(allocator, pair, .{ .regions = &.{.{ .number = 1, .after = fractional }} }));
     try std.testing.expectError(error.InvalidMove, Plan.init(allocator, pair, .{ .regions = &.{}, .moves = &.{still} }));
+    const changed: Region = .{ .number = 1, .before = value.Box.fromPixels(1, 1, 4, 4), .after = value.Box.fromPixels(1, 1, 4, 4) };
+    for ([_]f64{ -1, -std.math.inf(f64), std.math.nan(f64), 0 }) |factor| {
+        try std.testing.expectError(error.InvalidScale, Plan.init(allocator, pair, .{ .regions = &.{changed}, .scale = .{ .factor = factor } }));
+    }
 }
 
 test "edge badges stay near their numbered boxes and avoid all other marks" {
