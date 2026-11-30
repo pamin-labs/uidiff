@@ -40,9 +40,6 @@ pub const Comparison = diff.Comparison;
 pub const CompareError = diff.CompareError;
 /// Device pixels per CSS pixel.
 pub const Scale = value.Scale;
-/// Padding added around each reported box, in CSS pixels, before conversion
-/// to device pixels and clipping to the corresponding image.
-pub const region_padding = diff.region_padding;
 /// The most regions a comparison reports and a sheet accepts.
 pub const max_regions = value.max_regions;
 /// Source dimensions per side, which Region.check and Move.check take.
@@ -111,6 +108,10 @@ pub const FileCompareError = pipeline.FileCompareError;
 /// Decodes two files, compares them, and optionally writes the sheet atomically.
 /// Release the result with Comparison.deinit and the supplied allocator.
 pub const compareFiles = pipeline.compareFiles;
+
+/// Padding added around each reported box, in CSS pixels, before conversion
+/// to device pixels and clipping to the corresponding image.
+pub const region_padding = diff.padding.count();
 
 /// The file pipeline's steps, which only the uidiff command sees; they are
 /// not part of the library's API, and the published module leaves this empty.
