@@ -4,14 +4,14 @@ const value = @import("../../value.zig");
 const mask = @import("../mask.zig");
 const cards = @import("../cards.zig");
 const columns = @import("../columns.zig");
+const detect = @import("../detect.zig");
 const pixel = @import("../pixel.zig");
 const regions = @import("../regions.zig");
-const yiq = @import("../yiq.zig");
 const Box = value.Box;
 const Collector = regions.Collector;
 const Image = value.Image;
 const Pixel = value.Pixel;
-const Raster = yiq.Raster;
+const Raster = detect.Raster;
 const Scope = @import("../scope.zig").Scope;
 
 /// Rows one side has and the other does not.
@@ -67,7 +67,7 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
         .left = left,
         .rows = if (rows.side == .before) .{ .before = y } else .{ .after = y },
     };
-    if (yiq.writeMask(a, b, 0, rows.count, mask_cells)) {
+    if (detect.writeMask(a, b, 0, rows.count, mask_cells)) {
         const cells: mask.Mask = .{ .cells = mask_cells, .width = width };
         if (rows.element) {
             if (regions.groupElement(collector, cells, at)) return;
@@ -98,7 +98,7 @@ pub fn revealed(allocator: std.mem.Allocator, list: *std.ArrayList(value.Reveale
     const width = scope.span.width;
     const a: Raster = .{ .image = scope.pair.after, .left = scope.span.left, .top = y, .width = width, .height = count };
     const cells = scratch.cells[0 .. width * count];
-    if (!yiq.writeMask(a, againstRow(a, rows.background), 0, count, cells)) return;
+    if (!detect.writeMask(a, againstRow(a, rows.background), 0, count, cells)) return;
     var top: usize = 0;
     while (top < count) {
         while (top < count and clearRow(cells, width, top)) top += 1;
