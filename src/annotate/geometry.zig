@@ -26,7 +26,7 @@ pub const Arrangement = enum {
 };
 
 /// A sheet length at the base UI scale, where a pane is ui_base_width sheet
-/// pixels wide. Only PaneLayout.px turns it into sheet pixels, so a length
+/// pixels wide. Only PaneLayout.toSheet turns it into sheet pixels, so a length
 /// is scaled exactly once.
 pub const BaseUnit = enum(usize) {
     _,
@@ -73,12 +73,12 @@ pub const PaneLayout = struct {
     }
 
     /// Converts a base UI length into sheet pixels.
-    pub fn px(self: PaneLayout, length: BaseUnit) usize {
+    pub fn toSheet(self: PaneLayout, length: BaseUnit) usize {
         return (@backingInt(length) * self.percent + 50) / 100;
     }
 
     /// Projects a device coordinate into preview pixels.
-    pub fn position(self: PaneLayout, n: usize) usize {
+    pub fn toPreview(self: PaneLayout, n: usize) usize {
         return n * self.numerator / self.denominator;
     }
 
@@ -101,8 +101,8 @@ pub const PaneLayout = struct {
 
     /// Returns the two overview rectangles in sheet coordinates.
     pub fn panes(self: PaneLayout, before: Size, after: Size) SideRects {
-        const x = self.px(margin);
-        const y = self.px(pane_top);
+        const x = self.toSheet(margin);
+        const y = self.toSheet(pane_top);
         const a = paneRect(x, y, self.preview(before));
         const after_size = self.preview(after);
         const b = paneRect(
@@ -114,10 +114,10 @@ pub const PaneLayout = struct {
     }
 
     fn gutterFor(self: PaneLayout, before: usize, after: usize) usize {
-        return @max(min_gutter, @min(self.px(gutter), @min(before, after) / 4));
+        return @max(min_gutter, @min(self.toSheet(gutter), @min(before, after) / 4));
     }
     fn extent(self: PaneLayout, n: usize) usize {
-        return @max(1, self.position(n));
+        return @max(1, self.toPreview(n));
     }
 };
 
@@ -224,7 +224,7 @@ pub fn sheetAdd(top: usize, height: usize) error{SheetTooLarge}!usize {
 
 /// Returns the left sheet coordinate for a focus column.
 pub fn focusColumn(pane_layout: PaneLayout, side: value.Side) usize {
-    return pane_layout.px(margin) + @as(usize, @backingInt(side)) * (focus_slot_width + focus_gap);
+    return pane_layout.toSheet(margin) + @as(usize, @backingInt(side)) * (focus_slot_width + focus_gap);
 }
 
 /// Projects a source rectangle onto a pane showing the complete image.

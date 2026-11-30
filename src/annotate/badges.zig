@@ -61,7 +61,7 @@ pub fn focusHeaderReach(pane_layout: PaneLayout) usize {
 /// when a pane is thinner than an overview badge.
 pub fn thinPaneClearance(panes: geometry.SideRects, pane_layout: PaneLayout) usize {
     const thin = @min(panes.get(.before).width, panes.get(.after).width) < overviewDiameter(pane_layout);
-    return if (thin) pane_layout.px(thin_badge_gap) else 0;
+    return if (thin) pane_layout.toSheet(thin_badge_gap) else 0;
 }
 
 /// Assigns non-overlapping overview and focus badge positions.
@@ -194,7 +194,7 @@ fn placeFocus(details: []Detail, storage: []SheetRect, image: Image, crop: Crop,
 /// A badge's outside diameter: its inner radius and ring on either side of
 /// a center pixel.
 fn outerDiameter(radius: BaseUnit, pane_layout: PaneLayout) usize {
-    return 2 * pane_layout.px(radius.plus(paint.badge_ring)) + 1;
+    return 2 * pane_layout.toSheet(radius.plus(paint.badge_ring)) + 1;
 }
 
 test {

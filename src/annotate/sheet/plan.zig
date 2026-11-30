@@ -113,15 +113,15 @@ pub const Plan = struct {
         var panes = pane_layout.panes(pair.before.size(), pair.after.size());
         reserveBadgeLanes(&panes, &size, pane_layout, pair, regions);
         const pane_end = @max(panes.get(.before).bottom(), panes.get(.after).bottom());
-        size.height = pane_end + pane_layout.px(margin);
-        const detail_x = pane_layout.px(margin) + pane_layout.px(detail_label_w);
-        const slot = pane_layout.px(max_crop_width);
-        const after_detail_x = detail_x + slot + pane_layout.px(crop_gap);
-        if (regions.len != 0) size.width = @max(size.width, after_detail_x + slot + pane_layout.px(margin));
+        size.height = pane_end + pane_layout.toSheet(margin);
+        const detail_x = pane_layout.toSheet(margin) + pane_layout.toSheet(detail_label_w);
+        const slot = pane_layout.toSheet(max_crop_width);
+        const after_detail_x = detail_x + slot + pane_layout.toSheet(crop_gap);
+        if (regions.len != 0) size.width = @max(size.width, after_detail_x + slot + pane_layout.toSheet(margin));
         const content = try planDetails(allocator, pair, regions, .{
             .pane_layout = pane_layout,
             .panes = panes,
-            .top = pane_end + pane_layout.px(detail_header),
+            .top = pane_end + pane_layout.toSheet(detail_header),
             .slot = slot,
             .x = .init(.{ .before = detail_x, .after = after_detail_x }),
         });
@@ -131,7 +131,7 @@ pub const Plan = struct {
         errdefer allocator.free(focuses);
         const captions = layoutCaptions(pane_layout, panes, size.width);
         try placeBadges(allocator, details, focuses, panes, pair, size, pane_layout, captions.bounds, if (moves.len != 0 and pane_layout.arrangement == .side_by_side) .ribbons else .plain);
-        if (details.len != 0) size.height = content.end + pane_layout.px(margin) - pane_layout.px(detail_gap);
+        if (details.len != 0) size.height = content.end + pane_layout.toSheet(margin) - pane_layout.toSheet(detail_gap);
         try checkSize(size);
 
         const planned_ribbons = try planRibbons(allocator, moves, details, pane_layout, panes);
@@ -205,10 +205,10 @@ pub fn minimumSize(before: Size, after: Size) error{SheetTooLarge}!Size {
     const panes = pane_layout.panes(before, after);
     const size: Size = .{
         .width = if (pane_layout.arrangement == .panoramic)
-            geometry.overview_width + 2 * pane_layout.px(margin)
+            geometry.overview_width + 2 * pane_layout.toSheet(margin)
         else
-            @max(panes.get(.before).right(), panes.get(.after).right()) + pane_layout.px(margin),
-        .height = @max(panes.get(.before).bottom(), panes.get(.after).bottom()) + pane_layout.px(margin),
+            @max(panes.get(.before).right(), panes.get(.after).right()) + pane_layout.toSheet(margin),
+        .height = @max(panes.get(.before).bottom(), panes.get(.after).bottom()) + pane_layout.toSheet(margin),
     };
     try checkSize(size);
     return size;
@@ -237,9 +237,9 @@ fn planDetails(allocator: Allocator, pair: value.Pair, regions: []const Region, 
         const view: DetailView = switch (pane_layout.arrangement) {
             .side_by_side => close_ups: {
                 const crops = cropPair(pair, .init(.{ .before = old, .after = new }), placement.x, top, slot, pane_layout);
-                const height = @max(pane_layout.px(min_slot_h), if (crops.get(.before)) |p| framedHeight(p, pane_layout) else 0, if (crops.get(.after)) |p| framedHeight(p, pane_layout) else 0);
+                const height = @max(pane_layout.toSheet(min_slot_h), if (crops.get(.before)) |p| framedHeight(p, pane_layout) else 0, if (crops.get(.after)) |p| framedHeight(p, pane_layout) else 0);
                 const close_ups: CloseUps = .{ .crops = crops, .top = top, .height = height };
-                top = try geometry.sheetAdd(top, height + pane_layout.px(detail_gap));
+                top = try geometry.sheetAdd(top, height + pane_layout.toSheet(detail_gap));
                 break :close_ups .{ .side_by_side = close_ups };
             },
             .panoramic => shown: {
@@ -285,7 +285,7 @@ fn planRibbons(allocator: Allocator, moves: []const Move, details: []const Detai
             const drawn = previewMove(move, pane_layout) orelse continue;
             const delta = move.displacement();
             const wedge = wedgeTop(details, move);
-            planned_ribbons[index] = .{ .move = drawn, .place = null, .wedge_top = if (wedge) |y| pane_layout.position(y) else null, .label = if (delta >= 0)
+            planned_ribbons[index] = .{ .move = drawn, .place = null, .wedge_top = if (wedge) |y| pane_layout.toPreview(y) else null, .label = if (delta >= 0)
                 Text.format(copy.positive_shift_format, .{delta})
             else
                 Text.format(copy.shift_format, .{delta}) };
@@ -320,28 +320,28 @@ fn layoutHeading(region_count: usize, moves: []const Move) Text {
 }
 
 fn layoutLabels(pane_layout: PaneLayout, left: usize, pane_end: usize, shown: std.EnumSet(Mark)) Labels {
-    const body = pane_layout.px(body_size);
+    const body = pane_layout.toSheet(body_size);
     const mark = badges.badgeDiameter(pane_layout);
     var labels: Labels = .{
-        .title = buildLabel(left, pane_layout.px(title_top), pane_layout.px(title_size), .bold),
+        .title = buildLabel(left, pane_layout.toSheet(title_top), pane_layout.toSheet(title_size), .bold),
         .legend = @splat(null),
-        .details = buildLabel(if (pane_layout.arrangement == .panoramic) pane_layout.px(margin) else left, pane_end + pane_layout.px(detail_title_gap), pane_layout.px(detail_title_size), .bold),
-        .detail_kind_x = left + pane_layout.px(detail_kind_gap),
+        .details = buildLabel(if (pane_layout.arrangement == .panoramic) pane_layout.toSheet(margin) else left, pane_end + pane_layout.toSheet(detail_title_gap), pane_layout.toSheet(detail_title_size), .bold),
+        .detail_kind_x = left + pane_layout.toSheet(detail_kind_gap),
         .detail_kind_offset = mark / 2 - text.Face.regular.height(body) / 2,
         .detail_badge = mark,
         .body_size = body,
     };
     var x = left;
-    const swatch = pane_layout.px(swatch_size);
+    const swatch = pane_layout.toSheet(swatch_size);
     for (legend_marks, &labels.legend) |legend_mark, *entry| {
         if (!shown.contains(legend_mark)) continue;
         entry.* = .{
             .mark = legend_mark,
-            .box = .{ .x = x, .y = pane_layout.px(swatch_top), .width = swatch, .height = swatch },
-            .radius = pane_layout.px(swatch_rounding),
-            .label = buildLabel(x + pane_layout.px(legend_text_x), pane_layout.px(legend_top), body, .regular),
+            .box = .{ .x = x, .y = pane_layout.toSheet(swatch_top), .width = swatch, .height = swatch },
+            .radius = pane_layout.toSheet(swatch_rounding),
+            .label = buildLabel(x + pane_layout.toSheet(legend_text_x), pane_layout.toSheet(legend_top), body, .regular),
         };
-        x += pane_layout.px(legend_spacing) + textWidth(.regular, body, legend_mark.name());
+        x += pane_layout.toSheet(legend_spacing) + textWidth(.regular, body, legend_mark.name());
     }
     return labels;
 }
@@ -351,13 +351,13 @@ fn buildLabel(x: usize, y: usize, size: usize, face: text.Face) Label {
 }
 
 fn layoutCaptions(pane_layout: PaneLayout, panes: geometry.SideRects, width: usize) Captions {
-    const available_before = if (pane_layout.arrangement == .panoramic) width - panes.get(.before).x else panes.get(.after).x - panes.get(.before).x -| pane_layout.px(caption_gap);
-    var size = pane_layout.px(pane_caption_size);
+    const available_before = if (pane_layout.arrangement == .panoramic) width - panes.get(.before).x else panes.get(.after).x - panes.get(.before).x -| pane_layout.toSheet(caption_gap);
+    var size = pane_layout.toSheet(pane_caption_size);
     while (size > 1 and (textWidth(.bold, size, copy.before) > available_before or
         textWidth(.bold, size, copy.after) > width - panes.get(.after).x)) size -= 1;
     var result: Captions = .{ .size = size, .bounds = undefined };
     for (panes.values, copy.side_names.values, &result.bounds.values) |pane, label, *bounds| {
-        bounds.* = .{ .x = pane.x, .y = pane.y - pane_layout.px(caption_offset), .width = textWidth(.bold, size, label), .height = text.Face.bold.height(size) };
+        bounds.* = .{ .x = pane.x, .y = pane.y - pane_layout.toSheet(caption_offset), .width = textWidth(.bold, size, label), .height = text.Face.bold.height(size) };
     }
     return result;
 }
@@ -412,9 +412,9 @@ test "thin tall previews have room for both pane captions" {
     const panes = pane_layout.panes(source, source);
     const sheet = try minimumSize(source, source);
     const captions = layoutCaptions(pane_layout, panes, sheet.width);
-    try std.testing.expect(captions.size < pane_layout.px(pane_caption_size));
+    try std.testing.expect(captions.size < pane_layout.toSheet(pane_caption_size));
     try std.testing.expectEqual(captions.bounds.get(.before).height, captions.bounds.get(.after).height);
-    try std.testing.expect(captions.bounds.get(.before).right() + pane_layout.px(caption_gap) <= captions.bounds.get(.after).x);
+    try std.testing.expect(captions.bounds.get(.before).right() + pane_layout.toSheet(caption_gap) <= captions.bounds.get(.after).x);
     try std.testing.expect(captions.bounds.get(.after).right() <= sheet.width);
 }
 

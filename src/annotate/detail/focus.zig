@@ -87,7 +87,7 @@ pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize, pane_layou
             height = @max(height, projected.target.height);
         }
         focus.height = focus_caption_height + height;
-        top = try geometry.sheetAdd(top, focus.height + pane_layout.px(detail_gap));
+        top = try geometry.sheetAdd(top, focus.height + pane_layout.toSheet(detail_gap));
     }
     for (details) |*region_detail| {
         const shown = &region_detail.view.panoramic;

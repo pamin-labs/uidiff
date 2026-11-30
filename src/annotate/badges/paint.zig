@@ -46,7 +46,7 @@ pub noinline fn drawFrame(line: Line, rect: SheetRect, mark: Mark, pane_layout: 
     const width = 2;
     const frame = rect.outset(frame_outset);
     if (line.y < frame.y -| halo or line.y >= frame.y + frame.height + halo) return;
-    const r = pane_layout.px(frame_radius);
+    const r = pane_layout.toSheet(frame_radius);
     strokeOutside(line, frame.outset(halo), r + halo, halo, white, rect);
     strokeOutside(line, frame, r, width, mark.tint(), rect);
 }
@@ -55,7 +55,7 @@ pub noinline fn drawFrame(line: Line, rect: SheetRect, mark: Mark, pane_layout: 
 pub noinline fn badge(line: Line, bounds: SheetRect, mark: Mark, number: []const u8, pane_layout: PaneLayout) void {
     if (!bounds.containsRow(line.y)) return;
     const outer = bounds.width / 2;
-    const ring = @min(pane_layout.px(badge_ring), outer / 3);
+    const ring = @min(pane_layout.toSheet(badge_ring), outer / 3);
     const inner = bounds.inset(ring);
     line.rounded(bounds, outer, white);
     line.rounded(inner, outer - ring, mark.tint());
