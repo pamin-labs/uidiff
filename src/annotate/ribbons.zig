@@ -28,7 +28,7 @@ pub const Ribbon = struct { move: PreviewMove, label: Text, wedge_top: ?usize };
 
 /// Where a ribbon's shift label is drawn: its first sheet row and its
 /// column from the gutter's left edge.
-const LabelPlace = struct { top: usize, offset: usize };
+const LabelPlace = struct { top: usize, column: usize };
 
 /// Ribbon label text size at the base sheet scale.
 const label_size = 20;
@@ -103,7 +103,7 @@ pub fn drawGutter(line: Line, y: usize, pane_layout: PaneLayout, panes: geometry
         const line_h = Face.bold.height(body);
         const label = ribbon.label.bytes();
         if (labelPlace(m, width, textWidth(.bold, body, label), line_h, pane_layout.px(label_margin))) |place| {
-            if (y >= place.top and y - place.top < line_h) line.text(x + place.offset, panes.get(.before).y + place.top, label, .bold, body, blue);
+            if (y >= place.top and y - place.top < line_h) line.text(x + place.column, panes.get(.before).y + place.top, label, .bold, body, blue);
         }
         return;
     }
@@ -138,8 +138,8 @@ fn labelPlace(move: PreviewMove, width: usize, needed: usize, line_h: usize, mar
         const first = edgeColumn((centered + line_h) -| height, delta, width);
         const last = edgeColumn(centered + 1, delta, width);
         if (last >= first + needed + 2 * margin) {
-            const offset = if (down) first else width - last;
-            return .{ .top = low + centered, .offset = offset + (last - first - needed) / 2 };
+            const left = if (down) first else width - last;
+            return .{ .top = low + centered, .column = left + (last - first - needed) / 2 };
         }
     }
     // The wedge lies past the leading edge, so the label keeps to its near
@@ -149,7 +149,7 @@ fn labelPlace(move: PreviewMove, width: usize, needed: usize, line_h: usize, mar
     const local = @max(centered, @min(delta, (room - 1) * delta / (width - 1)));
     if (local + line_h > span) return null;
     const first = edgeColumn(local + 1, delta, width) - margin - needed;
-    return .{ .top = low + local, .offset = if (down) first else width - first - needed };
+    return .{ .top = low + local, .column = if (down) first else width - first - needed };
 }
 
 fn ribbonEnd(ribbon: Ribbon) usize {
@@ -229,9 +229,9 @@ test "a label beside a short ribbon stays off the wedge side and inside the gutt
                 try std.testing.expect(height < 31);
                 continue;
             };
-            try std.testing.expect(place.offset >= margin and place.offset + needed + margin <= width);
+            try std.testing.expect(place.column >= margin and place.column + needed + margin <= width);
             // In ribbon columns, the label ends before the leading edge of its first row.
-            const end = if (down) place.offset + needed else width - place.offset;
+            const end = if (down) place.column + needed else width - place.column;
             try std.testing.expect(end + margin <= edgeColumn(place.top - near + 1, far - near, width));
             try std.testing.expect(place.top + line_h <= far + height);
         }
