@@ -59,7 +59,7 @@ pub noinline fn apply(context: *Context, storage: []candidate.Candidate, count: 
         while (j < len) {
             const a = boxes[i].region;
             const b = boxes[j].region;
-            const related = text_lines.sameLine(a, b, pair, scale.devicePixels(text_lines.line_height)) or
+            const related = text_lines.sameLine(a, b, pair, context.line_height_px) or
                 stacked(a, b, pair, scale.devicePixels(stack_gap)) or
                 shiftedSideways(a, b, pair);
             const card = if (related or card_probes == 0) null else card: {

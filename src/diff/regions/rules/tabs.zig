@@ -5,7 +5,6 @@ const candidate = @import("../candidate.zig");
 const bounds = @import("bounds.zig");
 const Context = @import("context.zig").Context;
 const scrim = @import("scrim.zig");
-const text_lines = @import("text_lines.zig");
 const value = @import("../../../value.zig");
 const Box = value.Box;
 const Image = value.Image;
@@ -28,7 +27,7 @@ pub fn apply(context: *Context, storage: []candidate.Candidate, count: usize) us
     std.sort.insertion(Box, parts, {}, boxAbove);
     const label, const first, const last = parts[0..tab_parts].*;
     const a, const b = if (first.x < last.x) .{ first, last } else .{ last, first };
-    if (label.height > scale.devicePixels(text_lines.line_height) or a.y != b.y or a.height != b.height or
+    if (label.height > context.line_height_px or a.y != b.y or a.height != b.height or
         a.height > scale.devicePixels(tab_indicator_height) or a.y < label.bottom() or
         a.y - label.bottom() > scale.devicePixels(tab_label_gap) or a.right() >= b.x) return boxes.len;
     const background = indicatorTransfer(pair, a, b) orelse return boxes.len;

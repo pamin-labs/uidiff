@@ -20,11 +20,12 @@ const max_grid_gutter = value.CssPx.init(48);
 /// unmatched card one-sided. Asserts count is within storage.
 pub fn apply(context: *Context, storage: []candidate.Candidate, count: usize) usize {
     std.debug.assert(count <= storage.len);
-    if (context.moves.len == 0) pairCardGrid(storage[0..count], context.pair, context.scale);
+    if (context.moves.len == 0) pairCardGrid(storage[0..count], context);
     return count;
 }
 
-fn pairCardGrid(boxes: []candidate.Candidate, pair: value.Pair, scale: value.Scale) void {
+fn pairCardGrid(boxes: []candidate.Candidate, context: *const Context) void {
+    const pair, const scale = .{ context.pair, context.scale };
     if (boxes.len < min_grid_slots or boxes.len > max_grid_slots) return;
     var slots: [candidate.max_regions]Box = undefined;
     const row = candidate.stationaryBoxes(boxes, &slots) orelse return;
@@ -34,7 +35,7 @@ fn pairCardGrid(boxes: []candidate.Candidate, pair: value.Pair, scale: value.Sca
     const gutter = pitch - first.width;
     const min_extent = scale.devicePixels(min_grid_card_extent);
     if (gutter <= 0 or gutter > scale.devicePixels(max_grid_gutter) or first.width < min_extent) return;
-    const slack = scale.devicePixels(candidate.padding);
+    const slack = context.padding_px;
     var top = first.y;
     var bottom = first.bottom();
     for (row, 0..) |slot, index| {

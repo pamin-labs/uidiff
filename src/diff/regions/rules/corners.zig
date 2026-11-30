@@ -5,7 +5,6 @@ const candidate = @import("../candidate.zig");
 const bounds = @import("bounds.zig");
 const Context = @import("context.zig").Context;
 const scrim = @import("scrim.zig");
-const text_lines = @import("text_lines.zig");
 const value = @import("../../../value.zig");
 const Scale = value.Scale;
 const Box = value.Box;
@@ -35,9 +34,9 @@ pub noinline fn apply(context: *Context, storage: []candidate.Candidate, count: 
     const boxes = storage[0..count];
     const pair, const scale = .{ context.pair, context.scale };
     var len = boxes.len;
-    const limit = scale.devicePixels(text_lines.line_height);
+    const limit = context.line_height_px;
     const max_rail = scale.devicePixels(max_corner_rail);
-    if (len == 2 and croppedCorners(boxes, pair, limit, scale.devicePixels(candidate.padding), max_rail)) return candidate.join(boxes, len, 0, 1);
+    if (len == 2 and croppedCorners(boxes, pair, limit, context.padding_px, max_rail)) return candidate.join(boxes, len, 0, 1);
     var i: usize = 0;
     while (i + outline_corners <= len) : (i += 1) {
         const first = corner(boxes[i].region, limit) orelse continue;
