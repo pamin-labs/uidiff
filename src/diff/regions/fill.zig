@@ -1,4 +1,5 @@
-//! Collects and merges connected components from a pixel mask.
+//! Flood-fills a band's change mask into connected components and adds
+//! their boxes to the collector.
 
 const std = @import("std");
 const mask = @import("../mask.zig");

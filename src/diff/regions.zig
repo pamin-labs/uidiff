@@ -4,7 +4,7 @@ const std = @import("std");
 const value = @import("../value.zig");
 const Allocator = std.mem.Allocator;
 const candidate = @import("regions/candidate.zig");
-const grouping = @import("regions/grouping.zig");
+const fill = @import("regions/fill.zig");
 const swaps = @import("regions/swaps.zig");
 const tabs = @import("regions/tabs.zig");
 const card_grid = @import("regions/card_grid.zig");
@@ -21,23 +21,23 @@ pub const Candidate = candidate.Candidate;
 pub const Collector = @import("regions/collector.zig").Collector;
 /// Where a band's mask sits in device pixels: its first column, and its first
 /// row on each side that shows it.
-pub const Placement = grouping.Placement;
+pub const Placement = fill.Placement;
 /// Initial merging distance in CSS pixels.
 pub const merge_gap = candidate.merge_gap;
 /// Space added around each reported box, in CSS pixels.
 pub const padding = candidate.padding;
 /// Seeds the flood fill keeps at once (4 bytes each); more are found again by
 /// rescanning their rows, so memory stays fixed however large the mask.
-pub const max_fill_seeds = grouping.max_fill_seeds;
+pub const max_fill_seeds = fill.max_fill_seeds;
 /// The largest shift, in device pixels, treated as a short scroll.
 pub const scrollLimit = moves.scrollLimit;
 /// The largest row span, in device pixels, a local edit replaces.
 pub const localLimit = @import("regions/collector.zig").localLimit;
 /// Adds eight-connected components to the collector. Sparse components can
 /// reach the reporting minimum together. Asserts seeds is not empty.
-pub const group = grouping.group;
+pub const group = fill.group;
 /// Reports the full extent of one aligned inserted or removed row band.
-pub const groupElement = grouping.groupElement;
+pub const groupElement = fill.groupElement;
 /// Resolves collected evidence into owned, numbered regions and updates the retained moves.
 pub fn resolve(allocator: Allocator, collector: *Collector, movement: *std.ArrayList(value.Move), pair: value.Pair, scale: value.Scale, scroll_limit_px: usize) Allocator.Error![]value.Region {
     const retained = collector.retain();
