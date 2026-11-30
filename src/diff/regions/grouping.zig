@@ -309,9 +309,6 @@ pub fn groupElement(collector: *Collector, change_cells: Mask, at: Placement) bo
     return true;
 }
 
-// Faint specks and weak edges cannot gain evidence just by touching
-// diagonally. Keep the original cardinal support before joining corners.
-// The component minimum is one for small captures.
 /// The largest row span, in whole device pixels, a local edit replaces: twice
 /// the merging distance collection starts at, clamped to max_gap_px, the gap
 /// at which every box on a side merges. Asserts gap_px is not negative and
@@ -323,6 +320,9 @@ pub fn localLimit(gap_px: f64, max_gap_px: f64) usize {
     return @intFromFloat(@min(max_gap_px, 2 * gap_px));
 }
 
+// Faint specks and weak edges cannot gain evidence just by touching
+// diagonally. Keep the original cardinal support before joining corners.
+// The component minimum is one for small captures.
 fn minPixels(before: Size, after: Size) usize {
     const smallest = @min(before.width * before.height, after.width * after.height);
     return if (smallest <= single_pixel_area) 1 else min_region_pixels;

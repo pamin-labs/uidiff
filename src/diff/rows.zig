@@ -234,21 +234,15 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, limits:
     }, frontier, raw, bands);
 }
 
-/// Paints one pixel per key in a one-column image, so the sample's rows
-/// differ exactly where the keys do. Asserts each key fits a channel.
-fn keyRows(row_keys: []const u64, pixels: []value.Pixel) value.Image {
-    for (pixels[0..row_keys.len], row_keys) |*pixel, key| pixel.* = .{ @intCast(key), 0, 0, 255 };
-    return .{ .width = 1, .height = row_keys.len, .pixels = pixels[0..row_keys.len] };
-}
-
 test "a gap can replace every row without losing surrounding anchors" {
     const before = [_]u64{ 1, 2, 10, 3, 4, 5, 6, 7, 8 };
     const replacements = [_][]const u64{ &.{ 20, 21, 22, 11 }, &.{ 20, 21, 22 }, &.{11} };
     var after: [before.len + 3]u64 = undefined;
     var bands: [2 * after.len + 1]band.Band = undefined;
     var filtered: [2 * after.len]u64 = undefined;
-    var before_pixels: [before.len]value.Pixel = undefined;
-    var after_pixels: [after.len]value.Pixel = undefined;
+    const canvas = @import("uidiff_test_canvas").Painters(value.Image);
+    const before_rows = try canvas.keyRows(&before);
+    defer before_rows.deinit();
     for (replacements) |new_rows| {
         const size = before.len + new_rows.len - 1;
         @memcpy(after[0..2], before[0..2]);
@@ -256,7 +250,9 @@ test "a gap can replace every row without losing surrounding anchors" {
         @memcpy(after[2 + new_rows.len .. size], before[3..]);
         var scratch: Workspace = .{};
         defer scratch.deinit(std.testing.allocator);
-        const sample: band.Sample = .{ .pair = .{ .before = keyRows(&before, &before_pixels), .after = keyRows(after[0..size], &after_pixels) }, .columns = .{ .left = 0, .width = 1 } };
+        const after_rows = try canvas.keyRows(after[0..size]);
+        defer after_rows.deinit();
+        const sample: band.Sample = .{ .pair = .{ .before = before_rows.view, .after = after_rows.view }, .columns = .{ .left = 0, .width = 1 } };
         const result = try matchBands(std.testing.allocator, &before, after[0..size], .{ .scroll = 2, .replacement = 48, .sample = &sample }, &bands, &filtered, &scratch);
         if (new_rows.len == 1) {
             try std.testing.expect(result == null); // Equal-height positional replacement.
@@ -287,9 +283,12 @@ test "a two-row alias does not hide a thirty-row scroll through periodic content
     var filtered: [2 * height]u64 = undefined;
     var scratch: Workspace = .{};
     defer scratch.deinit(std.testing.allocator);
-    var before_pixels: [height]value.Pixel = undefined;
-    var after_pixels: [height]value.Pixel = undefined;
-    const sample: band.Sample = .{ .pair = .{ .before = keyRows(before, &before_pixels), .after = keyRows(after, &after_pixels) }, .columns = .{ .left = 0, .width = 1 } };
+    const canvas = @import("uidiff_test_canvas").Painters(value.Image);
+    const before_rows = try canvas.keyRows(before);
+    defer before_rows.deinit();
+    const after_rows = try canvas.keyRows(after);
+    defer after_rows.deinit();
+    const sample: band.Sample = .{ .pair = .{ .before = before_rows.view, .after = after_rows.view }, .columns = .{ .left = 0, .width = 1 } };
     const bands = (try matchBands(std.testing.allocator, before, after, .{ .scroll = 2, .replacement = 48, .sample = &sample }, &storage, &filtered, &scratch)) orelse return error.NoAlignment;
     for (bands) |row_band| {
         if (row_band.before == 46 and row_band.after == 16 and @min(row_band.removed, row_band.added) > 0) break;
