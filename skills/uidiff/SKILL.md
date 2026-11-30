@@ -96,7 +96,7 @@ The line's `report` (version 2) carries the same numbers. This excerpt shows two
     { "number": 2, "kind": "changed", "before": { "x": 1746, "y": 1114, "width": 642, "height": 204 },
       "after": { "x": 1746, "y": 924, "width": 642, "height": 204 } } ],
   "width": 2560, "height": 1600,
-  "moves": [ { "before": { "y": 968, "height": 366 }, "after": { "y": 778, "height": 366 }, "x": 860, "width": 1520 } ],
+  "moves": [ { "before": { "y": 968, "height": 342 }, "after": { "y": 778, "height": 342 }, "x": 860, "width": 1520 } ],
   "revealed": [] }
 ```
 
@@ -105,9 +105,11 @@ A region's absent side is `null`. A move's signed offset is
 scroll brought into view, each with its `after` box: it was on the page
 before, off screen, so it is not a region and not a change to explain.
 It can appear without a move: a shifted run that is blank, shorter than
-4 CSS px or inside a reported change is not listed as a move. A move
-ends at its last row of content, leaving out the blank background below
-it. Version 1
+4 CSS px or inside a reported change is not listed as a move. A move's
+box leaves out the blank rows at its bottom: a run of at least 4 CSS px
+whose rows show, on both sides, one color the page also shows just left
+and right of the move. The 4 CSS px minimum for listing a move is judged
+before that trim, so a listed move can be shorter. Version 1
 reported revealed content as an `inserted` region. Check `version` before
 relying on the shape.
 
