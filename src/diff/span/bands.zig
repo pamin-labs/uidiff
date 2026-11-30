@@ -75,7 +75,9 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
             if (band.mode == .replacement) if (findReplacement(collector, scope, band)) |found| {
                 // Edge filtering can leave a thin stroke split into several
                 // groups. A kept component leaves only a one-row edit unfound.
-                if (!grouped or found.height == 1) collector.add(found.region);
+                // findReplacement sets both boxes from whole pixels, so the
+                // height compares exactly.
+                if (!grouped or found.before.?.height == 1) collector.add(found);
             };
         }
         const old_tail = band.before + paired;
@@ -144,9 +146,9 @@ fn knownPaint(image: value.Image, first: usize, count: usize, bounds: pixel.Colu
 }
 
 // Edge filtering can hide pieces of a replacement stroke. Finds the raw
-// threshold bounds of the band's changed pixels and their height in rows,
-// when the band's own rows change and enough pixels change to be reported.
-fn findReplacement(collector: *const Collector, scope: Scope, band: rows.Band) ?struct { region: value.Region, height: usize } {
+// threshold bounds of the band's changed pixels on both sides, when the
+// band's own rows change and enough pixels change to be reported.
+fn findReplacement(collector: *const Collector, scope: Scope, band: rows.Band) ?value.Region {
     std.debug.assert(band.removed == band.inserted);
     const rows_replaced = band.removed;
     const left = scope.span.x;
@@ -174,10 +176,10 @@ fn findReplacement(collector: *const Collector, scope: Scope, band: rows.Band) ?
     if (!inside or !collector.supports(pixels_changed)) return null;
     // Inside means at least one changed pixel was included.
     const found = changed.rect().?;
-    return .{ .region = .{
+    return .{
         .before = Box.fromPixels(left + found.x, first_old + found.y, found.width, found.height),
         .after = Box.fromPixels(left + found.x, first_new + found.y, found.width, found.height),
-    }, .height = found.height };
+    };
 }
 
 // Alignment pairs rows on equal keys alone, and keys can collide, so a key
