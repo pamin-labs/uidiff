@@ -129,8 +129,7 @@ pub const Collector = struct {
             const supported_gap = if (box.pixels < self.min_pixels or other.pixels < self.min_pixels) @min(self.gap_px, evidence_gap) else self.gap_px;
             const gap_px = if (!same_kind and !self.expanding) @min(supported_gap, self.gap_px / 2) else supported_gap;
             if (nearby(box.region.before, other.region.before, gap_px) or nearby(box.region.after, other.region.after, gap_px)) {
-                box.region.before = Box.unite(box.region.before, other.region.before);
-                box.region.after = Box.unite(box.region.after, other.region.after);
+                candidate.unite(&box.region, other.region);
                 box.pixels = @min(self.min_pixels, box.pixels + other.pixels);
                 self.len -= 1;
                 std.mem.copyForwards(candidate.Candidate, self.boxes[i..self.len], self.boxes[i + 1 .. self.len + 1]);
