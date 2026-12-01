@@ -517,7 +517,7 @@ test "the guard rejects reverse imports, submodule imports and foreign bindings"
     }
 }
 
-test "diff units only import lower tiers and test-only files stay in their importers' tests" {
+test "diff units only import lower tiers, testing code stays in test scope and test-only files in their importers' tests" {
     const cases = [_]struct { path: []const u8, text: [:0]const u8, refused: ?anyerror = null }{
         .{ .path = "src/diff/detect.zig", .text = "const regions = @import(\"regions.zig\");", .refused = error.ForbiddenImport },
         .{ .path = "src/diff/detect/coverage.zig", .text = "const span = @import(\"../span.zig\");", .refused = error.ForbiddenImport },
