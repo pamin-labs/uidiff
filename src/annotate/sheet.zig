@@ -170,20 +170,20 @@ pub const Rows = struct {
     noinline fn drawFocus(self: Rows, line: Line) void {
         const sheet_plan = &self.plan;
         const badge_reach = focusHeaderReach(sheet_plan.pane_layout) -| focus_caption_height;
-        for (sheet_plan.focuses, 0..) |*window, index| {
+        for (sheet_plan.focuses, 0..) |*focus, index| {
             // A badge placed above a short crop can extend into the gap
             // before the caption, and the crop outline and mark frames extend
             // past the crop's bottom. Unused merge entries have zero height.
-            if (window.height == 0 or line.y + badge_reach < window.top or line.y >= window.top + window.height + focus_reach_below) continue;
+            if (focus.height == 0 or line.y + badge_reach < focus.top or line.y >= focus.top + focus.height + focus_reach_below) continue;
             for (std.enums.values(value.Side)) |side| {
                 const x = focusColumn(sheet_plan.pane_layout, side);
-                const caption = window.captions.getPtrConst(side);
-                line.text(x, window.top, caption.bytes(), .regular, text.caption_size, secondary);
-                if (window.crops.get(side)) |crop| {
+                const caption = focus.captions.getPtrConst(side);
+                line.text(x, focus.top, caption.bytes(), .regular, text.caption_size, secondary);
+                if (focus.crops.get(side)) |crop| {
                     drawCrop(line, crop, sheet_plan.sources.getPtrConst(side).image);
                     line.stroke(crop.target.outset(crop_outline_outset), 2, crop_outline_outset, outline_gray);
                 } else {
-                    line.text(x, window.top + focus_caption_height, copy.not_on_side, .regular, text.caption_size, muted);
+                    line.text(x, focus.top + focus_caption_height, copy.not_on_side, .regular, text.caption_size, muted);
                 }
             }
             for (sheet_plan.details) |*region_detail| {
