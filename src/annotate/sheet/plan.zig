@@ -442,7 +442,7 @@ test "two stacked badges stay level with their own marks" {
     }
 }
 
-test {
+test "a badge for a change in the pane corner sits above the pane, clear of its mark" {
     const page = palette.page;
     const Pixel = value.Pixel;
     const allocator = std.testing.allocator;
@@ -456,7 +456,7 @@ test {
     try std.testing.expect(!bounds.overlaps(plan.details[0].marks.get(.after).?));
 }
 
-test {
+test "overview and focus badges end on the top edges of their pane and crop" {
     const page = palette.page;
     const Pixel = value.Pixel;
     const allocator = std.testing.allocator;

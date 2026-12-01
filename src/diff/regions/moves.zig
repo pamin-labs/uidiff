@@ -107,7 +107,7 @@ fn besideShows(image: value.Image, y: usize, move_columns: value.ColumnRange, co
     return right == image.width or value.samePixel(row[right], color);
 }
 
-test {
+test "moves inside a padded edit are dropped and the rest keep their order" {
     const padding = @import("candidate.zig").padding;
     const box = Box.fromPixels(6, 16, 58, 42);
     const edits = [_]Region{.{ .number = 1, .before = box, .after = box }};

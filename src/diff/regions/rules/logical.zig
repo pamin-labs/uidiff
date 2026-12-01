@@ -230,7 +230,7 @@ test "one-sided stacks join across a blank seam but keep painted rows separate" 
     try std.testing.expectEqual(@as(usize, 2), apply(&pass, &boxes, boxes.len));
 }
 
-test {
+test "joined compact card edits leave the row move beside them" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
     const moves = @import("../moves.zig");
     var before, var after = try canvas.compactCardEdits();

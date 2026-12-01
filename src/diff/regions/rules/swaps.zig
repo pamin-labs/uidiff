@@ -118,7 +118,7 @@ test "reciprocal row moves are grouped only when both rows exchange intact" {
     try std.testing.expectEqualDeep(candidates, copy);
 }
 
-test "audit: a count edit between the exchanged rows remains a separate change" {
+test "a count edit between the exchanged rows remains a separate change" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
     var before = try canvas.Canvas.init(256, 160);
     defer before.deinit();

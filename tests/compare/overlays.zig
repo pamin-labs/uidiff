@@ -61,7 +61,7 @@ test "a colored edit next to a floating panel remains visible on both sides" {
     try std.testing.expect(hasSeparateMark(result.regions, 26, 52, 100, 70));
 }
 
-test "audit: a gray label turning black beside a toast remains two-sided" {
+test "a gray label turning black beside a toast remains two-sided" {
     var before = try canvas.Canvas.init(256, 144);
     defer before.deinit();
     var after = try canvas.Canvas.init(256, 144);
@@ -75,7 +75,7 @@ test "audit: a gray label turning black beside a toast remains two-sided" {
     try std.testing.expect(hasSeparateMark(result.regions, 34, 90, 110, 75));
 }
 
-test "round 25 audit: a darkened gray label cannot set its own shadow transmission" {
+test "a darkened gray label cannot set its own shadow transmission" {
     var before = try canvas.Canvas.init(256, 144);
     defer before.deinit();
     var after = try canvas.Canvas.init(256, 144);
@@ -89,7 +89,7 @@ test "round 25 audit: a darkened gray label cannot set its own shadow transmissi
     try std.testing.expect(hasSeparateMark(result.regions, 34, 90, 110, 75));
 }
 
-test "round 25 audit: narrow, edge-touching and gradient panels retain the old side" {
+test "narrow, edge-touching and gradient panels retain the old side" {
     var before = try canvas.Canvas.init(300, 164);
     defer before.deinit();
     var after = try canvas.Canvas.init(300, 164);
@@ -118,7 +118,7 @@ test "round 25 audit: narrow, edge-touching and gradient panels retain the old s
     }
 }
 
-test "audit: growing or replacing a toast retains the old panel" {
+test "growing or replacing a toast retains the old panel" {
     var before = try canvas.Canvas.init(300, 180);
     defer before.deinit();
     var after = try canvas.Canvas.init(300, 180);

@@ -324,7 +324,7 @@ test "viewport clipped corners join only across a continuous straight edge" {
     try std.testing.expectEqualDeep(edits, candidates);
 }
 
-test "audit: unrelated bottom-clipped labels on one footer stay separate" {
+test "unrelated bottom-clipped labels on one footer stay separate" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
     var before = try canvas.Canvas.init(280, 90);
     defer before.deinit();
@@ -347,7 +347,7 @@ test "audit: unrelated bottom-clipped labels on one footer stay separate" {
     try std.testing.expectEqualDeep(edits, candidates);
 }
 
-test "round 25 audit: glyph stems below a divider do not close the corners" {
+test "glyph stems below a divider do not close the corners" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
     var before = try canvas.Canvas.init(280, 90);
     defer before.deinit();
