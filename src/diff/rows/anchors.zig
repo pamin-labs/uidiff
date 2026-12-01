@@ -3,6 +3,7 @@
 const std = @import("std");
 const band = @import("band.zig");
 const search = @import("search.zig");
+const value = @import("../../value.zig");
 
 /// Both images' most frequent row keys, if any: rows showing either one are
 /// background, not content.
@@ -114,14 +115,14 @@ fn selectContent(input: band.Keys, backgrounds: Backgrounds, output: []u64) band
     return output[0..len];
 }
 
-fn restoreRows(input: band.Keys, backgrounds: Backgrounds, matches: []band.Match, comptime field: enum { before, after }) void {
+fn restoreRows(input: band.Keys, backgrounds: Backgrounds, matches: []band.Match, comptime side: value.Side) void {
     var selected: usize = 0;
     var next: usize = 0;
     for (input, 0..) |key, row| {
         if (next == matches.len) break;
         if (!backgrounds.isContent(key)) continue;
-        if (@field(matches[next], @tagName(field)) == selected) {
-            @field(matches[next], @tagName(field)) = row;
+        if (@field(matches[next], @tagName(side)) == selected) {
+            @field(matches[next], @tagName(side)) = row;
             next += 1;
         }
         selected += 1;
