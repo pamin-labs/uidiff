@@ -62,8 +62,9 @@ pub const Sheet = struct {
     height: usize,
 
     /// Releases the pixels with the allocator passed to renderSheet.
-    pub fn deinit(self: Sheet, allocator: Allocator) void {
+    pub fn deinit(self: *Sheet, allocator: Allocator) void {
         value.freeUnfilled(Pixel, allocator, self.pixels);
+        self.* = undefined;
     }
 
     /// Borrows the sheet as an image.

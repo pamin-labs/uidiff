@@ -31,7 +31,7 @@ fn checkTallInsertion(height: usize, inserted: usize, viewport: enum { fixed, gr
     @memcpy(new[0..at], old[0..at]);
     @memset(new[at..][0..inserted], .{ 0, 0, 255, 255 });
     @memcpy(new[at + inserted ..], old[at .. height - inserted]);
-    const result = try compare(
+    var result = try compare(
         std.testing.allocator,
         .{
             .before = .{ .width = 1, .height = old.len, .pixels = old },
@@ -78,7 +78,7 @@ test "short scrolling clips blank space behind the fixed header" {
         image.fill(0, 220, 180, 30, .{ 235, 225, 220, 255 });
         image.line(12, 150, 226, 20, 40);
     }
-    const result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, 1);
     defer result.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 0), result.regions.len);
     try std.testing.expect(result.moves.len != 0);
@@ -97,7 +97,7 @@ test "an interior divider does not hide a shortened spacer" {
         defer after.deinit();
         after.copyRows(0, before, 0, 82);
         after.copyRows(122 - removed, before, 122, before.view.height);
-        const result = try expect.compareCanvases(before, after, 1);
+        var result = try expect.compareCanvases(before, after, 1);
         defer result.deinit(std.testing.allocator);
         try std.testing.expectEqual(@as(usize, 1), result.regions.len);
         try std.testing.expectEqual(Kind.removed, result.regions[0].kind());
@@ -126,7 +126,7 @@ test "the closing rule of an inset list hides cards pushed past its edge" {
         canvas.paintCard(after, 190, y, 220, 23, if (i_row == 2) 90 else i_row - @intFromBool(i_row > 2));
     }
     after.copyRows(350, before, 350, 400);
-    const result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, 1);
     defer result.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 1), result.regions.len);
     try std.testing.expect(expect.hasRegion(result.regions, .after, 385, 137, .inserted));
@@ -198,7 +198,7 @@ test "insertion above a fixed footer preserves a narrow edit inside the footer" 
     after.copyRows(1487, before, 1487, 1688);
     after.fill(257, 476, 266, 18, canvas.inkShade(90, 4));
     after.fill(660, 1496, 88, 88, canvas.inkShade(24, 4));
-    const result = try expect.compareCanvases(before, after, 2);
+    var result = try expect.compareCanvases(before, after, 2);
     defer result.deinit(std.testing.allocator);
     const button = Box.fromPixels(652, 1488, 104, 104);
     try expect.checkRegions(result.regions, &.{
@@ -240,7 +240,7 @@ test "a fixed footer hides clipped cards with either palette" {
         after.fill(44, 134, 140, 37, canvas.inkShade(palette[1], 4));
         after.line(52, 169, 141, 22, 110);
 
-        const result = try expect.compareCanvases(before, after, 1);
+        var result = try expect.compareCanvases(before, after, 1);
         defer result.deinit(std.testing.allocator);
         try std.testing.expectEqual(@as(usize, 1), result.regions.len);
         try std.testing.expectEqual(Kind.inserted, result.regions[0].kind());
@@ -268,7 +268,7 @@ test "stationary backdrop above a footer does not extend a mixed edit" {
     after.fill(76, 100, 112, 24, .{ 205, 119, 36, 255 });
     after.fill(34, 156, 158, 72, .{ 83, 113, 161, 255 });
 
-    const result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, 1);
     defer result.deinit(std.testing.allocator);
     try std.testing.expect(expect.hasRegion(result.regions, .after, 140, 110, .inserted));
     try std.testing.expect(!expect.hasRegion(result.regions, .after, 100, 325, null));
@@ -313,7 +313,7 @@ test "large viewport insertion still aligns" {
     const after = try before.insert(100, 560, 0);
     defer after.deinit();
     after.red(5, 100, 40, 560, 90);
-    const result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, 1);
     defer result.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 1), result.regions.len);
     try std.testing.expectEqual(Kind.inserted, result.regions[0].kind());
@@ -394,7 +394,7 @@ test "fixed footers with internal edits clip shifted content" {
         after.fill(10, y + 4, 220, 22, .{ 200, 220, 240, 255 });
         for ([_]?usize{ null, 352, 365, 385 }) |edit| {
             if (edit) |row| after.fill(30, row, 10, 10, .{ 255, 200, 0, 255 });
-            const result = try expect.compareCanvases(before, after, 1);
+            var result = try expect.compareCanvases(before, after, 1);
             defer result.deinit(std.testing.allocator);
             try std.testing.expectEqual(@as(usize, if (edit == null) 1 else 2), result.regions.len);
             try std.testing.expect(expect.hasRegion(result.regions, .after, 50, y + 10, .inserted));
@@ -410,13 +410,13 @@ test "fixed footers with internal edits clip shifted content" {
             }
         }
         after.fill(5, 10, 10, 10, .{ 255, 200, 0, 255 });
-        const header_edit = try expect.compareCanvases(before, after, 1);
+        var header_edit = try expect.compareCanvases(before, after, 1);
         defer header_edit.deinit(std.testing.allocator);
         try std.testing.expectEqual(@as(usize, 2), header_edit.regions.len);
         try std.testing.expectEqual(@as(usize, 1), header_edit.moves.len);
         try std.testing.expect(expect.hasRegion(header_edit.regions, .after, 8, 12, .changed));
         after.fill(5, 10, 10, 10, .{ 40, 40, 70, 255 });
-        const reverse = try expect.compareCanvases(after, before, 1);
+        var reverse = try expect.compareCanvases(after, before, 1);
         defer reverse.deinit(std.testing.allocator);
         try std.testing.expectEqual(@as(usize, 1), reverse.regions.len);
         try std.testing.expect(expect.hasRegion(reverse.regions, .before, 50, y + 10, .removed));
@@ -456,7 +456,7 @@ test "an inset item after a deletion is not a footer" {
     clipped.copyRows(insertion + shift, before, insertion, before.view.height - shift);
     try std.testing.expect(!std.mem.eql(u8, std.mem.sliceAsBytes(after.pixels), std.mem.sliceAsBytes(clipped.pixels)));
     for ([_]bool{ false, true }) |reverse| {
-        const result = try expect.compareCanvases(if (reverse) after else before, if (reverse) before else after, 1);
+        var result = try expect.compareCanvases(if (reverse) after else before, if (reverse) before else after, 1);
         defer result.deinit(std.testing.allocator);
         try std.testing.expect(expect.hasRegion(result.regions, if (reverse) .after else .before, 32, deletion + 6, if (reverse) .inserted else .removed));
     }
@@ -482,14 +482,14 @@ test "fixed chrome stays stationary across heights and button edits" {
             if (y + 30 < footer) after.copyRows(y + 30, before, y, footer - 30);
             after.copyRows(footer, before, footer, 400);
             after.fill(8, y, 225, @min(27, footer - y), .{ 60, 140, 90, 255 });
-            const inserted = try expect.compareCanvases(before, after, 1);
+            var inserted = try expect.compareCanvases(before, after, 1);
             defer inserted.deinit(std.testing.allocator);
             try std.testing.expectEqual(@as(usize, 1), inserted.regions.len);
             try std.testing.expect(expect.hasRegion(inserted.regions, .after, 100, y + 3, if (at == 2) .inserted else null));
             if (at == 2 and footer_height == 50) {
                 after.fill(20, footer + 10, 61, button_h, .{ 235, 225, 220, 255 });
                 after.fill(120, footer + 10, 61, button_h, .{ 50, 50, 200, 255 });
-                const moved = try expect.compareCanvases(before, after, 1);
+                var moved = try expect.compareCanvases(before, after, 1);
                 defer moved.deinit(std.testing.allocator);
                 try std.testing.expect(expect.hasRegion(moved.regions, .after, 130, footer + 15, .changed));
                 try std.testing.expect(expect.hasRegion(moved.regions, .before, 25, footer + 15, .changed));
@@ -523,7 +523,7 @@ test "a clipped list shifts by one row without reporting the obscured tail" {
     for (166..260) |y| @memcpy(after.pixels[y * 368 + 34 ..][0..302], before.view.row(y - 48)[34..][0..302]);
     after.fill(36, 118, 90, 18, canvas.inkShade(80, 4));
     after.fill(256, 118, 64, 18, canvas.inkShade(38, 4));
-    const result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, 1);
     defer result.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 1), result.regions.len);
     try std.testing.expectEqual(Kind.inserted, result.regions[0].kind());
@@ -545,7 +545,7 @@ test "rows deleted above a fixed footer while the body shifts are boxed" {
     for (10..20) |y| after.fill(4, y, 56, 1, .{ @intCast(100 + y), 90, 40, 255 });
     after.copyRows(20, before, 10, deleted);
     after.copyRows(170, before, 170, 200);
-    const result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, 1);
     defer result.deinit(std.testing.allocator);
     for (deleted..60) |y| try std.testing.expect(expect.hasRegion(result.regions, .before, 32, y, .removed));
 }

@@ -33,15 +33,15 @@ test "a dimmed viewport with a new opaque center pane is an inserted overlay" {
     const before, const after = try dimmedPage();
     defer before.deinit();
     defer after.deinit();
-    const dimmed = try expect.compareCanvases(before, after, 1);
+    var dimmed = try expect.compareCanvases(before, after, 1);
     defer dimmed.deinit(std.testing.allocator);
     try std.testing.expectEqual(Kind.changed, dimmed.regions[0].kind());
     after.fill(52, 52, 88, 56, canvas.inkShade(216, 4));
-    const shown = try expect.compareCanvases(before, after, 1);
+    var shown = try expect.compareCanvases(before, after, 1);
     defer shown.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 1), shown.regions.len);
     try std.testing.expectEqual(Kind.inserted, shown.regions[0].kind());
-    const hidden = try expect.compareCanvases(after, before, 1);
+    var hidden = try expect.compareCanvases(after, before, 1);
     defer hidden.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 1), hidden.regions.len);
     try std.testing.expectEqual(Kind.removed, hidden.regions[0].kind());
@@ -56,7 +56,7 @@ test "a colored edit next to a floating panel remains visible on both sides" {
     after.fill(22, 50, 196, 46, canvas.inkShade(220, 4));
     after.fill(28, 54, 184, 32, canvas.inkShade(36, 4));
     after.fill(22, 50, 18, 4, .{ 168, 31, 48, 255 });
-    const result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, 1);
     defer result.deinit(std.testing.allocator);
     try std.testing.expect(hasSeparateMark(result.regions, 26, 52, 100, 70));
 }
@@ -70,7 +70,7 @@ test "audit: a gray label turning black beside a toast remains two-sided" {
     after.fill(22, 50, 196, 46, .{ 220, 220, 220, 255 });
     after.fill(28, 54, 184, 32, .{ 36, 36, 36, 255 });
     after.fill(28, 88, 18, 5, .{ 0, 0, 0, 255 });
-    const result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, 1);
     defer result.deinit(std.testing.allocator);
     try std.testing.expect(hasSeparateMark(result.regions, 34, 90, 110, 75));
 }
@@ -84,7 +84,7 @@ test "round 25 audit: a darkened gray label cannot set its own shadow transmissi
     after.fill(22, 50, 196, 46, .{ 230, 230, 230, 255 });
     after.fill(28, 54, 184, 32, .{ 36, 36, 36, 255 });
     after.fill(28, 88, 18, 5, .{ 115, 115, 115, 255 });
-    const result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, 1);
     defer result.deinit(std.testing.allocator);
     try std.testing.expect(hasSeparateMark(result.regions, 34, 90, 110, 75));
 }
@@ -109,7 +109,7 @@ test "round 25 audit: narrow, edge-touching and gradient panels retain the old s
         }
         before.fill(42, 111, 18, 5, .{ 136, 136, 136, 255 });
         after.fill(42, 111, 18, 5, .{ 115, 115, 115, 255 });
-        const result = try expect.compareCanvases(before, after, 1);
+        var result = try expect.compareCanvases(before, after, 1);
         defer result.deinit(std.testing.allocator);
         const prior_x: usize = if (profile == .edge) 20 else 90;
         try std.testing.expect(expect.hasRegion(result.regions, .before, prior_x, 80, null));
@@ -131,7 +131,7 @@ test "audit: growing or replacing a toast retains the old panel" {
     after.line(60, 190, 76, 2, 218);
     before.fill(42, 128, 18, 4, .{ 136, 136, 136, 255 });
     after.fill(42, 128, 18, 4, .{ 115, 115, 115, 255 });
-    const result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, 1);
     defer result.deinit(std.testing.allocator);
     try std.testing.expect(expect.hasRegion(result.regions, .before, 48, 88, null));
     try std.testing.expect(expect.hasRegion(result.regions, .after, 48, 88, null));
@@ -144,7 +144,7 @@ test "a modal does not hide a changed page behind its scrim" {
     defer after.deinit();
     after.fill(52, 52, 88, 56, canvas.inkShade(216, 4));
     after.fill(12, 20, 24, 16, canvas.inkShade(58, 4));
-    const result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, 1);
     defer result.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 1), result.regions.len);
     try std.testing.expectEqual(Kind.changed, result.regions[0].kind());

@@ -41,7 +41,7 @@ pub fn compareCanvases(before: Canvas, after: Canvas, scale: f64) uidiff.Compare
 
 /// Checks all reported regions against the expected boxes.
 pub fn check(before: Canvas, after: Canvas, scale: f64, expected: []const uidiff.Region) CompareCheckError!void {
-    const actual = try compareCanvases(before, after, scale);
+    var actual = try compareCanvases(before, after, scale);
     defer actual.deinit(std.testing.allocator);
     try checkRegions(actual.regions, expected);
 }
@@ -49,7 +49,7 @@ pub fn check(before: Canvas, after: Canvas, scale: f64, expected: []const uidiff
 /// Checks the reported regions and the revealed content against the
 /// expected findings. Moves are not checked.
 pub fn checkFindings(before: Canvas, after: Canvas, scale: f64, expected: uidiff.Findings) CompareCheckError!void {
-    const actual = try compareCanvases(before, after, scale);
+    var actual = try compareCanvases(before, after, scale);
     defer actual.deinit(std.testing.allocator);
     try checkRegions(actual.regions, expected.regions);
     try std.testing.expectEqualSlices(uidiff.Revealed, expected.revealed, actual.revealed);
@@ -63,7 +63,7 @@ pub fn checkInsertion(before: Canvas, after: Canvas, expected: uidiff.Box) Compa
 
 /// Checks the number of reported regions.
 pub fn count(before: Canvas, after: Canvas, expected: usize) CompareCheckError!void {
-    const actual = try compareCanvases(before, after, 1);
+    var actual = try compareCanvases(before, after, 1);
     defer actual.deinit(std.testing.allocator);
     try std.testing.expectEqual(expected, actual.regions.len);
 }

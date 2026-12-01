@@ -173,7 +173,7 @@ test "recoloring diags, dots, stems and crosses preserves thin aliased marks" {
                     after.row(pos[1])[56 - i] = new;
                 }
             }
-            const result = try expect.compareCanvases(before, after, 1);
+            var result = try expect.compareCanvases(before, after, 1);
             defer result.deinit(std.testing.allocator);
             try std.testing.expectEqual(@as(usize, 1), result.regions.len);
             try std.testing.expect(expect.hasRegion(result.regions, .after, 50, 50, .changed));
@@ -229,7 +229,7 @@ test "subpixel glyph coverage changes preserve borders and pale recolors" {
     after.fill(4, 43, 14, 2, canvas.inkShade(180, 4));
     before.fill(52, 43, 10, 8, .{ 235, 236, 233, 255 });
     after.fill(52, 43, 10, 8, .{ 232, 231, 228, 255 });
-    const result = try expect.compareCanvases(before, after, 2);
+    var result = try expect.compareCanvases(before, after, 2);
     defer result.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 2), result.regions.len);
     try std.testing.expect(expect.hasRegion(result.regions, .after, 8, 44, .changed));
@@ -239,7 +239,7 @@ test "subpixel glyph coverage changes preserve borders and pale recolors" {
 test "a whole-image change smaller than the noise minimum is reported" {
     const white: Image = .{ .width = 1, .height = 1, .pixels = &.{canvas.white} };
     const black: Image = .{ .width = 1, .height = 1, .pixels = &.{.{ 0, 0, 0, 255 }} };
-    const result = try compare(std.testing.allocator, .{ .before = white, .after = black }, .{});
+    var result = try compare(std.testing.allocator, .{ .before = white, .after = black }, .{});
     defer result.deinit(std.testing.allocator);
     try expect.checkRegions(result.regions, &.{.{ .before = Box.fromPixels(0, 0, 1, 1), .after = Box.fromPixels(0, 0, 1, 1) }});
 }
@@ -251,7 +251,7 @@ test "one changed pixel is reported consistently in small rasters" {
         const after = try canvas.Canvas.init(size[0], size[1]);
         defer after.deinit();
         after.fill(size[0] - 1, size[1] - 1, 1, 1, .{ 255, 0, 0, 255 });
-        const found = try expect.compareCanvases(before, after, 1);
+        var found = try expect.compareCanvases(before, after, 1);
         defer found.deinit(std.testing.allocator);
         try std.testing.expectEqual(@as(usize, 1), found.regions.len);
         try std.testing.expectEqual(Kind.changed, found.regions[0].kind());
