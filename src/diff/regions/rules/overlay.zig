@@ -11,9 +11,9 @@ const Region = value.Region;
 // enough contrast to distinguish a scrim from a replacement solid color.
 const min_scrim_extent_px = 24;
 
-const scrim_sample_pitch = 4;
+const scrim_sample_pitch_px = 4;
 
-const scrim_fit_pitch = 8;
+const scrim_fit_pitch_px = 8;
 
 const scrim_fit_margin_divisor = 4;
 
@@ -49,12 +49,12 @@ fn checkScrimShadow(pair: value.Pair, panel: value.PixelRect, radius: usize, sha
     const right = panel.right();
     const bottom = panel.bottom();
     var y: usize = 0;
-    while (true) : (y = @min(y + scrim_sample_pitch, last_y)) {
+    while (true) : (y = @min(y + scrim_sample_pitch_px, last_y)) {
         const before_row = pair.before.row(y);
         const after_row = pair.after.row(y);
         const in_panel_rows = y >= panel.y and y < bottom;
         var x: usize = 0;
-        while (true) : (x = @min(x + scrim_sample_pitch, last_x)) {
+        while (true) : (x = @min(x + scrim_sample_pitch_px, last_x)) {
             const inside = in_panel_rows and x >= panel.x and x < right;
             if (!inside) {
                 const matches = shade.matches(before_row[x], after_row[x]);
@@ -119,12 +119,12 @@ noinline fn fitScrim(pair: value.Pair) ?scrim.Scrim {
     var dark_overlay: Channels = undefined;
     const margin = pair.before.height / scrim_fit_margin_divisor;
     var y: usize = 0;
-    while (y < pair.before.height) : (y += scrim_fit_pitch) {
+    while (y < pair.before.height) : (y += scrim_fit_pitch_px) {
         if (y >= margin and y < pair.before.height - margin) continue;
         const source = pair.before.row(y);
         const dimmed = pair.after.row(y);
         var x: usize = 0;
-        while (x < pair.before.width) : (x += scrim_fit_pitch) {
+        while (x < pair.before.width) : (x += scrim_fit_pitch_px) {
             const a: Channels = source[x];
             const b: Channels = dimmed[x];
             if (!value.bothOpaque(a, b)) return null;

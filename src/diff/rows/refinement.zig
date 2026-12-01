@@ -65,9 +65,9 @@ pub fn refineElements(before: band.Keys, after: band.Keys, bounds: band.Bounds, 
 
 // Growth fixes the net offset. A locally edited head of the moved list can
 // be paired against the new row instead, because it lost its exact row hashes.
-fn recoverGrowingEdits(sample: band.Sample, scroll: usize, bands: []band.Band) void {
+fn recoverGrowingEdits(sample: band.Sample, scroll_px: usize, bands: []band.Band) void {
     const growth = sample.pair.after.height -| sample.pair.before.height;
-    if (growth <= scroll) return;
+    if (growth <= scroll_px) return;
     for (bands[0 .. bands.len - 1], 0..) |*row_band, index| {
         const next = &bands[index + 1];
         const count = row_band.removed;
@@ -123,7 +123,7 @@ fn compactElement(image: Image, first: usize, last: usize, count: usize, sample_
 // An opposite one-sided gap can be the tail of a recolored element
 // that lost its row anchors. Only repack it when the following match
 // supports the final displacement and the foreground silhouette agrees.
-fn refineMixedPaths(sample: band.Sample, scroll: usize, bands: []band.Band) void {
+fn refineMixedPaths(sample: band.Sample, scroll_px: usize, bands: []band.Band) void {
     if (bands.len < 3) return;
     for (0..bands.len - 2) |i| {
         const first = bands[i];
@@ -142,7 +142,7 @@ fn refineMixedPaths(sample: band.Sample, scroll: usize, bands: []band.Band) void
         if (inserted) {
             if (first.removed <= first.inserted or second.removed != 0) continue;
         } else if (first.inserted <= first.removed or second.inserted != 0) continue;
-        if (!shapeKeepsShift(sample, scroll, gap)) continue;
+        if (!shapeKeepsShift(sample, scroll_px, gap)) continue;
 
         const paired = @min(gap.removed, gap.inserted);
         const removed = gap.removed - paired;
@@ -155,11 +155,11 @@ fn refineMixedPaths(sample: band.Sample, scroll: usize, bands: []band.Band) void
 // A recolored element can lose all of its row hashes. Prefer the shift
 // that preserves its foreground silhouette when the surrounding hashes
 // already establish a shift.
-fn shapeKeepsShift(sample: band.Sample, scroll: usize, gap: band.Band) bool {
+fn shapeKeepsShift(sample: band.Sample, scroll_px: usize, gap: band.Band) bool {
     if (@min(gap.before, gap.after) == 0) return false;
     const height = @min(gap.removed, gap.inserted);
     const shift = @max(gap.removed, gap.inserted) - height;
-    if (shift <= scroll or height < min_silhouette_band_rows) return false;
+    if (shift <= scroll_px or height < min_silhouette_band_rows) return false;
     const inserted = gap.inserted > gap.removed;
     const taller_side: value.Side = if (inserted) .after else .before;
     const shorter = sample.pair.get(taller_side.other());

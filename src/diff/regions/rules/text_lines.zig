@@ -13,7 +13,7 @@ pub const line_height = value.CssPx.init(48);
 
 const line_gap_factor = 3;
 
-const divider_context = 3;
+const divider_context_rows = 3;
 
 /// Reports whether two regions belong to one line of text.
 pub fn sameLine(a: Region, b: Region, pair: value.Pair, max_height: f64) bool {
@@ -36,8 +36,8 @@ fn betweenDividers(pair: value.Pair, before_a: Box, before_b: Box, after_a: Box,
     const top: usize = bounds.deviceIndex(@min(before_a.y, before_b.y, after_a.y, after_b.y));
     const bottom: usize = bounds.deviceIndex(@max(before_a.bottom(), before_b.bottom(), after_a.bottom(), after_b.bottom()));
     const height = pair.common().height;
-    if (top < divider_context or bottom + divider_context >= height) return false;
-    const samples = [_]usize{ top - divider_context, (top + bottom) / 2, bottom + divider_context };
+    if (top < divider_context_rows or bottom + divider_context_rows >= height) return false;
+    const samples = [_]usize{ top - divider_context_rows, (top + bottom) / 2, bottom + divider_context_rows };
     for (left..right) |x| {
         const row = pair.before.row(samples[0]);
         const edge_left = row[x - 1];
