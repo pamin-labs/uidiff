@@ -38,7 +38,7 @@ pub fn gatherMoves(allocator: Allocator, moves: *std.ArrayList(value.Move), scop
         if (i + 1 < bands.len) height += rows.gapBefore(bands, i + 1, scope.pair.before.height, scope.pair.after.height).removed;
         if (previous) |index| {
             const move = &moves.items[index];
-            if (move.before.y + move.before.height == band.before and move.after.y + move.after.height == band.after) {
+            if (move.before.end() == band.before and move.after.end() == band.after) {
                 move.before.height += height;
                 move.after.height += height;
                 continue;

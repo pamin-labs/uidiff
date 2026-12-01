@@ -46,8 +46,8 @@ pub fn previewMove(move: Move, pane_layout: PaneLayout) ?PreviewMove {
     const before_y = pane_layout.toPreview(move.before.y);
     const after_y = pane_layout.toPreview(move.after.y);
     const height = @min(
-        pane_layout.toPreview(move.before.y + move.before.height) - before_y,
-        pane_layout.toPreview(move.after.y + move.after.height) - after_y,
+        pane_layout.toPreview(move.before.end()) - before_y,
+        pane_layout.toPreview(move.after.end()) - after_y,
     );
     if (height == 0 or before_y == after_y) return null;
     return .{
@@ -195,7 +195,7 @@ fn findLabelPlace(move: PreviewMove, width: usize, box: LabelBox) ?LabelPlace {
 // count is the moves a comparison reports, bounded by its rows.
 fn drawnBefore(earlier: []const Ribbon, rows: value.SheetRowRange) bool {
     for (earlier[firstEndingAfter(earlier, rows.y)..]) |ribbon| {
-        if (ribbonStart(ribbon) < rows.y + rows.height and ribbonEnd(ribbon) > rows.y) return true;
+        if (ribbonStart(ribbon) < rows.end() and ribbonEnd(ribbon) > rows.y) return true;
     }
     return false;
 }
@@ -387,7 +387,7 @@ test "a label on rows only an earlier ribbon's wedge draws is dropped" {
     const rows = (alone[0].place orelse return error.TestUnexpectedResult).rows;
     // The earlier ribbon's moved rows start below the label; only its wedge
     // reaches up over the label's rows.
-    const below = rows.y + rows.height;
+    const below = rows.end();
     const earlier: Ribbon = .{
         .move = .{ .before = .{ .y = below, .height = 1 }, .after = .{ .y = below + 1, .height = 1 } },
         .label = Text.format(copy.positive_shift_format, .{1}),
