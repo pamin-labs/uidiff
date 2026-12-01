@@ -473,9 +473,9 @@ test {
     const region: Region = .{ .number = 1, .after = value.Box.fromPixels(400, 0, 12, 12) };
     var plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{region} });
     defer plan.deinit(allocator);
-    const region_detail = plan.details[0];
+    const region_detail = &plan.details[0];
     const overview = region_detail.badges.get(.after).position().?;
-    const focus_badge = region_detail.view.panoramic.badges.get(.after).position().?;
+    const focus_badge = region_detail.focusMarks().badges.get(.after).position().?;
     const pane_layout = PaneLayout.init(image.size(), image.size());
     try std.testing.expectEqual(overviewDiameter(pane_layout), overview.width);
     try std.testing.expectEqual(@as(usize, 59), focus_badge.width);
@@ -595,8 +595,8 @@ test "panoramic sheets use bounded overviews and merge overlapping focus crops" 
     try std.testing.expectEqual(@as(usize, geometry.overview_width), plan.panes.get(.before).width);
     try std.testing.expectEqual(@as(usize, 0), plan.panes.get(.after).x - plan.panes.get(.before).x);
     try std.testing.expectEqual(@as(usize, overview_caption_gap), plan.panes.get(.after).y - plan.panes.get(.before).bottom());
-    try std.testing.expectEqual(plan.details[0].view.panoramic.focus, plan.details[1].view.panoramic.focus);
-    try std.testing.expect(plan.details[2].view.panoramic.focus != plan.details[0].view.panoramic.focus);
+    try std.testing.expectEqual(plan.details[0].focusMarks().focus, plan.details[1].focusMarks().focus);
+    try std.testing.expect(plan.details[2].focusMarks().focus != plan.details[0].focusMarks().focus);
     const first = plan.focuses[0];
     const before = first.crops.get(.before).?;
     const after = first.crops.get(.after).?;
@@ -608,9 +608,10 @@ test "panoramic sheets use bounded overviews and merge overlapping focus crops" 
     const shrunk = plan.focuses[2].crops.get(.after).?;
     try std.testing.expectEqual(@as(usize, geometry.focus_slot_width), shrunk.target.width);
     try std.testing.expect(shrunk.target.height < shrunk.source.height);
-    for (plan.details) |region_detail| {
+    for (plan.details) |*region_detail| {
+        const shown = region_detail.focusMarks();
         if (region_detail.badges.get(.after).position()) |b| try std.testing.expect(!b.overlaps(region_detail.marks.get(.after).?));
-        if (region_detail.view.panoramic.badges.get(.after).position()) |b| try std.testing.expect(!b.overlaps(region_detail.view.panoramic.marks.get(.after).?));
+        if (shown.badges.get(.after).position()) |b| try std.testing.expect(!b.overlaps(shown.marks.get(.after).?));
     }
 }
 
@@ -628,11 +629,11 @@ test "wide removed strips get distinct focus badges and a scaled caption" {
     };
     var plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &regions });
     defer plan.deinit(allocator);
-    const first = plan.details[0].view.panoramic.badges.get(.before).position().?;
-    const second = plan.details[1].view.panoramic.badges.get(.before).position().?;
+    const first = plan.details[0].focusMarks().badges.get(.before).position().?;
+    const second = plan.details[1].focusMarks().badges.get(.before).position().?;
     try std.testing.expect(!first.overlaps(second));
-    try std.testing.expect(!first.overlaps(plan.details[1].view.panoramic.marks.get(.before).?));
-    try std.testing.expect(!second.overlaps(plan.details[0].view.panoramic.marks.get(.before).?));
+    try std.testing.expect(!first.overlaps(plan.details[1].focusMarks().marks.get(.before).?));
+    try std.testing.expect(!second.overlaps(plan.details[0].focusMarks().marks.get(.before).?));
     try std.testing.expect(std.mem.indexOf(u8, plan.focuses[0].captions.get(.before).bytes(), "scaled 35%") != null);
 }
 
@@ -647,5 +648,5 @@ test "focus badges use space outside a crop when available" {
     const box = value.Box.fromPixels(1588, 460, 8, 6);
     var plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{.{ .number = 1, .before = box, .after = box }} });
     defer plan.deinit(allocator);
-    try std.testing.expect(!plan.details[0].view.panoramic.badges.get(.before).position().?.overlaps(plan.focuses[0].crops.get(.before).?.target));
+    try std.testing.expect(!plan.details[0].focusMarks().badges.get(.before).position().?.overlaps(plan.focuses[0].crops.get(.before).?.target));
 }

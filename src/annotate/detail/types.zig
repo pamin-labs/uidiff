@@ -60,6 +60,16 @@ pub const Detail = struct {
     pub fn mark(self: *const Detail) Mark {
         return .of(self.region.kind());
     }
+
+    /// Returns the detail's own row of close-ups. Asserts a side-by-side sheet.
+    pub fn closeUps(self: *const Detail) *const CloseUps {
+        return &self.view.side_by_side;
+    }
+
+    /// Returns the detail's marks on its focus window. Asserts a panoramic sheet.
+    pub fn focusMarks(self: *Detail) *FocusMarks {
+        return &self.view.panoramic;
+    }
 };
 
 test {

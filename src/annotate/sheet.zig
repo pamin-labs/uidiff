@@ -152,7 +152,7 @@ pub const Rows = struct {
                 return pixels;
             }
             for (sheet_plan.details) |*region_detail| {
-                const close_ups = &region_detail.view.side_by_side;
+                const close_ups = region_detail.closeUps();
                 if (y < close_ups.top or y >= close_ups.top + close_ups.height) continue;
                 const diameter = labels.detail_badge;
                 drawBadge(line, .{ .x = left_x, .y = close_ups.top, .width = diameter, .height = diameter }, region_detail.mark(), region_detail.number.bytes(), pane_layout);
@@ -186,7 +186,7 @@ pub const Rows = struct {
                 }
             }
             for (sheet_plan.details) |*region_detail| {
-                const shown = &region_detail.view.panoramic;
+                const shown = region_detail.focusMarks();
                 if (shown.focus != index) continue;
                 for (shown.marks.values, shown.badges.values) |mark, location| {
                     drawMark(line, mark, location, region_detail.mark(), &region_detail.number, sheet_plan.pane_layout);
@@ -372,7 +372,7 @@ test "panoramic focus rows close the crop outline and mark frames below the crop
     const storage = try allocator.alloc(Pixel, rows.plan.size.width);
     defer allocator.free(storage);
     const crop = rows.plan.focuses[0].crops.get(.after).?.target;
-    const mark = rows.plan.details[0].view.panoramic.marks.get(.after).?;
+    const mark = rows.plan.details[0].focusMarks().marks.get(.after).?;
     try std.testing.expectEqual(crop.bottom(), mark.bottom());
     try std.testing.expectEqual(outline_gray, rows.row(crop.bottom(), storage)[crop.x + 10]);
     const middle = mark.x + mark.width / 2;
