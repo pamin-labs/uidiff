@@ -88,7 +88,7 @@ fn shadeMargin(pair: value.Pair, area: value.PixelRect, extent: usize, edge: Mar
         if (line_right > line_left) {
             mark.includeRun(line_left, line_right, y);
             evidence += count;
-            if (mark.right - mark.x > max_mark_width) return null;
+            if (mark.rect().?.width > max_mark_width) return null;
         }
     } else return null;
     if (evidence < collector.min_region_pixels or strongest < shade_mark_residual) return null;
