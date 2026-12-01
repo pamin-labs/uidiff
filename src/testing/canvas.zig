@@ -36,14 +36,14 @@ pub fn Painters(comptime Image: type) type {
             }
 
             /// Copies a source interval into this image.
-            pub fn copyRows(self: Canvas, dest: usize, from: Canvas, first: usize, end: usize) void {
+            pub fn copyRows(self: Canvas, target_y: usize, source: Canvas, first: usize, end: usize) void {
                 const w = self.view.width;
-                @memcpy(self.pixels[dest * w ..][0 .. (end - first) * w], from.pixels[first * w .. end * w]);
+                @memcpy(self.pixels[target_y * w ..][0 .. (end - first) * w], source.pixels[first * w .. end * w]);
             }
 
             /// Copies part of each row into the corresponding destination columns.
-            pub fn copyColumns(self: Canvas, from: Canvas, left: usize, right: usize, first: usize, end: usize, dest: usize) void {
-                for (first..end, dest..) |old_y, new_y| @memcpy(self.row(new_y)[left..right], from.row(old_y)[left..right]);
+            pub fn copyColumns(self: Canvas, source: Canvas, left: usize, right: usize, first: usize, end: usize, target_y: usize) void {
+                for (first..end, target_y..) |source_y, row_y| @memcpy(self.row(row_y)[left..right], source.row(source_y)[left..right]);
             }
 
             /// Paints repeated lines with distinct procedural strokes.

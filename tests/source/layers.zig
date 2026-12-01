@@ -270,42 +270,42 @@ fn enclosingDeclaration(tree: *const Ast, node: Ast.Node.Index) ?Ast.Node.Index 
 
 fn allowedImport(allocator: Allocator, rules: Rules, source: *const Source, node: Ast.Node.Index, target: []const u8) !bool {
     if (std.mem.eql(u8, target, "std") or std.mem.eql(u8, target, "builtin")) return true;
-    const from_path = source.path;
-    const from = rules.layerOf(from_path) orelse return error.UnclassifiedSource;
+    const importer_path = source.path;
+    const importer = rules.layerOf(importer_path) orelse return error.UnclassifiedSource;
     if (!files.isZig(target)) {
-        if (std.mem.eql(u8, target, "uidiff_test_canvas") and !std.mem.eql(u8, from.paths[0], testing_root)) {
+        if (std.mem.eql(u8, target, "uidiff_test_canvas") and !std.mem.eql(u8, importer.paths[0], testing_root)) {
             const decl = enclosingDeclaration(&source.tree, node) orelse return false;
             if (source.tree.nodeTag(decl) != .test_decl) return false;
         }
-        return contains(from.imports, target) or rules.granted(target, from_path);
+        return contains(importer.imports, target) or rules.granted(target, importer_path);
     }
-    const resolved = try std.fs.path.resolvePosix(allocator, &.{ std.fs.path.dirnamePosix(from_path) orelse ".", target });
+    const resolved = try std.fs.path.resolvePosix(allocator, &.{ std.fs.path.dirnamePosix(importer_path) orelse ".", target });
     defer allocator.free(resolved);
-    const to = rules.layerOf(resolved) orelse return false;
+    const imported = rules.layerOf(resolved) orelse return false;
     if (contains(&test_only_files, resolved)) {
         const decl = enclosingDeclaration(&source.tree, node) orelse return false;
         if (source.tree.nodeTag(decl) != .test_decl) return false;
     }
-    if (std.mem.eql(u8, to.paths[0], testing_root) and from != to) {
-        if (!std.mem.startsWith(u8, from_path, "src/") or !contains(&library_test_files, resolved)) return false;
+    if (std.mem.eql(u8, imported.paths[0], testing_root) and importer != imported) {
+        if (!std.mem.startsWith(u8, importer_path, "src/") or !contains(&library_test_files, resolved)) return false;
         const tree = &source.tree;
         const decl = enclosingDeclaration(tree, node) orelse return false;
         return tree.nodeTag(decl) == .test_decl;
     }
-    if (from == to) if (try rules.unitOf(from_path)) |from_unit| {
-        if (try rules.unitOf(resolved)) |to_unit| {
-            if (from_unit != to_unit and to_unit.tier >= from_unit.tier) return false;
+    if (importer == imported) if (try rules.unitOf(importer_path)) |importer_unit| {
+        if (try rules.unitOf(resolved)) |imported_unit| {
+            if (importer_unit != imported_unit and imported_unit.tier >= importer_unit.tier) return false;
         }
     };
     for (rules.submodules) |submodule| {
-        const inside = files.inDirectory(from_path, submodule.directory);
-        const facade = std.mem.eql(u8, from_path, submodule.facade);
+        const inside = files.inDirectory(importer_path, submodule.directory);
+        const facade = std.mem.eql(u8, importer_path, submodule.facade);
         if (inside and std.mem.eql(u8, resolved, submodule.facade)) return false;
         if (files.inDirectory(resolved, submodule.directory) and !inside and !facade) return false;
     }
     // A file under a layer never imports that layer's own root.
-    if (to == from) return !isRoot(to, resolved);
-    return isRoot(to, resolved) and contains(from.imports, to.name);
+    if (imported == importer) return !isRoot(imported, resolved);
+    return isRoot(imported, resolved) and contains(importer.imports, imported.name);
 }
 
 fn checkSource(allocator: Allocator, rules: Rules, source: *const Source) !void {
