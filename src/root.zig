@@ -22,6 +22,8 @@ pub const Pixel = value.Pixel;
 pub const Size = value.Size;
 /// Rectangle in device pixels.
 pub const Box = value.Box;
+/// Whole-pixel rectangle in device pixels, the type of Revealed.after.
+pub const PixelRect = value.PixelRect;
 /// Classifies a region. This enum is non-exhaustive and switches must handle `_`.
 pub const Kind = value.Kind;
 /// A numbered change with boxes on the affected sides.
