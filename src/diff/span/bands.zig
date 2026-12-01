@@ -112,12 +112,12 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
         const tall = scope.pair.taller();
         switch (scope.part) {
             .group => {
-                const short = scope.pair.get(tall.other());
+                const shorter = scope.pair.get(tall.other());
                 unpaired.collect(collector, scope, scratch, .{
                     .side = tall,
                     .y = common,
                     .height = extension,
-                    .against = .{ .backdrop = short.row(common - 1) },
+                    .against = .{ .backdrop = shorter.row(common - 1) },
                 });
             },
             .whole => collector.addSide(tall, Box.fromPixels(scope.lane.x, common, scope.lane.width, extension)),

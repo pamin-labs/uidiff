@@ -44,17 +44,17 @@ pub fn refineElements(before: band.Keys, after: band.Keys, bounds: band.Bounds, 
         const count = @max(row_band.removed, row_band.inserted);
         if (count <= 2 * bounds.scroll_px or @min(next.removed, next.inserted) < count / 2) continue;
         if (next.before != row_band.before + row_band.removed or next.after != row_band.after + row_band.inserted) continue;
-        const short = if (inserted) before else after;
-        const long = if (inserted) after else before;
+        const shorter = if (inserted) before else after;
+        const longer = if (inserted) after else before;
         const image = sample.pair.get(if (inserted) .after else .before);
         const original = if (inserted) row_band.after else row_band.before;
         const aligned = if (inserted) row_band.before else row_band.after;
         var distance: usize = 0;
         const max_distance = @min(aligned, original, count, insertion.max_panel_shift_rows);
         while (distance < max_distance) : (distance += 1) {
-            const key = short[aligned - distance - 1];
+            const key = shorter[aligned - distance - 1];
             const y = original - distance - 1;
-            if (key != long[y] or key != long[y + count]) break;
+            if (key != longer[y] or key != longer[y + count]) break;
         }
         const best = compactElement(image, original - distance, original, count, sample.columns);
         row_band.before -= original - best;
@@ -161,18 +161,18 @@ fn shapeKeepsShift(sample: band.Sample, scroll: usize, gap: band.Band) bool {
     const shift = @max(gap.removed, gap.inserted) - height;
     if (shift <= scroll or height < min_silhouette_band_rows) return false;
     const inserted = gap.inserted > gap.removed;
-    const long_side: value.Side = if (inserted) .after else .before;
-    const short = sample.pair.get(long_side.other());
-    const long = sample.pair.get(long_side);
-    const short_y = if (inserted) gap.before else gap.after;
-    const long_y = if (inserted) gap.after else gap.before;
-    const backdrop = short.rowRun(short_y - 1, sample.columns);
-    const opposite = long.rowRun(long_y - 1, sample.columns);
+    const taller_side: value.Side = if (inserted) .after else .before;
+    const shorter = sample.pair.get(taller_side.other());
+    const taller = sample.pair.get(taller_side);
+    const shorter_y = if (inserted) gap.before else gap.after;
+    const taller_y = if (inserted) gap.after else gap.before;
+    const backdrop = shorter.rowRun(shorter_y - 1, sample.columns);
+    const opposite = taller.rowRun(taller_y - 1, sample.columns);
     if (!pixel.sameRun(backdrop, opposite)) return false;
 
-    const totals = sampleBand(.silhouette, .{ .before = short, .after = long }, sample.columns, .{
-        .before_y = short_y,
-        .after_y = long_y,
+    const totals = sampleBand(.silhouette, .{ .before = shorter, .after = taller }, sample.columns, .{
+        .before_y = shorter_y,
+        .after_y = taller_y,
         .height = height,
         .shift = shift,
     }, backdrop);

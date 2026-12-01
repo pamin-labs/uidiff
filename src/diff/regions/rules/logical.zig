@@ -170,9 +170,9 @@ noinline fn shiftedSideways(a: Region, b: Region, pair: value.Pair) bool {
             const start = if (rightward) @max(left, distance) else left;
             const end = if (rightward) right else @min(right, pair.before.width -| distance);
             if (start >= end) continue;
-            const from = if (rightward) left -| distance else left + distance;
+            const source = if (rightward) left -| distance else left + distance;
             const stride: usize = 1 + (end - start - 1) / shift_columns;
-            const middle = shiftEvidence(pair.before.row(top + height / 2), pair.after.row(top + height / 2), start, end, from, stride);
+            const middle = shiftEvidence(pair.before.row(top + height / 2), pair.after.row(top + height / 2), start, end, source, stride);
             if (2 * middle.explained < middle.changed or middle.same == 0) continue;
             var seen: usize = 0;
             var same: usize = 0;
@@ -180,7 +180,7 @@ noinline fn shiftedSideways(a: Region, b: Region, pair: value.Pair) bool {
             var explained: usize = 0;
             for (0..count) |i| {
                 const y = top + (2 * i + 1) * height / (2 * count);
-                const row = shiftEvidence(pair.before.row(y), pair.after.row(y), start, end, from, stride);
+                const row = shiftEvidence(pair.before.row(y), pair.after.row(y), start, end, source, stride);
                 seen += 1 + (end - start - 1) / stride;
                 same += row.same;
                 changed += row.changed;
@@ -192,9 +192,9 @@ noinline fn shiftedSideways(a: Region, b: Region, pair: value.Pair) bool {
     return false;
 }
 
-noinline fn shiftEvidence(before_row: []const value.Pixel, after_row: []const value.Pixel, start: usize, end: usize, from: usize, stride: usize) struct { changed: usize, explained: usize, same: usize } {
+noinline fn shiftEvidence(before_row: []const value.Pixel, after_row: []const value.Pixel, start: usize, end: usize, source: usize, stride: usize) struct { changed: usize, explained: usize, same: usize } {
     const original = before_row[start..end];
-    const shifted = before_row[from..][0..original.len];
+    const shifted = before_row[source..][0..original.len];
     const current = after_row[start..end];
     var same: usize = 0;
     var changed: usize = 0;

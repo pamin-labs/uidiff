@@ -64,19 +64,19 @@ pub const Problem = struct {
 
     fn oneDirection(self: Problem, out: ?[]band.Match, before_y: usize, after_y: usize) bool {
         const insertions = self.a.len < self.b.len;
-        const short = if (insertions) self.a else self.b;
-        const long = if (insertions) self.b else self.a;
+        const shorter = if (insertions) self.a else self.b;
+        const longer = if (insertions) self.b else self.a;
         var j: usize = 0;
-        for (long, 0..) |key, i| {
-            if (j == short.len) break;
-            if (key != short[j]) continue;
+        for (longer, 0..) |key, i| {
+            if (j == shorter.len) break;
+            if (key != shorter[j]) continue;
             if (out) |result| result[j] = .{
                 .before = before_y + if (insertions) j else i,
                 .after = after_y + if (insertions) i else j,
             };
             j += 1;
         }
-        return j == short.len;
+        return j == shorter.len;
     }
 };
 

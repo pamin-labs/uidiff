@@ -50,8 +50,8 @@ fn pairCardGrid(boxes: []candidate.Candidate, pass: *const Pass) void {
     // Each translated slot has an exact counterpart. The only unpaired
     // slot is the card at the start of the row, in either direction.
     boxes[0].region = if (before_to_left) .{ .before = first } else .{ .after = first };
-    for (boxes[1..], row[1..], row[0 .. row.len - 1]) |*entry, from, to| {
-        entry.region = if (before_to_left) .{ .before = from, .after = to } else .{ .before = to, .after = from };
+    for (boxes[1..], row[1..], row[0 .. row.len - 1]) |*entry, source, target| {
+        entry.region = if (before_to_left) .{ .before = source, .after = target } else .{ .before = target, .after = source };
     }
 }
 
@@ -67,10 +67,10 @@ fn shiftedGrid(pair: value.Pair, slots: []const Box, top: usize, bottom: usize) 
         for (pair.after.rowRun(y, .{ .x = last, .width = width })) |p| if (!value.samePixel(p, background)) return false;
     }
     for (slots[1..], slots[0 .. slots.len - 1]) |before_slot, after_slot| {
-        const from: usize = bounds.deviceIndex(before_slot.x);
-        const to: usize = bounds.deviceIndex(after_slot.x);
+        const source: usize = bounds.deviceIndex(before_slot.x);
+        const target: usize = bounds.deviceIndex(after_slot.x);
         for (top..bottom) |y| {
-            if (!pixel.sameRun(pair.before.rowRun(y, .{ .x = from, .width = width }), pair.after.rowRun(y, .{ .x = to, .width = width }))) return false;
+            if (!pixel.sameRun(pair.before.rowRun(y, .{ .x = source, .width = width }), pair.after.rowRun(y, .{ .x = target, .width = width }))) return false;
         }
     }
     return true;
