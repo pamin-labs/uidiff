@@ -9,7 +9,7 @@ pub fn hasDisplacedContent(anchors: []const band.Match, before: band.Keys, after
     for (anchors) |anchor| {
         if (anchor.displacement() == 0) continue;
         var left_source = false;
-        var reached_destination = false;
+        var reached_target = false;
         for (0..anchor.height) |row| {
             const before_y = anchor.before + row;
             const after_y = anchor.after + row;
@@ -18,8 +18,8 @@ pub fn hasDisplacedContent(anchors: []const band.Match, before: band.Keys, after
             // edit. The two ends of a moved solid run can differ on
             // different rows when their ranges overlap.
             left_source = left_source or before[before_y] != after[before_y];
-            reached_destination = reached_destination or before[after_y] != after[after_y];
-            if (left_source and reached_destination) return true;
+            reached_target = reached_target or before[after_y] != after[after_y];
+            if (left_source and reached_target) return true;
         }
     }
     return false;
