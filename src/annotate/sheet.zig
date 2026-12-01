@@ -29,7 +29,6 @@ const Line = canvas.Line;
 const focus_caption_height = geometry.focus_caption_height;
 const focusColumn = geometry.focusColumn;
 const Pane = geometry.Pane;
-const paneRect = geometry.paneRect;
 const roundSpan = canvas.roundSpan;
 const drawDetail = detail.drawDetail;
 const drawCrop = detail.drawCrop;
@@ -129,7 +128,7 @@ pub const Rows = struct {
         const both_panes: value.SheetRect = .{ .x = a.x, .y = a.y, .width = 0, .height = sheet_plan.pane_end - a.y };
         if (nearPane(y, both_panes, pane_layout)) {
             for (&sheet_plan.sources.values, &sheet_plan.panes.values) |*source, rect| {
-                if (pane_layout.arrangement == .side_by_side or nearPane(y, rect, pane_layout)) drawPane(line, source, rect.x, rect.y, pane_layout);
+                if (pane_layout.arrangement == .side_by_side or nearPane(y, rect, pane_layout)) drawPane(line, source, rect, pane_layout);
             }
         }
         const badge_reach = overviewReach(pane_layout);
@@ -245,8 +244,9 @@ fn paneShadow(pane: value.SheetRect, spread: BaseUnit, pane_layout: PaneLayout) 
 }
 
 /// Copies the visible preview pixels for one row.
-noinline fn drawPane(line: Line, pane: *const Pane, x: usize, y: usize, pane_layout: PaneLayout) void {
-    const rect = paneRect(x, y, pane.dimensions);
+noinline fn drawPane(line: Line, pane: *const Pane, rect: value.SheetRect, pane_layout: PaneLayout) void {
+    const x = rect.x;
+    const y = rect.y;
     const radius = pane_layout.toSheet(pane_radius);
     const reach = pane_layout.toSheet(pane_shadow_corner_reach);
     if (line.y >= y + radius + reach and line.y + radius + reach < rect.bottom()) {
@@ -258,7 +258,7 @@ noinline fn drawPane(line: Line, pane: *const Pane, x: usize, y: usize, pane_lay
             line.fill(right + inner, right + outer, tone);
             outer = inner;
         }
-        pane.copy(line.y - y, 0, line.pixels[x..right]);
+        pane.copy(rect.height, line.y - y, 0, line.pixels[x..right]);
         return;
     }
     const visible = roundSpan(rect, radius, line.y);
@@ -279,7 +279,7 @@ noinline fn drawPane(line: Line, pane: *const Pane, x: usize, y: usize, pane_lay
         }
     }
     if (visible) |span| {
-        pane.copy(line.y - y, span[0] - x, line.pixels[span[0]..span[1]]);
+        pane.copy(rect.height, line.y - y, span[0] - x, line.pixels[span[0]..span[1]]);
     }
 }
 

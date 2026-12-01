@@ -121,21 +121,21 @@ pub const PaneLayout = struct {
     }
 };
 
-/// A borrowed source image with an optional owned column sampling table.
+/// A borrowed source image with an optional owned column sampling table. Its
+/// preview's size is the pane's rectangle in the plan.
 pub const Pane = struct {
     image: Image,
-    dimensions: Size,
     samples: []const u16,
 
     /// Builds the optional column sampling table. Release with deinit.
     pub fn init(allocator: Allocator, image: Image, pane_layout: PaneLayout) Allocator.Error!Pane {
         const size = pane_layout.preview(image.size());
-        if (size.width == image.width) return .{ .image = image, .dimensions = size, .samples = &.{} };
+        if (size.width == image.width) return .{ .image = image, .samples = &.{} };
         // Every sample is a column below image.width <= max_extent.
         comptime std.debug.assert(value.max_extent - 1 <= std.math.maxInt(u16));
         const samples = try allocator.alloc(u16, size.width);
         for (samples, 0..) |*x, i| x.* = @intCast(i * image.width / size.width);
-        return .{ .image = image, .dimensions = size, .samples = samples };
+        return .{ .image = image, .samples = samples };
     }
 
     /// Releases only the sampling table.
@@ -149,9 +149,10 @@ pub const Pane = struct {
         return self.image.isOpaque();
     }
 
-    /// Copies visible pixels from a preview row into caller-owned storage.
-    pub fn copy(self: Pane, y: usize, x: usize, dest: []Pixel) void {
-        const source = self.image.row(y * self.image.height / self.dimensions.height);
+    /// Copies visible pixels from row y of a preview preview_height rows tall
+    /// into caller-owned storage.
+    pub fn copy(self: Pane, preview_height: usize, y: usize, x: usize, dest: []Pixel) void {
+        const source = self.image.row(y * self.image.height / preview_height);
         if (self.samples.len == 0) {
             @memcpy(dest, source[x..][0..dest.len]);
         } else {
@@ -208,11 +209,6 @@ pub const focus_caption_height = 36;
 /// Vertical space between consecutive detail rows.
 pub const detail_gap: BaseUnit = .init(30);
 
-/// Creates a sheet rectangle at the supplied position and size.
-pub fn paneRect(x: usize, y: usize, size: Size) SheetRect {
-    return .{ .x = x, .y = y, .width = size.width, .height = size.height };
-}
-
 /// Returns the sheet row height rows below top, or SheetTooLarge when that
 /// passes the tallest image a sheet may be. The detail and focus rows grow
 /// with the regions an input brings, so each of them adds through here.
@@ -251,6 +247,11 @@ pub fn mapMark(region: PixelRect, source: PixelRect, pane: SheetRect) ?SheetRect
 /// Converts a box that passed Region.check to whole pixels.
 pub noinline fn sourceRect(box: ?value.Box) ?PixelRect {
     return (box orelse return null).wholePixels();
+}
+
+/// Creates a sheet rectangle at the supplied position and size.
+fn paneRect(x: usize, y: usize, size: Size) SheetRect {
+    return .{ .x = x, .y = y, .width = size.width, .height = size.height };
 }
 
 test "stacked overviews fit both axes at a single scale" {
