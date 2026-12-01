@@ -28,7 +28,7 @@ const Reported = struct {
 
 /// A request that failed; `error` is the library's or the request line's
 /// error name.
-const Failed = struct {
+pub const Failed = struct {
     status: u8 = @backingInt(Status.failed),
     @"error": []const u8,
     /// The input or sheet path that caused the failure, if one did.
@@ -104,16 +104,26 @@ noinline fn writeFailed(output: *Io.Writer, err: RequestError, path: ?[]const u8
 }
 
 test "answer lines carry the status, the raw report or the error and path" {
-    var output: Io.Writer.Allocating = .init(std.testing.allocator);
+    const allocator = std.testing.allocator;
+    var output: Io.Writer.Allocating = .init(allocator);
     defer output.deinit();
+    // The report is echoed raw, so its bytes are what is checked.
     try writeReported(&output.writer, .changed, "{\"version\":1}\n");
     try std.testing.expectEqualStrings("{\"status\":1,\"report\":{\"version\":1}}\n", output.written());
     output.clearRetainingCapacity();
-    try writeFailed(&output.writer, error.FileNotFound, "dir/\"a\".png");
-    try std.testing.expectEqualStrings("{\"status\":2,\"error\":\"FileNotFound\",\"path\":\"dir/\\\"a\\\".png\"}\n", output.written());
-    output.clearRetainingCapacity();
-    try writeFailed(&output.writer, error.InvalidInput, null);
-    try std.testing.expectEqualStrings("{\"status\":2,\"error\":\"InvalidInput\"}\n", output.written());
+    const expected = [_]Failed{
+        .{ .@"error" = "FileNotFound", .path = "dir/\"a\".png" },
+        .{ .@"error" = "InvalidInput" },
+    };
+    try writeFailed(&output.writer, error.FileNotFound, expected[0].path);
+    try writeFailed(&output.writer, error.InvalidInput, expected[1].path);
+    var lines = std.mem.splitScalar(u8, output.written(), '\n');
+    for (expected) |want| {
+        const line = try std.json.parseFromSlice(Failed, allocator, lines.next().?, .{});
+        defer line.deinit();
+        try std.testing.expectEqualDeep(want, line.value);
+    }
+    try std.testing.expectEqualStrings("", lines.rest());
 }
 
 test {
