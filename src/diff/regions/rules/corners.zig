@@ -14,7 +14,10 @@ const Image = value.Image;
 /// Selects the horizontal or vertical coordinate order.
 const RailAxis = enum { horizontal, vertical };
 
-const RailDirection = struct { axis: RailAxis, exterior: bounds.RailEnd };
+/// Selects the start or end edge along an axis.
+const RailEnd = enum { start, end };
+
+const RailDirection = struct { axis: RailAxis, exterior: RailEnd };
 
 /// A complete rectangular outline has a mark at each of its corners.
 const outline_corners = 4;
@@ -164,7 +167,7 @@ fn inside(image: Image, box: Box) bool {
     return box.right() <= @as(f64, @floatFromInt(image.width)) and box.bottom() <= @as(f64, @floatFromInt(image.height));
 }
 
-fn railTurns(image: Image, corner_box: Box, y: usize, ink: value.Pixel, side: enum { left, right }, exterior: bounds.RailEnd) bool {
+fn railTurns(image: Image, corner_box: Box, y: usize, ink: value.Pixel, side: enum { left, right }, exterior: RailEnd) bool {
     const left: usize = bounds.deviceIndex(corner_box.x);
     const right: usize = bounds.deviceIndex(corner_box.right());
     const outside = switch (side) {

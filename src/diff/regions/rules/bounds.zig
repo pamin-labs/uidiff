@@ -1,10 +1,7 @@
-//! Device-pixel bounds shared by region rules.
+//! Device-pixel indexes shared by region rules.
 
 const std = @import("std");
 const builtin = @import("builtin");
-
-/// Selects the start or end edge along an axis.
-pub const RailEnd = enum { start, end };
 
 /// Converts a validated device coordinate to a pixel index.
 pub const deviceIndex = if (builtin.cpu.arch == .x86_64) sharedDeviceIndex else directDeviceIndex;
