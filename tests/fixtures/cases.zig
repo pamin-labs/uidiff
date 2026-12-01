@@ -102,8 +102,11 @@ pub const Claim = struct {
 
 /// Device pixels per logical pixel used in every fixture.
 pub const scale = 2;
+/// Generated data's directory inside tests/, where the test runners embed
+/// files from.
+pub const embedded_directory = "fixtures/images";
 /// Repository directory for generated data.
-pub const directory = "tests/fixtures/images";
+pub const directory = "tests/" ++ embedded_directory;
 
 /// Page insertions, top banners, and changed and identical controls.
 pub const all = [_]Case{

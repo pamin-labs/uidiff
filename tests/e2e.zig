@@ -27,7 +27,7 @@ const group_specs = [_]fixtures.Change{ .edit, .insert, .identical };
 const over_long_line_bytes = 1 << 20;
 
 fn run(cwd: std.process.Child.Cwd, comptime argc: usize, args: [argc][]const u8) !std.process.RunResult {
-    const exe = try std.Io.Dir.cwd().realPathFileAlloc(testing.io, options.executable, allocator);
+    const exe = try executable();
     defer allocator.free(exe);
     return std.process.run(allocator, testing.io, .{
         .argv = &(.{exe} ++ args),
@@ -83,6 +83,11 @@ fn absolute(path: []const u8) ![:0]u8 {
     return std.Io.Dir.cwd().realPathFileAlloc(testing.io, path, allocator);
 }
 
+/// Resolves the installed CLI's absolute path. The caller frees it.
+fn executable() ![:0]u8 {
+    return absolute(options.executable);
+}
+
 /// Checks that dir, opened to iterate, holds exactly the entry name.
 fn expectOnlyEntry(dir: std.Io.Dir, name: []const u8) !void {
     var entries = dir.iterate();
@@ -94,7 +99,7 @@ fn expectOnlyEntry(dir: std.Io.Dir, name: []const u8) !void {
 /// Runs a comparison with standard output closed and returns its stderr.
 fn closedStdoutStderr(environ: *const std.process.Environ.Map) ![]u8 {
     const spec = comptime fixtures.find(.edit);
-    const exe = try std.Io.Dir.cwd().realPathFileAlloc(testing.io, options.executable, allocator);
+    const exe = try executable();
     defer allocator.free(exe);
     var child = try std.process.spawn(testing.io, .{
         .argv = &.{ exe, spec.path(.before, .png), spec.path(.after, .png) },
@@ -114,7 +119,7 @@ fn closedStdoutStderr(environ: *const std.process.Environ.Map) ![]u8 {
 
 test "generated pairs produce matching versioned reports in every encoding" {
     inline for (fixtures.all) |spec| {
-        const bytes = @embedFile(comptime spec.expected()["tests/".len..]);
+        const bytes = @embedFile(fixtures.embedded_directory ++ "/" ++ comptime spec.expectedFile());
         const expected = try std.json.parseFromSlice(report.Report, allocator, bytes, .{ .ignore_unknown_fields = true });
         defer expected.deinit();
         inline for (comptime std.meta.tags(fixtures.Format)) |format| {
@@ -203,8 +208,8 @@ test "a sheet written into a subdirectory leaves no temporary file" {
 
 test "annotation refuses input paths and preserves both captures" {
     const spec = comptime fixtures.find(.edit);
-    const before = @embedFile(comptime spec.path(.before, .png)["tests/".len..]);
-    const after = @embedFile(comptime spec.path(.after, .png)["tests/".len..]);
+    const before = @embedFile(fixtures.embedded_directory ++ "/" ++ comptime spec.file(.before, .png));
+    const after = @embedFile(fixtures.embedded_directory ++ "/" ++ comptime spec.file(.after, .png));
     const io = testing.io;
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
@@ -285,7 +290,7 @@ test "a wide source uses the preview bounds and rejects a truncated input" {
     const preview = try run(.{ .dir = tmp.dir }, 4, .{ "wide.png", "wide.png", "--annotate", "sheet.png" });
     defer free(preview);
     try status(preview, 0);
-    const sheet = try tmp.dir.readFileAlloc(testing.io, "sheet.png", allocator, .limited(1_000_000));
+    const sheet = try tmp.dir.readFileAlloc(testing.io, "sheet.png", allocator, .limited(uidiff.max_encoded_bytes));
     defer allocator.free(sheet);
     try tmp.dir.writeFile(testing.io, .{ .sub_path = "wide.png", .data = encoded.written()[0..41] });
 
@@ -298,7 +303,7 @@ test "a wide source uses the preview bounds and rejects a truncated input" {
     const directory = try run(.{ .dir = tmp.dir }, 4, .{ "wide.png", "wide.png", "--annotate", "." });
     defer free(directory);
     try failure(directory, "IsDir", ".");
-    const preserved = try tmp.dir.readFileAlloc(testing.io, "sheet.png", allocator, .limited(1_000_000));
+    const preserved = try tmp.dir.readFileAlloc(testing.io, "sheet.png", allocator, .limited(uidiff.max_encoded_bytes));
     defer allocator.free(preserved);
     try testing.expectEqualSlices(u8, sheet, preserved);
 }
@@ -314,7 +319,7 @@ test "a small file claiming a huge 16-bit image is refused within its budget" {
 
 test "groups and request lines are answered as one run per pair would be" {
     const Request = struct { before: []const u8, after: []const u8, scale: ?[]const u8 = scale, annotate: ?[]const u8 = null };
-    const exe = try absolute(options.executable);
+    const exe = try executable();
     defer allocator.free(exe);
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
@@ -470,7 +475,7 @@ test "malformed arguments and invalid scale return usage errors" {
 }
 
 test "no arguments with empty piped stdin prints nothing and exits successfully" {
-    const exe = try absolute(options.executable);
+    const exe = try executable();
     defer allocator.free(exe);
     var child = try std.process.spawn(testing.io, .{ .argv = &.{exe}, .stdin = .pipe, .stdout = .pipe, .stderr = .pipe });
     defer child.kill(testing.io);
