@@ -4,13 +4,13 @@ const jpeg = @import("fixture_jpeg");
 const jpeg_encode_c = @import("jpeg_encode_c");
 const Io = std.Io;
 
-const GenerateError = std.process.Args.ToSliceError || Io.Dir.OpenError ||
+const MainError = std.process.Args.ToSliceError || Io.Dir.OpenError ||
     Io.Dir.WriteFileError || error{ InvalidArguments, EncodeFailed };
 const quality = 87;
 const max_components = 4;
 
 /// Writes the JPEG profiles into the output directory passed by the build.
-pub fn main(init: std.process.Init) GenerateError!void {
+pub fn main(init: std.process.Init) MainError!void {
     const args = try init.minimal.args.toSlice(init.arena.allocator());
     if (args.len != 2) return error.InvalidArguments;
     const directory = try Io.Dir.cwd().openDir(init.io, args[1], .{});
@@ -18,7 +18,7 @@ pub fn main(init: std.process.Init) GenerateError!void {
     for (jpeg.profiles) |profile| try generate(init.io, directory, profile);
 }
 
-fn generate(io: Io, directory: Io.Dir, profile: jpeg.Profile) GenerateError!void {
+fn generate(io: Io, directory: Io.Dir, profile: jpeg.Profile) MainError!void {
     var encoder = std.mem.zeroes(jpeg_encode_c.jpeg_compress_struct);
     var errors: jpeg_encode_c.jpeg_error_mgr = undefined;
     // The encoder's default handler exits this build tool on a fatal error.

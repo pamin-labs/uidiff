@@ -14,17 +14,17 @@ const Sink = struct {
 };
 
 /// Encoder, allocation, or output failures.
-pub const EncodeError = error{EncodingFailed} || Writer.Error;
+pub const EncodeError = error{EncodeFailed} || Writer.Error;
 
 const channels = 4;
 const jpeg_quality = 100;
 
 /// Encodes one image to the supplied writer. The source is packed RGBA8.
 pub fn write(allocator: std.mem.Allocator, format: cases.Format, width: c_int, height: c_int, pixels: []const u8, output: *Writer) EncodeError!void {
-    if (width <= 0 or height <= 0) return error.EncodingFailed;
-    const stride = std.math.mul(c_int, width, channels) catch return error.EncodingFailed;
-    const footprint = std.math.mul(usize, @intCast(stride), @intCast(height)) catch return error.EncodingFailed;
-    if (pixels.len != footprint) return error.EncodingFailed;
+    if (width <= 0 or height <= 0) return error.EncodeFailed;
+    const stride = std.math.mul(c_int, width, channels) catch return error.EncodeFailed;
+    const footprint = std.math.mul(usize, @intCast(stride), @intCast(height)) catch return error.EncodeFailed;
+    if (pixels.len != footprint) return error.EncodeFailed;
     var sink: Sink = .{ .writer = output };
     switch (format) {
         .png, .jpg => {
@@ -33,17 +33,17 @@ pub fn write(allocator: std.mem.Allocator, format: cases.Format, width: c_int, h
             else
                 stb.stbi_write_jpg_to_func(emit, &sink, width, height, channels, pixels.ptr, jpeg_quality);
             if (sink.failure) |err| return err;
-            if (ok == 0) return error.EncodingFailed;
+            if (ok == 0) return error.EncodeFailed;
         },
         .webp => {
             memory.begin(allocator, uidiff.max_decode_bytes);
             defer memory.end();
             var encoded: [*c]u8 = null;
             const length = webp.WebPEncodeLosslessRGBA(pixels.ptr, width, height, width * channels, &encoded);
-            if (encoded == null) return error.EncodingFailed;
+            if (encoded == null) return error.EncodeFailed;
             defer webp.WebPFree(encoded);
             const allocation = memory.allocatedBytes(encoded);
-            if (length == 0 or length > allocation.len) return error.EncodingFailed;
+            if (length == 0 or length > allocation.len) return error.EncodeFailed;
             try output.writeAll(allocation[0..length]);
         },
     }

@@ -76,7 +76,7 @@ const Canvas = struct {
     }
 };
 
-const GenerateError = std.process.Args.ToSliceError || Allocator.Error || encode.EncodeError || uidiff.EncodeError ||
+const MainError = std.process.Args.ToSliceError || Allocator.Error || encode.EncodeError || uidiff.EncodeError ||
     Io.Dir.CreateDirPathError || Io.Dir.CreateDirPathOpenError || Io.Dir.WriteFileError || uidiff.CompareError ||
     error{ InvalidArguments, UnexpectedMoves };
 
@@ -101,7 +101,7 @@ const banner_field: Rect = .{ .x = 16, .y = 24, .width = 64, .height = 4 };
 const sixteen_bits = 16;
 
 /// Writes the fixture set into the directory named by the only argument.
-pub fn main(init: std.process.Init) GenerateError!void {
+pub fn main(init: std.process.Init) MainError!void {
     const args = try init.minimal.args.toSlice(init.arena.allocator());
     if (args.len != 2) return error.InvalidArguments;
     var out = try Io.Dir.cwd().createDirPathOpen(init.io, args[1], .{});
@@ -110,7 +110,7 @@ pub fn main(init: std.process.Init) GenerateError!void {
     inline for (cases.claims) |claim| try writeClaim(init.io, init.gpa, out, claim);
 }
 
-fn generate(io: Io, allocator: Allocator, out: Io.Dir, comptime spec: cases.Case) GenerateError!void {
+fn generate(io: Io, allocator: Allocator, out: Io.Dir, comptime spec: cases.Case) MainError!void {
     const base = try Canvas.init(allocator, spec);
     defer allocator.free(base.pixels);
     const edited = try Canvas.init(allocator, spec);
@@ -246,7 +246,7 @@ fn generate(io: Io, allocator: Allocator, out: Io.Dir, comptime spec: cases.Case
 
 /// Encodes a one-pixel PNG, then rewrites its header to claim the case's
 /// size at 16 bits per channel.
-fn writeClaim(io: Io, allocator: Allocator, out: Io.Dir, comptime claim: cases.Claim) GenerateError!void {
+fn writeClaim(io: Io, allocator: Allocator, out: Io.Dir, comptime claim: cases.Claim) MainError!void {
     var output = Io.Writer.Allocating.init(allocator);
     defer output.deinit();
     // A nonopaque pixel forces an RGBA header for the forged 16-bit image.
@@ -347,7 +347,7 @@ fn scaled(rect: Rect) report.Box {
     return .{ .x = rect.x * scale, .y = rect.y * scale, .width = rect.width * scale, .height = rect.height * scale };
 }
 
-fn save(io: Io, allocator: Allocator, out: Io.Dir, path: []const u8, format: cases.Format, canvas: Canvas) GenerateError!void {
+fn save(io: Io, allocator: Allocator, out: Io.Dir, path: []const u8, format: cases.Format, canvas: Canvas) MainError!void {
     var output = Io.Writer.Allocating.init(allocator);
     defer output.deinit();
     try encode.write(allocator, format, @intCast(canvas.width), @intCast(canvas.height), std.mem.sliceAsBytes(canvas.pixels), &output.writer);

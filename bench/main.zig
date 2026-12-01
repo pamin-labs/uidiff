@@ -5,7 +5,7 @@ const uidiff = @import("uidiff");
 const Io = std.Io;
 
 /// Bad arguments, or a failure of the measured pipeline or the report.
-pub const BenchError = std.process.Args.ToSliceError || uidiff.FileCompareError || uidiff.EncodeError ||
+pub const MainError = std.process.Args.ToSliceError || uidiff.FileCompareError || uidiff.EncodeError ||
     Io.Writer.Error || Io.Clock.ResolutionError || error{InvalidArguments};
 
 /// Per-round timings of each stage, in milliseconds.
@@ -33,7 +33,7 @@ const rounds = 15;
 
 /// Runs one pair in its own process so measurements have independent peak RSS.
 /// Arguments: name, before path, after path and an optional scale.
-pub fn main(init: std.process.Init) BenchError!void {
+pub fn main(init: std.process.Init) MainError!void {
     const args = try init.minimal.args.toSlice(init.arena.allocator());
     if (args.len != 4 and args.len != 5) return error.InvalidArguments;
     var options: uidiff.FileCompareOptions = .{};
@@ -76,7 +76,7 @@ pub fn main(init: std.process.Init) BenchError!void {
     try stdout.interface.flush();
 }
 
-fn measureStages(io: Io, clock: Io.Clock, allocator: std.mem.Allocator, before_path: []const u8, after_path: []const u8, options: uidiff.CompareOptions, stages: *Stages) BenchError!void {
+fn measureStages(io: Io, clock: Io.Clock, allocator: std.mem.Allocator, before_path: []const u8, after_path: []const u8, options: uidiff.CompareOptions, stages: *Stages) MainError!void {
     const before_bytes = try uidiff.readFile(io, allocator, before_path);
     defer allocator.free(before_bytes);
     const after_bytes = try uidiff.readFile(io, allocator, after_path);
