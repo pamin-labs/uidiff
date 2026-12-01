@@ -1,7 +1,7 @@
 //! Keeps text lines together without crossing a stationary divider.
 
 const std = @import("std");
-const bounds = @import("bounds.zig");
+const device = @import("device.zig");
 const value = @import("../../../value.zig");
 const Box = value.Box;
 const Region = value.Region;
@@ -30,11 +30,11 @@ fn betweenDividers(pair: value.Pair, before_a: Box, before_b: Box, after_a: Box,
     const end = @min(@max(before_a.x, before_b.x), @max(after_a.x, after_b.x));
     if (start >= end) return false;
     // Boxes come from the collector and are within each validated image.
-    const left: usize = @max(1, @as(usize, bounds.deviceIndex(start)));
-    const right: usize = bounds.deviceIndex(end);
+    const left: usize = @max(1, @as(usize, device.index(start)));
+    const right: usize = device.index(end);
     if (left >= right) return false;
-    const top: usize = bounds.deviceIndex(@min(before_a.y, before_b.y, after_a.y, after_b.y));
-    const bottom: usize = bounds.deviceIndex(@max(before_a.bottom(), before_b.bottom(), after_a.bottom(), after_b.bottom()));
+    const top: usize = device.index(@min(before_a.y, before_b.y, after_a.y, after_b.y));
+    const bottom: usize = device.index(@max(before_a.bottom(), before_b.bottom(), after_a.bottom(), after_b.bottom()));
     const height = pair.common().height;
     if (top < divider_context_rows or bottom + divider_context_rows >= height) return false;
     const samples = [_]usize{ top - divider_context_rows, (top + bottom) / 2, bottom + divider_context_rows };

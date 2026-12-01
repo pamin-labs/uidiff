@@ -2,7 +2,7 @@
 
 const std = @import("std");
 const candidate = @import("../candidate.zig");
-const bounds = @import("bounds.zig");
+const device = @import("device.zig");
 const Pass = @import("pass.zig").Pass;
 const value = @import("../../../value.zig");
 const pixel = @import("../../pixel.zig");
@@ -38,8 +38,8 @@ fn reciprocalMove(boxes: []candidate.Candidate, move: value.Move, pair: value.Pa
     if (before_region.after != null or after_region.before != null) return null;
     const pitch = move.shift();
     if (pitch == 0 or move.before.height != pitch or move.after.height != pitch) return null;
-    const x: usize = @min(move.columns.x, @as(usize, bounds.deviceIndex(@min(removed.x, inserted.x))));
-    const right: usize = @max(move.columns.x + move.columns.width, @as(usize, bounds.deviceIndex(@max(removed.right(), inserted.right()))));
+    const x: usize = @min(move.columns.x, @as(usize, device.index(@min(removed.x, inserted.x))));
+    const right: usize = @max(move.columns.x + move.columns.width, @as(usize, device.index(@max(removed.right(), inserted.right()))));
     const upper = @min(move.before.y, move.after.y);
     const cover = Box.fromPixels(x, upper, right - x, 2 * pitch);
     if (cover.overlap(removed) != removed.width * removed.height or cover.overlap(inserted) != inserted.width * inserted.height) return null;
@@ -60,10 +60,10 @@ fn positionalSwap(boxes: []candidate.Candidate, pair: value.Pair, max_pitch: f64
         const pitch = opposite.y - top.y;
         if (pitch > max_pitch or opposite.x != top.x or
             opposite.width != top.width or opposite.height != top.height) continue;
-        const step: usize = bounds.deviceIndex(pitch);
+        const step: usize = device.index(pitch);
         const rows = whole.height - pitch;
         if (!inSwapBands(stationary, top.y, opposite.y, rows)) continue;
-        if (!exchangedRows(pair, whole, step, bounds.deviceIndex(rows))) continue;
+        if (!exchangedRows(pair, whole, step, device.index(rows))) continue;
         return candidate.collapse(boxes, whole);
     }
     return null;
@@ -79,9 +79,9 @@ fn inSwapBands(boxes: []const Box, upper: f64, lower: f64, height: f64) bool {
 }
 
 fn exchangedRows(pair: value.Pair, bands: Box, pitch: usize, rows: usize) bool {
-    const x: usize = bounds.deviceIndex(bands.x);
-    const right: usize = bounds.deviceIndex(bands.right());
-    const first: usize = bounds.deviceIndex(bands.y);
+    const x: usize = device.index(bands.x);
+    const right: usize = device.index(bands.right());
+    const first: usize = device.index(bands.y);
     for (first..first + rows) |y| {
         if (!pixel.sameRun(pair.before.row(y)[x..right], pair.after.row(y + pitch)[x..right]) or
             !pixel.sameRun(pair.after.row(y)[x..right], pair.before.row(y + pitch)[x..right])) return false;

@@ -2,7 +2,7 @@
 
 const std = @import("std");
 const candidate = @import("../candidate.zig");
-const bounds = @import("bounds.zig");
+const device = @import("device.zig");
 const collector = @import("../collector.zig");
 const Pass = @import("pass.zig").Pass;
 const scrim = @import("scrim.zig");
@@ -44,7 +44,7 @@ fn shadeMarginEdit(region: Region, pair: value.Pair, scale: value.Scale) ?candid
     const viewport = Box.fromPixels(0, 0, pair.before.width, pair.before.height);
     if (std.meta.eql(box, viewport) or box.width < scale.toDevice(shade_margin_width)) return null;
     const area = box.wholePixels();
-    const extent = bounds.deviceIndex(@min(scale.toDevice(shade_margin_height), box.height / 2));
+    const extent = device.index(@min(scale.toDevice(shade_margin_height), box.height / 2));
     return shadeMargin(pair, area, extent, .top) orelse shadeMargin(pair, area, extent, .bottom);
 }
 

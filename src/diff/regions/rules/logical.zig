@@ -2,7 +2,7 @@
 
 const std = @import("std");
 const candidate = @import("../candidate.zig");
-const bounds = @import("bounds.zig");
+const device = @import("device.zig");
 const Pass = @import("pass.zig").Pass;
 const text_lines = @import("text_lines.zig");
 const value = @import("../../../value.zig");
@@ -96,11 +96,11 @@ noinline fn commonCard(a: Region, b: Region, pair: value.Pair, scale: value.Scal
     const max_height = scale.toDevice(compact_card_height);
     const max_width = scale.toDevice(compact_card_width);
     if (ink.height >= max_height or ink.width >= max_width) return null;
-    const ink_columns: value.ColumnRange = .{ .x = bounds.deviceIndex(ink.x), .width = bounds.deviceIndex(ink.width) };
-    const y: usize = bounds.deviceIndex(ink.y);
+    const ink_columns: value.ColumnRange = .{ .x = device.index(ink.x), .width = device.index(ink.width) };
+    const y: usize = device.index(ink.y);
     const search = cards.CardSearch.compact(ink_columns, max_height, scale.toDevice(card_corner_reach));
     const before_card = cards.enclosingCard(pair.before, ink_columns, .{ .x = 0, .width = pair.before.width }, y, search) orelse return null;
-    if (before_card.bottom() < @as(usize, bounds.deviceIndex(ink.bottom())) or
+    if (before_card.bottom() < @as(usize, device.index(ink.bottom())) or
         @as(f64, @floatFromInt(before_card.width)) > max_width) return null;
     const after_card = cards.enclosingCard(pair.after, ink_columns, .{ .x = 0, .width = pair.after.width }, y, search) orelse return null;
     if (!std.meta.eql(before_card, after_card)) return null;
@@ -135,11 +135,11 @@ fn stacked(a: Region, b: Region, pair: value.Pair, max_gap_px: f64) bool {
     if (gap_px > max_gap_px) return false;
     if (gap_px <= 0) return true;
     // The collector has already bounded these whole pixel boxes to their image.
-    const left: usize = bounds.deviceIndex(@min(box_a.x, box_b.x));
-    const right: usize = bounds.deviceIndex(@max(box_a.right(), box_b.right()));
+    const left: usize = device.index(@min(box_a.x, box_b.x));
+    const right: usize = device.index(@max(box_a.right(), box_b.right()));
     // Edge coverage can finish one row beyond the component bounds.
-    const first: usize = bounds.deviceIndex(upper.bottom() + 1);
-    const end: usize = bounds.deviceIndex(@max(upper.bottom() + 1, lower.y - 1));
+    const first: usize = device.index(upper.bottom() + 1);
+    const end: usize = device.index(@max(upper.bottom() + 1, lower.y - 1));
     for (first..end) |y| {
         const row = image.row(y)[left..right];
         for (row[1..]) |p_ink| {
@@ -158,12 +158,12 @@ noinline fn shiftedSideways(a: Region, b: Region, pair: value.Pair) bool {
     const after_b = b.after orelse return false;
     if (@abs(before_a.y - before_b.y) > 1 or @abs(before_a.bottom() - before_b.bottom()) > 1 or before_a.y != after_a.y or before_b.y != after_b.y) return false;
     // The collector has already bounded these whole pixel boxes to their image.
-    const left: usize = bounds.deviceIndex(@min(before_a.x, before_b.x));
-    const right: usize = bounds.deviceIndex(@min(@max(before_a.right(), before_b.right()), @as(f64, @floatFromInt(pair.common().width))));
-    const top: usize = bounds.deviceIndex(@min(before_a.y, before_b.y));
-    const height: usize = bounds.deviceIndex(@max(before_a.bottom(), before_b.bottom()) - @as(f64, @floatFromInt(top)));
+    const left: usize = device.index(@min(before_a.x, before_b.x));
+    const right: usize = device.index(@min(@max(before_a.right(), before_b.right()), @as(f64, @floatFromInt(pair.common().width))));
+    const top: usize = device.index(@min(before_a.y, before_b.y));
+    const height: usize = device.index(@max(before_a.bottom(), before_b.bottom()) - @as(f64, @floatFromInt(top)));
     if (right <= left + 2 or height == 0 or top + height > pair.common().height) return false;
-    const reach: usize = bounds.deviceIndex(@min(max_sideways_shift_px, @max(before_a.width, before_b.width)));
+    const reach: usize = device.index(@min(max_sideways_shift_px, @max(before_a.width, before_b.width)));
     const count: usize = @min(shift_samples, height);
     for (1..reach + 1) |distance| {
         for ([_]bool{ false, true }) |rightward| {

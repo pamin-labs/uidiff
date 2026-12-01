@@ -4,14 +4,14 @@ const std = @import("std");
 const builtin = @import("builtin");
 
 /// Converts a validated device coordinate to a pixel index.
-pub const deviceIndex = if (builtin.cpu.arch == .x86_64) sharedDeviceIndex else directDeviceIndex;
+pub const index = if (builtin.cpu.arch == .x86_64) sharedIndex else directIndex;
 
-inline fn directDeviceIndex(coordinate: f64) usize {
+inline fn directIndex(coordinate: f64) usize {
     return @intFromFloat(coordinate);
 }
 
-noinline fn sharedDeviceIndex(coordinate: f64) usize {
-    return directDeviceIndex(coordinate);
+noinline fn sharedIndex(coordinate: f64) usize {
+    return directIndex(coordinate);
 }
 
 test {
