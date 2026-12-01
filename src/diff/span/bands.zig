@@ -60,8 +60,7 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
         if (paired != 0) {
             const moved = band.before != band.after;
             const context: usize = if (moved) detect.moved_coverage_radius_px else 0;
-            const top = @min(context, band.before, band.after);
-            const bottom = @min(context, before.height - band.before - paired, after.height - band.after - paired);
+            const top, const bottom = bandContext(scope.pair, band, paired, context);
             const raster_rows = paired + top + bottom;
             const a: Raster = .{ .image = before, .x = left, .y = band.before - top, .width = width, .height = raster_rows };
             const b: Raster = .{ .image = after, .x = left, .y = band.after - top, .width = width, .height = raster_rows };
@@ -160,8 +159,7 @@ fn findReplacement(collector: *const Collector, scope: Scope, band: rows.Band) ?
     const left = scope.span.x;
     // Equal-displacement anchors can include edited rows alongside the
     // replacement. Include enough context to recover a split component.
-    const top = @min(replacement_context_rows, band.before, band.after);
-    const bottom = @min(replacement_context_rows, scope.pair.before.height - band.before - rows_replaced, scope.pair.after.height - band.after - rows_replaced);
+    const top, const bottom = bandContext(scope.pair, band, rows_replaced, replacement_context_rows);
     const first_before = band.before - top;
     const first_after = band.after - top;
     const height = top + rows_replaced + bottom;
@@ -236,6 +234,14 @@ fn appendCollisions(scope: Scope, aligned: rows.Aligned, gap: rows.Band, out: []
     const top = first orelse return;
     out[len.*] = .{ .before = gap.before + top, .after = gap.after + top, .removed = end - top, .inserted = end - top };
     len.* += 1;
+}
+
+// The rows read above and below a band's first `paired` rows: at most
+// `context` on each, as far as both images reach.
+fn bandContext(pair: value.Pair, band: rows.Band, paired: usize, context: usize) struct { usize, usize } {
+    const top = @min(context, band.before, band.after);
+    const bottom = @min(context, pair.before.height - band.before - paired, pair.after.height - band.after - paired);
+    return .{ top, bottom };
 }
 
 fn sameSpacing(scope: Scope, band: rows.Band, background_y: usize) bool {
