@@ -100,7 +100,7 @@ pub fn tagSpacing(bands: []band.Band, row_keys: band.Keys, background_key: ?u64,
     var content = false;
     for (bands) |row_band| {
         const paired = @min(row_band.removed, row_band.inserted);
-        const rows = onSide(row_band, side);
+        const rows = row_band.rows(side);
         if (rows.height > paired and !std.mem.allEqual(u64, row_keys[rows.y + paired .. rows.end()], key)) {
             content = true;
             break;
@@ -109,8 +109,8 @@ pub fn tagSpacing(bands: []band.Band, row_keys: band.Keys, background_key: ?u64,
     if (!content) return;
     const background_y = std.mem.indexOfScalar(u64, row_keys, key) orelse return;
     for (bands) |*row_band| {
-        const rows = onSide(row_band.*, side);
-        const other = onSide(row_band.*, side.other()).height;
+        const rows = row_band.rows(side);
+        const other = row_band.rows(side.other()).height;
         if (other == 0 and rows.height != 0 and std.mem.allEqual(u64, row_keys[rows.y..rows.end()], key)) row_band.mode = .{ .spacing = background_y };
     }
 }
@@ -139,14 +139,6 @@ pub fn scrollPersists(remaining: []const band.Match, first: usize) bool {
         if (if (shift > 0) displacement < shift else displacement > shift) return false;
     }
     return true;
-}
-
-// A band's first row and row count on one side.
-fn onSide(row_band: band.Band, side: value.Side) value.RowRange {
-    return switch (side) {
-        .before => .{ .y = row_band.before, .height = row_band.removed },
-        .after => .{ .y = row_band.after, .height = row_band.inserted },
-    };
 }
 
 fn insetStripe(row_keys: band.Keys, background_key: ?u64, image: Image, start: usize) bool {

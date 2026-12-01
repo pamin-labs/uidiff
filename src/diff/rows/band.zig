@@ -13,6 +13,14 @@ pub const Band = struct {
     /// bytes, or a background row on the band's side for a spacing run or
     /// revealed content. A replacement pairs equal row counts: removed == inserted.
     mode: union(enum) { regular, hash_match, replacement, spacing: usize, element, revealed: usize } = .regular,
+
+    /// Gives the band's first row and row count on one side.
+    pub fn rows(self: Band, side: value.Side) value.RowRange {
+        return switch (side) {
+            .before => .{ .y = self.before, .height = self.removed },
+            .after => .{ .y = self.after, .height = self.inserted },
+        };
+    }
 };
 
 /// The source pixels available to refine hash-based row alignment.

@@ -45,9 +45,10 @@ pub fn refineElements(before: band.Keys, after: band.Keys, bounds: band.Bounds, 
         if (next.before != row_band.before + row_band.removed or next.after != row_band.after + row_band.inserted) continue;
         const shorter = if (inserted) before else after;
         const longer = if (inserted) after else before;
-        const image = sample.pair.get(if (inserted) .after else .before);
-        const original = if (inserted) row_band.after else row_band.before;
-        const aligned = if (inserted) row_band.before else row_band.after;
+        const side: value.Side = if (inserted) .after else .before;
+        const image = sample.pair.get(side);
+        const original = row_band.rows(side).y;
+        const aligned = row_band.rows(side.other()).y;
         var distance: usize = 0;
         const max_distance = @min(aligned, original, count, insertion.max_panel_shift_rows);
         while (distance < max_distance) : (distance += 1) {
@@ -163,8 +164,8 @@ fn shapeKeepsShift(sample: band.Sample, scroll_px: usize, gap: band.Band) bool {
     const taller_side: value.Side = if (inserted) .after else .before;
     const shorter = sample.pair.get(taller_side.other());
     const taller = sample.pair.get(taller_side);
-    const shorter_y = if (inserted) gap.before else gap.after;
-    const taller_y = if (inserted) gap.after else gap.before;
+    const shorter_y = gap.rows(taller_side.other()).y;
+    const taller_y = gap.rows(taller_side).y;
     const backdrop = shorter.rowRun(shorter_y - 1, sample.columns);
     const opposite = taller.rowRun(taller_y - 1, sample.columns);
     if (!pixel.sameRun(backdrop, opposite)) return false;

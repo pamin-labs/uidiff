@@ -241,8 +241,8 @@ fn appendCollisions(scope: Scope, aligned: rows.Aligned, gap: rows.Band, out: []
 fn sameSpacing(scope: Scope, band: rows.Band, background_y: usize) bool {
     const side: value.Side = if (band.inserted != 0) .after else .before;
     const image = scope.pair.get(side);
-    const first = if (side == .after) band.after else band.before;
-    return pixel.sameRows(image, first, band.removed + band.inserted, scope.span, image.rowRun(background_y, scope.span));
+    const spacing = band.rows(side);
+    return pixel.sameRows(image, spacing.y, spacing.height, scope.span, image.rowRun(background_y, scope.span));
 }
 
 fn sameBandPixels(scope: Scope, band: rows.Band) bool {
