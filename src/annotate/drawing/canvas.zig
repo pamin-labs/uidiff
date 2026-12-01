@@ -7,6 +7,7 @@ const Pixel = value.Pixel;
 const Face = text.Face;
 const Glyph = text.Glyph;
 const glyph = text.glyph;
+const advanceWidth = text.advanceWidth;
 
 /// A row being drawn and its absolute sheet coordinate.
 pub const Line = struct {
@@ -46,7 +47,7 @@ pub const Line = struct {
             if (gy >= g.top and gy - g.top < g.height) {
                 self.glyphRow(g, gy - g.top, .scaled, left, size, em, .{ 0, self.pixels.len }, color);
             }
-            left += (@as(usize, g.advance) * size + em / 2) / em;
+            left += advanceWidth(face, g, size);
         }
     }
 

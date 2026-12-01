@@ -109,10 +109,16 @@ const bold_glyphs = parseFace(bold_atlas);
 
 /// Measures a sheet label at the requested font size.
 pub fn textWidth(face: Face, size: usize, label: []const u8) usize {
-    const em = face.em();
     var width: usize = 0;
-    for (label) |c| width += (@as(usize, glyph(face, c).advance) * size + em / 2) / em;
+    for (label) |c| width += advanceWidth(face, glyph(face, c), size);
     return width;
+}
+
+/// Returns how far a glyph moves the pen at the requested font size, rounded
+/// to the nearest sheet pixel, so measured and drawn labels agree.
+pub fn advanceWidth(face: Face, g: Glyph, size: usize) usize {
+    const em = face.em();
+    return (@as(usize, g.advance) * size + em / 2) / em;
 }
 
 /// Returns the metrics and coverage of a built-in sheet glyph.
