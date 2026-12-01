@@ -28,7 +28,7 @@ pub const Sample = struct {
 pub const Bounds = struct {
     /// The largest shift treated as a short scroll.
     scroll_px: usize,
-    /// The row span within which a change counts as a local replacement.
+    /// The rows within which a change counts as a local replacement.
     replacement_px: usize,
     /// Whether the changed columns are at most half the shared width, so
     /// unchanged columns beside them are evidence of a local overwrite.

@@ -229,8 +229,8 @@ fn appendCollisions(scope: Scope, aligned: rows.Aligned, gap: rows.Band, out: []
     var first: ?usize = null;
     var end: usize = 0;
     for (0..gap.removed) |row| {
-        const pair: rows.Band = .{ .before = gap.before + row, .after = gap.after + row, .removed = 1, .inserted = 1 };
-        if (aligned.before[pair.before] != aligned.after[pair.after] or sameBandPixels(scope, pair)) continue;
+        const row_band: rows.Band = .{ .before = gap.before + row, .after = gap.after + row, .removed = 1, .inserted = 1 };
+        if (aligned.before[row_band.before] != aligned.after[row_band.after] or sameBandPixels(scope, row_band)) continue;
         if (first == null) first = row;
         end = row + 1;
     }

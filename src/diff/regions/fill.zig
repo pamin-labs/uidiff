@@ -121,14 +121,14 @@ pub const max_fill_seeds = 64 * 1024;
 
 /// Adds eight-connected components to the collector. Sparse components can
 /// reach the reporting minimum together. Asserts seeds is not empty.
-pub fn group(collector: *Collector, change_cells: Mask, seeds: []u32, at: Placement) GroupResult {
+pub fn group(collector: *Collector, change_mask: Mask, seeds: []u32, at: Placement) GroupResult {
     std.debug.assert(seeds.len > 0);
-    if (at.stationary()) discardUnsupported(change_cells, collector.min_pixels);
+    if (at.stationary()) discardUnsupported(change_mask, collector.min_pixels);
     var result: GroupResult = .empty;
-    var fill: Fill = .{ .mask = change_cells, .seeds = seeds };
+    var fill: Fill = .{ .mask = change_mask, .seeds = seeds };
     var next: usize = 0;
     // Between fills a cell is zero or changed, never queued.
-    while (mask.nextCell(change_cells.cells, next, .changed)) |start| {
+    while (mask.nextCell(change_mask.cells, next, .changed)) |start| {
         next = start + 1;
         fill.push(start);
         var count: usize = 0;
@@ -136,7 +136,7 @@ pub fn group(collector: *Collector, change_cells: Mask, seeds: []u32, at: Placem
         while (fill.pop()) |index| {
             const columns = fill.run(index) orelse continue;
             count += columns.last + 1 - columns.first;
-            extent.includeRun(columns.first, columns.last + 1, index / change_cells.width);
+            extent.includeRun(columns.first, columns.last + 1, index / change_mask.width);
         }
         // The start cell is changed, so its run is included.
         const found = extent.rect().?;
@@ -151,18 +151,18 @@ pub fn group(collector: *Collector, change_cells: Mask, seeds: []u32, at: Placem
 }
 
 /// Reports the full extent of one aligned inserted or removed row band.
-pub fn groupElement(collector: *Collector, change_cells: Mask, at: Placement) bool {
-    const found = mask.extent(change_cells, collector.min_pixels) orelse return false;
+pub fn groupElement(collector: *Collector, change_mask: Mask, at: Placement) bool {
+    const found = mask.extent(change_mask, collector.min_pixels) orelse return false;
     const box = Box.fromPixels(at.left + found.x, found.y, found.width, found.height);
     collector.add(at.place(box));
     return true;
 }
 
-fn discardUnsupported(change_cells: Mask, minimum: usize) void {
+fn discardUnsupported(change_mask: Mask, minimum: usize) void {
     std.debug.assert(minimum > 0);
     std.debug.assert(minimum <= min_region_pixels);
     var start: usize = 0;
-    while (mask.nextCell(change_cells.cells, start, .needs_support)) |index| {
+    while (mask.nextCell(change_mask.cells, start, .needs_support)) |index| {
         start = index + 1;
         var seen: [min_region_pixels]usize = undefined;
         seen[0] = index;
@@ -171,16 +171,16 @@ fn discardUnsupported(change_cells: Mask, minimum: usize) void {
         var supported = len >= minimum;
         while (read < len and !supported) : (read += 1) {
             const p = seen[read];
-            const x = p % change_cells.width;
+            const x = p % change_mask.width;
             const adjacent = [_]?usize{
                 if (x > 0) p - 1 else null,
-                if (x + 1 < change_cells.width) p + 1 else null,
-                if (p >= change_cells.width) p - change_cells.width else null,
-                if (p + change_cells.width < change_cells.cells.len) p + change_cells.width else null,
+                if (x + 1 < change_mask.width) p + 1 else null,
+                if (p >= change_mask.width) p - change_mask.width else null,
+                if (p + change_mask.width < change_mask.cells.len) p + change_mask.width else null,
             };
             for (adjacent) |maybe_q| {
                 const q = maybe_q orelse continue;
-                const state = change_cells.cells[q];
+                const state = change_mask.cells[q];
                 if (state == .changed) {
                     supported = true;
                     break;
@@ -194,7 +194,7 @@ fn discardUnsupported(change_cells: Mask, minimum: usize) void {
                 }
             }
         }
-        for (seen[0..len]) |p| change_cells.cells[p] = if (supported) .changed else .clear;
+        for (seen[0..len]) |p| change_mask.cells[p] = if (supported) .changed else .clear;
     }
 }
 

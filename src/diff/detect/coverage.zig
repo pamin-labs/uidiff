@@ -91,8 +91,8 @@ fn redistributedCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize)
     const new = b.at(x, y);
     if (!value.bothOpaque(old, new)) return false;
 
-    const highest_delta = distance.channelDelta(old, new);
-    if (highest_delta * divisor > @max(edgeContrast(a, x, y), edgeContrast(b, x, y)) or
+    const delta_max = distance.channelDelta(old, new);
+    if (delta_max * divisor > @max(edgeContrast(a, x, y), edgeContrast(b, x, y)) or
         !coverageEdge(a, x, y, old) or !coverageEdge(b, x, y, new)) return false;
 
     const around: Neighborhood = .init(x, y, moved_radius_px, .{ .width = a.width, .height = a.height });
@@ -137,7 +137,7 @@ fn redistributedCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize)
             channel_index = c;
         }
     }
-    if (highest_delta * divisor > max_contrast) return false;
+    if (delta_max * divisor > max_contrast) return false;
     return coverageBlend(old, dark, light, channel_index, max_contrast) and coverageBlend(new, dark, light, channel_index, max_contrast);
 }
 
