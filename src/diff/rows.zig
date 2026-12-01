@@ -92,7 +92,7 @@ pub fn alignKeys(allocator: Allocator, scope: Scope, before_keys: []const u64, a
 }
 
 // Aligns rows into caller-owned bands, or returns null for positional comparison.
-fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds: band.Bounds, bands: []band.Band, filtered: []u64, scratch: *Workspace) Allocator.Error!?[]band.Band {
+fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds: band.Bounds, bands: []band.Band, filtered: []u64, workspace: *Workspace) Allocator.Error!?[]band.Band {
     const limit = bounds.scroll_px;
     const main = search.Problem.init(before, after);
     if (@min(main.a.len, main.b.len) == 0) return null;
@@ -119,10 +119,10 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
         if (insertion.clippedInsertion(main, limit, bands)) |aligned| return aligned;
     }
     const overlap = @min(before.len, after.len);
-    const raw = try value.reserveUnfilled(band.Match, allocator, &scratch.raw, overlap);
+    const raw = try value.reserveUnfilled(band.Match, allocator, &workspace.raw, overlap);
     // Both key slices come from validated image heights, which fit u32.
     const budget = search.editBudget(@max(before.len, after.len));
-    const counts = &scratch.frequencies;
+    const counts = &workspace.frequencies;
     counts.clearRetainingCapacity();
     try counts.ensureTotalCapacity(allocator, @intCast(@max(before.len, after.len)));
     const before_background = anchors.background(counts, before);
@@ -138,7 +138,7 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
     const after_background = anchors.background(counts, after);
 
     const frontier_len = search.frontierLen(search.editBudget(before.len + after.len));
-    const frontier = try value.reserveUnfilled(search.Diagonal, allocator, &scratch.frontier, frontier_len);
+    const frontier = try value.reserveUnfilled(search.Diagonal, allocator, &workspace.frontier, frontier_len);
     const distance = main.distance(budget, frontier) orelse return null;
     // A local edit's two-sided cost competes with a motion path plus the
     // penalty for leaving the alignment and returning to it.
@@ -155,7 +155,7 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
         }
     }
     const equal = main.matches(distance, frontier, raw) orelse return null;
-    const content = try value.reserveUnfilled(band.Match, allocator, &scratch.content, equal.len);
+    const content = try value.reserveUnfilled(band.Match, allocator, &workspace.content, equal.len);
 
     var content_rows: usize = 0;
     const interior = equal.len != 0 and (equal[equal.len - 1].before != equal.len - 1 or equal[equal.len - 1].after != equal.len - 1);
@@ -248,12 +248,12 @@ test "a gap can replace every row without losing surrounding anchors" {
         @memcpy(after[0..2], before[0..2]);
         @memcpy(after[2..][0..inserted_keys.len], inserted_keys);
         @memcpy(after[2 + inserted_keys.len .. size], before[3..]);
-        var scratch: Workspace = .{};
-        defer scratch.deinit(std.testing.allocator);
+        var workspace: Workspace = .{};
+        defer workspace.deinit(std.testing.allocator);
         const after_rows = try canvas.keyRows(after[0..size]);
         defer after_rows.deinit();
         const sample: band.Sample = .{ .pair = .{ .before = before_rows.view, .after = after_rows.view }, .columns = .{ .x = 0, .width = 1 } };
-        const result = try matchBands(std.testing.allocator, &before, after[0..size], .{ .scroll_px = 2, .replacement_px = 48, .sample = &sample }, &bands, &filtered, &scratch);
+        const result = try matchBands(std.testing.allocator, &before, after[0..size], .{ .scroll_px = 2, .replacement_px = 48, .sample = &sample }, &bands, &filtered, &workspace);
         if (inserted_keys.len == 1) {
             try std.testing.expect(result == null); // Equal-height positional replacement.
             continue;
@@ -281,15 +281,15 @@ test "a two-row alias does not hide a thirty-row scroll through periodic content
     const after = page[scroll..];
     var storage: [2 * height + 1]band.Band = undefined;
     var filtered: [2 * height]u64 = undefined;
-    var scratch: Workspace = .{};
-    defer scratch.deinit(std.testing.allocator);
+    var workspace: Workspace = .{};
+    defer workspace.deinit(std.testing.allocator);
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
     const before_rows = try canvas.keyRows(before);
     defer before_rows.deinit();
     const after_rows = try canvas.keyRows(after);
     defer after_rows.deinit();
     const sample: band.Sample = .{ .pair = .{ .before = before_rows.view, .after = after_rows.view }, .columns = .{ .x = 0, .width = 1 } };
-    const bands = (try matchBands(std.testing.allocator, before, after, .{ .scroll_px = 2, .replacement_px = 48, .sample = &sample }, &storage, &filtered, &scratch)) orelse return error.NoAlignment;
+    const bands = (try matchBands(std.testing.allocator, before, after, .{ .scroll_px = 2, .replacement_px = 48, .sample = &sample }, &storage, &filtered, &workspace)) orelse return error.NoAlignment;
     for (bands) |row_band| {
         if (row_band.before == 46 and row_band.after == 16 and @min(row_band.removed, row_band.inserted) > 0) break;
     } else return error.AnchorMisaligned;
