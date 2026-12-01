@@ -110,7 +110,7 @@ pub const max_encoded_bytes = max_pixels * @sizeOf(Pixel) / 100 * 101;
 
 /// The most memory one decode may hold, in bytes. The PNG and JPEG binding
 /// refuses a header whose budget is larger and charges every allocation
-/// against that budget. WebP uses this cap for the output and scratch buffers.
+/// against that budget. WebP charges its output and scratch buffers to it.
 pub const max_decode_bytes = 3 * 1024 * 1024 * 1024;
 
 /// Returns the same borrowed images with their sides exchanged.

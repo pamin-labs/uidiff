@@ -234,12 +234,12 @@ fn PixelRectFor(comptime _: PixelSpace) type {
 
 /// The one union of two optional rectangles, over any type with x, y, width,
 /// height, right and bottom in one numeric type.
-fn uniteRects(comptime Rect: type, a: ?Rect, b: ?Rect) ?Rect {
-    const p = a orelse return b;
-    const q = b orelse return a;
-    const x = @min(p.x, q.x);
-    const y = @min(p.y, q.y);
-    return .{ .x = x, .y = y, .width = @max(p.right(), q.right()) - x, .height = @max(p.bottom(), q.bottom()) - y };
+fn uniteRects(comptime Rect: type, optional_a: ?Rect, optional_b: ?Rect) ?Rect {
+    const a = optional_a orelse return optional_b;
+    const b = optional_b orelse return optional_a;
+    const x = @min(a.x, b.x);
+    const y = @min(a.y, b.y);
+    return .{ .x = x, .y = y, .width = @max(a.right(), b.right()) - x, .height = @max(a.bottom(), b.bottom()) - y };
 }
 
 test "pixel count accepts a 4K tall page and rejects overflow or empty axes" {

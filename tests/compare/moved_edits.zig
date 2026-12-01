@@ -136,7 +136,7 @@ test "edited moved lines still report narrow changes when matching nearby stroke
                     if (region.after) |box| try std.testing.expect(box.width <= @as(f64, @floatFromInt(size[0] + 60)));
                 }
                 if (y == 374 and size[0] == 3 and size[1] == 6) try std.testing.expect(expect.hasRegion(result.regions, .after, 151, y + 2, .changed));
-                after.copyColumns(base, 150, 150 + size[0], y, y + size[1], y);
+                after.copyColumns(y, base, y, y + size[1], 150, 150 + size[0]);
             }
         }
     }

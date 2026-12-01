@@ -41,9 +41,9 @@ pub fn probe(bytes: []const u8) DecodeError!Header {
 }
 
 /// Decodes a fallback PNG within stb's worst-case budget for this header,
-/// refusing it when that budget exceeds cap.
-pub fn loadLegacy(allocator: Allocator, bytes: []const u8, header: Header, cap: usize) DecodeError![]Pixel {
-    try begin(allocator, header, bytes.len, cap);
+/// refusing it when that budget exceeds budget_bytes.
+pub fn loadLegacy(allocator: Allocator, bytes: []const u8, header: Header, budget_bytes: usize) DecodeError![]Pixel {
+    try begin(allocator, header, bytes.len, budget_bytes);
     defer memory.end();
     return loadStb(bytes, header.size);
 }
@@ -66,21 +66,21 @@ fn loadStb(bytes: []const u8, expected: Size) DecodeError![]Pixel {
     return std.mem.bytesAsSlice(Pixel, allocation[0..used]);
 }
 
-noinline fn begin(allocator: Allocator, header: Header, len: usize, cap: usize) DecodeError!void {
-    const limit = budget(header, len, cap) orelse return error.ImageTooLarge;
-    memory.begin(allocator, limit);
+noinline fn begin(allocator: Allocator, header: Header, len: usize, budget_bytes: usize) DecodeError!void {
+    const stb_bytes = budget(header, len, budget_bytes) orelse return error.ImageTooLarge;
+    memory.begin(allocator, stb_bytes);
 }
 
 /// Returns the most bytes stb may hold while decoding an image with this
-/// header from encoded_len bytes, or null past the validated cap.
-fn budget(header: Header, encoded_len: usize, cap: usize) ?usize {
+/// header from encoded_len bytes, or null past the validated budget_bytes.
+fn budget(header: Header, encoded_len: usize, budget_bytes: usize) ?usize {
     const width = std.math.add(usize, header.size.width, block_pixels - 1) catch return null;
     const height = std.math.add(usize, header.size.height, block_pixels - 1) catch return null;
     const blocks = std.math.mul(usize, width / block_pixels, height / block_pixels) catch return null;
     const image = std.math.mul(usize, blocks, block_pixels * block_pixels * @sizeOf(Pixel) * png_image_buffers) catch return null;
     const scaled = std.math.mul(usize, image, header.sample_bytes) catch return null;
     const total = std.math.add(usize, scaled, encoded_len +| fixed_bytes) catch return null;
-    return if (total <= cap) total else null;
+    return if (total <= budget_bytes) total else null;
 }
 
 // stb replaces a failed format probe's reason with "unknown image type".

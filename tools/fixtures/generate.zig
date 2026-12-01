@@ -35,9 +35,9 @@ const Canvas = struct {
         const x = left * cases.scale;
         const delta = shift * cases.scale;
         for ((start + shift) * cases.scale..self.height) |y| {
-            const dest = y * self.width + x;
-            const old = (y - delta) * self.width + x;
-            @memcpy(self.pixels[dest..][0 .. self.width - x], source.pixels[old..][0 .. self.width - x]);
+            const target_index = y * self.width + x;
+            const source_index = (y - delta) * self.width + x;
+            @memcpy(self.pixels[target_index..][0 .. self.width - x], source.pixels[source_index..][0 .. self.width - x]);
         }
     }
 
@@ -76,7 +76,7 @@ const Canvas = struct {
     }
 };
 
-const GenerateError = std.process.Args.ToSliceError || Allocator.Error || encode.EncodeError || uidiff.EncodeError ||
+const MainError = std.process.Args.ToSliceError || Allocator.Error || encode.EncodeError || uidiff.EncodeError ||
     Io.Dir.CreateDirPathError || Io.Dir.CreateDirPathOpenError || Io.Dir.WriteFileError || uidiff.CompareError ||
     error{ InvalidArguments, UnexpectedMoves };
 
@@ -101,7 +101,7 @@ const banner_field: Rect = .{ .x = 16, .y = 24, .width = 64, .height = 4 };
 const sixteen_bits = 16;
 
 /// Writes the fixture set into the directory named by the only argument.
-pub fn main(init: std.process.Init) GenerateError!void {
+pub fn main(init: std.process.Init) MainError!void {
     const args = try init.minimal.args.toSlice(init.arena.allocator());
     if (args.len != 2) return error.InvalidArguments;
     var out = try Io.Dir.cwd().createDirPathOpen(init.io, args[1], .{});
@@ -110,11 +110,11 @@ pub fn main(init: std.process.Init) GenerateError!void {
     inline for (cases.claims) |claim| try writeClaim(init.io, init.gpa, out, claim);
 }
 
-fn generate(io: Io, allocator: Allocator, out: Io.Dir, comptime spec: cases.Case) GenerateError!void {
-    const old = try Canvas.init(allocator, spec);
-    defer allocator.free(old.pixels);
-    const new = try Canvas.init(allocator, spec);
-    defer allocator.free(new.pixels);
+fn generate(io: Io, allocator: Allocator, out: Io.Dir, comptime spec: cases.Case) MainError!void {
+    const base = try Canvas.init(allocator, spec);
+    defer allocator.free(base.pixels);
+    const edited = try Canvas.init(allocator, spec);
+    defer allocator.free(edited.pixels);
 
     const palette: Palette = switch (spec.theme) {
         .light => .{ .background = 248, .chrome = 218, .field = 196, .ink = 80, .highlight = 104 },
@@ -129,85 +129,85 @@ fn generate(io: Io, allocator: Allocator, out: Io.Dir, comptime spec: cases.Case
         .height = if (settings) settings_shift else row_step,
     };
     if (spec.change == .identical) {
-        @memset(old.pixels, gray(255));
+        @memset(base.pixels, gray(255));
     } else {
-        drawPage(old, spec, palette);
+        drawPage(base, spec, palette);
     }
     if (settings) {
-        old.paint(.{ .x = 0, .y = 48, .width = 8, .height = spec.height - 48 }, palette.chrome);
-        old.paint(.{ .x = spec.sidebar / 2, .y = 48, .width = 8, .height = spec.height - 48 }, palette.background);
-        for (0..12) |i| old.paint(.{ .x = spec.sidebar / 2 + 16, .y = 56 + i * 24, .width = 32, .height = 8 }, palette.field);
+        base.paint(.{ .x = 0, .y = 48, .width = 8, .height = spec.height - 48 }, palette.chrome);
+        base.paint(.{ .x = spec.sidebar / 2, .y = 48, .width = 8, .height = spec.height - 48 }, palette.background);
+        for (0..12) |i| base.paint(.{ .x = spec.sidebar / 2 + 16, .y = 56 + i * 24, .width = 32, .height = 8 }, palette.field);
     }
     const cutoff = spec.height -| inserted.height;
     const heading_x = spec.sidebar + margin + 304;
     const heading_y = cutoff -| 32;
-    if (spec.change == .moved_heading) paintHeading(old, heading_x, heading_y, palette, .before);
+    if (spec.change == .moved_heading) paintHeading(base, heading_x, heading_y, palette, .before);
     const label: Rect = .{ .x = spec.sidebar + margin, .y = cutoff -| 16, .width = 72, .height = repeated_height };
     if (spec.change == .repeated_tail) {
-        old.paint(.{ .x = spec.sidebar, .y = cutoff - 32, .width = spec.width - spec.sidebar, .height = inserted.height + 32 }, palette.background);
-        old.paint(.{ .x = label.x + 104, .y = cutoff - 28, .width = 64, .height = 8 }, palette.ink);
-        old.paint(label, palette.ink + 1);
-        old.paint(.{ .x = label.x + 120, .y = cutoff + 4, .width = 104, .height = 16 }, palette.field);
-        old.paint(.{ .x = label.x, .y = cutoff + 24, .width = label.width, .height = label.height }, palette.ink);
+        base.paint(.{ .x = spec.sidebar, .y = cutoff - 32, .width = spec.width - spec.sidebar, .height = inserted.height + 32 }, palette.background);
+        base.paint(.{ .x = label.x + 104, .y = cutoff - 28, .width = 64, .height = 8 }, palette.ink);
+        base.paint(label, palette.ink + 1);
+        base.paint(.{ .x = label.x + 120, .y = cutoff + 4, .width = 104, .height = 16 }, palette.field);
+        base.paint(.{ .x = label.x, .y = cutoff + 24, .width = label.width, .height = label.height }, palette.ink);
     }
     const footer = spec.height - footer_height;
     if (spec.change == .footer_insert) {
-        old.paint(.{ .x = 0, .y = footer, .width = spec.width, .height = footer_height }, palette.chrome);
-        old.paint(.{ .x = spec.sidebar + margin, .y = footer + 8, .width = 64, .height = 8 }, palette.ink);
-        old.paint(.{ .x = spec.sidebar + 88, .y = footer - 24, .width = 80, .height = 16 }, palette.ink);
+        base.paint(.{ .x = 0, .y = footer, .width = spec.width, .height = footer_height }, palette.chrome);
+        base.paint(.{ .x = spec.sidebar + margin, .y = footer + 8, .width = 64, .height = 8 }, palette.ink);
+        base.paint(.{ .x = spec.sidebar + 88, .y = footer - 24, .width = 80, .height = 16 }, palette.ink);
     }
     const revealed: Rect = .{ .x = spec.sidebar + margin, .y = spec.height - 16, .width = 24, .height = 8 };
-    @memcpy(new.pixels, old.pixels);
+    @memcpy(edited.pixels, base.pixels);
     switch (spec.change) {
         .identical => {},
-        .edit => new.paint(edit, palette.highlight),
+        .edit => edited.paint(edit, palette.highlight),
         .insert, .repeated_tail => {
-            @memcpy(new.rows(insert_y + row_step, spec.height), old.rows(insert_y, spec.height - row_step));
-            const backdrop = old.rows(insert_y, insert_y + 1);
-            for (insert_y..insert_y + row_step) |y| @memcpy(new.rows(y, y + 1), backdrop);
-            new.paint(inserted, palette.highlight);
-            new.paint(.{ .x = inserted.x + 16, .y = insert_y + 12, .width = 64, .height = 4 }, palette.ink);
-            new.paint(.{ .x = inserted.x + 16, .y = insert_y + 28, .width = 96, .height = 8 }, palette.field);
+            @memcpy(edited.rows(insert_y + row_step, spec.height), base.rows(insert_y, spec.height - row_step));
+            const backdrop = base.rows(insert_y, insert_y + 1);
+            for (insert_y..insert_y + row_step) |y| @memcpy(edited.rows(y, y + 1), backdrop);
+            edited.paint(inserted, palette.highlight);
+            edited.paint(.{ .x = inserted.x + 16, .y = insert_y + 12, .width = 64, .height = 4 }, palette.ink);
+            edited.paint(.{ .x = inserted.x + 16, .y = insert_y + 28, .width = 96, .height = 8 }, palette.field);
             if (spec.change == .repeated_tail) {
                 var moved_label = label;
                 moved_label.y += inserted.height;
-                new.paint(moved_label, palette.ink);
+                edited.paint(moved_label, palette.ink);
             }
         },
         .column_insert, .moved_heading => {
-            new.copyColumn(old, spec.sidebar, insert_y, inserted.height);
-            new.paint(.{ .x = spec.sidebar, .y = insert_y, .width = spec.width - spec.sidebar, .height = inserted.height }, palette.background);
-            new.paint(inserted, palette.highlight);
+            edited.copyColumn(base, spec.sidebar, insert_y, inserted.height);
+            edited.paint(.{ .x = spec.sidebar, .y = insert_y, .width = spec.width - spec.sidebar, .height = inserted.height }, palette.background);
+            edited.paint(inserted, palette.highlight);
             // A sub-threshold sidebar tint makes this pair exercise partitioning.
-            new.paint(.{ .x = 0, .y = 48, .width = 8, .height = spec.height - 48 }, palette.chrome + 1);
-            if (spec.change == .moved_heading) paintHeading(new, heading_x, heading_y + inserted.height, palette, .after);
+            edited.paint(.{ .x = 0, .y = 48, .width = 8, .height = spec.height - 48 }, palette.chrome + 1);
+            if (spec.change == .moved_heading) paintHeading(edited, heading_x, heading_y + inserted.height, palette, .after);
         },
         .footer_insert => {
-            @memcpy(new.rows(insert_y + row_step, footer), old.rows(insert_y, footer - row_step));
-            const backdrop = old.rows(insert_y, insert_y + 1);
-            for (insert_y..insert_y + row_step) |y| @memcpy(new.rows(y, y + 1), backdrop);
-            new.paint(inserted, palette.highlight);
+            @memcpy(edited.rows(insert_y + row_step, footer), base.rows(insert_y, footer - row_step));
+            const backdrop = base.rows(insert_y, insert_y + 1);
+            for (insert_y..insert_y + row_step) |y| @memcpy(edited.rows(y, y + 1), backdrop);
+            edited.paint(inserted, palette.highlight);
         },
         .scroll_up => {
-            @memcpy(new.rows(0, spec.height - scroll_rows), old.rows(scroll_rows, spec.height));
-            new.paint(.{ .x = 0, .y = spec.height - scroll_rows, .width = spec.width, .height = scroll_rows }, palette.background);
-            new.paint(.{ .x = 0, .y = spec.height - scroll_rows, .width = spec.sidebar, .height = scroll_rows }, palette.chrome);
-            new.paintColor(revealed, red);
+            @memcpy(edited.rows(0, spec.height - scroll_rows), base.rows(scroll_rows, spec.height));
+            edited.paint(.{ .x = 0, .y = spec.height - scroll_rows, .width = spec.width, .height = scroll_rows }, palette.background);
+            edited.paint(.{ .x = 0, .y = spec.height - scroll_rows, .width = spec.sidebar, .height = scroll_rows }, palette.chrome);
+            edited.paintColor(revealed, red);
         },
         .banner_added, .banner_removed => {
-            @memcpy(new.rows(banner_height, spec.height), old.rows(0, spec.height - banner_height));
-            new.paint(.{ .x = 0, .y = 0, .width = spec.width, .height = banner_height }, palette.highlight);
-            new.paint(banner_text, palette.ink);
-            new.paint(banner_field, palette.field);
+            @memcpy(edited.rows(banner_height, spec.height), base.rows(0, spec.height - banner_height));
+            edited.paint(.{ .x = 0, .y = 0, .width = spec.width, .height = banner_height }, palette.highlight);
+            edited.paint(banner_text, palette.ink);
+            edited.paint(banner_field, palette.field);
             if (spec.change == .banner_removed) {
                 const tail = spec.height - banner_height;
-                old.paint(.{ .x = spec.sidebar, .y = tail, .width = spec.width - spec.sidebar, .height = banner_height }, palette.background);
-                old.paintColor(revealed, red);
+                base.paint(.{ .x = spec.sidebar, .y = tail, .width = spec.width - spec.sidebar, .height = banner_height }, palette.background);
+                base.paintColor(revealed, red);
             }
         },
     }
-    const before = if (spec.change == .banner_removed) new else old;
-    const after = if (spec.change == .banner_removed) old else new;
+    const before = if (spec.change == .banner_removed) edited else base;
+    const after = if (spec.change == .banner_removed) base else edited;
 
     try out.createDirPath(io, spec.name);
     inline for (comptime std.meta.tags(cases.Format)) |format| {
@@ -234,9 +234,9 @@ fn generate(io: Io, allocator: Allocator, out: Io.Dir, comptime spec: cases.Case
     const moves = try allocator.alloc(report.Move, comparison.moves.len);
     defer allocator.free(moves);
     for (moves, comparison.moves) |*move, found| move.* = .convert(found);
-    const block: ?MovedBlock = if (settings) old.movedBlock(inserted, insert_y, cutoff, palette.background) else null;
+    const block: ?MovedBlock = if (settings) base.movedBlock(inserted, insert_y, cutoff, palette.background) else null;
     try checkMoves(moves, drawnShift(spec.change), block);
-    const expected: report.Report = .{ .version = report.version, .regions = regions, .width = old.width, .height = old.height, .moves = moves, .revealed = shown };
+    const expected: report.Report = .{ .version = report.version, .regions = regions, .width = base.width, .height = base.height, .moves = moves, .revealed = shown };
     var output = Io.Writer.Allocating.init(allocator);
     defer output.deinit();
     try std.json.Stringify.value(expected, .{ .whitespace = .indent_2 }, &output.writer);
@@ -246,7 +246,7 @@ fn generate(io: Io, allocator: Allocator, out: Io.Dir, comptime spec: cases.Case
 
 /// Encodes a one-pixel PNG, then rewrites its header to claim the case's
 /// size at 16 bits per channel.
-fn writeClaim(io: Io, allocator: Allocator, out: Io.Dir, comptime claim: cases.Claim) GenerateError!void {
+fn writeClaim(io: Io, allocator: Allocator, out: Io.Dir, comptime claim: cases.Claim) MainError!void {
     var output = Io.Writer.Allocating.init(allocator);
     defer output.deinit();
     // A nonopaque pixel forces an RGBA header for the forged 16-bit image.
@@ -347,7 +347,7 @@ fn scaled(rect: Rect) report.Box {
     return .{ .x = rect.x * scale, .y = rect.y * scale, .width = rect.width * scale, .height = rect.height * scale };
 }
 
-fn save(io: Io, allocator: Allocator, out: Io.Dir, path: []const u8, format: cases.Format, canvas: Canvas) GenerateError!void {
+fn save(io: Io, allocator: Allocator, out: Io.Dir, path: []const u8, format: cases.Format, canvas: Canvas) MainError!void {
     var output = Io.Writer.Allocating.init(allocator);
     defer output.deinit();
     try encode.write(allocator, format, @intCast(canvas.width), @intCast(canvas.height), std.mem.sliceAsBytes(canvas.pixels), &output.writer);
