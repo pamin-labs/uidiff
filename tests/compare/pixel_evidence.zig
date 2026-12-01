@@ -15,7 +15,7 @@ const min_region_pixels = canvas.block_size * canvas.block_size;
 fn coverageGlyph(image: canvas.Canvas, phase: i32) void {
     const samples = 8;
     const area = samples * samples;
-    // Coordinates use half a sample so each point is at a cell centre.
+    // Coordinates use half a sample so each point is at a cell center.
     for (14..34) |y| {
         for (25..44) |x| {
             var covered: u32 = 0;
