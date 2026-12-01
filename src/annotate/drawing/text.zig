@@ -92,6 +92,11 @@ const Metrics = struct {
     glyphs: *const ParsedFace,
 };
 
+// scripts/generate-font.py reads these four and the ASCII bounds by name.
+const regular_em = 24;
+const regular_height = 32;
+const bold_em = 34;
+const bold_height = 44;
 const ascii_first = 32;
 const ascii_last = 126;
 const glyph_count = ascii_last - ascii_first + 1;
@@ -111,8 +116,8 @@ const bold_atlas = ascii[atlas_header_bytes + regular_bytes ..];
 const regular_glyphs = parseFace(regular_atlas);
 const bold_glyphs = parseFace(bold_atlas);
 const faces: std.EnumArray(Face, Metrics) = .init(.{
-    .regular = .{ .em = 24, .height = 32, .glyphs = &regular_glyphs },
-    .bold = .{ .em = 34, .height = 44, .glyphs = &bold_glyphs },
+    .regular = .{ .em = regular_em, .height = regular_height, .glyphs = &regular_glyphs },
+    .bold = .{ .em = bold_em, .height = bold_height, .glyphs = &bold_glyphs },
 });
 
 /// Measures a sheet label at the requested font size.
