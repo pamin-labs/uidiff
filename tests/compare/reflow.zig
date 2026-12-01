@@ -6,9 +6,9 @@ const expect = uidiff_testing.expect;
 const canvas = uidiff_testing.canvas;
 
 test "separate table cell edits stay separate unless both rows exchange intact" {
-    const pair = try canvas.RowExchange.init();
+    var pair = try canvas.RowExchange.init();
     defer pair.deinit();
-    const before, const after = .{ pair.before, pair.after };
+    var before, var after = .{ pair.before, pair.after };
     const upper, const pitch = .{ canvas.RowExchange.upper, canvas.RowExchange.pitch };
     const left = 24;
     const right = 140;
@@ -30,9 +30,9 @@ test "separate table cell edits stay separate unless both rows exchange intact" 
 }
 
 test "a tab transfer groups its indicator and reciprocal label colors" {
-    const before = try canvas.Canvas.init(256, 120);
+    var before = try canvas.Canvas.init(256, 120);
     defer before.deinit();
-    const after = try canvas.Canvas.init(256, 120);
+    var after = try canvas.Canvas.init(256, 120);
     defer after.deinit();
     const active = canvas.inkShade(32, 4);
     const idle = canvas.inkShade(112, 4);
@@ -60,9 +60,9 @@ test "a tab transfer groups its indicator and reciprocal label colors" {
 }
 
 test "a card grid pairs translated cards across the gutter only when their pixels agree" {
-    const before = try canvas.Canvas.init(340, 130);
+    var before = try canvas.Canvas.init(340, 130);
     defer before.deinit();
-    const after = try canvas.Canvas.init(340, 130);
+    var after = try canvas.Canvas.init(340, 130);
     defer after.deinit();
     const x = 24;
     const pitch = 100;

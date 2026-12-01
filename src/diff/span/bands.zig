@@ -31,7 +31,7 @@ pub const test_limits: Limits = .{
 /// Asserts an alignment's key slices hold one key per row of each image.
 pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.ArrayList(value.Revealed), scope: Scope, aligned: ?rows.Aligned, workspace: *Workspace) Allocator.Error!void {
     const before = scope.pair.before;
-    const after = scope.pair.after;
+    var after = scope.pair.after;
     if (aligned) |alignment| {
         std.debug.assert(alignment.before.len == before.height);
         std.debug.assert(alignment.after.len == after.height);
@@ -476,9 +476,9 @@ test "a taller button excludes unchanged card borders on unpaired rows" {
     const width = 360;
     const height = 280;
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const before = try canvas.Canvas.init(width, height);
+    var before = try canvas.Canvas.init(width, height);
     defer before.deinit();
-    const after = try canvas.Canvas.init(width, height);
+    var after = try canvas.Canvas.init(width, height);
     defer after.deinit();
     const border = canvas.inkShade(170, 4);
     const button: Pixel = .{ 37, 99, 235, 255 };

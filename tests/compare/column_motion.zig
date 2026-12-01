@@ -11,7 +11,7 @@ const Kind = uidiff.Kind;
 const region_padding = uidiff.region_padding;
 
 fn sidebarPage() !canvas.Canvas {
-    const before = try canvas.Canvas.init(320, 400);
+    var before = try canvas.Canvas.init(320, 400);
     before.text(4, 56, 6, 100, 30);
     before.text(96, 316, 6, 0, 30);
     return before;
@@ -21,7 +21,7 @@ fn growMainColumn(before: canvas.Canvas) !canvas.Canvas {
     const width = before.view.width;
     const height = before.view.height;
     const inserted = 60;
-    const after = try canvas.Canvas.init(width, height + inserted);
+    var after = try canvas.Canvas.init(width, height + inserted);
     after.copyColumns(0, before, 0, height, 0, 60);
     after.copyColumns(0, before, 0, 40, 96, width);
     after.copyColumns(40 + inserted, before, 40, height, 96, width);
@@ -56,9 +56,9 @@ fn insideRounded(x: usize, y: usize, width: usize, height: usize, radius: usize)
 }
 
 test "card corner edits never align their narrow border columns as moves" {
-    const before = try canvas.Canvas.init(800, 600);
+    var before = try canvas.Canvas.init(800, 600);
     defer before.deinit();
-    const after = try canvas.Canvas.init(800, 600);
+    var after = try canvas.Canvas.init(800, 600);
     defer after.deinit();
     @memset(before.pixels, .{ 245, 245, 247, 255 });
     @memset(after.pixels, .{ 245, 245, 247, 255 });
@@ -83,9 +83,9 @@ test "card corner edits never align their narrow border columns as moves" {
 }
 
 test "a blank sidebar group keeps a new mark stationary beside inserted cards" {
-    const before = try canvas.Canvas.init(600, 500);
+    var before = try canvas.Canvas.init(600, 500);
     defer before.deinit();
-    const after = try canvas.Canvas.init(600, 500);
+    var after = try canvas.Canvas.init(600, 500);
     defer after.deinit();
     const sidebar: Pixel = .{ 235, 238, 245, 255 };
     before.fill(0, 0, 180, 500, sidebar);
@@ -112,9 +112,9 @@ test "a blank sidebar group keeps a new mark stationary beside inserted cards" {
 }
 
 test "added columns and changed overlap survive different strides" {
-    const before = try canvas.Canvas.init(40, 40);
+    var before = try canvas.Canvas.init(40, 40);
     defer before.deinit();
-    const after = try canvas.Canvas.init(50, 40);
+    var after = try canvas.Canvas.init(50, 40);
     defer after.deinit();
     after.block(10, 10);
     const mark = expect.paddedBox(10, 10, canvas.block_size, canvas.block_size);
@@ -125,9 +125,9 @@ test "stationary sidebar with a small color difference does not prevent a 606-pi
     const height = 1400;
     const at = 80;
     const shift = 606;
-    const before = try canvas.Canvas.init(100, height);
+    var before = try canvas.Canvas.init(100, height);
     defer before.deinit();
-    const after = try canvas.Canvas.init(100, height);
+    var after = try canvas.Canvas.init(100, height);
     defer after.deinit();
     for (0..height) |y| before.red(2, y, 10, 1, @intCast((y * 7) % 250));
     canvas.paintBands(before, 30, 70);
@@ -148,9 +148,9 @@ test "stationary sidebar with a small color difference does not prevent a 606-pi
 }
 
 test "wider viewport aligns rows and shows only the added strip" {
-    const before = try canvas.Canvas.init(70, 90);
+    var before = try canvas.Canvas.init(70, 90);
     defer before.deinit();
-    const after = try canvas.Canvas.init(80, 90);
+    var after = try canvas.Canvas.init(80, 90);
     defer after.deinit();
     before.red(8, 0, 15, 4, 0);
     before.red(18, 30, 22, 6, 0);
@@ -160,15 +160,15 @@ test "wider viewport aligns rows and shows only the added strip" {
 }
 
 test "a growing main column aligns beside a static sidebar" {
-    const before = try sidebarPage();
+    var before = try sidebarPage();
     defer before.deinit();
-    const after = try growMainColumn(before);
+    var after = try growMainColumn(before);
     defer after.deinit();
     try expect.check(before, after, .one, &.{.{ .after = expect.paddedBox(100, 44, 200, 50) }});
 }
 
 test "growing and shrinking columns keep their insertion and independent edits" {
-    const before = try sidebarPage();
+    var before = try sidebarPage();
     defer before.deinit();
     const cases = [_]struct { x: usize, y: usize, width: usize, height: usize, kind: Kind, tone: u8 = 30 }{
         .{ .x = 200, .y = 300, .width = 3, .height = 6, .kind = .changed },
@@ -184,7 +184,7 @@ test "growing and shrinking columns keep their insertion and independent edits" 
         .{ .x = 150, .y = 440, .width = 3, .height = 6, .kind = .changed },
     };
     for (cases) |edit| {
-        const after = try growMainColumn(before);
+        var after = try growMainColumn(before);
         defer after.deinit();
         after.fill(edit.x, edit.y, edit.width, edit.height, canvas.inkShade(edit.tone, 4));
         var result = try expect.compareCanvases(before, after, .one);
@@ -204,9 +204,9 @@ test "growing and shrinking columns keep their insertion and independent edits" 
 
 test "both moving columns preserve a two-sided edit in each" {
     const height = 400;
-    const before = try sidebarPage();
+    var before = try sidebarPage();
     defer before.deinit();
-    const after = try canvas.Canvas.init(320, height);
+    var after = try canvas.Canvas.init(320, height);
     defer after.deinit();
     after.copyColumns(0, before, 0, 30, 0, 60);
     after.copyColumns(50, before, 30, height - 20, 0, 60);
@@ -225,9 +225,9 @@ test "both moving columns preserve a two-sided edit in each" {
 
 test "sparse marks and real extensions survive independent column alignment" {
     const height = 400;
-    const before = try sidebarPage();
+    var before = try sidebarPage();
     defer before.deinit();
-    const after = try canvas.Canvas.init(320, height + 60);
+    var after = try canvas.Canvas.init(320, height + 60);
     defer after.deinit();
     after.copyColumns(0, before, 0, height, 0, 60);
     after.copyColumns(0, before, 0, 40, 96, 320);
@@ -251,15 +251,15 @@ test "sparse marks and real extensions survive independent column alignment" {
 }
 
 test "independently aligned columns retain clipped text and different strides" {
-    const full = try canvas.Canvas.init(320, 480);
+    var full = try canvas.Canvas.init(320, 480);
     defer full.deinit();
     full.text(4, 56, 6, 100, 30);
     full.text(96, 296, 6, 0, 30);
     for ([_]usize{ 300, 320 }, [_]usize{ 400, 403 }) |width, height| {
-        const before = try canvas.Canvas.init(width, height);
+        var before = try canvas.Canvas.init(width, height);
         defer before.deinit();
         before.copyColumns(0, full, 0, height, 0, width);
-        const after = try canvas.Canvas.init(320, height + 60);
+        var after = try canvas.Canvas.init(320, height + 60);
         defer after.deinit();
         after.copyColumns(0, full, 0, if (width == 300) height else height + 60, 0, 60);
         after.copyColumns(0, before, 0, 40, 96, width);
@@ -285,13 +285,13 @@ test "independently aligned columns retain clipped text and different strides" {
 }
 
 test "a moved main column describes its own x span beside a fixed sidebar" {
-    const before = try canvas.Canvas.init(320, 400);
+    var before = try canvas.Canvas.init(320, 400);
     defer before.deinit();
     before.text(4, 56, 50, 100, 30);
     before.text(96, 316, 50, 0, 30);
     before.fill(0, 0, 320, 40, canvas.inkShade(45, 4));
     before.fill(0, 350, 320, 50, canvas.inkShade(60, 4));
-    const after = try canvas.Canvas.init(320, 400);
+    var after = try canvas.Canvas.init(320, 400);
     defer after.deinit();
     @memcpy(after.pixels, before.pixels);
     after.fill(96, 40, 224, 310, canvas.inkShade(255, 4));
@@ -311,11 +311,11 @@ test "a moved main column describes its own x span beside a fixed sidebar" {
 }
 
 test "a compact insertion at the end of a narrow column retains its shift" {
-    const before = try canvas.Canvas.init(400, 600);
+    var before = try canvas.Canvas.init(400, 600);
     defer before.deinit();
     before.fill(140, 20, 250, 520, canvas.inkShade(235, 4));
     for (0..20) |i| before.fill(20, 10 + 18 * i, 18, if (i == 19) 4 else 7, canvas.inkShade(@intCast(20 + i), 4));
-    const after = try canvas.Canvas.init(400, 600);
+    var after = try canvas.Canvas.init(400, 600);
     defer after.deinit();
     @memcpy(after.pixels, before.pixels);
     const row = 10 + 19 * 18;
@@ -331,9 +331,9 @@ test "a compact insertion at the end of a narrow column retains its shift" {
 
 test "solid overpaints of repeated lines stay two-sided across column widths" {
     for ([_]usize{ 600, 2000 }) |height| {
-        const before = try canvas.Canvas.init(400, height);
+        var before = try canvas.Canvas.init(400, height);
         defer before.deinit();
-        const after = try canvas.Canvas.init(400, height);
+        var after = try canvas.Canvas.init(400, height);
         defer after.deinit();
         var y: usize = 10;
         while (y + 10 < height) : (y += 18) before.line(10, 170, y, y / 18, 30);

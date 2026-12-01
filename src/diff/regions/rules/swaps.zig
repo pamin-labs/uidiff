@@ -91,9 +91,9 @@ fn exchangedRows(pair: value.Pair, bands: Box, pitch: usize, rows: usize) bool {
 
 test "reciprocal row moves are grouped only when both rows exchange intact" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const pair = try canvas.RowExchange.init();
+    var pair = try canvas.RowExchange.init();
     defer pair.deinit();
-    const before, const after = .{ pair.before, pair.after };
+    var before, var after = .{ pair.before, pair.after };
     const upper, const pitch = .{ canvas.RowExchange.upper, canvas.RowExchange.pitch };
     before.line(22, 212, upper + 10, 4, 60);
     before.line(22, 212, upper + pitch + 10, 9, 60);
@@ -120,9 +120,9 @@ test "reciprocal row moves are grouped only when both rows exchange intact" {
 
 test "audit: a count edit between the exchanged rows remains a separate change" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const before = try canvas.Canvas.init(256, 160);
+    var before = try canvas.Canvas.init(256, 160);
     defer before.deinit();
-    const after = try canvas.Canvas.init(256, 160);
+    var after = try canvas.Canvas.init(256, 160);
     defer after.deinit();
     before.line(24, 160, 40, 1, 62);
     before.line(94, 145, 80, 3, 62);

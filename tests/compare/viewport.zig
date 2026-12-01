@@ -49,7 +49,7 @@ fn checkTallInsertion(height: usize, inserted: usize, viewport: enum { fixed, gr
 /// not the backdrop, is the most frequent row, and the last card ends at
 /// the footer, so the rows that scroll into view show only `revealed`.
 fn checkRevealedTail(revealed: Pixel, expected: uidiff.Findings) !void {
-    const before = try canvas.Canvas.init(200, 400);
+    var before = try canvas.Canvas.init(200, 400);
     defer before.deinit();
     before.fill(0, 0, 200, 400, backdrop);
     for ([_]usize{ 40, 108, 176, 244, 312 }, 0..) |y, seed| {
@@ -57,7 +57,7 @@ fn checkRevealedTail(revealed: Pixel, expected: uidiff.Findings) !void {
         before.line(20, 180, y + 8, seed, 40);
     }
     before.fill(0, card_footer, 200, 400 - card_footer, .{ 60, 60, 60, 255 });
-    const after = try canvas.Canvas.init(200, 400);
+    var after = try canvas.Canvas.init(200, 400);
     defer after.deinit();
     after.copyRows(0, before, 0, 108);
     after.copyRows(108, before, 176, card_footer);
@@ -67,9 +67,9 @@ fn checkRevealedTail(revealed: Pixel, expected: uidiff.Findings) !void {
 }
 
 test "short scrolling clips blank space behind the fixed header" {
-    const before = try canvas.Canvas.init(180, 250);
+    var before = try canvas.Canvas.init(180, 250);
     defer before.deinit();
-    const after = try canvas.Canvas.init(180, 250);
+    var after = try canvas.Canvas.init(180, 250);
     defer after.deinit();
     for (0..5) |i| before.line(10, 165, 44 + i * 30, i, 40);
     after.copyRows(40, before, 43, 223);
@@ -87,13 +87,13 @@ test "short scrolling clips blank space behind the fixed header" {
 }
 
 test "an interior divider does not hide a shortened spacer" {
-    const before = try canvas.Canvas.init(400, 480);
+    var before = try canvas.Canvas.init(400, 480);
     defer before.deinit();
     for (0..3) |i| before.line(12, 208, 18 + i * 18, i, 40);
     before.fill(0, 80, 400, 2, canvas.inkShade(220, 4));
     for (0..8) |i| before.line(12, 208, 122 + i * 18, 12 + i, 40);
     for ([_]usize{ 20, 30 }) |removed| {
-        const after = try canvas.Canvas.init(400, 480);
+        var after = try canvas.Canvas.init(400, 480);
         defer after.deinit();
         after.copyRows(0, before, 0, 82);
         after.copyRows(122 - removed, before, 122, before.view.height);
@@ -106,9 +106,9 @@ test "an interior divider does not hide a shortened spacer" {
 }
 
 test "the closing rule of an inset list hides cards pushed past its edge" {
-    const before = try canvas.Canvas.init(600, 400);
+    var before = try canvas.Canvas.init(600, 400);
     defer before.deinit();
-    const after = try canvas.Canvas.init(600, 400);
+    var after = try canvas.Canvas.init(600, 400);
     defer after.deinit();
     const border: Pixel = .{ 20, 20, 20, 255 };
     before.fill(179, 49, 242, 1, border);
@@ -144,15 +144,15 @@ test "a fixed-height page aligns a large insertion and corresponding clipping" {
 }
 
 test "taller after images mark added rows and reversal marks removed rows" {
-    const before = try canvas.Canvas.init(20, 20);
+    var before = try canvas.Canvas.init(20, 20);
     defer before.deinit();
-    const after = try canvas.Canvas.init(20, 30);
+    var after = try canvas.Canvas.init(20, 30);
     defer after.deinit();
     try expect.checkInsertion(before, after, Box.fromPixels(0, 20 - region_padding, 20, 10 + region_padding));
 }
 
 test "viewport insertion ignores clipped content and its reversal lists revealed rows" {
-    const before = try canvas.Canvas.init(80, 120);
+    var before = try canvas.Canvas.init(80, 120);
     defer before.deinit();
     before.red(4, 0, 60, 10, 0);
     before.red(8, 23, 20, 6, 0);
@@ -160,7 +160,7 @@ test "viewport insertion ignores clipped content and its reversal lists revealed
     before.red(22, 78, 31, 8, 0);
     before.red(12, 110, 14, 10, 0);
     for ([_]usize{ 0, 2 }) |scroll| {
-        const after = try canvas.Canvas.init(80, 120);
+        var after = try canvas.Canvas.init(80, 120);
         defer after.deinit();
         after.copyRows(0, before, 0, 10);
         after.copyRows(10 + scroll, before, 10, 60);
@@ -177,9 +177,9 @@ test "viewport insertion ignores clipped content and its reversal lists revealed
 }
 
 test "insertion above a fixed footer preserves a narrow edit inside the footer" {
-    const before = try canvas.Canvas.init(780, 1688);
+    var before = try canvas.Canvas.init(780, 1688);
     defer before.deinit();
-    const after = try canvas.Canvas.init(780, 1688);
+    var after = try canvas.Canvas.init(780, 1688);
     defer after.deinit();
     before.fill(32, 49, 670, 35, canvas.inkShade(80, 4));
     before.fill(100, 190, 130, 11, canvas.inkShade(100, 4));
@@ -218,9 +218,9 @@ test "insertion above a fixed footer preserves a narrow edit inside the footer" 
 
 test "a fixed footer hides clipped cards with either palette" {
     for ([_][4]u8{ .{ 18, 32, 26, 57 }, .{ 246, 255, 255, 222 } }) |palette| {
-        const before = try canvas.Canvas.init(240, 320);
+        var before = try canvas.Canvas.init(240, 320);
         defer before.deinit();
-        const after = try canvas.Canvas.init(240, 320);
+        var after = try canvas.Canvas.init(240, 320);
         defer after.deinit();
         @memset(before.pixels, canvas.inkShade(palette[0], 4));
         before.fill(0, 0, 240, 32, canvas.inkShade(palette[2], 4));
@@ -250,9 +250,9 @@ test "a fixed footer hides clipped cards with either palette" {
 }
 
 test "stationary backdrop above a footer does not extend a mixed edit" {
-    const before = try canvas.Canvas.init(240, 400);
+    var before = try canvas.Canvas.init(240, 400);
     defer before.deinit();
-    const after = try canvas.Canvas.init(240, 400);
+    var after = try canvas.Canvas.init(240, 400);
     defer after.deinit();
     before.line(12, 209, 40, 27, 50);
     before.fill(34, 116, 158, 72, .{ 208, 210, 223, 255 });
@@ -278,27 +278,27 @@ test "stationary backdrop above a footer does not extend a mixed edit" {
 }
 
 test "blank rows change layout with and without image growth" {
-    const before = try canvas.Canvas.init(80, 120);
+    var before = try canvas.Canvas.init(80, 120);
     defer before.deinit();
     before.red(8, 10, 24, 7, 0);
     before.red(20, 48, 28, 6, 0);
     before.red(12, 84, 18, 7, 0);
     for ([_]usize{ 0, 12 }) |growth| {
-        const after = try before.insert(48, 12, growth);
+        var after = try before.insert(48, 12, growth);
         defer after.deinit();
         try expect.checkInsertion(before, after, Box.fromPixels(0, 48 - region_padding, 80, 12 + 2 * region_padding));
     }
 }
 
 test "small CSS dividers above and below stationary headers count as scroll" {
-    const before = try canvas.Canvas.init(80, 120);
+    var before = try canvas.Canvas.init(80, 120);
     defer before.deinit();
     before.red(4, 0, 60, 10, 0);
     before.red(12, 35, 27, 6, 0);
     before.red(20, 72, 36, 9, 0);
     for ([_][3]usize{ .{ 0, 1, 1 }, .{ 10, 2, 2 } }) |p| {
         const rows = p[1] * p[2];
-        const after = try before.insert(p[0], rows, 0);
+        var after = try before.insert(p[0], rows, 0);
         defer after.deinit();
         after.red(0, p[0], 80, rows, 140);
         try expect.check(before, after, .{ .factor = @floatFromInt(p[2]) }, &.{});
@@ -307,10 +307,10 @@ test "small CSS dividers above and below stationary headers count as scroll" {
 }
 
 test "large viewport insertion still aligns" {
-    const before = try canvas.Canvas.init(60, 1400);
+    var before = try canvas.Canvas.init(60, 1400);
     defer before.deinit();
     canvas.paintBands(before, 0, 60);
-    const after = try before.insert(100, 560, 0);
+    var after = try before.insert(100, 560, 0);
     defer after.deinit();
     after.red(5, 100, 40, 560, 90);
     var result = try expect.compareCanvases(before, after, .one);
@@ -322,9 +322,9 @@ test "large viewport insertion still aligns" {
 }
 
 test "deleting viewport rows boxes the removed content and lists the revealed content" {
-    const before = try canvas.Canvas.init(80, 120);
+    var before = try canvas.Canvas.init(80, 120);
     defer before.deinit();
-    const after = try canvas.Canvas.init(80, 120);
+    var after = try canvas.Canvas.init(80, 120);
     defer after.deinit();
     before.red(5, 10, 31, 6, 0);
     before.red(14, 44, 25, 8, 0);
@@ -355,14 +355,14 @@ test "a revealed tail of new paint is listed as revealed" {
 }
 
 test "a banner added at the top of a fixed viewport is boxed and its removal lists revealed content" {
-    const before = try canvas.Canvas.init(80, 120);
+    var before = try canvas.Canvas.init(80, 120);
     defer before.deinit();
     before.red(4, 0, 60, 10, 0);
     before.red(12, 35, 27, 6, 0);
     before.red(20, 72, 36, 9, 0);
     before.red(8, 104, 30, 8, 0);
     const banner = 40;
-    const after = try canvas.Canvas.init(80, 120);
+    var after = try canvas.Canvas.init(80, 120);
     defer after.deinit();
     after.copyRows(banner, before, 0, 120 - banner);
     after.fill(0, 0, 80, banner, .{ 130, 130, 130, 255 });
@@ -377,7 +377,7 @@ test "a banner added at the top of a fixed viewport is boxed and its removal lis
 }
 
 test "fixed footers with internal edits clip shifted content" {
-    const before = try canvas.Canvas.init(240, 400);
+    var before = try canvas.Canvas.init(240, 400);
     defer before.deinit();
     before.text(8, 232, 50, 0, 30);
     before.fill(0, 0, 240, 40, .{ 40, 40, 70, 255 });
@@ -386,7 +386,7 @@ test "fixed footers with internal edits clip shifted content" {
     before.fill(170, 360, 50, 30, .{ 0, 120, 220, 255 });
 
     for ([_]usize{ 41, 150, 300 }) |y| {
-        const after = try canvas.Canvas.init(240, 400);
+        var after = try canvas.Canvas.init(240, 400);
         defer after.deinit();
         after.copyRows(0, before, 0, y);
         after.copyRows(y + 30, before, y, 320);
@@ -429,11 +429,11 @@ test "fixed footers with internal edits clip shifted content" {
 }
 
 test "an inset item after a deletion is not a footer" {
-    const before = try canvas.Canvas.init(240, 400);
+    var before = try canvas.Canvas.init(240, 400);
     defer before.deinit();
-    const after = try canvas.Canvas.init(240, 400);
+    var after = try canvas.Canvas.init(240, 400);
     defer after.deinit();
-    const clipped = try canvas.Canvas.init(240, 400);
+    var clipped = try canvas.Canvas.init(240, 400);
     defer clipped.deinit();
     var y: usize = 0;
     for (0..22) |item| {
@@ -465,9 +465,9 @@ test "an inset item after a deletion is not a footer" {
 test "fixed chrome stays stationary across heights and button edits" {
     for ([_]usize{ 20, 50, 80 }) |footer_height| {
         const footer = 400 - footer_height;
-        const before = try canvas.Canvas.init(240, 400);
+        var before = try canvas.Canvas.init(240, 400);
         defer before.deinit();
-        const after = try canvas.Canvas.init(240, 400);
+        var after = try canvas.Canvas.init(240, 400);
         defer after.deinit();
         before.text(8, 58, 44, 0, 30);
         before.fill(0, 0, 240, 41, .{ 220, 220, 235, 255 });
@@ -499,9 +499,9 @@ test "fixed chrome stays stationary across heights and button edits" {
 }
 
 test "a clipped list shifts by one row without reporting the obscured tail" {
-    const before = try canvas.Canvas.init(368, 390);
+    var before = try canvas.Canvas.init(368, 390);
     defer before.deinit();
-    const after = try canvas.Canvas.init(368, 390);
+    var after = try canvas.Canvas.init(368, 390);
     defer after.deinit();
     // Lower rounded corners shorten the visible closing rule.
     for ([_]canvas.Canvas{ before, after }) |image| {
@@ -532,9 +532,9 @@ test "a clipped list shifts by one row without reporting the obscured tail" {
 }
 
 test "rows deleted above a fixed footer while the body shifts are boxed" {
-    const before = try canvas.Canvas.init(64, 200);
+    var before = try canvas.Canvas.init(64, 200);
     defer before.deinit();
-    const after = try canvas.Canvas.init(64, 200);
+    var after = try canvas.Canvas.init(64, 200);
     defer after.deinit();
     // After inserts ten rows below a header and deletes the body's last
     // four rows; blank backdrop runs from the body down to a fixed footer.

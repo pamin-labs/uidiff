@@ -201,9 +201,9 @@ fn hasInk(row: []const value.Pixel, ink: value.Pixel) bool {
 
 test "four corners follow a continuous outline even when its straight edges differ in color" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const before = try canvas.Canvas.init(250, 150);
+    var before = try canvas.Canvas.init(250, 150);
     defer before.deinit();
-    const after = try canvas.Canvas.init(250, 150);
+    var after = try canvas.Canvas.init(250, 150);
     defer after.deinit();
     const boxes = [_]Box{
         Box.fromPixels(32, 26, 14, 14),
@@ -240,9 +240,9 @@ test "four corners follow a continuous outline even when its straight edges diff
 
 test "an outline inside a narrower after image is read with each image's width" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const before = try canvas.Canvas.init(250, 150);
+    var before = try canvas.Canvas.init(250, 150);
     defer before.deinit();
-    const after = try canvas.Canvas.init(230, 150);
+    var after = try canvas.Canvas.init(230, 150);
     defer after.deinit();
     const boxes = [_]Box{
         Box.fromPixels(32, 26, 14, 14),
@@ -274,9 +274,9 @@ test "an outline inside a narrower after image is read with each image's width" 
 
 test "corners outside a narrower after image do not form an outline" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const before = try canvas.Canvas.init(250, 150);
+    var before = try canvas.Canvas.init(250, 150);
     defer before.deinit();
-    const after = try canvas.Canvas.init(125, 150);
+    var after = try canvas.Canvas.init(125, 150);
     defer after.deinit();
     const boxes = [_]Box{
         Box.fromPixels(32, 26, 14, 14),
@@ -298,9 +298,9 @@ test "corners outside a narrower after image do not form an outline" {
 
 test "viewport clipped corners join only across a continuous straight edge" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const before = try canvas.Canvas.init(250, 64);
+    var before = try canvas.Canvas.init(250, 64);
     defer before.deinit();
-    const after = try canvas.Canvas.init(250, 64);
+    var after = try canvas.Canvas.init(250, 64);
     defer after.deinit();
     const a = Box.fromPixels(32, 45, 14, 19);
     const b = Box.fromPixels(202, 45, 14, 19);
@@ -326,9 +326,9 @@ test "viewport clipped corners join only across a continuous straight edge" {
 
 test "audit: unrelated bottom-clipped labels on one footer stay separate" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const before = try canvas.Canvas.init(280, 90);
+    var before = try canvas.Canvas.init(280, 90);
     defer before.deinit();
-    const after = try canvas.Canvas.init(280, 90);
+    var after = try canvas.Canvas.init(280, 90);
     defer after.deinit();
     for ([_]canvas.Canvas{ before, after }, [_]usize{ 3, 4 }) |image, seed| {
         image.fill(0, 73, 280, 17, .{ 37, 40, 49, 255 });
@@ -349,9 +349,9 @@ test "audit: unrelated bottom-clipped labels on one footer stay separate" {
 
 test "round 25 audit: glyph stems below a divider do not close the corners" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const before = try canvas.Canvas.init(280, 90);
+    var before = try canvas.Canvas.init(280, 90);
     defer before.deinit();
-    const after = try canvas.Canvas.init(280, 90);
+    var after = try canvas.Canvas.init(280, 90);
     defer after.deinit();
     const ink: value.Pixel = .{ 51, 51, 51, 255 };
     for ([_]canvas.Canvas{ before, after }) |image| {
@@ -373,7 +373,7 @@ test "round 25 audit: glyph stems below a divider do not close the corners" {
 
 test "corner rail reach follows logical scale at double density" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const image = try canvas.Canvas.init(2700, 54);
+    var image = try canvas.Canvas.init(2700, 54);
     defer image.deinit();
     const ink = canvas.inkShade(63, 4);
     image.fill(22, 39, 2592, 2, ink);

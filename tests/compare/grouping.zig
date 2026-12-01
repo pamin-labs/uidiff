@@ -12,9 +12,9 @@ const max_regions = uidiff.max_regions;
 const test_gap = 12;
 
 test "one line of text joins its changed runs across word space" {
-    const before = try canvas.Canvas.init(120, 100);
+    var before = try canvas.Canvas.init(120, 100);
     defer before.deinit();
-    const after = try canvas.Canvas.init(120, 100);
+    var after = try canvas.Canvas.init(120, 100);
     defer after.deinit();
     after.fill(12, 35, 14, 16, canvas.inkShade(30, 4));
     after.fill(53, 35, 14, 16, canvas.inkShade(30, 4));
@@ -26,9 +26,9 @@ test "one line of text joins its changed runs across word space" {
 }
 
 test "the exposed edges of a sideways card form one changed box" {
-    const before = try canvas.Canvas.init(150, 120);
+    var before = try canvas.Canvas.init(150, 120);
     defer before.deinit();
-    const after = try canvas.Canvas.init(150, 120);
+    var after = try canvas.Canvas.init(150, 120);
     defer after.deinit();
     before.fill(30, 25, 60, 70, .{ 85, 100, 145, 255 });
     after.fill(50, 25, 60, 70, .{ 85, 100, 145, 255 });
@@ -40,9 +40,9 @@ test "the exposed edges of a sideways card form one changed box" {
 }
 
 test "a stationary column divider separates two same-line changes" {
-    const before = try canvas.Canvas.init(280, 100);
+    var before = try canvas.Canvas.init(280, 100);
     defer before.deinit();
-    const after = try canvas.Canvas.init(280, 100);
+    var after = try canvas.Canvas.init(280, 100);
     defer after.deinit();
     for ([_]canvas.Canvas{ before, after }) |image| {
         image.fill(0, 0, 110, 100, .{ 240, 242, 246, 255 });
@@ -59,9 +59,9 @@ test "a stationary column divider separates two same-line changes" {
 }
 
 test "one changed block has one padded box" {
-    const before = try canvas.Canvas.square();
+    var before = try canvas.Canvas.square();
     defer before.deinit();
-    const after = try canvas.Canvas.square();
+    var after = try canvas.Canvas.square();
     defer after.deinit();
     after.block(10, 12);
     const b = expect.paddedBox(10, 12, canvas.block_size, canvas.block_size);
@@ -69,9 +69,9 @@ test "one changed block has one padded box" {
 }
 
 test "two distant blocks are numbered top to bottom" {
-    const before = try canvas.Canvas.square();
+    var before = try canvas.Canvas.square();
     defer before.deinit();
-    const after = try canvas.Canvas.square();
+    var after = try canvas.Canvas.square();
     defer after.deinit();
     after.block(40, 40);
     after.block(10, 10);
@@ -81,9 +81,9 @@ test "two distant blocks are numbered top to bottom" {
 }
 
 test "nearby blocks merge across the allowed gap" {
-    const before = try canvas.Canvas.square();
+    var before = try canvas.Canvas.square();
     defer before.deinit();
-    const after = try canvas.Canvas.square();
+    var after = try canvas.Canvas.square();
     defer after.deinit();
     after.block(10, 10);
     after.block(10 + canvas.block_size + test_gap, 10);
@@ -92,9 +92,9 @@ test "nearby blocks merge across the allowed gap" {
 }
 
 test "merging joins a chain of nearby blocks" {
-    const before = try canvas.Canvas.square();
+    var before = try canvas.Canvas.square();
     defer before.deinit();
-    const after = try canvas.Canvas.square();
+    var after = try canvas.Canvas.square();
     defer after.deinit();
     for (0..3) |i| after.block(10 + i * (canvas.block_size + test_gap), 10);
     try expect.count(before, after, 1);
@@ -102,9 +102,9 @@ test "merging joins a chain of nearby blocks" {
 
 test "shot scale joins paragraph glyphs but leaves a separate button" {
     const scale = 3;
-    const before = try canvas.Canvas.init(300, 300);
+    var before = try canvas.Canvas.init(300, 300);
     defer before.deinit();
-    const after = try canvas.Canvas.init(300, 300);
+    var after = try canvas.Canvas.init(300, 300);
     defer after.deinit();
     const size = canvas.block_size * scale;
     const start = 10 * scale;
@@ -122,9 +122,9 @@ test "scattered changes are coalesced to at most eight regions" {
     const spacing = test_gap * 4;
     const side = max_regions + 1;
     const size = (side + 1) * spacing;
-    const before = try canvas.Canvas.init(size, size);
+    var before = try canvas.Canvas.init(size, size);
     defer before.deinit();
-    const after = try canvas.Canvas.init(size, size);
+    var after = try canvas.Canvas.init(size, size);
     defer after.deinit();
     for (1..side + 1) |row| for (1..side + 1) |column| after.block(column * spacing, row * spacing);
     var result = try expect.compareCanvases(before, after, .one);
@@ -133,14 +133,14 @@ test "scattered changes are coalesced to at most eight regions" {
 }
 
 test "size changes survive the noise minimum and padding clips at canvas edges" {
-    const tiny = try canvas.Canvas.init(1, 1);
+    var tiny = try canvas.Canvas.init(1, 1);
     defer tiny.deinit();
-    const tall = try canvas.Canvas.init(1, 2);
+    var tall = try canvas.Canvas.init(1, 2);
     defer tall.deinit();
     try expect.check(tiny, tall, .one, &.{.{ .after = Box.fromPixels(0, 0, 1, 2) }});
-    const before = try canvas.Canvas.square();
+    var before = try canvas.Canvas.square();
     defer before.deinit();
-    const after = try canvas.Canvas.square();
+    var after = try canvas.Canvas.square();
     defer after.deinit();
     after.block(0, 0);
     const mark = Box.fromPixels(0, 0, canvas.block_size + region_padding, canvas.block_size + region_padding);
@@ -148,13 +148,13 @@ test "size changes survive the noise minimum and padding clips at canvas edges" 
 }
 
 test "an insertion stays separate from a nearby recolor" {
-    const before = try canvas.Canvas.init(80, 104);
+    var before = try canvas.Canvas.init(80, 104);
     defer before.deinit();
     before.red(8, 0, 20, 6, 0);
     before.red(20, 34, 4, 4, 0);
     before.red(58, 41, 13, 4, 0);
     before.red(33, 70, 25, 8, 0);
-    const after = try before.insert(46, 6, 6);
+    var after = try before.insert(46, 6, 6);
     defer after.deinit();
     after.red(24, 34, 4, 4, 0);
     after.red(23, 46, 10, 6, 0);
@@ -165,9 +165,9 @@ test "an insertion stays separate from a nearby recolor" {
 }
 
 test "fractional device scale is applied to box padding" {
-    const before = try canvas.Canvas.square();
+    var before = try canvas.Canvas.square();
     defer before.deinit();
-    const after = try canvas.Canvas.square();
+    var after = try canvas.Canvas.square();
     defer after.deinit();
     after.block(20, 24);
     const expected = Box.fromPixels(9, 13, 24, 24);
@@ -175,9 +175,9 @@ test "fractional device scale is applied to box padding" {
 }
 
 test "many spaced edits still obey the region cap on a dark page" {
-    const before = try canvas.Canvas.init(1200, 2000);
+    var before = try canvas.Canvas.init(1200, 2000);
     defer before.deinit();
-    const after = try canvas.Canvas.init(1200, 2000);
+    var after = try canvas.Canvas.init(1200, 2000);
     defer after.deinit();
     @memset(before.pixels, .{ 18, 18, 22, 255 });
     before.text(10, 180, 10, 5, 220);

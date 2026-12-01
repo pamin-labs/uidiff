@@ -242,7 +242,7 @@ test "a gap can replace every row without losing surrounding anchors" {
     var bands: [2 * after.len + 1]band.Band = undefined;
     var filtered: [2 * after.len]u64 = undefined;
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const before_rows = try canvas.keyRows(&before);
+    var before_rows = try canvas.keyRows(&before);
     defer before_rows.deinit();
     for (replacements) |inserted_keys| {
         const size = before.len + inserted_keys.len - 1;
@@ -251,7 +251,7 @@ test "a gap can replace every row without losing surrounding anchors" {
         @memcpy(after[2 + inserted_keys.len .. size], before[3..]);
         var workspace: Workspace = .{};
         defer workspace.deinit(std.testing.allocator);
-        const after_rows = try canvas.keyRows(after[0..size]);
+        var after_rows = try canvas.keyRows(after[0..size]);
         defer after_rows.deinit();
         const sample: band.Sample = .{ .pair = .{ .before = before_rows.view, .after = after_rows.view }, .columns = .{ .x = 0, .width = 1 } };
         const result = try matchBands(std.testing.allocator, &before, after[0..size], .{ .scroll_px = 2, .replacement_px = 48, .sample = &sample }, &bands, &filtered, &workspace);
@@ -285,9 +285,9 @@ test "a two-row alias does not hide a thirty-row scroll through periodic content
     var workspace: Workspace = .{};
     defer workspace.deinit(std.testing.allocator);
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const before_rows = try canvas.keyRows(before);
+    var before_rows = try canvas.keyRows(before);
     defer before_rows.deinit();
-    const after_rows = try canvas.keyRows(after);
+    var after_rows = try canvas.keyRows(after);
     defer after_rows.deinit();
     const sample: band.Sample = .{ .pair = .{ .before = before_rows.view, .after = after_rows.view }, .columns = .{ .x = 0, .width = 1 } };
     const bands = (try matchBands(std.testing.allocator, before, after, .{ .scroll_px = 2, .replacement_px = 48, .sample = &sample }, &storage, &filtered, &workspace)) orelse return error.NoAlignment;
