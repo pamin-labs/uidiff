@@ -105,10 +105,10 @@ test "faint shadow variation at the margin is not a separate color edit" {
     const near_corner: value.Pixel = .{ 22, 24, 32, 255 };
     const fill: value.Pixel = .{ 45, 50, 62, 255 };
     const canvas = @import("uidiff_test_canvas").Painters(Image);
-    const before_page = try canvas.Canvas.init(width, height);
+    var before_page = try canvas.Canvas.init(width, height);
     defer before_page.deinit();
     before_page.fill(0, 0, width, height, base);
-    const after_page = try canvas.Canvas.init(width, height);
+    var after_page = try canvas.Canvas.init(width, height);
     defer after_page.deinit();
     after_page.fill(0, 0, width, height, shade);
     after_page.fill(0, 4, width, 16, fill);

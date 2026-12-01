@@ -5,13 +5,13 @@ const expect = uidiff_testing.expect;
 const canvas = uidiff_testing.canvas;
 
 test "replacement regions suppress enclosed and sub-line displacement" {
-    const before = try canvas.Canvas.init(120, 140);
+    var before = try canvas.Canvas.init(120, 140);
     defer before.deinit();
-    const after = try canvas.Canvas.init(120, 140);
+    var after = try canvas.Canvas.init(120, 140);
     defer after.deinit();
     before.fill(10, 20, 50, 34, canvas.inkShade(32, 4));
     after.fill(10, 20, 50, 34, canvas.inkShade(72, 4));
-    var result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, .one);
     defer result.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 1), result.regions.len);
     try std.testing.expectEqual(@as(usize, 0), result.moves.len);

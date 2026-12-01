@@ -388,10 +388,6 @@ fn reserveBadgeLanes(panes: *geometry.SideRects, size: *Size, pane_layout: PaneL
     if (right) size.width = @max(size.width, panes.get(.after).right() + needed, panes.get(.before).right() + needed);
 }
 
-test {
-    std.testing.refAllDecls(@This());
-}
-
 test "large sources fit their reduced previews" {
     const source: Size = .{ .width = 3000, .height = 22_000 };
     const size = try minimumSize(source, source);
@@ -446,7 +442,7 @@ test "two stacked badges stay level with their own marks" {
     }
 }
 
-test {
+test "a badge for a change in the pane corner sits above the pane, clear of its mark" {
     const page = palette.page;
     const Pixel = value.Pixel;
     const allocator = std.testing.allocator;
@@ -460,7 +456,7 @@ test {
     try std.testing.expect(!bounds.overlaps(plan.details[0].marks.get(.after).?));
 }
 
-test {
+test "overview and focus badges end on the top edges of their pane and crop" {
     const page = palette.page;
     const Pixel = value.Pixel;
     const allocator = std.testing.allocator;
@@ -645,4 +641,8 @@ test "focus badges use space outside a crop when available" {
     var plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{.{ .number = 1, .before = box, .after = box }} });
     defer plan.deinit(allocator);
     try std.testing.expect(!plan.details[0].focusMarks().badges.get(.before).position().?.overlaps(plan.focuses[0].crops.get(.before).?.target));
+}
+
+test {
+    std.testing.refAllDecls(@This());
 }

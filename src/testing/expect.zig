@@ -35,12 +35,12 @@ pub fn checkRegions(actual: []const uidiff.Region, expected: []const uidiff.Regi
 }
 
 /// Compares two procedural canvases at the supplied scale.
-pub fn compareCanvases(before: Canvas, after: Canvas, scale: f64) uidiff.CompareError!uidiff.Comparison {
-    return uidiff.compare(std.testing.allocator, .{ .before = before.view, .after = after.view }, .{ .scale = .{ .factor = scale } });
+pub fn compareCanvases(before: Canvas, after: Canvas, scale: uidiff.Scale) uidiff.CompareError!uidiff.Comparison {
+    return uidiff.compare(std.testing.allocator, .{ .before = before.view, .after = after.view }, .{ .scale = scale });
 }
 
 /// Checks all reported regions against the expected boxes.
-pub fn check(before: Canvas, after: Canvas, scale: f64, expected: []const uidiff.Region) CompareCheckError!void {
+pub fn check(before: Canvas, after: Canvas, scale: uidiff.Scale, expected: []const uidiff.Region) CompareCheckError!void {
     var actual = try compareCanvases(before, after, scale);
     defer actual.deinit(std.testing.allocator);
     try checkRegions(actual.regions, expected);
@@ -48,7 +48,7 @@ pub fn check(before: Canvas, after: Canvas, scale: f64, expected: []const uidiff
 
 /// Checks the reported regions and the revealed content against the
 /// expected findings. Moves are not checked.
-pub fn checkFindings(before: Canvas, after: Canvas, scale: f64, expected: uidiff.Findings) CompareCheckError!void {
+pub fn checkFindings(before: Canvas, after: Canvas, scale: uidiff.Scale, expected: uidiff.Findings) CompareCheckError!void {
     var actual = try compareCanvases(before, after, scale);
     defer actual.deinit(std.testing.allocator);
     try checkRegions(actual.regions, expected.regions);
@@ -57,13 +57,13 @@ pub fn checkFindings(before: Canvas, after: Canvas, scale: f64, expected: uidiff
 
 /// Checks an insertion and its matching deletion when reversed.
 pub fn checkInsertion(before: Canvas, after: Canvas, expected: uidiff.Box) CompareCheckError!void {
-    try check(before, after, 1, &.{.{ .after = expected }});
-    try check(after, before, 1, &.{.{ .before = expected }});
+    try check(before, after, .one, &.{.{ .after = expected }});
+    try check(after, before, .one, &.{.{ .before = expected }});
 }
 
 /// Checks the number of reported regions.
 pub fn count(before: Canvas, after: Canvas, expected: usize) CompareCheckError!void {
-    var actual = try compareCanvases(before, after, 1);
+    var actual = try compareCanvases(before, after, .one);
     defer actual.deinit(std.testing.allocator);
     try std.testing.expectEqual(expected, actual.regions.len);
 }

@@ -223,9 +223,9 @@ fn hasEqualRun(expected: []const Pixel, image: Image, bounds: value.ColumnRange,
 
 test "an interior blank run is ignored only if the layout retains its length" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const before = try canvas.Canvas.init(64, 80);
+    var before = try canvas.Canvas.init(64, 80);
     defer before.deinit();
-    const after = try canvas.Canvas.init(64, 80);
+    var after = try canvas.Canvas.init(64, 80);
     defer after.deinit();
     const ink = canvas.inkShade(32, 4);
     before.fill(10, 15, 24, 5, ink);
@@ -241,9 +241,9 @@ test "an interior blank run is ignored only if the layout retains its length" {
 
 test "blank space above a fixed input bar does not inherit unrelated sidebar paint" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const before = try canvas.Canvas.init(144, 180);
+    var before = try canvas.Canvas.init(144, 180);
     defer before.deinit();
-    const after = try canvas.Canvas.init(144, 180);
+    var after = try canvas.Canvas.init(144, 180);
     defer after.deinit();
     before.fill(28, 60, 90, 10, canvas.inkShade(32, 4));
     after.fill(28, 80, 90, 10, canvas.inkShade(32, 4));
@@ -264,9 +264,9 @@ test "blank space above a fixed input bar does not inherit unrelated sidebar pai
 test "an equal unpaired bottom margin does not produce a removal" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
     for ([_]Pixel{ @splat(255), .{ 18, 18, 22, 255 } }) |color| {
-        const before = try canvas.Canvas.init(64, 40);
+        var before = try canvas.Canvas.init(64, 40);
         defer before.deinit();
-        const after = try canvas.Canvas.init(64, 50);
+        var after = try canvas.Canvas.init(64, 50);
         defer after.deinit();
         @memset(before.pixels, color);
         @memset(after.pixels, .{ 96, 67, 77, 255 });

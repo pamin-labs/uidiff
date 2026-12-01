@@ -213,7 +213,7 @@ noinline fn shiftEvidence(before_row: []const value.Pixel, after_row: []const va
 test "one-sided stacks join across a blank seam but keep painted rows separate" {
     const canvas = @import("uidiff_test_canvas").Painters(Image);
     const ink: value.Pixel = .{ 80, 90, 140, 255 };
-    const page = try canvas.Canvas.init(55, 52);
+    var page = try canvas.Canvas.init(55, 52);
     defer page.deinit();
     page.fill(4, 4, 36, 8, ink);
     page.fill(6, 29, 36, 15, ink);
@@ -230,10 +230,10 @@ test "one-sided stacks join across a blank seam but keep painted rows separate" 
     try std.testing.expectEqual(@as(usize, 2), apply(&pass, &boxes, boxes.len));
 }
 
-test {
+test "joined compact card edits leave the row move beside them" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
     const moves = @import("../moves.zig");
-    const before, const after = try canvas.compactCardEdits();
+    var before, var after = try canvas.compactCardEdits();
     defer before.deinit();
     defer after.deinit();
     const label = Box.fromPixels(52, 44, 56, 12);

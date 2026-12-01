@@ -477,7 +477,7 @@ fn setOpaque(dst: []u8) void {
 }
 
 test "RGBA8 rows unfilter in place under every filter as into a separate row" {
-    var prng: std.Random.DefaultPrng = .init(0x1a7e);
+    var prng: std.Random.DefaultPrng = .init(std.testing.random_seed);
     const random = prng.random();
     // Widths around the vector block, and shifts below and past it.
     const max_stride = 3 * scanline_bytes + channels;

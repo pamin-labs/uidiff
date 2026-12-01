@@ -92,10 +92,6 @@ fn answerAll(io: Io, blocks: *reuse.LargeBlocks, source: anytype, output: *Io.Wr
     }
 }
 
-fn expectLine(comptime expected: []const u8, line: []const u8) !void {
-    try std.testing.expectEqualStrings(expected ++ "\n", line);
-}
-
 test "input lines are answered in order and the worst status wins" {
     const io = std.testing.io;
     const long: [max_line_bytes + 1]u8 = @splat('x');
@@ -115,13 +111,13 @@ test "input lines are answered in order and the worst status wins" {
     defer output.deinit();
     const status = try lines(io, &blocks, &input, &output.writer);
     try std.testing.expectEqual(Status.failed, status);
-    try expectLine(
-        \\{"status":2,"error":"FileNotFound","path":"missing-before.png"}
-        \\{"status":2,"error":"LineTooLong"}
-        \\{"status":2,"error":"InvalidInput"}
-        \\{"status":2,"error":"InvalidScale"}
-        \\{"status":2,"error":"LineTooLong"}
-    , output.written());
+    try @import("run/answer_lines.zig").expectFailures(&.{
+        .{ .@"error" = "FileNotFound", .path = "missing-before.png" },
+        .{ .@"error" = "LineTooLong" },
+        .{ .@"error" = "InvalidInput" },
+        .{ .@"error" = "InvalidScale" },
+        .{ .@"error" = "LineTooLong" },
+    }, output.written());
 }
 
 test "command line requests are answered in order" {
@@ -135,10 +131,10 @@ test "command line requests are answered in order" {
     };
     const status = try requests(std.testing.io, &blocks, &list, &output.writer);
     try std.testing.expectEqual(Status.failed, status);
-    try expectLine(
-        \\{"status":2,"error":"FileNotFound","path":"missing-a.png"}
-        \\{"status":2,"error":"FileNotFound","path":"missing-c.png"}
-    , output.written());
+    try @import("run/answer_lines.zig").expectFailures(&.{
+        .{ .@"error" = "FileNotFound", .path = "missing-a.png" },
+        .{ .@"error" = "FileNotFound", .path = "missing-c.png" },
+    }, output.written());
 }
 
 test "a caller that waits for each answer before the next line is answered" {
@@ -192,10 +188,10 @@ test "a caller that waits for each answer before the next line is answered" {
     const status = lines(io, &blocks, &input, &output.interface);
     thread.join();
     try std.testing.expectEqual(Status.failed, try status);
-    try expectLine(
-        \\{"status":2,"error":"FileNotFound","path":"missing-a.png"}
-        \\{"status":2,"error":"FileNotFound","path":"missing-c.png"}
-    , caller.received.written());
+    try @import("run/answer_lines.zig").expectFailures(&.{
+        .{ .@"error" = "FileNotFound", .path = "missing-a.png" },
+        .{ .@"error" = "FileNotFound", .path = "missing-c.png" },
+    }, caller.received.written());
 }
 
 test "a request reading the sheet the request before it writes waits for it" {
@@ -245,11 +241,11 @@ test "a request reading the sheet the request before it writes waits for it" {
         var output: Io.Writer.Allocating = .init(allocator);
         defer output.deinit();
         _ = try lines(io, &blocks, &input, &output.writer);
-        var answers = std.mem.splitScalar(u8, output.written(), '\n');
+        var replies = std.mem.splitScalar(u8, output.written(), '\n');
         for ([_]Status{ .unchanged, .changed }) |expected| {
-            const answer = try std.json.parseFromSlice(struct { status: u8 }, allocator, answers.next().?, .{ .ignore_unknown_fields = true });
+            const answer = try std.json.parseFromSlice(struct { status: Status }, allocator, replies.next().?, .{ .ignore_unknown_fields = true });
             defer answer.deinit();
-            try std.testing.expectEqual(@backingInt(expected), answer.value.status);
+            try std.testing.expectEqual(expected, answer.value.status);
         }
         // The second pass starts from a stale sheet.
         try tmp.dir.writeFile(io, .{ .sub_path = "sheet.png", .data = image.written() });

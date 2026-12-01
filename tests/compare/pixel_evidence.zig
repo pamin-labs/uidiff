@@ -35,9 +35,9 @@ fn coverageGlyph(image: canvas.Canvas, phase: i32) void {
 }
 
 test "one-step noise and two-step red variation are ignored" {
-    const before = try canvas.Canvas.square();
+    var before = try canvas.Canvas.square();
     defer before.deinit();
-    const after = try canvas.Canvas.square();
+    var after = try canvas.Canvas.square();
     defer after.deinit();
     after.pixels[0][0] = 254;
     try expect.count(before, after, 0);
@@ -46,9 +46,9 @@ test "one-step noise and two-step red variation are ignored" {
 }
 
 test "eight-step token color and grey block or stroke changes are detected" {
-    const before = try canvas.Canvas.square();
+    var before = try canvas.Canvas.square();
     defer before.deinit();
-    const after = try canvas.Canvas.square();
+    var after = try canvas.Canvas.square();
     defer after.deinit();
     before.fill(10, 10, canvas.block_size, canvas.block_size, .{ 0x63, 0x65, 0x69, 255 });
     after.fill(10, 10, canvas.block_size, canvas.block_size, .{ 0x5b, 0x5d, 0x61, 255 });
@@ -63,9 +63,9 @@ test "eight-step token color and grey block or stroke changes are detected" {
 }
 
 test "one-pixel sideways shift of an anti-aliased sample.diagonal is ignored" {
-    const before = try canvas.diagonal(0);
+    var before = try canvas.diagonal(0);
     defer before.deinit();
-    const after = try canvas.diagonal(1);
+    var after = try canvas.diagonal(1);
     defer after.deinit();
     // An eight-step grey change already clears the YIQ threshold.
     for (before.pixels, after.pixels) |old, new| {
@@ -75,10 +75,10 @@ test "one-pixel sideways shift of an anti-aliased sample.diagonal is ignored" {
 }
 
 test "thin aliased diagonals, dotted lines and crosses survive grouping" {
-    const before = try canvas.Canvas.init(200, 200);
+    var before = try canvas.Canvas.init(200, 200);
     defer before.deinit();
     for ([_]enum { diagonal, dots, cross }{ .diagonal, .dots, .cross }) |mark| {
-        const after = try canvas.Canvas.init(200, 200);
+        var after = try canvas.Canvas.init(200, 200);
         defer after.deinit();
         const box = switch (mark) {
             .diagonal => diagonal: {
@@ -97,14 +97,14 @@ test "thin aliased diagonals, dotted lines and crosses survive grouping" {
                 break :cross expect.paddedBox(120, 120, 7, 7);
             },
         };
-        try expect.check(before, after, 1, &.{.{ .before = box, .after = box }});
+        try expect.check(before, after, .one, &.{.{ .before = box, .after = box }});
     }
 }
 
 test "weak edge recolors need cardinal support before sample.diagonal grouping" {
-    const before = try canvas.Canvas.square();
+    var before = try canvas.Canvas.square();
     defer before.deinit();
-    const after = try canvas.Canvas.square();
+    var after = try canvas.Canvas.square();
     defer after.deinit();
     @memset(before.pixels, canvas.inkShade(24, 4));
     @memset(after.pixels, canvas.inkShade(24, 4));
@@ -119,17 +119,17 @@ test "weak edge recolors need cardinal support before sample.diagonal grouping" 
     before.fill(36, 16, 4, 1, canvas.inkShade(120, 4));
     after.fill(36, 16, 4, 1, canvas.inkShade(128, 4));
     const box = expect.paddedBox(36, 16, 4, 1);
-    try expect.check(before, after, 1, &.{.{ .before = box, .after = box }});
+    try expect.check(before, after, .one, &.{.{ .before = box, .after = box }});
 }
 
 test "isolated low-amplitude specks stay below the reporting minimum" {
     const side = 240;
-    const before = try canvas.Canvas.init(side, side);
+    var before = try canvas.Canvas.init(side, side);
     defer before.deinit();
     @memset(before.pixels, canvas.inkShade(200, 4));
     var prng = std.Random.DefaultPrng.init(std.testing.random_seed);
     const rand = prng.random();
-    const after = try canvas.Canvas.init(side, side);
+    var after = try canvas.Canvas.init(side, side);
     defer after.deinit();
     for ([_]u8{ 2, 4 }) |amplitude| {
         for ([_]usize{ 3, 6, 10, 14, 24 }) |spacing| {
@@ -148,9 +148,9 @@ test "isolated low-amplitude specks stay below the reporting minimum" {
 }
 
 test "recoloring diags, dots, stems and crosses preserves thin aliased marks" {
-    const before = try canvas.Canvas.init(200, 200);
+    var before = try canvas.Canvas.init(200, 200);
     defer before.deinit();
-    const after = try canvas.Canvas.init(200, 200);
+    var after = try canvas.Canvas.init(200, 200);
     defer after.deinit();
     for ([_]enum { diagonal, dots, stem, cross, red }{ .diagonal, .dots, .stem, .cross, .red }) |mark| {
         for ([_]u8{ 20, 40, 60, 80, 100 }) |tone| {
@@ -172,7 +172,7 @@ test "recoloring diags, dots, stems and crosses preserves thin aliased marks" {
                     after.row(pos[1])[56 - i] = new;
                 }
             }
-            var result = try expect.compareCanvases(before, after, 1);
+            var result = try expect.compareCanvases(before, after, .one);
             defer result.deinit(std.testing.allocator);
             try std.testing.expectEqual(@as(usize, 1), result.regions.len);
             try std.testing.expect(expect.hasRegion(result.regions, .after, 50, 50, .changed));
@@ -182,27 +182,27 @@ test "recoloring diags, dots, stems and crosses preserves thin aliased marks" {
 }
 
 test "noise clusters do not reach the minimum by widening the merge gap" {
-    const before = try canvas.Canvas.init(200, 64);
+    var before = try canvas.Canvas.init(200, 64);
     defer before.deinit();
-    const after = try canvas.Canvas.init(200, 64);
+    var after = try canvas.Canvas.init(200, 64);
     defer after.deinit();
     for (0..10) |i| after.red(6 + i * 20, 20, canvas.min_region_pixels - 1, 1, 0);
     try expect.count(before, after, 0);
 }
 
 test "high-contrast specks below the minimum are ignored" {
-    const before = try canvas.Canvas.square();
+    var before = try canvas.Canvas.square();
     defer before.deinit();
-    const after = try canvas.Canvas.square();
+    var after = try canvas.Canvas.square();
     defer after.deinit();
     after.red(10, 10, canvas.min_region_pixels - 1, 1, 0);
     try expect.count(before, after, 0);
 }
 
 test "substantial changes in each RGBA channel are detected" {
-    const before = try canvas.Canvas.square();
+    var before = try canvas.Canvas.square();
     defer before.deinit();
-    const after = try canvas.Canvas.square();
+    var after = try canvas.Canvas.square();
     defer after.deinit();
     for (0..4) |channel| {
         var color: Pixel = canvas.white;
@@ -213,22 +213,22 @@ test "substantial changes in each RGBA channel are detected" {
 }
 
 test "subpixel glyph coverage changes preserve borders and pale recolors" {
-    const before = try canvas.Canvas.init(70, 56);
+    var before = try canvas.Canvas.init(70, 56);
     defer before.deinit();
-    const after = try canvas.Canvas.init(70, 56);
+    var after = try canvas.Canvas.init(70, 56);
     defer after.deinit();
     const background: Pixel = .{ 24, 26, 29, 255 };
     @memset(before.pixels, background);
     @memset(after.pixels, background);
     coverageGlyph(before, 0);
     coverageGlyph(after, 1);
-    try expect.check(before, after, 2, &.{});
+    try expect.check(before, after, .{ .factor = 2 }, &.{});
 
     before.fill(4, 43, 14, 1, canvas.inkShade(180, 4));
     after.fill(4, 43, 14, 2, canvas.inkShade(180, 4));
     before.fill(52, 43, 10, 8, .{ 235, 236, 233, 255 });
     after.fill(52, 43, 10, 8, .{ 232, 231, 228, 255 });
-    var result = try expect.compareCanvases(before, after, 2);
+    var result = try expect.compareCanvases(before, after, .{ .factor = 2 });
     defer result.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 2), result.regions.len);
     try std.testing.expect(expect.hasRegion(result.regions, .after, 8, 44, .changed));
@@ -245,12 +245,12 @@ test "a whole-image change smaller than the noise minimum is reported" {
 
 test "one changed pixel is reported consistently in small rasters" {
     for ([_][2]usize{ .{ 1, 1 }, .{ 3, 2 }, .{ 10, 5 }, .{ 30, 30 }, .{ 1, 200 }, .{ 200, 1 } }) |size| {
-        const before = try canvas.Canvas.init(size[0], size[1]);
+        var before = try canvas.Canvas.init(size[0], size[1]);
         defer before.deinit();
-        const after = try canvas.Canvas.init(size[0], size[1]);
+        var after = try canvas.Canvas.init(size[0], size[1]);
         defer after.deinit();
         after.fill(size[0] - 1, size[1] - 1, 1, 1, .{ 255, 0, 0, 255 });
-        var found = try expect.compareCanvases(before, after, 1);
+        var found = try expect.compareCanvases(before, after, .one);
         defer found.deinit(std.testing.allocator);
         try std.testing.expectEqual(@as(usize, 1), found.regions.len);
         try std.testing.expectEqual(Kind.changed, found.regions[0].kind());

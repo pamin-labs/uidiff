@@ -319,9 +319,9 @@ fn singleCrop(image: Image, box: PixelRect, slot: usize, pane_layout: PaneLayout
 
 test "paired close-ups render enlarged content at the same zoom" {
     const painters = @import("uidiff_test_canvas").Painters(Image);
-    const before_page = try painters.Canvas.init(180, 130);
+    var before_page = try painters.Canvas.init(180, 130);
     defer before_page.deinit();
-    const after_page = try painters.Canvas.init(180, 130);
+    var after_page = try painters.Canvas.init(180, 130);
     defer after_page.deinit();
     const before_box: PixelRect = .{ .x = 40, .y = 40, .width = 30, .height = 12 };
     const after_box: PixelRect = .{ .x = 40, .y = 40, .width = 60, .height = 18 };
@@ -365,7 +365,7 @@ test "close-ups enlarge a tiny edit and average samples when shrinking" {
 
 test "close-up bounds extend outward to nearby blank rows" {
     const painters = @import("uidiff_test_canvas").Painters(Image);
-    const page = try painters.Canvas.init(52, 96);
+    var page = try painters.Canvas.init(52, 96);
     defer page.deinit();
     page.fill(20, 10, 1, 11, palette.ink);
     page.fill(20, 64, 1, 9, palette.ink);
@@ -377,7 +377,7 @@ test "close-up bounds extend outward to nearby blank rows" {
 }
 test "a narrow close-up keeps the complete labels above and beside an edit" {
     const painters = @import("uidiff_test_canvas").Painters(Image);
-    const page = try painters.Canvas.init(140, 110);
+    var page = try painters.Canvas.init(140, 110);
     defer page.deinit();
     // The nominal crop starts inside the first line and cuts the label on the right.
     page.fill(53, 23, 24, 12, palette.ink);
@@ -401,7 +401,7 @@ test "detail crop clips the height of a one-pixel-wide source" {
 
 test "close-up edges do not stop in a gap between characters" {
     const painters = @import("uidiff_test_canvas").Painters(Image);
-    const page = try painters.Canvas.init(160, 110);
+    var page = try painters.Canvas.init(160, 110);
     defer page.deinit();
     for ([_]usize{ 36, 43, 50, 57, 64, 71 }) |x| page.fill(x, 20, 5, 13, palette.ink);
     const image = page.view;
@@ -414,7 +414,7 @@ test "close-up edges do not stop in a gap between characters" {
 
 test "close-up trims an unattainable text edge while retaining the edit" {
     const painters = @import("uidiff_test_canvas").Painters(Image);
-    const page = try painters.Canvas.init(120, 180);
+    var page = try painters.Canvas.init(120, 180);
     defer page.deinit();
     // The leading edge starts in ink whose start is beyond the outward reach.
     page.fill(60, 0, 1, 64, palette.ink);
@@ -432,7 +432,7 @@ test "close-up trims an unattainable text edge while retaining the edit" {
 
 test "a close-up's blank band is measured in CSS pixels" {
     const painters = @import("uidiff_test_canvas").Painters(Image);
-    const page = try painters.Canvas.init(80, 120);
+    var page = try painters.Canvas.init(80, 120);
     defer page.deinit();
     // Ink above the edit with a band of 4 blank rows: 4 CSS pixels at 1x, 2 at 2x.
     page.fill(20, 0, 1, 40, palette.ink);
@@ -448,7 +448,7 @@ test "a close-up's blank band is measured in CSS pixels" {
 
 test "a wide close-up keeps a neighboring partial line out of its context" {
     const painters = @import("uidiff_test_canvas").Painters(Image);
-    const page = try painters.Canvas.init(560, 220);
+    var page = try painters.Canvas.init(560, 220);
     defer page.deinit();
     page.fill(180, 113, 1, 40, palette.ink);
     const image = page.view;
@@ -467,7 +467,7 @@ test "a close-up keeps the same context around the same edit on a wider sheet" {
     var context: [2]usize = undefined;
     // A 1360-wide capture draws its sheet at a larger UI scale than a 780-wide one.
     for ([_]usize{ 780, 1360 }, &context) |width, *kept| {
-        const page = try painters.Canvas.init(width, 800);
+        var page = try painters.Canvas.init(width, 800);
         defer page.deinit();
         page.fill(edit.x, edit.y, edit.width, edit.height, palette.ink);
         const image = page.view;
@@ -483,7 +483,7 @@ test "a column batch agrees with a column-by-column check in both directions" {
     const width = 150;
     const height = 70;
     var pixels: [width * height]Pixel = @splat(palette.white);
-    var prng: std.Random.DefaultPrng = .init(0xc01);
+    var prng: std.Random.DefaultPrng = .init(std.testing.random_seed);
     const random = prng.random();
     for (0..width) |x| {
         if (random.boolean()) pixels[random.intRangeLessThan(usize, 0, height) * width + x] = palette.ink;

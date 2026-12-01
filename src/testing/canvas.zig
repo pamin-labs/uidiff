@@ -21,8 +21,9 @@ pub fn Painters(comptime Image: type) type {
             }
 
             /// Releases the pixel buffer.
-            pub fn deinit(self: Canvas) void {
+            pub fn deinit(self: *Canvas) void {
                 test_allocator.free(self.pixels);
+                self.* = undefined;
             }
 
             /// Allocates the default square used by small tests.
@@ -115,15 +116,16 @@ pub fn Painters(comptime Image: type) type {
 
             /// Allocates both canvases at the same size.
             pub fn init() Allocator.Error!RowExchange {
-                const before = try Canvas.init(256, 160);
+                var before = try Canvas.init(256, 160);
                 errdefer before.deinit();
                 return .{ .before = before, .after = try Canvas.init(before.view.width, before.view.height) };
             }
 
             /// Releases both canvases.
-            pub fn deinit(self: RowExchange) void {
+            pub fn deinit(self: *RowExchange) void {
                 self.before.deinit();
                 self.after.deinit();
+                self.* = undefined;
             }
 
             /// Copies the two source bands to swapped positions.
@@ -179,7 +181,7 @@ pub fn Painters(comptime Image: type) type {
 
         /// Draws adjacent cards with independent label and value edits. The caller owns both canvases.
         pub fn compactCardEdits() Allocator.Error![2]Canvas {
-            const before = try Canvas.init(480, 164);
+            var before = try Canvas.init(480, 164);
             errdefer before.deinit();
             const after = try Canvas.init(480, 164);
             for ([_]Canvas{ before, after }) |image| {

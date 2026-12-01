@@ -279,10 +279,6 @@ fn testMove(near: usize, far: usize, height: usize, down: bool) PreviewMove {
     return if (down) .{ .before = top, .after = bottom } else .{ .before = bottom, .after = top };
 }
 
-test {
-    std.testing.refAllDecls(@This());
-}
-
 test "a three-digit shift label leaves space at both gutter edges" {
     const size = value.Size{ .width = 400, .height = 500 };
     const pane_layout = PaneLayout.init(size, size);
@@ -431,4 +427,8 @@ test "a label on rows only an earlier ribbon's wedge draws is dropped" {
     var with_wedge = [_]Ribbon{ earlier, short };
     placeLabels(&with_wedge, pane_layout, panes);
     try std.testing.expectEqual(@as(?LabelPlace, null), with_wedge[1].place);
+}
+
+test {
+    std.testing.refAllDecls(@This());
 }

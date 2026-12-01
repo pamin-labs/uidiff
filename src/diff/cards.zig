@@ -157,7 +157,7 @@ fn outlineSides(image: Image, middle: usize, edge: Edge, lane: ColumnRange, reac
 test "a one pixel offset cannot establish rounded sides at the bottom row" {
     const canvas = @import("uidiff_test_canvas").Painters(Image);
     const height = 6;
-    const page = try canvas.Canvas.init(16, height);
+    var page = try canvas.Canvas.init(16, height);
     defer page.deinit();
     page.fill(4, height - 1, 8, 1, .{ 130, 134, 140, 255 });
     const image = page.view;
@@ -170,7 +170,7 @@ test "rounded panel sides connect to the rule rather than nearby ink" {
     const y: usize = height - 1;
     const ink: Pixel = .{ 130, 134, 140, 255 };
     const canvas = @import("uidiff_test_canvas").Painters(Image);
-    const page = try canvas.Canvas.init(width, height);
+    var page = try canvas.Canvas.init(width, height);
     defer page.deinit();
     const image = page.view;
     const band: ColumnRange = .{ .x = 24, .width = 48 };

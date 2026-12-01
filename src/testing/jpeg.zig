@@ -34,6 +34,12 @@ pub fn startOfFrame(kind: Frame, width: u16, height: u16) [13]u8 {
     return segment;
 }
 
+/// A start-of-image marker and a start-of-frame segment, the least a
+/// header probe reads.
+pub fn header(kind: Frame, width: u16, height: u16) [soi.len + 13]u8 {
+    return soi ++ startOfFrame(kind, width, height);
+}
+
 /// A 1×1 progressive frame whose scans each send one bit plane of one zero
 /// coefficient, for the scan-limit cases.
 pub fn progressive(comptime scans: usize) [progressive_header.len + scans * scan_bytes + eoi.len]u8 {

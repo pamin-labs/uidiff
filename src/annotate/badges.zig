@@ -198,10 +198,6 @@ fn outerDiameter(radius: BaseUnit, pane_layout: PaneLayout) usize {
     return 2 * pane_layout.toSheet(radius.plus(draw.badge_ring)) + 1;
 }
 
-test {
-    std.testing.refAllDecls(@This());
-}
-
 test "small panes enlarge by an integer and keep badges clear of their boxes" {
     const min_preview_side = geometry.min_preview_side;
     const offsetMark = geometry.offsetMark;
@@ -250,4 +246,8 @@ test "badge digits preserve native bold bitmap coverage" {
             }
         }
     }
+}
+
+test {
+    std.testing.refAllDecls(@This());
 }

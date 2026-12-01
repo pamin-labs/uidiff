@@ -6,9 +6,9 @@ const expect = uidiff_testing.expect;
 const canvas = uidiff_testing.canvas;
 
 test "separate table cell edits stay separate unless both rows exchange intact" {
-    const pair = try canvas.RowExchange.init();
+    var pair = try canvas.RowExchange.init();
     defer pair.deinit();
-    const before, const after = .{ pair.before, pair.after };
+    var before, var after = .{ pair.before, pair.after };
     const upper, const pitch = .{ canvas.RowExchange.upper, canvas.RowExchange.pitch };
     const left = 24;
     const right = 140;
@@ -17,22 +17,22 @@ test "separate table cell edits stay separate unless both rows exchange intact" 
         before.fill(x, upper + pitch, 30, 16, canvas.inkShade(126, 4));
     }
     pair.exchange();
-    var table = try expect.compareCanvases(before, after, 1);
+    var table = try expect.compareCanvases(before, after, .one);
     defer table.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 1), table.regions.len);
     try std.testing.expect(expect.hasRegion(table.regions, .after, left + 1, upper + 1, .changed));
     try std.testing.expect(expect.hasRegion(table.regions, .after, right + 1, upper + pitch + 1, .changed));
     after.fill(right, upper + pitch, 30, 16, canvas.inkShade(172, 4));
-    var independent = try expect.compareCanvases(before, after, 1);
+    var independent = try expect.compareCanvases(before, after, .one);
     defer independent.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 4), independent.regions.len);
     try std.testing.expect(expect.hasRegion(independent.regions, .after, right + 1, upper + pitch + 1, .changed));
 }
 
 test "a tab transfer groups its indicator and reciprocal label colors" {
-    const before = try canvas.Canvas.init(256, 120);
+    var before = try canvas.Canvas.init(256, 120);
     defer before.deinit();
-    const after = try canvas.Canvas.init(256, 120);
+    var after = try canvas.Canvas.init(256, 120);
     defer after.deinit();
     const active = canvas.inkShade(32, 4);
     const idle = canvas.inkShade(112, 4);
@@ -43,7 +43,7 @@ test "a tab transfer groups its indicator and reciprocal label colors" {
     after.fill(32, 24, 68, 9, idle);
     after.fill(108, 24, 78, 9, active);
     after.fill(108, 47, 82, 3, indicator);
-    var transfer = try expect.compareCanvases(before, after, 1);
+    var transfer = try expect.compareCanvases(before, after, .one);
     defer transfer.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 1), transfer.regions.len);
     try std.testing.expect(expect.hasRegion(transfer.regions, .before, 25, 48, .changed));
@@ -52,7 +52,7 @@ test "a tab transfer groups its indicator and reciprocal label colors" {
     // Rename the right-hand label at the same time as moving the indicator.
     after.fill(108, 24, 78, 9, canvas.white);
     after.line(108, 186, 24, 7, 48);
-    var separate = try expect.compareCanvases(before, after, 1);
+    var separate = try expect.compareCanvases(before, after, .one);
     defer separate.deinit(std.testing.allocator);
     try std.testing.expect(separate.regions.len > 1);
     try std.testing.expect(expect.hasRegion(separate.regions, .before, 110, 25, .changed));
@@ -60,9 +60,9 @@ test "a tab transfer groups its indicator and reciprocal label colors" {
 }
 
 test "a card grid pairs translated cards across the gutter only when their pixels agree" {
-    const before = try canvas.Canvas.init(340, 130);
+    var before = try canvas.Canvas.init(340, 130);
     defer before.deinit();
-    const after = try canvas.Canvas.init(340, 130);
+    var after = try canvas.Canvas.init(340, 130);
     defer after.deinit();
     const x = 24;
     const pitch = 100;
@@ -73,14 +73,14 @@ test "a card grid pairs translated cards across the gutter only when their pixel
         before.fill(x + pitch * slot, top, width, height, canvas.inkShade(ink, 4));
         if (slot > 0) after.fill(x + pitch * (slot - 1), top, width, height, canvas.inkShade(ink, 4));
     }
-    var shifted = try expect.compareCanvases(before, after, 1);
+    var shifted = try expect.compareCanvases(before, after, .one);
     defer shifted.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 3), shifted.regions.len);
     try std.testing.expect(expect.hasRegion(shifted.regions, .before, x + 1, top + 1, .removed));
     try std.testing.expectEqual(@as(f64, @floatFromInt(pitch)), shifted.regions[1].before.?.x - shifted.regions[1].after.?.x);
     try std.testing.expectEqual(@as(f64, @floatFromInt(pitch)), shifted.regions[2].before.?.x - shifted.regions[2].after.?.x);
 
-    var inserted = try expect.compareCanvases(after, before, 1);
+    var inserted = try expect.compareCanvases(after, before, .one);
     defer inserted.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 3), inserted.regions.len);
     try std.testing.expect(expect.hasRegion(inserted.regions, .after, x + 1, top + 1, .inserted));
@@ -90,7 +90,7 @@ test "a card grid pairs translated cards across the gutter only when their pixel
     }
 
     after.fill(x + 10, top + 11, 12, 8, .{ 230, 59, 110, 255 });
-    var edited = try expect.compareCanvases(before, after, 1);
+    var edited = try expect.compareCanvases(before, after, .one);
     defer edited.deinit(std.testing.allocator);
     try std.testing.expect(expect.hasRegion(edited.regions, .before, x + 11, top + 12, .changed));
     try std.testing.expect(expect.hasRegion(edited.regions, .after, x + 11, top + 12, .changed));

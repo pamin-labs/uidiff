@@ -208,9 +208,9 @@ fn sampleBand(comptime mode: enum { color, silhouette }, pair: value.Pair, sampl
 test "growth pairs an edited row head with its displaced body" {
     const row_key = @import("row_key.zig");
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const before = try canvas.Canvas.init(200, 180);
+    var before = try canvas.Canvas.init(200, 180);
     defer before.deinit();
-    const after = try canvas.Canvas.init(200, 220);
+    var after = try canvas.Canvas.init(200, 220);
     defer after.deinit();
     before.fill(10, 70, 22, 29, .{ 95, 125, 180, 255 });
     before.fill(100, 74, 16, 12, canvas.inkShade(45, 4));
@@ -237,9 +237,9 @@ test "growth pairs an edited row head with its displaced body" {
 test "an inserted row precedes the moved recolor in an ambiguous alignment" {
     const row_key = @import("row_key.zig");
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const before = try canvas.Canvas.init(120, 160);
+    var before = try canvas.Canvas.init(120, 160);
     defer before.deinit();
-    const after = try canvas.Canvas.init(120, 160);
+    var after = try canvas.Canvas.init(120, 160);
     defer after.deinit();
     before.fill(30, 24, 70, 56, .{ 180, 180, 184, 255 });
     after.fill(40, 24, 50, 10, .{ 112, 141, 168, 255 });

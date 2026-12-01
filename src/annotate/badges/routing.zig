@@ -182,7 +182,7 @@ test "overview leaders move a blocked badge near the edited box" {
     const painters = @import("uidiff_test_canvas").Painters(Image);
     const width = 320;
     const height = 200;
-    const page = try painters.Canvas.init(width, height);
+    var page = try painters.Canvas.init(width, height);
     defer page.deinit();
     const image = page.view;
     const crop: Crop = .{
@@ -207,7 +207,7 @@ test "an in-pane badge avoids text directly above the edited box" {
     const painters = @import("uidiff_test_canvas").Painters(Image);
     const width = 240;
     const height = 180;
-    const page = try painters.Canvas.init(width, height);
+    var page = try painters.Canvas.init(width, height);
     defer page.deinit();
     const image = page.view;
     const crop: Crop = .{

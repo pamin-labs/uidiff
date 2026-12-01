@@ -85,9 +85,9 @@ fn columnMotion(scope: Scope, aligned: rows.Aligned, move: value.Move) bool {
 
 test "an aligned blank tail contributes no phantom move" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const before = try canvas.Canvas.init(64, 32);
+    var before = try canvas.Canvas.init(64, 32);
     defer before.deinit();
-    const after = try canvas.Canvas.init(64, 64);
+    var after = try canvas.Canvas.init(64, 64);
     defer after.deinit();
     const span: value.ColumnRange = .{ .x = 0, .width = 64 };
     const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .limits = @import("bands.zig").test_limits, .lane = span, .part = .whole };
