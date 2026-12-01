@@ -84,17 +84,17 @@ fn measureStages(io: Io, clock: Io.Clock, allocator: std.mem.Allocator, before_p
     var encoded: Io.Writer.Allocating = .init(allocator);
     defer encoded.deinit();
 
-    for (&stages.decode, &stages.compare) |*dec_time, *cmp_time| {
+    for (&stages.decode, &stages.compare) |*decode_ms, *compare_ms| {
         const start = Io.Clock.Timestamp.now(io, clock);
         var before = try uidiff.decode(allocator, before_bytes, uidiff.max_decode_bytes);
         defer before.deinit();
         var after = try uidiff.decode(allocator, after_bytes, uidiff.max_decode_bytes);
         defer after.deinit();
-        dec_time.* = elapsed(start, io);
+        decode_ms.* = elapsed(start, io);
         const compare_start = Io.Clock.Timestamp.now(io, clock);
         var result = try uidiff.compare(allocator, .{ .before = before.image, .after = after.image }, options);
         defer result.deinit(allocator);
-        cmp_time.* = elapsed(compare_start, io);
+        compare_ms.* = elapsed(compare_start, io);
     }
 
     // Time the sheet API, which encodes as --annotate does, in separate

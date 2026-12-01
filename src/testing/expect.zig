@@ -19,9 +19,9 @@ pub fn hasRegion(found: []const uidiff.Region, side: uidiff.Side, x: usize, y: u
 }
 
 /// Adds the normal report padding to an expected test box.
-pub fn paddedBox(x: usize, y: usize, w: usize, h: usize) uidiff.Box {
+pub fn paddedBox(x: usize, y: usize, width: usize, height: usize) uidiff.Box {
     const region_padding = uidiff.region_padding;
-    return uidiff.Box.fromPixels(x - region_padding, y - region_padding, w + 2 * region_padding, h + 2 * region_padding);
+    return uidiff.Box.fromPixels(x - region_padding, y - region_padding, width + 2 * region_padding, height + 2 * region_padding);
 }
 
 /// Checks region geometry, and so kind, and report numbering in order.

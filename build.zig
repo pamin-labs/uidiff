@@ -404,9 +404,9 @@ fn addBenchmark(b: *Build, target: Build.ResolvedTarget, optimize: Optimize, uid
     const after = b.option([]const u8, "bench-after", "Benchmark a custom after image");
     const scale = b.option([]const u8, "bench-scale", "Device pixels per CSS pixel for a custom pair (the CLI's default when unset)");
     if (before != null or after != null) {
-        if (before) |a| if (after) |z| {
+        if (before) |before_path| if (after) |after_path| {
             const run = b.addRunArtifact(bench);
-            run.addArgs(&.{ "custom", a, z });
+            run.addArgs(&.{ "custom", before_path, after_path });
             if (scale) |scale_text| run.addArg(scale_text);
             step.dependOn(&run.step);
             return;
