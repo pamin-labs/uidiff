@@ -36,14 +36,14 @@ pub fn Painters(comptime Image: type) type {
             }
 
             /// Copies a source interval into this image.
-            pub fn copyRows(self: Canvas, dest: usize, from: Canvas, first: usize, end: usize) void {
-                const w = self.view.width;
-                @memcpy(self.pixels[dest * w ..][0 .. (end - first) * w], from.pixels[first * w .. end * w]);
+            pub fn copyRows(self: Canvas, target_y: usize, source: Canvas, first: usize, end: usize) void {
+                const width = self.view.width;
+                @memcpy(self.pixels[target_y * width ..][0 .. (end - first) * width], source.pixels[first * width .. end * width]);
             }
 
             /// Copies part of each row into the corresponding destination columns.
-            pub fn copyColumns(self: Canvas, from: Canvas, left: usize, right: usize, first: usize, end: usize, dest: usize) void {
-                for (first..end, dest..) |old_y, new_y| @memcpy(self.row(new_y)[left..right], from.row(old_y)[left..right]);
+            pub fn copyColumns(self: Canvas, target_y: usize, source: Canvas, first: usize, end: usize, left: usize, right: usize) void {
+                for (first..end, target_y..) |source_y, row_y| @memcpy(self.row(row_y)[left..right], source.row(source_y)[left..right]);
             }
 
             /// Paints repeated lines with distinct procedural strokes.
@@ -78,8 +78,8 @@ pub fn Painters(comptime Image: type) type {
             }
 
             /// Replaces the red channel in a rectangle.
-            pub fn red(self: Canvas, x: usize, y: usize, w: usize, h: usize, value: u8) void {
-                for (y..y + h) |j| for (self.row(j)[x..][0..w]) |*pixel| {
+            pub fn red(self: Canvas, x: usize, y: usize, width: usize, height: usize, value: u8) void {
+                for (y..y + height) |row_y| for (self.row(row_y)[x..][0..width]) |*pixel| {
                     pixel[0] = value;
                 };
             }
@@ -90,15 +90,15 @@ pub fn Painters(comptime Image: type) type {
             }
 
             /// Fills a rectangle with a single RGBA color.
-            pub fn fill(self: Canvas, x: usize, y: usize, w: usize, h: usize, color: Pixel) void {
-                for (y..y + h) |j| @memset(self.row(j)[x..][0..w], color);
+            pub fn fill(self: Canvas, x: usize, y: usize, width: usize, height: usize, color: Pixel) void {
+                for (y..y + height) |row_y| @memset(self.row(row_y)[x..][0..width], color);
             }
 
             /// Allocates a copy with added rows.
-            pub fn insert(self: Canvas, y: usize, rows: usize, growth: usize) Allocator.Error!Canvas {
+            pub fn insert(self: Canvas, y: usize, count: usize, growth: usize) Allocator.Error!Canvas {
                 const after = try init(self.view.width, self.view.height + growth);
                 after.copyRows(0, self, 0, y);
-                after.copyRows(y + rows, self, y, after.view.height - rows);
+                after.copyRows(y + count, self, y, after.view.height - count);
                 return after;
             }
         };

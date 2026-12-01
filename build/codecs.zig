@@ -38,9 +38,9 @@ const PinnedSource = struct {
     name: []const u8,
     text: []const u8,
 
-    fn replaceExactly(self: *PinnedSource, allocator: std.mem.Allocator, from: []const u8, to: []const u8, expected_count: usize) void {
-        self.requireMatches(from, expected_count);
-        self.text = std.mem.replaceOwned(u8, allocator, self.text, from, to) catch @panic("OOM");
+    fn replaceExactly(self: *PinnedSource, allocator: std.mem.Allocator, pattern: []const u8, replacement: []const u8, expected_count: usize) void {
+        self.requireMatches(pattern, expected_count);
+        self.text = std.mem.replaceOwned(u8, allocator, self.text, pattern, replacement) catch @panic("OOM");
     }
 
     fn replaceRange(self: *PinnedSource, allocator: std.mem.Allocator, first: []const u8, last: []const u8, replacement: []const u8) void {
@@ -58,17 +58,17 @@ const PinnedSource = struct {
         return self.text[begin..end];
     }
 
-    fn requireMatches(self: PinnedSource, from: []const u8, expected_count: usize) void {
-        const match_count = std.mem.count(u8, self.text, from);
-        if (match_count != expected_count) self.failMatch(from, expected_count, match_count);
+    fn requireMatches(self: PinnedSource, pattern: []const u8, expected_count: usize) void {
+        const match_count = std.mem.count(u8, self.text, pattern);
+        if (match_count != expected_count) self.failMatch(pattern, expected_count, match_count);
     }
 
-    fn indexFrom(self: PinnedSource, from: []const u8, start: usize) usize {
-        return std.mem.indexOfPos(u8, self.text, start, from) orelse self.failMatch(from, 1, 0);
+    fn indexFrom(self: PinnedSource, pattern: []const u8, start: usize) usize {
+        return std.mem.indexOfPos(u8, self.text, start, pattern) orelse self.failMatch(pattern, 1, 0);
     }
 
-    fn failMatch(self: PinnedSource, from: []const u8, expected_count: usize, match_count: usize) noreturn {
-        const prefix = from[0..@min(from.len, 64)];
+    fn failMatch(self: PinnedSource, pattern: []const u8, expected_count: usize, match_count: usize) noreturn {
+        const prefix = pattern[0..@min(pattern.len, 64)];
         std.debug.panic("{s}: pinned codec edit \"{f}\" expected {d} matches, found {d}", .{
             self.name, std.zig.fmtString(prefix), expected_count, match_count,
         });

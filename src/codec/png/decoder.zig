@@ -14,17 +14,17 @@ const Profile = scanlines.Profile;
 /// Malformed PNG bytes, a decode past the memory budget, or allocation failure.
 pub const DecodeError = stb.DecodeError;
 
-/// Decodes the probed dimensions through the scanline decoder within cap,
+/// Decodes the probed dimensions through the scanline decoder within budget_bytes,
 /// or, for input it leaves to stb, through stb within stb's budget.
-pub fn decode(allocator: Allocator, bytes: []const u8, header: stb.Header, cap: usize) DecodeError![]value.Pixel {
-    if (try loadStreaming(allocator, bytes, header, cap)) |pixels| return pixels;
-    return stb.loadLegacy(allocator, bytes, header, cap);
+pub fn decode(allocator: Allocator, bytes: []const u8, header: stb.Header, budget_bytes: usize) DecodeError![]value.Pixel {
+    if (try loadStreaming(allocator, bytes, header, budget_bytes)) |pixels| return pixels;
+    return stb.loadLegacy(allocator, bytes, header, budget_bytes);
 }
 
-/// Runs bounded scanline decoding, charging its pixels and scratch to cap.
+/// Runs bounded scanline decoding, charging its pixels and scratch to budget_bytes.
 /// Null requests the legacy fallback.
-pub fn loadStreaming(allocator: Allocator, bytes: []const u8, header: stb.Header, cap: usize) DecodeError!?[]value.Pixel {
-    memory.begin(allocator, cap);
+pub fn loadStreaming(allocator: Allocator, bytes: []const u8, header: stb.Header, budget_bytes: usize) DecodeError!?[]value.Pixel {
+    memory.begin(allocator, budget_bytes);
     defer memory.end();
     return scanlines.decode(bytes, header.size);
 }
@@ -186,11 +186,11 @@ test "scanline decoding needs only its own memory and stb keeps its worst-case b
     const header = try stb.probe(encoded.written());
     // Far below stb's budget, which charges three images and a fixed
     // headroom, and above the scanline path's pixels and scratch.
-    const cap = 512 * 1024;
-    const pixels = try decode(allocator, encoded.written(), header, cap);
+    const budget_bytes = 512 * 1024;
+    const pixels = try decode(allocator, encoded.written(), header, budget_bytes);
     defer memory.freeBlock(@constCast(pixels.ptr));
     try std.testing.expectEqual(value.Pixel{ filtered[1], filtered[2], filtered[3], 255 }, pixels[0]);
-    try std.testing.expectError(error.ImageTooLarge, stb.loadLegacy(allocator, encoded.written(), header, cap));
+    try std.testing.expectError(error.ImageTooLarge, stb.loadLegacy(allocator, encoded.written(), header, budget_bytes));
 }
 
 test "RGB8 preserves legacy checksum tolerance" {

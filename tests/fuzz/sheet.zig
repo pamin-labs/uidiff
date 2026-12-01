@@ -12,7 +12,7 @@ const Move = uidiff.Move;
 /// What makes the fuzzed input invalid, if anything.
 const Flaw = enum { none, fractional, outside, empty, still_move, empty_revealed, invalid_scale };
 
-const max_regions = 2;
+const max_fuzz_regions = 2;
 
 /// Scales no comparison accepts.
 const invalid_factors = [_]f64{ 0, -1, -std.math.inf(f64), std.math.inf(f64), std.math.nan(f64) };
@@ -27,8 +27,8 @@ fn fuzzSheet(_: void, smith: *testing.Smith) !void {
     const before = fuzz.image(smith, &before_pixels);
     const after = fuzz.image(smith, &after_pixels);
     const pair: uidiff.Pair = .{ .before = before, .after = after };
-    var storage: [max_regions]Region = undefined;
-    var regions: []Region = storage[0..smith.valueRangeAtMost(u8, 0, max_regions)];
+    var storage: [max_fuzz_regions]Region = undefined;
+    var regions: []Region = storage[0..smith.valueRangeAtMost(u8, 0, max_fuzz_regions)];
     for (regions, 1..) |*region, number| {
         const sides = smith.valueRangeAtMost(u8, 1, 3);
         region.* = .{

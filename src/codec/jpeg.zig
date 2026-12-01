@@ -81,12 +81,12 @@ pub fn probe(bytes: []const u8) DecodeError!Header {
     return error.InvalidImage;
 }
 
-/// Decodes RGBA8 with the size and cap validated by the codec registry.
+/// Decodes RGBA8 with the size and budget_bytes validated by the codec registry.
 /// The caller frees the returned codec block with memory.freeBlock.
-pub fn decode(allocator: Allocator, bytes: []const u8, header: Header, cap: usize) DecodeError![]Pixel {
+pub fn decode(allocator: Allocator, bytes: []const u8, header: Header, budget_bytes: usize) DecodeError![]Pixel {
     const count = header.size.width * header.size.height;
     const length = std.math.cast(c_ulong, bytes.len) orelse return error.ImageTooLarge;
-    memory.begin(allocator, cap);
+    memory.begin(allocator, budget_bytes);
     defer memory.end();
     var run: Decode = .{ .bytes = bytes, .length = length, .size = header.size, .count = count };
     var decoder = std.mem.zeroes(c.jpeg_decompress_struct);

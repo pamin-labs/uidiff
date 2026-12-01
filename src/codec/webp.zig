@@ -28,16 +28,16 @@ pub fn probe(bytes: []const u8) DecodeError!Header {
 }
 
 /// Decodes RGBA8 pixels of the header's probed size. Assumes
-/// size.pixelCount() is not null and asserts the pixels fit cap, as the codec
+/// size.pixelCount() is not null and asserts the pixels fit budget_bytes, as the codec
 /// registry checked. The caller owns the returned codec block and frees it
 /// with memory.freeBlock.
-pub fn decode(allocator: Allocator, bytes: []const u8, header: Header, cap: usize) DecodeError![]Pixel {
+pub fn decode(allocator: Allocator, bytes: []const u8, header: Header, budget_bytes: usize) DecodeError![]Pixel {
     const size = header.size;
     const count = size.width * size.height;
     const output_bytes = count * @sizeOf(Pixel);
-    std.debug.assert(output_bytes <= cap);
+    std.debug.assert(output_bytes <= budget_bytes);
     // WebPDecodeRGBAInto writes every byte on success. Failure releases the
-    // block before it escapes. The output is charged against cap above, so
+    // block before it escapes. The output is charged against budget_bytes above, so
     // it is allocated outside the decoder's scratch budget.
     const out = memory.allocBlock(allocator, output_bytes) orelse return error.OutOfMemory;
     errdefer memory.freeBlock(out.ptr);
@@ -45,7 +45,7 @@ pub fn decode(allocator: Allocator, bytes: []const u8, header: Header, cap: usiz
     // The stride is at most the pixel cap's row width in bytes, which fits c_int.
     const stride: c_int = @intCast(size.width * @sizeOf(Pixel));
     // libwebp checks that the bitstream's dimensions fit the buffer and stride.
-    memory.begin(allocator, cap - output_bytes);
+    memory.begin(allocator, budget_bytes - output_bytes);
     defer memory.end();
     // The shipped decoder is built for RGBA output only (addWebpRgbaOutput
     // in build/codecs.zig), so this must stay an RGBA entry point.

@@ -5,7 +5,7 @@ const uidiff = @import("uidiff");
 const Io = std.Io;
 
 /// Bad arguments, or a failure of the measured pipeline or the report.
-pub const BenchError = std.process.Args.ToSliceError || uidiff.FileCompareError || uidiff.EncodeError ||
+pub const MainError = std.process.Args.ToSliceError || uidiff.FileCompareError || uidiff.EncodeError ||
     Io.Writer.Error || Io.Clock.ResolutionError || error{InvalidArguments};
 
 /// Per-round timings of each stage, in milliseconds.
@@ -33,7 +33,7 @@ const rounds = 15;
 
 /// Runs one pair in its own process so measurements have independent peak RSS.
 /// Arguments: name, before path, after path and an optional scale.
-pub fn main(init: std.process.Init) BenchError!void {
+pub fn main(init: std.process.Init) MainError!void {
     const args = try init.minimal.args.toSlice(init.arena.allocator());
     if (args.len != 4 and args.len != 5) return error.InvalidArguments;
     var options: uidiff.FileCompareOptions = .{};
@@ -76,7 +76,7 @@ pub fn main(init: std.process.Init) BenchError!void {
     try stdout.interface.flush();
 }
 
-fn measureStages(io: Io, clock: Io.Clock, allocator: std.mem.Allocator, before_path: []const u8, after_path: []const u8, options: uidiff.CompareOptions, stages: *Stages) BenchError!void {
+fn measureStages(io: Io, clock: Io.Clock, allocator: std.mem.Allocator, before_path: []const u8, after_path: []const u8, options: uidiff.CompareOptions, stages: *Stages) MainError!void {
     const before_bytes = try uidiff.readFile(io, allocator, before_path);
     defer allocator.free(before_bytes);
     const after_bytes = try uidiff.readFile(io, allocator, after_path);
@@ -84,17 +84,17 @@ fn measureStages(io: Io, clock: Io.Clock, allocator: std.mem.Allocator, before_p
     var encoded: Io.Writer.Allocating = .init(allocator);
     defer encoded.deinit();
 
-    for (&stages.decode, &stages.compare) |*dec_time, *cmp_time| {
+    for (&stages.decode, &stages.compare) |*decode_ms, *compare_ms| {
         const start = Io.Clock.Timestamp.now(io, clock);
         var before = try uidiff.decode(allocator, before_bytes, uidiff.max_decode_bytes);
         defer before.deinit();
         var after = try uidiff.decode(allocator, after_bytes, uidiff.max_decode_bytes);
         defer after.deinit();
-        dec_time.* = elapsed(start, io);
+        decode_ms.* = elapsed(start, io);
         const compare_start = Io.Clock.Timestamp.now(io, clock);
         var result = try uidiff.compare(allocator, .{ .before = before.image, .after = after.image }, options);
         defer result.deinit(allocator);
-        cmp_time.* = elapsed(compare_start, io);
+        compare_ms.* = elapsed(compare_start, io);
     }
 
     // Time the sheet API, which encodes as --annotate does, in separate

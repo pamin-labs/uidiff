@@ -40,9 +40,9 @@ threadlocal var remaining: usize = 0;
 threadlocal var refusal: Refusal = .none;
 
 /// Installs the allocator and byte budget for a decoder call on this thread.
-pub fn begin(allocator: Allocator, limit: usize) void {
+pub fn begin(allocator: Allocator, budget_bytes: usize) void {
     current = allocator;
-    remaining = limit;
+    remaining = budget_bytes;
     refusal = .none;
 }
 

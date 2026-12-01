@@ -82,11 +82,11 @@ pub const FileInput = struct {
     }
 
     /// Reads the dimensions from this handle without decoding pixels.
-    pub fn probe(self: FileInput, io: Io, allocator: Allocator, cap: usize) (ReadError || DecodeError)!Size {
+    pub fn probe(self: FileInput, io: Io, allocator: Allocator, budget_bytes: usize) (ReadError || DecodeError)!Size {
         var prefix: [probe_prefix_bytes]u8 = undefined;
         const header = prefix[0..@min(self.length, prefix.len)];
         try readBytes(io, self.file, header);
-        if (probeSize(header, cap)) |size| {
+        if (probeSize(header, budget_bytes)) |size| {
             return size;
         } else |err| {
             // JPEG metadata and WebP chunks can put dimensions past the prefix.
@@ -94,14 +94,14 @@ pub const FileInput = struct {
         }
         const bytes = try readEncoded(io, allocator, self.file, self.length);
         defer value.freeUnfilled(u8, allocator, bytes);
-        return probeSize(bytes, cap);
+        return probeSize(bytes, budget_bytes);
     }
 
     /// Decodes any supported profile from this handle. The caller owns the pixels.
-    pub fn decode(self: FileInput, io: Io, allocator: Allocator, cap: usize) (ReadError || DecodeError)!Decoded {
+    pub fn decode(self: FileInput, io: Io, allocator: Allocator, budget_bytes: usize) (ReadError || DecodeError)!Decoded {
         const bytes = try readEncoded(io, allocator, self.file, self.length);
         defer value.freeUnfilled(u8, allocator, bytes);
-        return codec.decode(allocator, bytes, cap);
+        return codec.decode(allocator, bytes, budget_bytes);
     }
 };
 
@@ -112,29 +112,29 @@ const codec = @This();
 const probe_prefix_bytes = 4096;
 
 /// Checks the encoded size, image dimensions and decode budget before
-/// allocating pixels. cap is the decode memory budget in bytes, clamped to
+/// allocating pixels. budget_bytes is the decode memory budget in bytes, clamped to
 /// max_decode_bytes. The caller owns the result.
-pub fn decode(allocator: Allocator, bytes: []const u8, cap: usize) DecodeError!Decoded {
+pub fn decode(allocator: Allocator, bytes: []const u8, budget_bytes: usize) DecodeError!Decoded {
     if (bytes.len > max_encoded_bytes) return error.ImageTooLarge;
     inline for (@typeInfo(@TypeOf(formats)).@"struct".field_names) |name| {
         const format = @field(formats, name);
         if (format.matches(bytes)) {
             const tag: Format = @field(Format, name);
-            const probed = try probeFormat(format.probe, bytes, cap);
-            const pixels = try format.decode(allocator, bytes, probed.header, probed.limit);
+            const probed = try probeFormat(format.probe, bytes, budget_bytes);
+            const pixels = try format.decode(allocator, bytes, probed.header, probed.budget_bytes);
             return owned(probed.header.size, pixels, tag);
         }
     }
     return error.UnsupportedImageFormat;
 }
 
-/// Reads a file of at most max_encoded_bytes and decodes it within cap, the
+/// Reads a file of at most max_encoded_bytes and decodes it within budget_bytes, the
 /// decode memory budget in bytes, clamped to max_decode_bytes. The caller
 /// owns the result.
-pub fn decodeFile(io: Io, allocator: Allocator, path: []const u8, cap: usize) (ReadError || DecodeError)!Decoded {
+pub fn decodeFile(io: Io, allocator: Allocator, path: []const u8, budget_bytes: usize) (ReadError || DecodeError)!Decoded {
     const input = try FileInput.open(io, path);
     defer input.close(io);
-    return input.decode(io, allocator, cap);
+    return input.decode(io, allocator, budget_bytes);
 }
 
 /// Reads a file of at most max_encoded_bytes. The caller owns the returned bytes.
@@ -146,25 +146,25 @@ pub fn readFile(io: Io, allocator: Allocator, path: []const u8) ReadError![]u8 {
 
 fn Probed(comptime probe: anytype) type {
     const Header = @typeInfo(@typeInfo(@TypeOf(probe)).@"fn".return_type.?).error_union.payload;
-    return struct { header: Header, limit: usize };
+    return struct { header: Header, budget_bytes: usize };
 }
 
-fn probeSize(bytes: []const u8, cap: usize) DecodeError!Size {
+fn probeSize(bytes: []const u8, budget_bytes: usize) DecodeError!Size {
     inline for (@typeInfo(@TypeOf(formats)).@"struct".field_names) |name| {
         if (@field(formats, name).matches(bytes)) {
-            return (try probeFormat(@field(formats, name).probe, bytes, cap)).header.size;
+            return (try probeFormat(@field(formats, name).probe, bytes, budget_bytes)).header.size;
         }
     }
     return error.UnsupportedImageFormat;
 }
 
-noinline fn probeFormat(comptime probe: anytype, bytes: []const u8, cap: usize) DecodeError!Probed(probe) {
-    const limit = @min(cap, value.max_decode_bytes);
+noinline fn probeFormat(comptime probe: anytype, bytes: []const u8, budget_bytes: usize) DecodeError!Probed(probe) {
+    const clamped_bytes = @min(budget_bytes, value.max_decode_bytes);
     const header = try probe(bytes);
     // The decoded pixels are the one allocation every format makes, so this
     // is where every format refuses an image past the budget.
-    if (try pixelCount(header.size) > limit / @sizeOf(Pixel)) return error.ImageTooLarge;
-    return .{ .header = header, .limit = limit };
+    if (try pixelCount(header.size) > clamped_bytes / @sizeOf(Pixel)) return error.ImageTooLarge;
+    return .{ .header = header, .budget_bytes = clamped_bytes };
 }
 
 fn owned(size: Size, pixels: []const Pixel, format: Format) Decoded {
