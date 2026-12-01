@@ -118,13 +118,14 @@ pub const Plan = struct {
         const slot = pane_layout.toSheet(max_crop_width);
         const after_detail_x = detail_x + slot + pane_layout.toSheet(crop_gap);
         if (regions.len != 0) size.width = @max(size.width, after_detail_x + slot + pane_layout.toSheet(margin));
+        const detail_columns: std.EnumArray(value.Side, usize) = .init(.{ .before = detail_x, .after = after_detail_x });
         const content = try planDetails(allocator, pair, regions, .{
             .pane_layout = pane_layout,
             .scale = findings.scale,
             .panes = panes,
             .top = pane_end + pane_layout.toSheet(detail_header),
             .slot = slot,
-            .x = .init(.{ .before = detail_x, .after = after_detail_x }),
+            .x = detail_columns,
         });
         const details = content.details;
         const focuses = content.focuses;
@@ -153,7 +154,7 @@ pub const Plan = struct {
             .panes = panes,
             .pane_end = pane_end,
             .detail_slot_width = slot,
-            .detail_x = .init(.{ .before = detail_x, .after = after_detail_x }),
+            .detail_x = detail_columns,
             .captions = captions,
             .labels = layoutLabels(pane_layout, panes.get(.before).x, pane_end, shown),
             .heading = layoutHeading(regions.len, moves),
