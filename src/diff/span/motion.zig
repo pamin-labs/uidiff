@@ -2,7 +2,7 @@
 const std = @import("std");
 const value = @import("../../value.zig");
 const cards = @import("../cards.zig");
-const columns = @import("../columns.zig");
+const pixel = @import("../pixel.zig");
 const rows = @import("../rows.zig");
 const Allocator = std.mem.Allocator;
 const Scope = @import("../scope.zig").Scope;
@@ -53,8 +53,8 @@ pub fn gatherMoves(allocator: Allocator, moves: *std.ArrayList(value.Move), scop
     }
     var kept = first;
     for (moves.items[first..]) |move| {
-        if (columns.blankBand(scope.pair.before, move.before.y, move.before.height, span) and
-            columns.blankBand(scope.pair.after, move.after.y, move.after.height, span)) continue;
+        if (pixel.blankBand(scope.pair.before, move.before.y, move.before.height, span) and
+            pixel.blankBand(scope.pair.after, move.after.y, move.after.height, span)) continue;
         var full = move;
         const pitch = move.shift();
         if (cards.enclosingCard(scope.pair.before, span, scope.lane, move.before.y, cards.CardSearch.motion(span, pitch))) |card| {
@@ -76,7 +76,7 @@ fn columnMotion(scope: Scope, aligned: rows.Aligned, move: value.Move) bool {
     for (0..move.before.height) |i| {
         const before_y = move.before.y + i;
         const after_y = move.after.y + i;
-        if (before[before_y] != after[after_y] or (before_y < after.len and before[before_y] == after[before_y]) or columns.blankBand(scope.pair.before, before_y, 1, scope.span)) continue;
+        if (before[before_y] != after[after_y] or (before_y < after.len and before[before_y] == after[before_y]) or pixel.blankBand(scope.pair.before, before_y, 1, scope.span)) continue;
         supported += 1;
         if (supported == minimum) return true;
     }

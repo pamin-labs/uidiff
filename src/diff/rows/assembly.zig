@@ -183,6 +183,7 @@ fn replacementEnd(anchors: []const band.Match, before_y: usize, after_y: usize, 
 
 test "fixed-header scroll reveals its tail, blank or new paint" {
     const value = @import("../../value.zig");
+    const row_key = @import("row_key.zig");
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
     const width = 40;
     const height = 120;
@@ -206,7 +207,7 @@ test "fixed-header scroll reveals its tail, blank or new paint" {
     const scrolled: value.Image = .{ .width = width, .height = height, .pixels = after_pixels };
     var a: [height]u64 = undefined;
     var b: [height]u64 = undefined;
-    band.keys(original, .{ .x = 0, .width = width }, &a);
+    row_key.keys(original, .{ .x = 0, .width = width }, &a);
     const matches = [_]band.Match{
         .{ .before = 0, .after = 0, .height = header },
         .{ .before = body, .after = body - scroll_rows, .height = height - body },
@@ -218,7 +219,7 @@ test "fixed-header scroll reveals its tail, blank or new paint" {
         if (has_content) for (after_rows[height - scroll_rows ..]) |*row| {
             @memset(row[4..36], .{ 112, 96, 60, 255 });
         };
-        band.keys(scrolled, .{ .x = 0, .width = width }, &b);
+        row_key.keys(scrolled, .{ .x = 0, .width = width }, &b);
         const result = buildBands(&a, &b, .{ .scroll_px = 2, .replacement_px = 24, .sample = &.{ .pair = .{ .before = original, .after = scrolled }, .columns = .{ .x = 0, .width = width } } }, .{
             .rows = &matches,
             .footer = matches.len,

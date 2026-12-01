@@ -1,5 +1,6 @@
-//! Rows that repeat across a column range, and the pixel kernels: equality and
-//! the first or last difference of a run, a 64-byte block and one vector step.
+//! Rows that repeat across a column range, bands of one paint, and the pixel
+//! kernels: equality and the first or last difference of a run, a 64-byte
+//! block and one vector step.
 const std = @import("std");
 const value = @import("../value.zig");
 const Image = value.Image;
@@ -53,6 +54,15 @@ pub fn sameRows(image: Image, y: usize, height: usize, columns: ColumnRange, exp
 pub fn uniformRows(image: Image, columns: ColumnRange) bool {
     std.debug.assert(image.height > 0);
     return sameRows(image, 1, image.height - 1, columns, image.rowRun(0, columns));
+}
+
+/// Checks whether an entire band is filled with the same paint across the
+/// columns. Asserts the band has a row and the columns are not empty.
+pub fn blankBand(image: Image, y: usize, height: usize, columns: ColumnRange) bool {
+    std.debug.assert(height > 0);
+    std.debug.assert(columns.width > 0);
+    const head = image.rowRun(y, columns);
+    return sameRun(head[1..], head[0 .. head.len - 1]) and sameRows(image, y + 1, height - 1, columns, head);
 }
 
 /// Compares one vector step of packed pixels, already loaded as words, with

@@ -92,13 +92,6 @@ fn answerAll(io: Io, blocks: *reuse.LargeBlocks, source: anytype, output: *Io.Wr
     }
 }
 
-/// Writes one request line for paths, as a caller would, leaving out a
-/// missing sheet.
-fn writeRequest(output: *Io.Writer, before: []const u8, after: []const u8, sheet: ?[]const u8) !void {
-    try std.json.Stringify.value(.{ .before = before, .after = after, .annotate = sheet }, .{ .emit_null_optional_fields = false }, output);
-    try output.writeByte('\n');
-}
-
 fn expectLine(comptime expected: []const u8, line: []const u8) !void {
     try std.testing.expectEqualStrings(expected ++ "\n", line);
 }
@@ -206,6 +199,14 @@ test "a caller that waits for each answer before the next line is answered" {
 }
 
 test "a request reading the sheet the request before it writes waits for it" {
+    const line = struct {
+        /// Writes one request line for paths, as a caller would, leaving out
+        /// a missing sheet.
+        fn write(output: *Io.Writer, before: []const u8, after: []const u8, sheet: ?[]const u8) !void {
+            try std.json.Stringify.value(.{ .before = before, .after = after, .annotate = sheet }, .{ .emit_null_optional_fields = false }, output);
+            try output.writeByte('\n');
+        }
+    };
     const io = std.testing.io;
     const allocator = std.testing.allocator;
     var tmp = std.testing.tmpDir(.{});
@@ -227,8 +228,8 @@ test "a request reading the sheet the request before it writes waits for it" {
     defer allocator.free(respelled);
     var text: Io.Writer.Allocating = .init(allocator);
     defer text.deinit();
-    try writeRequest(&text.writer, capture, capture, sheet);
-    try writeRequest(&text.writer, respelled, stale, null);
+    try line.write(&text.writer, capture, capture, sheet);
+    try line.write(&text.writer, respelled, stale, null);
     try tmp.dir.writeFile(io, .{ .sub_path = "lines", .data = text.written() });
     try tmp.dir.writeFile(io, .{ .sub_path = "stale.png", .data = image.written() });
     // Read early, the sheet would be missing at first and stale the second

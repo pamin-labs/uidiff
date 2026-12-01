@@ -23,6 +23,10 @@ const Grant = struct { module: []const u8, importers: []const []const u8 };
 /// The facade and private implementation directory of a nested module.
 const Submodule = struct { facade: []const u8, directory: []const u8 };
 
+/// One row of the test-only table: a file only test declarations import, and
+/// the files or directories whose test declarations may import it.
+const TestOnly = struct { path: []const u8, importers: []const []const u8 };
+
 /// One row of the tier table: a unit of a layer and its tier.
 /// A unit imports only units of a lower tier.
 const Unit = struct { tier: u8, paths: []const []const u8 };
@@ -33,6 +37,7 @@ const Rules = struct {
     grants: []Grant,
     submodules: []Submodule,
     units: []Unit,
+    test_only: []TestOnly,
     arena: std.heap.ArenaAllocator,
 
     fn deinit(self: *Rules) void {
@@ -48,6 +53,21 @@ const Rules = struct {
     fn granted(self: Rules, module: []const u8, path: []const u8) bool {
         for (self.grants) |grant| if (std.mem.eql(u8, grant.module, module)) return covered(grant.importers, path);
         return false;
+    }
+
+    fn testOnly(self: Rules, path: []const u8) ?*const TestOnly {
+        for (self.test_only) |*row| if (std.mem.eql(u8, row.path, path)) return row;
+        return null;
+    }
+
+    /// The first test-only file or importer missing on disk, which would
+    /// leave the file unguarded under a misspelled name, or null.
+    fn missingTestOnlyPath(self: Rules, io: std.Io) ?[]const u8 {
+        for (self.test_only) |row| {
+            if (!exists(io, row.path)) return row.path;
+            for (row.importers) |importer| if (!exists(io, importer)) return importer;
+        }
+        return null;
     }
 
     /// The unit holding a path, or null outside the tiered directories: the
@@ -86,10 +106,6 @@ const max_agents_bytes = 64 * 1024;
 /// The module-table row naming files whose exported functions C code calls back.
 const export_row = "export";
 const testing_root = "src/testing.zig";
-/// Files in `src/testing/` that belong to `uidiff`, path-imported by its test declarations.
-const library_test_files = [_][]const u8{ "src/testing/jpeg.zig", "src/testing/required.zig" };
-/// Files in a production layer that only its test declarations import.
-const test_only_files = [_][]const u8{"src/codec/png/streams.zig"};
 
 const sample_agents =
     \\## Layout
@@ -125,6 +141,11 @@ const sample_agents =
     \\| `src/annotate/sheet.zig` | `src/annotate/sheet/` |
     \\| `src/annotate/drawing.zig` | `src/annotate/drawing/` |
     \\| `src/codec/png.zig` | `src/codec/png/` |
+    \\
+    \\| Test-only file | Importers |
+    \\| --- | --- |
+    \\| `src/codec/png/streams.zig` | `src/codec/png/decoder.zig` |
+    \\| `src/testing/jpeg.zig` | `src/codec/jpeg.zig` |
     \\
     \\| Tier | Paths | Holds |
     \\| --- | --- | --- |
@@ -172,7 +193,8 @@ fn parseRules(allocator: Allocator, text: []const u8) !Rules {
     var grants: std.ArrayList(Grant) = .empty;
     var submodules: std.ArrayList(Submodule) = .empty;
     var units: std.ArrayList(Unit) = .empty;
-    var table: enum { none, layers, modules, submodules, units } = .none;
+    var test_only: std.ArrayList(TestOnly) = .empty;
+    var table: enum { none, layers, modules, submodules, units, test_only } = .none;
     var lines = std.mem.splitScalar(u8, try section(text, layers_heading), '\n');
     while (lines.next()) |raw| {
         const line = std.mem.trim(u8, raw, " \r");
@@ -192,6 +214,8 @@ fn parseRules(allocator: Allocator, text: []const u8) !Rules {
                 .submodules
             else if (std.mem.eql(u8, first, "Tier"))
                 .units
+            else if (std.mem.eql(u8, first, "Test-only file"))
+                .test_only
             else
                 return error.UnknownTable,
             .layers => try layers.append(a, .{
@@ -211,10 +235,15 @@ fn parseRules(allocator: Allocator, text: []const u8) !Rules {
                 .module = std.mem.trim(u8, first, "` "),
                 .importers = try ticks(a, cells.next() orelse return error.ShortRow),
             }),
+            .test_only => {
+                const importers = try ticks(a, cells.next() orelse return error.ShortRow);
+                if (importers.len == 0) return error.NoImporters;
+                try test_only.append(a, .{ .path = std.mem.trim(u8, first, "` "), .importers = importers });
+            },
         }
     }
-    if (layers.items.len == 0 or grants.items.len == 0 or units.items.len == 0) return error.MissingTable;
-    const rules: Rules = .{ .layers = layers.items, .grants = grants.items, .submodules = submodules.items, .units = units.items, .arena = arena };
+    if (layers.items.len == 0 or grants.items.len == 0 or units.items.len == 0 or test_only.items.len == 0) return error.MissingTable;
+    const rules: Rules = .{ .layers = layers.items, .grants = grants.items, .submodules = submodules.items, .units = units.items, .test_only = test_only.items, .arena = arena };
     try rules.checkTiers();
     return rules;
 }
@@ -282,16 +311,14 @@ fn allowedImport(allocator: Allocator, rules: Rules, source: *const Source, node
     const resolved = try std.fs.path.resolvePosix(allocator, &.{ std.fs.path.dirnamePosix(importer_path) orelse ".", target });
     defer allocator.free(resolved);
     const imported = rules.layerOf(resolved) orelse return false;
-    if (contains(&test_only_files, resolved)) {
+    const testing_file = std.mem.eql(u8, imported.paths[0], testing_root);
+    if (rules.testOnly(resolved)) |row| {
         const decl = enclosingDeclaration(&source.tree, node) orelse return false;
-        if (source.tree.nodeTag(decl) != .test_decl) return false;
+        if (source.tree.nodeTag(decl) != .test_decl or !covered(row.importers, importer_path)) return false;
+        // A listed file in `src/testing/` belongs to `uidiff`, so its importers cross no layer.
+        if (testing_file) return true;
     }
-    if (std.mem.eql(u8, imported.paths[0], testing_root) and importer != imported) {
-        if (!std.mem.startsWith(u8, importer_path, "src/") or !contains(&library_test_files, resolved)) return false;
-        const tree = &source.tree;
-        const decl = enclosingDeclaration(tree, node) orelse return false;
-        return tree.nodeTag(decl) == .test_decl;
-    }
+    if (testing_file and importer != imported) return false;
     if (importer == imported) if (try rules.unitOf(importer_path)) |importer_unit| {
         if (try rules.unitOf(resolved)) |imported_unit| {
             if (importer_unit != imported_unit and imported_unit.tier >= importer_unit.tier) return false;
@@ -353,6 +380,11 @@ fn checkWithText(path: []const u8, text: [:0]const u8) !void {
     try checkSource(allocator, rules, &source);
 }
 
+fn exists(io: std.Io, path: []const u8) bool {
+    std.Io.Dir.cwd().access(io, path, .{}) catch return false;
+    return true;
+}
+
 fn readAgents(allocator: Allocator) ![]u8 {
     return std.Io.Dir.cwd().readFileAlloc(testing.io, agents_path, allocator, .limited(max_agents_bytes));
 }
@@ -362,6 +394,12 @@ test "every file sits under a path AGENTS.md names, and every named path exists"
     const allocator = testing.allocator;
     const text = try readAgents(allocator);
     defer allocator.free(text);
+    var rules = try parseRules(allocator, text);
+    defer rules.deinit();
+    if (rules.missingTestOnlyPath(io)) |path| {
+        std.debug.print("{s} names {s}, which does not exist\n", .{ agents_path, path });
+        return error.MissingPath;
+    }
     const named = try sectionPaths(allocator, text, layout_heading);
     defer allocator.free(named);
     try testing.expect(named.len > 0);
@@ -479,15 +517,17 @@ test "the guard rejects reverse imports, submodule imports and foreign bindings"
     }
 }
 
-test "diff units only import lower tiers and fixtures stay in test scope" {
+test "diff units only import lower tiers, testing code stays in test scope and test-only files in their importers' tests" {
     const cases = [_]struct { path: []const u8, text: [:0]const u8, refused: ?anyerror = null }{
         .{ .path = "src/diff/detect.zig", .text = "const regions = @import(\"regions.zig\");", .refused = error.ForbiddenImport },
         .{ .path = "src/diff/detect/coverage.zig", .text = "const span = @import(\"../span.zig\");", .refused = error.ForbiddenImport },
         .{ .path = "src/diff/regions/moves.zig", .text = "test { _ = @import(\"../span.zig\"); }", .refused = error.ForbiddenImport },
-        .{ .path = "src/codec.zig", .text = "const sample = @import(\"testing/jpeg.zig\");", .refused = error.ForbiddenImport },
-        .{ .path = "src/codec.zig", .text = "test { _ = @import(\"testing/jpeg.zig\"); }" },
+        .{ .path = "src/codec/jpeg.zig", .text = "const sample = @import(\"../testing/jpeg.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/codec/jpeg.zig", .text = "test { _ = @import(\"../testing/jpeg.zig\"); }" },
+        .{ .path = "src/codec.zig", .text = "test { _ = @import(\"testing/jpeg.zig\"); }", .refused = error.ForbiddenImport },
         .{ .path = "src/codec/png/decoder.zig", .text = "const streams = @import(\"streams.zig\");", .refused = error.ForbiddenImport },
         .{ .path = "src/codec/png/decoder.zig", .text = "test { _ = @import(\"streams.zig\"); }" },
+        .{ .path = "src/codec/png/scanlines.zig", .text = "test { _ = @import(\"streams.zig\"); }", .refused = error.ForbiddenImport },
         .{ .path = "src/diff/rows/assembly.zig", .text = "test { _ = @import(\"../../testing.zig\"); }", .refused = error.ForbiddenImport },
         .{ .path = "src/diff/rows/assembly.zig", .text = "test { _ = @import(\"../../testing/canvas.zig\"); }", .refused = error.ForbiddenImport },
         .{ .path = "src/diff/rows/assembly.zig", .text = "test { _ = @import(\"../../testing/expect.zig\"); }", .refused = error.ForbiddenImport },
@@ -502,7 +542,7 @@ test "diff units only import lower tiers and fixtures stay in test scope" {
         .{ .path = "bench/main.zig", .text = "const fixtures = @import(\"uidiff_testing\");", .refused = error.ForbiddenImport },
         .{ .path = "tests/decode.zig", .text = "const fixtures = @import(\"uidiff_testing\");" },
         .{ .path = "bench/main.zig", .text = "const sample = @import(\"../src/testing/jpeg.zig\");", .refused = error.ForbiddenImport },
-        .{ .path = "src/codec.zig", .text = "fn f() void { _ = @import(\"testing/jpeg.zig\"); }", .refused = error.ForbiddenImport },
+        .{ .path = "src/codec/jpeg.zig", .text = "fn f() void { _ = @import(\"../testing/jpeg.zig\"); }", .refused = error.ForbiddenImport },
         .{ .path = "src/diff/rows.zig", .text = "const regions = @import(\"regions.zig\");", .refused = error.ForbiddenImport },
         .{ .path = "src/diff/regions/rules/logical.zig", .text = "test { _ = @import(\"../../rows.zig\"); }", .refused = error.ForbiddenImport },
         .{ .path = "src/diff/mask.zig", .text = "const pixel = @import(\"pixel.zig\");", .refused = error.ForbiddenImport },
@@ -554,6 +594,10 @@ test "a tier row tiers the layer directory holding it and must sit in one" {
         \\| --- | --- |
         \\| `named` | `src/fresh/` |
         \\
+        \\| Test-only file | Importers |
+        \\| --- | --- |
+        \\| `src/fresh/two.zig` | `src/fresh/deep/one.zig` |
+        \\
         \\
     ;
     var rules = try parseRules(testing.allocator, layers_text ++
@@ -570,4 +614,36 @@ test "a tier row tiers the layer directory holding it and must sit in one" {
         \\| --- | --- | --- |
         \\| 0 | `src/loose.zig` | |
     ));
+}
+
+test "the test-only table must be present, name importers and name files that exist" {
+    const head =
+        \\## Layers
+        \\| Layer | Paths | May import |
+        \\| --- | --- | --- |
+        \\| codec | `src/codec.zig` `src/codec/` | |
+        \\
+        \\| Module | Importers |
+        \\| --- | --- |
+        \\| `named` | `src/codec/` |
+        \\
+        \\| Tier | Paths | Holds |
+        \\| --- | --- | --- |
+        \\| 0 | `src/codec/png.zig` | |
+        \\
+        \\| Test-only file | Importers |
+        \\| --- | --- |
+        \\
+    ;
+    try testing.expectError(error.MissingTable, parseRules(testing.allocator, head));
+    try testing.expectError(error.NoImporters, parseRules(testing.allocator, head ++ "| `src/codec/png/streams.zig` | |\n"));
+    var listed = try parseRules(testing.allocator, head ++ "| `src/codec/png/streams.zig` | `src/codec/png/decoder.zig` |\n");
+    defer listed.deinit();
+    try testing.expectEqual(null, listed.missingTestOnlyPath(testing.io));
+    var misspelled = try parseRules(testing.allocator, head ++ "| `src/codec/png/stream.zig` | `src/codec/png/decoder.zig` |\n");
+    defer misspelled.deinit();
+    try testing.expectEqualStrings("src/codec/png/stream.zig", misspelled.missingTestOnlyPath(testing.io).?);
+    var unknown_importer = try parseRules(testing.allocator, head ++ "| `src/codec/png/streams.zig` | `src/codec/png/decode.zig` |\n");
+    defer unknown_importer.deinit();
+    try testing.expectEqualStrings("src/codec/png/decode.zig", unknown_importer.missingTestOnlyPath(testing.io).?);
 }

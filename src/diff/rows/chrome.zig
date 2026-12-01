@@ -5,7 +5,7 @@ const band = @import("band.zig");
 const anchors = @import("anchors.zig");
 const value = @import("../../value.zig");
 const cards = @import("../cards.zig");
-const columns = @import("../columns.zig");
+const pixel = @import("../pixel.zig");
 const Image = value.Image;
 
 // Footer chrome must begin within the last quarter of the image.
@@ -118,7 +118,7 @@ pub fn tagSpacing(bands: []band.Band, row_keys: band.Keys, background_key: ?u64,
 /// Checks whether the leading clipped rows are fixed header paint.
 pub fn fixedHeaderPadding(bounds: band.Bounds, start: usize, end: usize) bool {
     const sample = bounds.sample;
-    if (sample.columns.width < 2 or start == 0 or !columns.blankBand(sample.pair.before, start, end - start, sample.columns)) return false;
+    if (sample.columns.width < 2 or start == 0 or !pixel.blankBand(sample.pair.before, start, end - start, sample.columns)) return false;
     const left = sample.columns.x;
     const right = left + sample.columns.width - 1;
     const header = sample.pair.before.row(start - 1);

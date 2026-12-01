@@ -65,39 +65,6 @@ pub const Mapped = struct {
     }
 };
 
-/// A test's backing: counts the blocks of at least `mapped_bytes` that reach it.
-const LargeCount = struct {
-    backing: Allocator,
-    large: usize = 0,
-
-    fn allocator(self: *LargeCount) Allocator {
-        return .{ .ptr = self, .vtable = &.{ .alloc = alloc, .resize = resize, .remap = remap, .free = free } };
-    }
-
-    fn alloc(context: *anyopaque, len: usize, alignment: Alignment, ra: usize) ?[*]u8 {
-        const self: *LargeCount = @ptrCast(@alignCast(context));
-        if (len >= mapped_bytes) self.large += 1;
-        return self.backing.rawAlloc(len, alignment, ra);
-    }
-
-    fn resize(context: *anyopaque, memory: []u8, alignment: Alignment, len: usize, ra: usize) bool {
-        const self: *LargeCount = @ptrCast(@alignCast(context));
-        if (len >= mapped_bytes) self.large += 1;
-        return self.backing.rawResize(memory, alignment, len, ra);
-    }
-
-    fn remap(context: *anyopaque, memory: []u8, alignment: Alignment, len: usize, ra: usize) ?[*]u8 {
-        const self: *LargeCount = @ptrCast(@alignCast(context));
-        if (len >= mapped_bytes) self.large += 1;
-        return self.backing.rawRemap(memory, alignment, len, ra);
-    }
-
-    fn free(context: *anyopaque, memory: []u8, alignment: Alignment, ra: usize) void {
-        const self: *LargeCount = @ptrCast(@alignCast(context));
-        self.backing.rawFree(memory, alignment, ra);
-    }
-};
-
 /// How large blocks are mapped on this OS. Only the measured OSes map them;
 /// Windows and the rest leave every block to backing, whose heap maps large
 /// blocks itself.
@@ -137,6 +104,38 @@ test "large blocks get their own mapping and small blocks use backing" {
 
 test "a block grown across the threshold, or aligned past a huge page, never reaches backing" {
     if (mapping == .none) return error.SkipZigTest;
+    // A backing that counts the blocks of at least `mapped_bytes` that reach it.
+    const LargeCount = struct {
+        backing: Allocator,
+        large: usize = 0,
+
+        fn allocator(self: *@This()) Allocator {
+            return .{ .ptr = self, .vtable = &.{ .alloc = alloc, .resize = resize, .remap = remap, .free = free } };
+        }
+
+        fn alloc(context: *anyopaque, len: usize, alignment: Alignment, ra: usize) ?[*]u8 {
+            const self: *@This() = @ptrCast(@alignCast(context));
+            if (len >= mapped_bytes) self.large += 1;
+            return self.backing.rawAlloc(len, alignment, ra);
+        }
+
+        fn resize(context: *anyopaque, memory: []u8, alignment: Alignment, len: usize, ra: usize) bool {
+            const self: *@This() = @ptrCast(@alignCast(context));
+            if (len >= mapped_bytes) self.large += 1;
+            return self.backing.rawResize(memory, alignment, len, ra);
+        }
+
+        fn remap(context: *anyopaque, memory: []u8, alignment: Alignment, len: usize, ra: usize) ?[*]u8 {
+            const self: *@This() = @ptrCast(@alignCast(context));
+            if (len >= mapped_bytes) self.large += 1;
+            return self.backing.rawRemap(memory, alignment, len, ra);
+        }
+
+        fn free(context: *anyopaque, memory: []u8, alignment: Alignment, ra: usize) void {
+            const self: *@This() = @ptrCast(@alignCast(context));
+            self.backing.rawFree(memory, alignment, ra);
+        }
+    };
     var count: LargeCount = .{ .backing = std.testing.allocator };
     var pages: Mapped = .{ .backing = count.allocator() };
     const allocator = pages.allocator();

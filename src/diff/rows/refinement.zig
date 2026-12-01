@@ -4,7 +4,6 @@ const std = @import("std");
 const band = @import("band.zig");
 const insertion = @import("insertion.zig");
 const recolor = @import("recolor.zig");
-const columns = @import("../columns.zig");
 const value = @import("../../value.zig");
 const pixel = @import("../pixel.zig");
 const Image = value.Image;
@@ -105,10 +104,10 @@ fn compactElement(image: Image, first: usize, last: usize, count: usize, sample_
     for (first..last + 1) |y| {
         const bottom = y + count;
         while (end < bottom) : (end += 1) {
-            if (!columns.blankBand(image, end, 1, sample_columns)) bottom_ink = end + 1;
+            if (!pixel.blankBand(image, end, 1, sample_columns)) bottom_ink = end + 1;
         }
         top = @max(y, top);
-        while (top < bottom_ink and columns.blankBand(image, top, 1, sample_columns)) : (top += 1) {}
+        while (top < bottom_ink and pixel.blankBand(image, top, 1, sample_columns)) : (top += 1) {}
         if (bottom_ink <= top) continue;
         const height = bottom_ink - top;
         if (height < best_height or (height == best_height and top <= best_top)) {
@@ -206,6 +205,7 @@ fn sampleBand(comptime mode: enum { color, silhouette }, pair: value.Pair, sampl
 }
 
 test "growth pairs an edited row head with its displaced body" {
+    const row_key = @import("row_key.zig");
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
     const before = try canvas.Canvas.init(200, 180);
     defer before.deinit();
@@ -220,8 +220,8 @@ test "growth pairs an edited row head with its displaced body" {
     after.fill(100, 114, 16, 12, canvas.inkShade(115, 4));
     var before_keys: [180]u64 = undefined;
     var after_keys: [220]u64 = undefined;
-    band.keys(before.view, .{ .x = 0, .width = 200 }, &before_keys);
-    band.keys(after.view, .{ .x = 0, .width = 200 }, &after_keys);
+    row_key.keys(before.view, .{ .x = 0, .width = 200 }, &before_keys);
+    row_key.keys(after.view, .{ .x = 0, .width = 200 }, &after_keys);
     var bands = [_]band.Band{
         .{ .before = 0, .after = 0, .removed = 70, .inserted = 70 },
         .{ .before = 70, .after = 70, .removed = 32, .inserted = 72 },
@@ -234,6 +234,7 @@ test "growth pairs an edited row head with its displaced body" {
 }
 
 test "an inserted row precedes the moved recolor in an ambiguous alignment" {
+    const row_key = @import("row_key.zig");
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
     const before = try canvas.Canvas.init(120, 160);
     defer before.deinit();
@@ -246,8 +247,8 @@ test "an inserted row precedes the moved recolor in an ambiguous alignment" {
     after.copyRows(110, before, 90, 130);
     var before_keys: [160]u64 = undefined;
     var after_keys: [160]u64 = undefined;
-    band.keys(before.view, .{ .x = 0, .width = 120 }, &before_keys);
-    band.keys(after.view, .{ .x = 0, .width = 120 }, &after_keys);
+    row_key.keys(before.view, .{ .x = 0, .width = 120 }, &before_keys);
+    row_key.keys(after.view, .{ .x = 0, .width = 120 }, &after_keys);
     // The recolor changes its row hashes. The initial alignment consumes
     // part of its old silhouette as a positional edit, then catches up.
     var bands = [_]band.Band{

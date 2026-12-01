@@ -2,7 +2,6 @@
 const std = @import("std");
 const value = @import("../value.zig");
 const pixel = @import("pixel.zig");
-const Image = value.Image;
 const Pixel = value.Pixel;
 const ColumnRange = value.ColumnRange;
 
@@ -70,15 +69,6 @@ pub fn partition(pair: value.Pair, bounds: ColumnRange, stationary: []bool) Part
         setChanged(stationary, edge, taller.rowRun(y, bounds));
     }
     return .{ .left = bounds.x, .stationary = stationary, .extent = pair.common().width };
-}
-
-/// Checks whether an entire band is filled with the same paint. Asserts the
-/// band has a row and bounds a column.
-pub fn blankBand(source: Image, y: usize, height: usize, bounds: ColumnRange) bool {
-    std.debug.assert(height > 0);
-    std.debug.assert(bounds.width > 0);
-    const head = source.rowRun(y, bounds);
-    return pixel.sameRun(head[1..], head[0 .. head.len - 1]) and pixel.sameRows(source, y + 1, height - 1, bounds, head);
 }
 
 /// Finds changed columns within a shared, validated rectangle.
