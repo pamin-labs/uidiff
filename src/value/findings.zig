@@ -9,6 +9,7 @@ const PixelRect = geometry.PixelRect;
 const RowRange = geometry.RowRange;
 const Side = geometry.Side;
 const Sizes = geometry.Sizes;
+const Scale = @import("scale.zig").Scale;
 
 /// Which side contains the difference. Non-exhaustive, so a later release
 /// may add a kind (a moved block, say) without breaking callers; a switch
@@ -118,18 +119,21 @@ pub const Region = struct {
 };
 
 /// Borrows what a comparison found: its numbered regions, its moves and the
-/// content its scrolls revealed.
+/// content its scrolls revealed, with the device scale its boxes are in.
 pub const Findings = struct {
     regions: []const Region = &.{},
     moves: []const Move = &.{},
     revealed: []const Revealed = &.{},
+    /// Device pixels per CSS pixel of the compared images.
+    scale: Scale = .one,
 
-    /// A region, move or revealed box that fails its check.
-    pub const CheckError = Region.CheckError || Move.CheckError || Revealed.CheckError;
+    /// A region, move or revealed box, or a scale, that fails its check.
+    pub const CheckError = Region.CheckError || Move.CheckError || Revealed.CheckError || Scale.Invalid;
 
     /// Checks caller-built findings against the per-side image sizes. A
     /// comparison's findings always pass.
     pub fn check(self: Findings, sizes: Sizes) CheckError!void {
+        if (!self.scale.isValid()) return error.InvalidScale;
         for (self.regions) |region| try region.check(sizes);
         for (self.moves) |move| try move.check(sizes);
         for (self.revealed) |revealed| try revealed.check(sizes);

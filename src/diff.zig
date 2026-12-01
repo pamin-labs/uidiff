@@ -15,8 +15,6 @@ const Scale = value.Scale;
 /// Space added around each reported box, in CSS pixels.
 pub const padding = regions.padding;
 
-const ScaleError = error{InvalidScale};
-
 /// The validated scale consumed by compareChecked.
 pub const Checked = struct { scale: Scale };
 
@@ -39,6 +37,8 @@ pub const Comparison = struct {
     width: usize,
     /// The larger height of the two inputs, in device pixels.
     height: usize,
+    /// Device pixels per CSS pixel of the compared images.
+    scale: Scale = .one,
 
     /// Releases the regions, moves and revealed content with the allocator
     /// passed to compare or compareFiles.
@@ -50,7 +50,7 @@ pub const Comparison = struct {
 
     /// Borrows the regions, moves and revealed content for a report or a sheet.
     pub fn findings(self: Comparison) value.Findings {
-        return .{ .regions = self.regions, .moves = self.moves, .revealed = self.revealed };
+        return .{ .regions = self.regions, .moves = self.moves, .revealed = self.revealed, .scale = self.scale };
     }
 
     /// Returns the combined canvas dimensions.
@@ -60,10 +60,10 @@ pub const Comparison = struct {
 };
 
 /// Input and scratch-space failures reported by the comparison domain.
-pub const CompareError = Allocator.Error || ScaleError || value.Image.Invalid;
+pub const CompareError = Allocator.Error || Scale.Invalid || value.Image.Invalid;
 
 /// Rejects a non-positive or non-finite scale before comparison.
-pub fn checkOptions(options: Options) ScaleError!Checked {
+pub fn checkOptions(options: Options) Scale.Invalid!Checked {
     if (!options.scale.isValid()) return error.InvalidScale;
     return .{ .scale = options.scale };
 }
@@ -91,7 +91,7 @@ pub fn compareChecked(allocator: Allocator, pair: value.Pair, options: Checked) 
     const common_width = pair.common().width;
     const changed = columns.span(pair, common_width);
     if (changed.width == 0 and before.width == after.width) {
-        return .{ .regions = &.{}, .width = width, .height = height };
+        return .{ .regions = &.{}, .width = width, .height = height, .scale = options.scale };
     }
     // The integer gap and scroll tolerance are clamped to validated image dimensions.
     const capacity = if (changed.width == 0) 1 else Collector.capacity(before.size(), after.size(), @intFromFloat(gap_px));
@@ -110,7 +110,7 @@ pub fn compareChecked(allocator: Allocator, pair: value.Pair, options: Checked) 
     errdefer allocator.free(out);
     const moved = try evidence.moves.toOwnedSlice(allocator);
     errdefer allocator.free(moved);
-    return .{ .regions = out, .moves = moved, .revealed = try evidence.revealed.toOwnedSlice(allocator), .width = width, .height = height };
+    return .{ .regions = out, .moves = moved, .revealed = try evidence.revealed.toOwnedSlice(allocator), .width = width, .height = height, .scale = options.scale };
 }
 
 test "invalid borrowed shapes and non-finite scales fail at the comparison boundary" {
@@ -118,6 +118,20 @@ test "invalid borrowed shapes and non-finite scales fail at the comparison bound
     const wrong: Image = .{ .width = std.math.maxInt(usize), .height = 2, .pixels = one.pixels };
     try std.testing.expectError(error.InvalidImage, compare(std.testing.allocator, .{ .before = wrong, .after = one }, .{}));
     try std.testing.expectError(error.InvalidScale, compare(std.testing.allocator, .{ .before = one, .after = one }, .{ .scale = .{ .factor = std.math.nan(f64) } }));
+}
+
+test "a comparison's findings carry its scale to the sheet" {
+    const old = [_]value.Pixel{ .{ 0, 0, 0, 255 }, .{ 10, 0, 0, 255 } };
+    const new = [_]value.Pixel{ .{ 0, 0, 0, 255 }, .{ 64, 0, 0, 255 } };
+    const before: Image = .{ .width = 1, .height = old.len, .pixels = &old };
+    const after: Image = .{ .width = 1, .height = new.len, .pixels = &new };
+    const scale: Scale = .{ .factor = 2 };
+    // Equal images return early; changed ones run the whole comparison.
+    for ([_]Image{ before, after }) |target| {
+        const result = try compare(std.testing.allocator, .{ .before = before, .after = target }, .{ .scale = scale });
+        defer result.deinit(std.testing.allocator);
+        try std.testing.expectEqual(scale.factor, result.findings().scale.factor);
+    }
 }
 
 test "comparison releases each allocation on failure" {

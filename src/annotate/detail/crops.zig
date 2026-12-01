@@ -20,6 +20,8 @@ const Mark = palette.Mark;
 const Pixel = value.Pixel;
 const Image = value.Image;
 const Crop = geometry.Crop;
+const CssPx = value.CssPx;
+const Scale = value.Scale;
 
 /// A common source-to-sheet scale, before rounding pane edges to whole pixels.
 pub const Zoom = struct {
@@ -50,6 +52,26 @@ pub const Zoom = struct {
 
 const Axis = enum { row, column };
 const Direction = enum { lower, higher };
+
+/// How far a close-up's edges search for a band of blank paint, and how wide
+/// that band must be, in a capture's device pixels.
+const Reach = struct {
+    row: usize,
+    column: usize,
+    row_gap: usize,
+    column_gap: usize,
+
+    /// Converts the CSS distances for a capture at scale, searching rows as
+    /// far as search.
+    fn init(scale: Scale, search: CssPx, image: Image) Reach {
+        return .{
+            .row = wholeDevicePixels(scale, search, image),
+            .column = wholeDevicePixels(scale, text_column_search, image),
+            .row_gap = wholeDevicePixels(scale, text_row_gap, image),
+            .column_gap = wholeDevicePixels(scale, text_column_gap, image),
+        };
+    }
+};
 
 /// Which of up to `capacity` adjacent columns are uniform down a cut, found
 /// by reading the cut's rows once instead of striding down each column.
@@ -116,29 +138,24 @@ const absent_label_room = 8;
 /// Largest size of the absent-side label, which shrinks to fit its slot.
 const absent_label_size: BaseUnit = .init(text.caption_size);
 const detail_zoom_target: BaseUnit = .init(120);
-// base_context, context_search, wide_crop_context and text_column_search are
-// source-pixel distances around an edit, yet cropBounds scales them by the
-// sheet's UI scale through toSheet, so the same content gets more context on a
-// wider sheet. A known unit mismatch, kept for now so output is unchanged, and
-// tracked as a bug; they are BaseUnit only because they go through toSheet.
-/// Source-pixel context kept around an edit (scaled by the UI scale; see above).
-const base_context: BaseUnit = .init(20);
+// The context around an edit is measured in CSS pixels and cut from the
+// capture in device pixels, so a denser capture keeps the same content around
+// an edit, and a wider sheet does not add more.
+/// Context kept around an edit.
+const base_context = CssPx.init(20);
 const edge_trim_divisor = 32;
-/// Maximum source-pixel extension to recover a cut line (scaled by the UI
-/// scale; see above).
-const context_search: BaseUnit = .init(48);
-/// Source-pixel extension for an edit wider than its slot (scaled by the UI
-/// scale; see above).
-const wide_crop_context: BaseUnit = .init(24);
+/// Farthest an edge extends to recover a cut line.
+const context_search = CssPx.init(48);
+/// How far an edge extends for an edit at least as wide as its slot.
+const wide_crop_context = CssPx.init(24);
 // Require a band of empty paint: a single blank column can be between letters.
-const text_row_gap_px = 3;
-const text_column_gap_px = 24;
+const text_row_gap = CssPx.init(3);
+const text_column_gap = CssPx.init(24);
 // Words and list summaries can extend farther sideways than a line is tall.
-// A source-pixel distance scaled by the UI scale, as noted above.
-const text_column_search = max_crop_width;
+const text_column_search = CssPx.init(360);
 
 /// Plans both detail crops at the largest common zoom that fits their slots.
-pub fn cropPair(pair: value.Pair, boxes: std.EnumArray(value.Side, ?PixelRect), x: std.EnumArray(value.Side, usize), y: usize, slot: usize, pane_layout: PaneLayout) std.EnumArray(value.Side, ?Crop) {
+pub fn cropPair(pair: value.Pair, boxes: std.EnumArray(value.Side, ?PixelRect), x: std.EnumArray(value.Side, usize), y: usize, slot: usize, pane_layout: PaneLayout, scale: Scale) std.EnumArray(value.Side, ?Crop) {
     const inset = pane_layout.toSheet(detail_inset);
     const available: value.Size = .{ .width = slot - 2 * inset, .height = pane_layout.toSheet(max_crop_height) - 2 * inset };
     const target = pane_layout.toSheet(detail_zoom_target);
@@ -148,7 +165,7 @@ pub fn cropPair(pair: value.Pair, boxes: std.EnumArray(value.Side, ?PixelRect), 
         const image = pair.get(side);
         const region = box orelse continue;
         const long = @max(region.width, region.height);
-        const from = cropBounds(image, region, pane_layout);
+        const from = cropBounds(image, region, slot, scale);
         window.* = from;
         zoom = zoom.limitedBy((target + long - 1) / long, 1).fit(from, available);
     }
@@ -218,11 +235,11 @@ fn cropRow(c: Crop, image: Image, y: usize, output: []Pixel) void {
 
 // Snap to a nearby band of empty paint, extending first and trimming only
 // when the band can be reached without crossing the edited rectangle.
-fn growContext(image: Image, initial: PixelRect, edit: PixelRect, reach: usize, column_reach: usize) PixelRect {
+fn growContext(image: Image, initial: PixelRect, edit: PixelRect, reach: Reach) PixelRect {
     var grown = initial;
     setCropRows(image, &grown, initial, edit, reach);
-    const left = backgroundEdge(.column, .lower, image, grown, initial.x, edit.x, column_reach);
-    const right = backgroundEdge(.column, .higher, image, grown, initial.right() - 1, edit.right() - 1, column_reach) + 1;
+    const left = backgroundEdge(.column, .lower, image, grown, initial.x, edit.x, reach);
+    const right = backgroundEdge(.column, .higher, image, grown, initial.right() - 1, edit.right() - 1, reach) + 1;
     grown.x = left;
     grown.width = right - left;
     // A newly included column can contain ink on a previously clear edge.
@@ -230,7 +247,7 @@ fn growContext(image: Image, initial: PixelRect, edit: PixelRect, reach: usize, 
     return grown;
 }
 
-fn setCropRows(image: Image, grown: *PixelRect, initial: PixelRect, edit: PixelRect, reach: usize) void {
+fn setCropRows(image: Image, grown: *PixelRect, initial: PixelRect, edit: PixelRect, reach: Reach) void {
     const top = backgroundEdge(.row, .lower, image, grown.*, initial.y, edit.y, reach);
     const bottom = backgroundEdge(.row, .higher, image, grown.*, initial.bottom() - 1, edit.bottom() - 1, reach) + 1;
     grown.y = top;
@@ -238,13 +255,14 @@ fn setCropRows(image: Image, grown: *PixelRect, initial: PixelRect, edit: PixelR
 }
 
 // Share the search between all four edges of the crop.
-noinline fn backgroundEdge(axis: Axis, direction: Direction, image: Image, cut: PixelRect, edge: usize, edit_edge: usize, reach: usize) usize {
+noinline fn backgroundEdge(axis: Axis, direction: Direction, image: Image, cut: PixelRect, edge: usize, edit_edge: usize, reach: Reach) usize {
     const extent = if (axis == .row) image.height else image.width;
-    const gap: usize = if (axis == .row) text_row_gap_px else text_column_gap_px;
+    const distance = if (axis == .row) reach.row else reach.column;
+    const gap = if (axis == .row) reach.row_gap else reach.column_gap;
     const lower = direction == .lower;
     const available = if (lower) edge else extent - 1 - edge;
     for ([_]bool{ false, true }) |trim| {
-        const limit = if (trim) (if (lower) edit_edge - edge else edge - edit_edge) else @min(reach, available);
+        const limit = if (trim) (if (lower) edit_edge - edge else edge - edit_edge) else @min(distance, available);
         const backwards = lower != trim;
         var columns: ColumnBatch = .empty;
         var clear: usize = 0;
@@ -271,21 +289,29 @@ fn uniformRow(image: Image, cut: PixelRect, at: usize) bool {
     return true;
 }
 
-/// Grows a box by source-pixel context. Known unit mismatch, kept for now and
-/// tracked: the context distances are scaled by the sheet's UI scale
-/// (pane_layout.toSheet), not by the source's device density.
-fn cropBounds(image: Image, box: PixelRect, pane_layout: PaneLayout) PixelRect {
-    var from = box.outset(pane_layout.toSheet(base_context));
+/// Grows a box by CSS-pixel context for a close-up drawn into a slot `slot`
+/// sheet pixels wide.
+fn cropBounds(image: Image, box: PixelRect, slot: usize, scale: Scale) PixelRect {
+    var from = box.outset(wholeDevicePixels(scale, base_context, image));
     from.width = @min(from.width, image.width - from.x);
     from.height = @min(from.height, image.height - from.y);
-    // An edit already wider than its slot needs less surrounding paint. Skip a
-    // nearby partial line before it makes the whole crop smaller to read.
-    const search: BaseUnit = if (box.width >= pane_layout.toSheet(max_crop_width)) wide_crop_context else context_search;
-    return growContext(image, from, box, pane_layout.toSheet(search), pane_layout.toSheet(text_column_search));
+    // An edit at least as wide as its slot is drawn at or below its own size
+    // and needs less surrounding paint. Skip a nearby partial line before it
+    // makes the whole crop smaller to read.
+    const search = if (box.width >= slot) wide_crop_context else context_search;
+    return growContext(image, from, box, .init(scale, search, image));
+}
+
+/// Converts a CSS distance into whole device pixels, truncated as the
+/// comparison's thresholds are, at least one and at most the image's longer
+/// side, beyond which no search reaches.
+fn wholeDevicePixels(scale: Scale, distance: CssPx, image: Image) usize {
+    const longest: f64 = @floatFromInt(@max(image.width, image.height));
+    return @max(1, @as(usize, @intFromFloat(@min(scale.devicePixels(distance), longest))));
 }
 
 fn singleCrop(image: Image, box: PixelRect, slot: usize, pane_layout: PaneLayout) Crop {
-    return cropPair(.{ .before = image, .after = image }, .init(.{ .before = box, .after = null }), .initFill(0), 0, slot, pane_layout).get(.before).?;
+    return cropPair(.{ .before = image, .after = image }, .init(.{ .before = box, .after = null }), .initFill(0), 0, slot, pane_layout, .one).get(.before).?;
 }
 
 test "paired close-ups render enlarged content at the same zoom" {
@@ -301,7 +327,7 @@ test "paired close-ups render enlarged content at the same zoom" {
     const before = before_page.view;
     const after = after_page.view;
     const pane_layout: PaneLayout = .{ .arrangement = .side_by_side, .percent = 100, .numerator = 1, .denominator = 1 };
-    const pair = cropPair(.{ .before = before, .after = after }, .init(.{ .before = old, .after = new }), .initFill(0), 0, pane_layout.toSheet(max_crop_width), pane_layout);
+    const pair = cropPair(.{ .before = before, .after = after }, .init(.{ .before = old, .after = new }), .initFill(0), 0, pane_layout.toSheet(max_crop_width), pane_layout, .one);
     const a = pair.get(.before).?;
     const b = pair.get(.after).?;
     try std.testing.expectEqual(a.target.width * b.source.width, b.target.width * a.source.width);
@@ -342,7 +368,7 @@ test "close-up bounds extend outward to nearby blank rows" {
     page.fill(20, 64, 1, 9, palette.ink);
     const image = page.view;
     const pane_layout = PaneLayout.init(image.size(), image.size());
-    const cut = cropBounds(image, .{ .x = 18, .y = 38, .width = 12, .height = 8 }, pane_layout);
+    const cut = cropBounds(image, .{ .x = 18, .y = 38, .width = 12, .height = 8 }, pane_layout.toSheet(max_crop_width), .one);
     try std.testing.expectEqual(@as(usize, 9), cut.y);
     try std.testing.expectEqual(@as(usize, 74), cut.y + cut.height);
 }
@@ -378,7 +404,7 @@ test "close-up edges do not stop in a gap between characters" {
     const image = page.view;
     const initial: PixelRect = .{ .x = 55, .y = 27, .width = 50, .height = 50 };
     const edit: PixelRect = .{ .x = 75, .y = 48, .width = 12, .height = 8 };
-    const result = growContext(image, initial, edit, @backingInt(context_search), @backingInt(text_column_search));
+    const result = growContext(image, initial, edit, .init(.one, context_search, image));
     try std.testing.expect(result.x < 36);
     try std.testing.expect(result.y < 20);
 }
@@ -392,10 +418,29 @@ test "close-up trims an unattainable text edge while retaining the edit" {
     const image = page.view;
     const initial: PixelRect = .{ .x = 20, .y = 27, .width = 60, .height = 95 };
     const edit: PixelRect = .{ .x = 40, .y = 80, .width = 20, .height = 8 };
-    const result = growContext(image, initial, edit, 12, 12);
+    var reach: Reach = .init(.one, context_search, image);
+    reach.row = 12;
+    reach.column = 12;
+    const result = growContext(image, initial, edit, reach);
     try std.testing.expectEqual(@as(usize, 64), result.y);
     try std.testing.expect(result.y <= edit.y);
     try std.testing.expect(result.bottom() >= edit.bottom());
+}
+
+test "a close-up's blank band is measured in CSS pixels" {
+    const painters = @import("uidiff_test_canvas").Painters(Image);
+    const page = try painters.Canvas.init(80, 120);
+    defer page.deinit();
+    // Ink above the edit with a band of 4 blank rows: 4 CSS pixels at 1x, 2 at 2x.
+    page.fill(20, 0, 1, 40, palette.ink);
+    page.fill(20, 44, 1, 16, palette.ink);
+    const image = page.view;
+    const initial: PixelRect = .{ .x = 5, .y = 50, .width = 50, .height = 20 };
+    const edit: PixelRect = .{ .x = 10, .y = 52, .width = 30, .height = 6 };
+    const snapped = growContext(image, initial, edit, .init(.one, context_search, image));
+    try std.testing.expectEqual(@as(usize, 43), snapped.y);
+    const dense = growContext(image, initial, edit, .init(.{ .factor = 2 }, context_search, image));
+    try std.testing.expectEqual(@as(usize, 0), dense.y);
 }
 
 test "a wide close-up keeps a neighboring partial line out of its context" {
@@ -410,6 +455,25 @@ test "a wide close-up keeps a neighboring partial line out of its context" {
     try std.testing.expect(crop.source.bottom() >= edit.bottom());
     try std.testing.expect(crop.source.bottom() <= 113);
     try std.testing.expect(crop.target.width <= pane_layout.toSheet(max_crop_width));
+}
+
+test "a close-up keeps the same context around the same edit on a wider sheet" {
+    const painters = @import("uidiff_test_canvas").Painters(Image);
+    const edit: PixelRect = .{ .x = 100, .y = 100, .width = 20, .height = 10 };
+    const scale: Scale = .{ .factor = 2 };
+    var context: [2]usize = undefined;
+    // A 1360-wide capture draws its sheet at a larger UI scale than a 780-wide one.
+    for ([_]usize{ 780, 1360 }, &context) |width, *kept| {
+        const page = try painters.Canvas.init(width, 800);
+        defer page.deinit();
+        page.fill(edit.x, edit.y, edit.width, edit.height, palette.ink);
+        const image = page.view;
+        const pane_layout = PaneLayout.init(image.size(), image.size());
+        const crop = cropPair(.{ .before = image, .after = image }, .init(.{ .before = edit, .after = null }), .initFill(0), 0, pane_layout.toSheet(max_crop_width), pane_layout, scale).get(.before).?;
+        kept.* = edit.x - crop.source.x;
+    }
+    try std.testing.expectEqual(context[0], context[1]);
+    try std.testing.expectEqual(scale.devicePixels(base_context), @as(f64, @floatFromInt(context[0])));
 }
 
 test "a column batch agrees with a column-by-column check in both directions" {

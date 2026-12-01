@@ -1,7 +1,7 @@
 //! Fuzzes label layout and sheet rendering with arbitrary regions and
 //! revealed content, then the PNG round trip of the sheet; and that a flawed
-//! region, move or revealed box is refused by both the sheet and the report
-//! before either writes a byte.
+//! region, move or revealed box, or scale, is refused by both the sheet and
+//! the report before either writes a byte.
 const std = @import("std");
 const uidiff = @import("uidiff");
 const fuzz = @import("uidiff_testing").fuzz;
@@ -10,9 +10,16 @@ const Region = uidiff.Region;
 const Move = uidiff.Move;
 
 /// What makes the fuzzed input invalid, if anything.
-const Flaw = enum { none, fractional, outside, empty, still_move, empty_revealed };
+const Flaw = enum { none, fractional, outside, empty, still_move, empty_revealed, invalid_scale };
 
 const max_regions = 2;
+
+/// Scales no comparison accepts.
+const invalid_factors = [_]f64{ 0, -1, -std.math.inf(f64), std.math.inf(f64), std.math.nan(f64) };
+
+/// Valid scales are drawn in steps of 1/scale_steps up to max_scale_steps of them.
+const scale_steps = 8;
+const max_scale_steps = 40;
 
 fn fuzzSheet(_: void, smith: *testing.Smith) !void {
     var before_pixels: fuzz.Storage = undefined;
@@ -36,8 +43,10 @@ fn fuzzSheet(_: void, smith: *testing.Smith) !void {
     const flaw = smith.value(Flaw);
     var moves: []const Move = &.{};
     const canvas = pair.canvas();
+    var scale: uidiff.Scale = .{ .factor = @as(f64, @floatFromInt(smith.valueRangeAtMost(u8, 1, max_scale_steps))) / scale_steps };
     switch (flaw) {
         .none => {},
+        .invalid_scale => scale = .{ .factor = invalid_factors[smith.valueRangeLessThan(u8, 0, invalid_factors.len)] },
         .fractional, .outside, .empty => {
             // The report checks against the canvas, so a box outside it is
             // outside its image for both writers.
@@ -46,7 +55,7 @@ fn fuzzSheet(_: void, smith: *testing.Smith) !void {
                 .fractional => flawed.x += 0.5,
                 .outside => flawed.x = @floatFromInt(canvas.width),
                 .empty => flawed.width = 0,
-                .none, .still_move, .empty_revealed => unreachable,
+                .none, .still_move, .empty_revealed, .invalid_scale => unreachable,
             }
             storage[0] = .{ .number = 1, .after = flawed };
             regions = storage[0..@max(regions.len, 1)];
@@ -59,15 +68,17 @@ fn fuzzSheet(_: void, smith: *testing.Smith) !void {
     }
     var encoded: std.Io.Writer.Allocating = .init(testing.allocator);
     defer encoded.deinit();
-    const sheet = uidiff.encodeSheet(testing.io, testing.allocator, pair, .{ .regions = regions, .moves = moves, .revealed = revealed }, &encoded.writer);
+    const findings: uidiff.Findings = .{ .regions = regions, .moves = moves, .revealed = revealed, .scale = scale };
+    const sheet = uidiff.encodeSheet(testing.io, testing.allocator, pair, findings, &encoded.writer);
     var report: std.Io.Writer.Allocating = .init(testing.allocator);
     defer report.deinit();
-    const written = uidiff.report.write(.{ .regions = regions, .moves = moves, .revealed = revealed }, canvas, &report.writer);
+    const written = uidiff.report.write(findings, canvas, &report.writer);
     if (flaw != .none) {
         const expected: uidiff.Findings.CheckError = switch (flaw) {
             .still_move => error.InvalidMove,
             .empty_revealed => error.InvalidRevealed,
             .fractional, .outside, .empty => error.InvalidRegionBox,
+            .invalid_scale => error.InvalidScale,
             .none => unreachable,
         };
         try testing.expectError(expected, sheet);

@@ -76,7 +76,7 @@ const Labels = struct {
     body_size: usize,
 };
 
-const DetailPlacement = struct { pane_layout: PaneLayout, panes: geometry.SideRects, top: usize, slot: usize, x: std.EnumArray(value.Side, usize) };
+const DetailPlacement = struct { pane_layout: PaneLayout, scale: value.Scale, panes: geometry.SideRects, top: usize, slot: usize, x: std.EnumArray(value.Side, usize) };
 const DetailPlan = struct { details: []Detail, focuses: []Focus, end: usize };
 
 /// Owns placements and borrows the source images. Release with deinit.
@@ -120,6 +120,7 @@ pub const Plan = struct {
         if (regions.len != 0) size.width = @max(size.width, after_detail_x + slot + pane_layout.toSheet(margin));
         const content = try planDetails(allocator, pair, regions, .{
             .pane_layout = pane_layout,
+            .scale = findings.scale,
             .panes = panes,
             .top = pane_end + pane_layout.toSheet(detail_header),
             .slot = slot,
@@ -236,7 +237,7 @@ fn planDetails(allocator: Allocator, pair: value.Pair, regions: []const Region, 
         const after_mark = offsetMark(new, panes.get(.after), pair.after.size());
         const view: DetailView = switch (pane_layout.arrangement) {
             .side_by_side => close_ups: {
-                const crops = cropPair(pair, .init(.{ .before = old, .after = new }), placement.x, top, slot, pane_layout);
+                const crops = cropPair(pair, .init(.{ .before = old, .after = new }), placement.x, top, slot, pane_layout, placement.scale);
                 const height = @max(pane_layout.toSheet(min_slot_height), if (crops.get(.before)) |p| framedHeight(p, pane_layout) else 0, if (crops.get(.after)) |p| framedHeight(p, pane_layout) else 0);
                 const close_ups: CloseUps = .{ .crops = crops, .top = top, .height = height };
                 top = try geometry.sheetAdd(top, height + pane_layout.toSheet(detail_gap));
@@ -486,7 +487,7 @@ test {
     try std.testing.expectEqual(plan.focuses[0].crops.get(.after).?.target.y, focus_badge.bottom());
 }
 
-test "plans refuse invalid caller regions and moves before laying out" {
+test "plans refuse invalid caller regions, moves and scales before laying out" {
     const page = palette.page;
     const Pixel = value.Pixel;
     const allocator = std.testing.allocator;
@@ -500,6 +501,10 @@ test "plans refuse invalid caller regions and moves before laying out" {
     try std.testing.expectError(error.TooManyRegions, Plan.init(allocator, pair, .{ .regions = &many }));
     try std.testing.expectError(error.InvalidRegionBox, Plan.init(allocator, pair, .{ .regions = &.{.{ .number = 1, .after = fractional }} }));
     try std.testing.expectError(error.InvalidMove, Plan.init(allocator, pair, .{ .regions = &.{}, .moves = &.{still} }));
+    const changed: Region = .{ .number = 1, .before = value.Box.fromPixels(1, 1, 4, 4), .after = value.Box.fromPixels(1, 1, 4, 4) };
+    for ([_]f64{ -1, -std.math.inf(f64), std.math.nan(f64), 0 }) |factor| {
+        try std.testing.expectError(error.InvalidScale, Plan.init(allocator, pair, .{ .regions = &.{changed}, .scale = .{ .factor = factor } }));
+    }
 }
 
 test "edge badges stay near their numbered boxes and avoid all other marks" {
