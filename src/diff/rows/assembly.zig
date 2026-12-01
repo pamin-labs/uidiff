@@ -206,7 +206,7 @@ test "fixed-header scroll reveals its tail, blank or new paint" {
     const scrolled: value.Image = .{ .width = width, .height = height, .pixels = new_pixels };
     var a: [height]u64 = undefined;
     var b: [height]u64 = undefined;
-    band.keys(original, 0, width, &a);
+    band.keys(original, .{ .x = 0, .width = width }, &a);
     const matches = [_]band.Match{
         .{ .before = 0, .after = 0, .height = header },
         .{ .before = body, .after = body - scroll, .height = height - body },
@@ -218,7 +218,7 @@ test "fixed-header scroll reveals its tail, blank or new paint" {
         if (has_content) for (new[height - scroll ..]) |*row| {
             @memset(row[4..36], .{ 112, 96, 60, 255 });
         };
-        band.keys(scrolled, 0, width, &b);
+        band.keys(scrolled, .{ .x = 0, .width = width }, &b);
         const result = buildBands(&a, &b, .{ .scroll_px = 2, .replacement_px = 24, .sample = &.{ .pair = .{ .before = original, .after = scrolled }, .columns = .{ .x = 0, .width = width } } }, .{
             .rows = &matches,
             .footer = matches.len,

@@ -280,8 +280,8 @@ fn CollisionScene(comptime width: usize, comptime before_height: usize, comptime
 
         fn hashRows(self: *Self) void {
             const images = self.pair();
-            rows.keys(images.before, 0, width, self.keys[0..before_height]);
-            rows.keys(images.after, 0, width, self.keys[before_height..]);
+            rows.keys(images.before, .{ .x = 0, .width = width }, self.keys[0..before_height]);
+            rows.keys(images.after, .{ .x = 0, .width = width }, self.keys[before_height..]);
         }
 
         // Inks after's rows from first to end without changing their keys, as
@@ -498,8 +498,8 @@ test "a taller button excludes unchanged card borders on unpaired rows" {
     var revealed: std.ArrayList(value.Revealed) = .empty;
     defer revealed.deinit(allocator);
     var keys: [2 * height]u64 = undefined;
-    rows.keys(scope.pair.before, span.x, span.width, keys[0..height]);
-    rows.keys(scope.pair.after, span.x, span.width, keys[height..]);
+    rows.keys(scope.pair.before, span, keys[0..height]);
+    rows.keys(scope.pair.after, span, keys[height..]);
     try compareSpan(allocator, &collector, &revealed, scope, .{ .bands = &bands, .before = keys[0..height], .after = keys[height..] }, &workspace);
     const retained = collector.retain();
     try std.testing.expectEqual(@as(usize, 1), retained.count);

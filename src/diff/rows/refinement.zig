@@ -220,8 +220,8 @@ test "growth pairs an edited row head with its displaced body" {
     after.fill(100, 114, 16, 12, canvas.inkShade(115, 4));
     var old: [180]u64 = undefined;
     var new: [220]u64 = undefined;
-    band.keys(before.view, 0, 200, &old);
-    band.keys(after.view, 0, 200, &new);
+    band.keys(before.view, .{ .x = 0, .width = 200 }, &old);
+    band.keys(after.view, .{ .x = 0, .width = 200 }, &new);
     var bands = [_]band.Band{
         .{ .before = 0, .after = 0, .removed = 70, .inserted = 70 },
         .{ .before = 70, .after = 70, .removed = 32, .inserted = 72 },
@@ -246,8 +246,8 @@ test "an inserted row precedes the moved recolor in an ambiguous alignment" {
     after.copyRows(110, before, 90, 130);
     var before_keys: [160]u64 = undefined;
     var after_keys: [160]u64 = undefined;
-    band.keys(before.view, 0, 120, &before_keys);
-    band.keys(after.view, 0, 120, &after_keys);
+    band.keys(before.view, .{ .x = 0, .width = 120 }, &before_keys);
+    band.keys(after.view, .{ .x = 0, .width = 120 }, &after_keys);
     // The recolor changes its row hashes. The initial alignment consumes
     // part of its old silhouette as a positional edit, then catches up.
     var bands = [_]band.Band{

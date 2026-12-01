@@ -121,10 +121,10 @@ pub fn changedEnd(before: Keys, after: Keys, first: usize, limit: usize) usize {
     return end;
 }
 
-/// Hashes each row of the column span. Asserts output.len equals the image
-/// height and left + width is at most its width.
-pub fn keys(source: Image, left: usize, width: usize, output: []u64) void {
-    for (output, 0..) |*key, y| key.* = rowKey(source.rowBytes(y, left, width));
+/// Hashes each row of an image across the columns. Asserts output.len
+/// equals the image height and the columns lie within its width.
+pub fn keys(image: Image, columns: value.ColumnRange, output: []u64) void {
+    for (output, 0..) |*key, y| key.* = rowKey(image.rowBytes(y, columns.x, columns.width));
 }
 
 /// Hashes one row run into a 64-bit key that alignment compares only for
@@ -190,12 +190,12 @@ fn gapBounds(bands: []const Band, index: usize, before_len: usize, after_len: us
 test "row hashes use the validated stride on one-pixel and final cropped rows" {
     const one = [_]value.Pixel{.{ 21, 22, 23, 255 }};
     var key: [1]u64 = undefined;
-    keys(.{ .width = 1, .height = 1, .pixels = &one }, 0, 1, &key);
+    keys(.{ .width = 1, .height = 1, .pixels = &one }, .{ .x = 0, .width = 1 }, &key);
     try std.testing.expectEqual(rowKey(std.mem.sliceAsBytes(&one)), key[0]);
     var data: [10]value.Pixel = undefined;
     for (&data, 0..) |*p, i| p.* = .{ @intCast(i), 0, 0, 255 };
     var hashes: [2]u64 = undefined;
-    keys(.{ .width = 5, .height = 2, .pixels = &data }, 2, 3, &hashes);
+    keys(.{ .width = 5, .height = 2, .pixels = &data }, .{ .x = 2, .width = 3 }, &hashes);
     try std.testing.expectEqual(rowKey(std.mem.sliceAsBytes(data[7..])), hashes[1]);
     try std.testing.expect(hashes[0] != hashes[1]);
 }
