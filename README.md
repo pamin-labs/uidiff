@@ -130,6 +130,7 @@ Each comparison prints one line on stdout, in order and flushed as it is written
 | `0` | No comparison found change regions. |
 | `1` | At least one comparison found change regions, and none failed. |
 | `2` | A comparison failed, the arguments could not be used, or reading stdin or writing stdout failed. A usage error prints the reason and usage on stderr and runs no comparison; a failed stream is named on stderr. |
+| `3` | The arguments could not be used and writing the reason and usage on stderr failed too. No comparison ran. |
 
 ### Requests on stdin
 

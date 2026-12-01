@@ -67,15 +67,9 @@ fn start(io: Io, allocator: Allocator, arena: Allocator, input: std.process.Args
     const argv = try input.toSlice(arena);
     const command = switch (try syntax.parse(arena, argv)) {
         .command => |command| command,
-        .issue => |issue| {
-            writeUsageError(io, issue);
-            return .failed;
-        },
+        .issue => |issue| return writeUsageError(io, issue),
     };
-    if (command == .stdin and try Io.File.stdin().isTty(io)) {
-        writeUsageError(io, syntax.no_paths);
-        return .failed;
-    }
+    if (command == .stdin and try Io.File.stdin().isTty(io)) return writeUsageError(io, syntax.no_paths);
     var output_buffer: [4096]u8 = undefined;
     var stdout = Io.File.stdout().writerStreaming(io, &output_buffer);
     // Given a buffer only when requests come on standard input.
@@ -112,13 +106,15 @@ fn writeMessage(output: *Io.Writer, message: []const u8) Io.Writer.Error!Status 
     return .unchanged;
 }
 
-fn writeUsageError(io: Io, issue: syntax.Issue) void {
+/// Writes the issue and the usage text on stderr and returns the exit status.
+fn writeUsageError(io: Io, issue: syntax.Issue) Status {
     @branchHint(.cold);
     var stderr = Io.File.stderr().writerStreaming(io, &.{});
     const separator: []const u8 = if (issue.argument.len == 0) "" else ": ";
     var message = [_][]const u8{ "uidiff: ", issue.message(), separator, issue.argument, "\n", syntax.usage };
-    // A failing stderr leaves nowhere to report the failure; the exit status still says 2.
-    stderr.interface.writeVecAll(&message) catch {};
+    // A failing stderr leaves nowhere to name the failure, so the status alone reports it.
+    stderr.interface.writeVecAll(&message) catch return .usage_unwritten;
+    return .failed;
 }
 
 test "fuzz command arguments and request lines" {

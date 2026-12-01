@@ -429,6 +429,19 @@ test "a closed standard output is named and exits as a failure" {
     }
 }
 
+test "a usage error that cannot be written on stderr exits with its own status" {
+    const exe = try executable();
+    defer allocator.free(exe);
+    var child = try std.process.spawn(testing.io, .{
+        .argv = &.{ exe, "--unknown" },
+        .stdin = .ignore,
+        .stdout = .ignore,
+        .stderr = .close,
+    });
+    defer child.kill(testing.io);
+    try testing.expectEqual(std.process.Child.Term{ .exited = 3 }, try child.wait(testing.io));
+}
+
 test "unsupported file identifies just the failing path and error" {
     const path = "tests/fixtures/unsupported.txt";
     const result = try run(.inherit, 2, .{ comptime fixtures.find(.insert).path(.before, .png), path });
