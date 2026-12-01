@@ -109,6 +109,9 @@ pub const Diagnostics = pipeline.Diagnostics;
 pub const EncodeSheetError = pipeline.EncodeSheetError;
 /// Failures reading or decoding the inputs, comparing them, or producing the sheet.
 pub const FileCompareError = pipeline.FileCompareError;
+/// Compares borrowed RGBA8 images. Release the result with Comparison.deinit
+/// and the supplied allocator.
+pub const compare = diff.compare;
 /// Decodes two files, compares them, and optionally writes the sheet atomically.
 /// Release the result with Comparison.deinit and the supplied allocator.
 pub const compareFiles = pipeline.compareFiles;
@@ -125,12 +128,6 @@ pub const command = if (library_options.command) struct {
     /// Whether loading paths may read the sheet another comparison writes.
     pub const readsSheet = pipeline.readsSheet;
 } else struct {};
-
-/// Compares borrowed RGBA8 images. Release the result with Comparison.deinit
-/// and the supplied allocator.
-pub fn compare(allocator: std.mem.Allocator, pair: Pair, options: CompareOptions) CompareError!Comparison {
-    return diff.compare(allocator, pair, options);
-}
 
 test "module roots expose their API" {
     inline for (.{ value, diff, codec, annotate, report, pipeline }) |module| std.testing.refAllDecls(module);
