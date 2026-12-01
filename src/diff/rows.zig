@@ -24,7 +24,7 @@ pub const Aligned = band.Aligned;
 pub const gapBefore = band.gapBefore;
 /// Gives the rows of a gap that sit at the same index on both sides.
 pub const stationaryGap = band.stationaryGap;
-/// Hashes a column span in each image row.
+/// Hashes each image row across a column range.
 pub const keys = band.keys;
 
 /// Reuses the frontier, row matches, and frequency map across column alignments.
@@ -51,8 +51,8 @@ pub const Workspace = struct {
 pub fn alignScope(allocator: Allocator, scope: Scope, before_keys: []u64, after_keys: []u64, bands: []band.Band, filtered: []u64, workspace: *Workspace) Allocator.Error!?band.Aligned {
     std.debug.assert(before_keys.len == scope.pair.before.height);
     std.debug.assert(after_keys.len == scope.pair.after.height);
-    keys(scope.pair.before, scope.span.x, scope.span.width, before_keys);
-    keys(scope.pair.after, scope.span.x, scope.span.width, after_keys);
+    keys(scope.pair.before, scope.span, before_keys);
+    keys(scope.pair.after, scope.span, after_keys);
     return alignKeys(allocator, scope, before_keys, after_keys, bands, filtered, workspace);
 }
 
@@ -327,8 +327,8 @@ test "inserting and deleting above a divider preserves the deletion" {
     const bounds: band.Bounds = .{ .scroll_px = 2, .replacement_px = 24, .sample = &.{ .pair = .{ .before = a, .after = b }, .columns = .{ .x = 24, .width = 48 } } };
     var before: [height]u64 = undefined;
     var after: [height]u64 = undefined;
-    keys(a, bounds.sample.columns.x, bounds.sample.columns.width, &before);
-    keys(b, bounds.sample.columns.x, bounds.sample.columns.width, &after);
+    keys(a, bounds.sample.columns, &before);
+    keys(b, bounds.sample.columns, &after);
     var bands: [2 * height + 1]band.Band = undefined;
     try std.testing.expect(insertion.panelInsertion(&before, &after, first, bounds, &bands) == null);
     var workspace: Workspace = .{};

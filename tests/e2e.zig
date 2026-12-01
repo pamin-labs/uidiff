@@ -165,9 +165,9 @@ test "an annotated sheet is written atomically beside a normal report" {
     defer source.deinit();
     var target = try uidiff.decodeFile(testing.io, allocator, after, uidiff.max_decode_bytes);
     defer target.deinit();
-    const changes = try uidiff.compare(allocator, .{ .before = source.image, .after = target.image }, .{ .scale = .{ .factor = fixtures.scale } });
+    var changes = try uidiff.compare(allocator, .{ .before = source.image, .after = target.image }, .{ .scale = .{ .factor = fixtures.scale } });
     defer changes.deinit(allocator);
-    const expected = try uidiff.renderSheet(allocator, .{ .before = source.image, .after = target.image }, changes.findings());
+    var expected = try uidiff.renderSheet(allocator, .{ .before = source.image, .after = target.image }, changes.findings());
     defer expected.deinit(allocator);
     try testing.expectEqual(expected.width, sheet.image.width);
     try testing.expectEqual(expected.height, sheet.image.height);
@@ -266,7 +266,7 @@ test "sheet encoding keeps nonopaque pixels and their RGB channels" {
     defer allocator.free(bytes);
     var decoded = try uidiff.decode(allocator, bytes, uidiff.max_decode_bytes);
     defer decoded.deinit();
-    const expected = try uidiff.renderSheet(allocator, .{ .before = image, .after = image }, .{ .regions = &.{} });
+    var expected = try uidiff.renderSheet(allocator, .{ .before = image, .after = image }, .{ .regions = &.{} });
     defer expected.deinit(allocator);
     try testing.expectEqualSlices(uidiff.Pixel, expected.pixels, decoded.image.pixels);
 }

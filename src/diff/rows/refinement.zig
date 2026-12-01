@@ -94,7 +94,7 @@ fn prefersGrowthOffset(sample: band.Sample, row_band: band.Band, growth: usize) 
 
 // Equivalent repeated rows can match at several boundaries. Prefer the
 // smallest enclosure that covers the changed content.
-fn compactElement(image: Image, first: usize, last: usize, count: usize, sample_columns: pixel.ColumnRange) usize {
+fn compactElement(image: Image, first: usize, last: usize, count: usize, sample_columns: value.ColumnRange) usize {
     if (first == last) return last;
     var best = last;
     var best_top = image.height;
@@ -166,8 +166,8 @@ fn shapeKeepsShift(sample: band.Sample, scroll: usize, gap: band.Band) bool {
     const long = sample.pair.get(long_side);
     const short_y = if (inserted) gap.before else gap.after;
     const long_y = if (inserted) gap.after else gap.before;
-    const backdrop = sample.columns.of(short, short_y - 1);
-    const opposite = sample.columns.of(long, long_y - 1);
+    const backdrop = short.rowRun(short_y - 1, sample.columns);
+    const opposite = long.rowRun(long_y - 1, sample.columns);
     if (!pixel.sameRun(backdrop, opposite)) return false;
 
     const totals = sampleBand(.silhouette, .{ .before = short, .after = long }, sample.columns, .{
@@ -179,16 +179,16 @@ fn shapeKeepsShift(sample: band.Sample, scroll: usize, gap: band.Band) bool {
     return totals.appearance >= min_sample_support and totals.positional >= min_sample_support and totals.shifted == 0;
 }
 
-fn sampleBand(comptime mode: enum { color, silhouette }, pair: value.Pair, sample_columns: pixel.ColumnRange, row_band: PixelBand, backdrop: []const value.Pixel) PixelSamples {
+fn sampleBand(comptime mode: enum { color, silhouette }, pair: value.Pair, sample_columns: value.ColumnRange, row_band: PixelBand, backdrop: []const value.Pixel) PixelSamples {
     const columns_target = if (mode == .color) color_sample_columns else silhouette_sample_columns;
     const x_step = @max(1, sample_columns.width / columns_target);
     const y_step = @max(1, row_band.height / sample_rows);
     var totals: PixelSamples = .{};
     var y: usize = 0;
     while (y < row_band.height) : (y += y_step) {
-        const old = sample_columns.of(pair.before, row_band.before_y + y);
-        const same = sample_columns.of(pair.after, row_band.after_y + y);
-        const moved = sample_columns.of(pair.after, row_band.after_y + row_band.shift + y);
+        const old = pair.before.rowRun(row_band.before_y + y, sample_columns);
+        const same = pair.after.rowRun(row_band.after_y + y, sample_columns);
+        const moved = pair.after.rowRun(row_band.after_y + row_band.shift + y, sample_columns);
         var x: usize = 0;
         while (x < sample_columns.width) : (x += x_step) {
             if (mode == .color) {
@@ -220,8 +220,8 @@ test "growth pairs an edited row head with its displaced body" {
     after.fill(100, 114, 16, 12, canvas.inkShade(115, 4));
     var old: [180]u64 = undefined;
     var new: [220]u64 = undefined;
-    band.keys(before.view, 0, 200, &old);
-    band.keys(after.view, 0, 200, &new);
+    band.keys(before.view, .{ .x = 0, .width = 200 }, &old);
+    band.keys(after.view, .{ .x = 0, .width = 200 }, &new);
     var bands = [_]band.Band{
         .{ .before = 0, .after = 0, .removed = 70, .inserted = 70 },
         .{ .before = 70, .after = 70, .removed = 32, .inserted = 72 },
@@ -246,8 +246,8 @@ test "an inserted row precedes the moved recolor in an ambiguous alignment" {
     after.copyRows(110, before, 90, 130);
     var before_keys: [160]u64 = undefined;
     var after_keys: [160]u64 = undefined;
-    band.keys(before.view, 0, 120, &before_keys);
-    band.keys(after.view, 0, 120, &after_keys);
+    band.keys(before.view, .{ .x = 0, .width = 120 }, &before_keys);
+    band.keys(after.view, .{ .x = 0, .width = 120 }, &after_keys);
     // The recolor changes its row hashes. The initial alignment consumes
     // part of its old silhouette as a positional edit, then catches up.
     var bands = [_]band.Band{

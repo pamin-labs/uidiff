@@ -60,7 +60,7 @@ fn fuzzSheet(_: void, smith: *testing.Smith) !void {
             storage[0] = .{ .number = 1, .after = flawed };
             regions = storage[0..@max(regions.len, 1)];
         },
-        .still_move => moves = &.{.{ .before = .{ .y = 0, .height = 1 }, .after = .{ .y = 0, .height = 1 }, .x = 0, .width = 1 }},
+        .still_move => moves = &.{.{ .before = .{ .y = 0, .height = 1 }, .after = .{ .y = 0, .height = 1 }, .columns = .{ .x = 0, .width = 1 } }},
         .empty_revealed => {
             shown[0] = .{ .after = .{ .x = 0, .y = 0, .width = 0, .height = 1 } };
             revealed = shown[0..1];

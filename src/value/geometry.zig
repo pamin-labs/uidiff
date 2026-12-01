@@ -1,5 +1,5 @@
-//! Sizes, sides and rectangles in device and sheet pixels, and the bounds on
-//! an image's dimensions.
+//! Sizes, sides, rectangles, and column and row ranges in device and sheet
+//! pixels, and the bounds on an image's dimensions.
 const std = @import("std");
 
 const PixelSpace = enum { device, sheet };
@@ -130,6 +130,15 @@ pub const Side = enum {
 
 /// Source dimensions per side, which caller-built regions and moves are checked against.
 pub const Sizes = std.EnumArray(Side, Size);
+
+/// One column range in device pixels: the half-open columns from x to
+/// x + width.
+pub const ColumnRange = struct {
+    /// First column in the range.
+    x: usize,
+    /// Number of columns in the half-open range.
+    width: usize,
+};
 
 /// One aligned row range in device pixels.
 pub const RowRange = PixelRows(.device);

@@ -18,7 +18,7 @@ test "one line of text joins its changed runs across word space" {
     defer after.deinit();
     after.fill(12, 35, 14, 16, canvas.inkShade(30, 4));
     after.fill(53, 35, 14, 16, canvas.inkShade(30, 4));
-    const result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, 1);
     defer result.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 1), result.regions.len);
     try std.testing.expect(expect.hasRegion(result.regions, .after, 18, 40, .changed));
@@ -32,7 +32,7 @@ test "the exposed edges of a sideways card form one changed box" {
     defer after.deinit();
     before.fill(30, 25, 60, 70, .{ 85, 100, 145, 255 });
     after.fill(50, 25, 60, 70, .{ 85, 100, 145, 255 });
-    const result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, 1);
     defer result.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 1), result.regions.len);
     try std.testing.expect(expect.hasRegion(result.regions, .before, 36, 50, .changed));
@@ -52,7 +52,7 @@ test "a stationary column divider separates two same-line changes" {
     after.fill(92, 28, 11, 16, canvas.inkShade(110, 4));
     before.fill(126, 28, 25, 16, canvas.inkShade(40, 4));
     after.fill(126, 28, 25, 16, canvas.inkShade(95, 4));
-    const result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, 1);
     defer result.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 2), result.regions.len);
     for (result.regions) |region| try std.testing.expectEqual(Kind.changed, region.kind());
@@ -111,7 +111,7 @@ test "shot scale joins paragraph glyphs but leaves a separate button" {
     const step = size + test_gap * scale;
     for (0..2) |row| for (0..4) |column| after.red(start + column * step, start + row * step, size, size, 0);
     after.red(start, start + step + size + 16 * scale, 30 * scale, size, 0);
-    const result = try expect.compareCanvases(before, after, scale);
+    var result = try expect.compareCanvases(before, after, scale);
     defer result.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 2), result.regions.len);
     try std.testing.expectEqual(@as(f64, 3 * step + size + 2 * region_padding * scale), result.regions[0].after.?.width);
@@ -127,7 +127,7 @@ test "scattered changes are coalesced to at most eight regions" {
     const after = try canvas.Canvas.init(size, size);
     defer after.deinit();
     for (1..side + 1) |row| for (1..side + 1) |column| after.block(column * spacing, row * spacing);
-    const result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, 1);
     defer result.deinit(std.testing.allocator);
     try std.testing.expect(result.regions.len > 0 and result.regions.len <= max_regions);
 }
@@ -185,7 +185,7 @@ test "many spaced edits still obey the region cap on a dark page" {
     for (0..42) |i| {
         after.fill(60 + i % 6 * 190, 60 + i / 6 * 250, 11, 11, .{ 240, 240, 240, 255 });
     }
-    const found = try expect.compareCanvases(before, after, 1);
+    var found = try expect.compareCanvases(before, after, 1);
     defer found.deinit(std.testing.allocator);
     try std.testing.expect(found.regions.len <= max_regions);
     try std.testing.expectEqual(@as(usize, 0), found.moves.len);

@@ -75,7 +75,7 @@ pub const Loaded = struct {
             _ = try annotate.minimumSheetSize(pair.before.size(), pair.after.size());
         }
         diagnostics.path = null;
-        const result = try diff.compareChecked(allocator, pair, self.checked);
+        var result = try diff.compareChecked(allocator, pair, self.checked);
         errdefer result.deinit(allocator);
         if (self.paths.sheet) |path| {
             diagnostics.path = path;
@@ -163,13 +163,13 @@ test "overlapped decodes preserve PNG and JPEG errors and results" {
             defer a.deinit();
             var b = try codec.decode(allocator, new, value.max_decode_bytes);
             defer b.deinit();
-            const expected = try diff.compare(allocator, .{ .before = a.image, .after = b.image }, .{});
+            var expected = try diff.compare(allocator, .{ .before = a.image, .after = b.image }, .{});
             defer expected.deinit(allocator);
 
             try tmp.dir.writeFile(io, .{ .sub_path = before_name, .data = old });
             try tmp.dir.writeFile(io, .{ .sub_path = after_name, .data = new });
             var diagnostics: Diagnostics = .{};
-            const actual = try compareFiles(io, allocator, paths, .{}, &diagnostics);
+            var actual = try compareFiles(io, allocator, paths, .{}, &diagnostics);
             defer actual.deinit(allocator);
             try std.testing.expectEqualDeep(expected, actual);
             try std.testing.expectEqual(@as(?[]const u8, null), diagnostics.path);

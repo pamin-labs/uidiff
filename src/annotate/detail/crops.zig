@@ -65,10 +65,10 @@ const Reach = struct {
     /// far as search.
     fn init(scale: Scale, search: CssPx, image: Image) Reach {
         return .{
-            .row = wholeDevicePixels(scale, search, image),
-            .column = wholeDevicePixels(scale, text_column_search, image),
-            .row_gap = wholeDevicePixels(scale, text_row_gap, image),
-            .column_gap = wholeDevicePixels(scale, text_column_gap, image),
+            .row = toWholeDevice(scale, search, image),
+            .column = toWholeDevice(scale, text_column_search, image),
+            .row_gap = toWholeDevice(scale, text_row_gap, image),
+            .column_gap = toWholeDevice(scale, text_column_gap, image),
         };
     }
 };
@@ -210,7 +210,7 @@ pub fn drawCrop(line: Line, crop: Crop, image: Image) void {
 fn cropRow(c: Crop, image: Image, y: usize, output: []Pixel) void {
     const first_y = c.source.y + y * c.source.height / c.target.height;
     if (c.source.width <= c.target.width and c.source.height <= c.target.height) {
-        const source = image.rowSegment(first_y, c.source.x, c.source.width);
+        const source = image.rowRun(first_y, .{ .x = c.source.x, .width = c.source.width });
         if (source.len == output.len) {
             @memcpy(output, source);
         } else {
@@ -292,7 +292,7 @@ fn uniformRow(image: Image, cut: PixelRect, at: usize) bool {
 /// Grows a box by CSS-pixel context for a close-up drawn into a slot `slot`
 /// sheet pixels wide.
 fn cropBounds(image: Image, box: PixelRect, slot: usize, scale: Scale) PixelRect {
-    var from = box.outset(wholeDevicePixels(scale, base_context, image));
+    var from = box.outset(toWholeDevice(scale, base_context, image));
     from.width = @min(from.width, image.width - from.x);
     from.height = @min(from.height, image.height - from.y);
     // An edit at least as wide as its slot is drawn at or below its own size
@@ -305,9 +305,9 @@ fn cropBounds(image: Image, box: PixelRect, slot: usize, scale: Scale) PixelRect
 /// Converts a CSS distance into whole device pixels, truncated as the
 /// comparison's thresholds are, at least one and at most the image's longer
 /// side, beyond which no search reaches.
-fn wholeDevicePixels(scale: Scale, distance: CssPx, image: Image) usize {
+fn toWholeDevice(scale: Scale, distance: CssPx, image: Image) usize {
     const longest: f64 = @floatFromInt(@max(image.width, image.height));
-    return @max(1, @as(usize, @intFromFloat(@min(scale.devicePixels(distance), longest))));
+    return @max(1, @as(usize, @intFromFloat(@min(scale.toDevice(distance), longest))));
 }
 
 fn singleCrop(image: Image, box: PixelRect, slot: usize, pane_layout: PaneLayout) Crop {
@@ -473,7 +473,7 @@ test "a close-up keeps the same context around the same edit on a wider sheet" {
         kept.* = edit.x - crop.source.x;
     }
     try std.testing.expectEqual(context[0], context[1]);
-    try std.testing.expectEqual(scale.devicePixels(base_context), @as(f64, @floatFromInt(context[0])));
+    try std.testing.expectEqual(scale.toDevice(base_context), @as(f64, @floatFromInt(context[0])));
 }
 
 test "a column batch agrees with a column-by-column check in both directions" {

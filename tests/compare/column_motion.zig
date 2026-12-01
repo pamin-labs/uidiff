@@ -73,7 +73,7 @@ test "card corner edits never align their narrow border columns as moves" {
             after.fill(222, y + 99, 536, 2, edge);
         }
     }
-    const result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, 1);
     defer result.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 0), result.moves.len);
     try std.testing.expectEqual(@as(usize, 2), result.regions.len);
@@ -99,7 +99,7 @@ test "a blank sidebar group keeps a new mark stationary beside inserted cards" {
         fillCardList(after, 3);
         after.fill(mark_x, mark_y, 17, 17, .{ 200, 40, 40, 255 });
 
-        const result = try expect.compareCanvases(before, after, 1);
+        var result = try expect.compareCanvases(before, after, 1);
         defer result.deinit(std.testing.allocator);
         try std.testing.expectEqual(@as(usize, 2), result.regions.len);
         try std.testing.expect(expect.hasRegion(result.regions, .before, mark_x + 4, mark_y + 6, .changed));
@@ -107,8 +107,8 @@ test "a blank sidebar group keeps a new mark stationary beside inserted cards" {
         try std.testing.expect(expect.hasRegion(result.regions, .after, 560, 150, .inserted));
         try std.testing.expectEqual(@as(usize, 1), result.moves.len);
         try std.testing.expectEqual(@as(usize, 40), result.moves[0].after.y - result.moves[0].before.y);
-        try std.testing.expect(result.moves[0].x >= 180);
-        try std.testing.expect(result.moves[0].width >= 380);
+        try std.testing.expect(result.moves[0].columns.x >= 180);
+        try std.testing.expect(result.moves[0].columns.width >= 380);
     }
 }
 
@@ -140,7 +140,7 @@ test "stationary sidebar with a small color difference does not prevent a 606-pi
         } else @memcpy(after.row(y)[20..], before.row(y - shift)[20..]);
     }
     after.red(35, 90, 40, 40, 90);
-    const result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, 1);
     defer result.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 1), result.regions.len);
     try std.testing.expectEqual(Kind.inserted, result.regions[0].kind());
@@ -188,13 +188,13 @@ test "growing and shrinking columns keep their insertion and independent edits" 
         const after = try growMainColumn(before);
         defer after.deinit();
         after.fill(edit.x, edit.y, edit.width, edit.height, canvas.inkShade(edit.tone, 4));
-        const result = try expect.compareCanvases(before, after, 1);
+        var result = try expect.compareCanvases(before, after, 1);
         defer result.deinit(std.testing.allocator);
         try std.testing.expect(expect.hasRegion(result.regions, .after, 120, 50, .inserted));
         try std.testing.expect(expect.hasRegion(result.regions, .after, edit.x + edit.width / 2, edit.y + edit.height / 2, edit.kind));
         if (edit.y != 20) try std.testing.expectEqual(@as(usize, 2), result.regions.len);
         if (edit.x == 200) {
-            const reverse = try expect.compareCanvases(after, before, 1);
+            var reverse = try expect.compareCanvases(after, before, 1);
             defer reverse.deinit(std.testing.allocator);
             try std.testing.expectEqual(@as(usize, 2), reverse.regions.len);
             try std.testing.expect(expect.hasRegion(reverse.regions, .before, 120, 50, .removed));
@@ -217,7 +217,7 @@ test "both moving columns preserve a two-sided edit in each" {
     after.fill(100, 44, 200, 50, .{ 200, 220, 240, 255 });
     after.fill(28, 302, 3, 6, canvas.inkShade(30, 4));
     after.fill(200, 250, 3, 6, canvas.inkShade(30, 4));
-    const result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, 1);
     defer result.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 4), result.regions.len);
     try std.testing.expect(expect.hasRegion(result.regions, .after, 29, 304, .changed));
@@ -240,11 +240,11 @@ test "sparse marks and real extensions survive independent column alignment" {
     }, 0..) |m, i| {
         const tone: u8 = if (i == 5) 240 else 30;
         after.fill(m[0], m[1], m[2], m[3], canvas.inkShade(tone, 4));
-        const result = try expect.compareCanvases(before, after, 1);
+        var result = try expect.compareCanvases(before, after, 1);
         defer result.deinit(std.testing.allocator);
         try std.testing.expect(expect.hasRegion(result.regions, .after, 120, 50, .inserted));
         try std.testing.expectEqual(m[2] * m[3] >= min_region_pixels, expect.hasRegion(result.regions, .after, m[0], m[1], .inserted));
-        const reverse = try expect.compareCanvases(after, before, 1);
+        var reverse = try expect.compareCanvases(after, before, 1);
         defer reverse.deinit(std.testing.allocator);
         try std.testing.expectEqual(m[2] * m[3] >= min_region_pixels, expect.hasRegion(reverse.regions, .before, m[0], m[1], .removed));
         after.fill(m[0], m[1], m[2], m[3], canvas.white);
@@ -269,7 +269,7 @@ test "independently aligned columns retain clipped text and different strides" {
         const x: usize = if (width == 300) 20 else 30;
         const y: usize = if (width == 300) 440 else 300;
         after.fill(x, y, if (width == 300) 6 else 3, 6, canvas.inkShade(30, 4));
-        const result = try expect.compareCanvases(before, after, 1);
+        var result = try expect.compareCanvases(before, after, 1);
         defer result.deinit(std.testing.allocator);
         try std.testing.expect(expect.hasRegion(result.regions, .after, 120, 50, .inserted));
         try std.testing.expect(expect.hasRegion(result.regions, .after, x + 2, y + 2, null));
@@ -301,12 +301,12 @@ test "a moved main column describes its own x span beside a fixed sidebar" {
     after.fill(100, 124, 200, 32, .{ 200, 220, 240, 255 });
     for (0..2) |pass| {
         if (pass == 1) after.fill(20, 200, 3, 6, canvas.inkShade(30, 4));
-        const result = try expect.compareCanvases(before, after, 1);
+        var result = try expect.compareCanvases(before, after, 1);
         defer result.deinit(std.testing.allocator);
         try std.testing.expectEqual(pass + 1, result.regions.len);
         try std.testing.expectEqual(@as(usize, 1), result.moves.len);
-        try std.testing.expectEqual(@as(usize, 96), result.moves[0].x);
-        try std.testing.expectEqual(@as(usize, 217), result.moves[0].width);
+        try std.testing.expectEqual(@as(usize, 96), result.moves[0].columns.x);
+        try std.testing.expectEqual(@as(usize, 217), result.moves[0].columns.width);
         try std.testing.expectEqual(@as(usize, 40), result.moves[0].after.y - result.moves[0].before.y);
     }
 }
@@ -322,7 +322,7 @@ test "a compact insertion at the end of a narrow column retains its shift" {
     const row = 10 + 19 * 18;
     after.copyColumns(before, 20, 38, row, 580, row + 20);
     after.fill(20, row, 18, 20, .{ 200, 220, 240, 255 });
-    const found = try expect.compareCanvases(before, after, 1);
+    var found = try expect.compareCanvases(before, after, 1);
     defer found.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 1), found.regions.len);
     try std.testing.expectEqual(Kind.inserted, found.regions[0].kind());
@@ -344,7 +344,7 @@ test "solid overpaints of repeated lines stay two-sided across column widths" {
                 for ([_]usize{ 8, 20, 41 }) |h| {
                     @memcpy(after.pixels, before.pixels);
                     after.fill(span[0], y, span[1] - span[0], h, .{ 255, 0, 0, 255 });
-                    const found = try expect.compareCanvases(before, after, 1);
+                    var found = try expect.compareCanvases(before, after, 1);
                     defer found.deinit(std.testing.allocator);
                     try std.testing.expectEqual(@as(usize, 1), found.regions.len);
                     try std.testing.expectEqual(@as(usize, 0), found.moves.len);

@@ -22,7 +22,7 @@ fn fuzzCompare(_: void, smith: *testing.Smith) !void {
     }
     const scale: f64 = @as(f64, @floatFromInt(smith.valueRangeAtMost(u8, 1, max_scale_quarters))) / 4;
     const pair: uidiff.Pair = .{ .before = before, .after = after };
-    const result = try uidiff.compare(testing.allocator, pair, .{ .scale = .{ .factor = scale } });
+    var result = try uidiff.compare(testing.allocator, pair, .{ .scale = .{ .factor = scale } });
     defer result.deinit(testing.allocator);
     try testing.expect(result.regions.len <= uidiff.max_regions);
     try testing.expectEqual(pair.canvas(), result.canvas());

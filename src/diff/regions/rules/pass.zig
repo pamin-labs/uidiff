@@ -27,8 +27,8 @@ pub const Pass = struct {
             .pair = pair,
             .scale = scale,
             .moves = moves,
-            .padding_px = scale.devicePixels(candidate.padding),
-            .line_height_px = scale.devicePixels(text_lines.line_height),
+            .padding_px = scale.toDevice(candidate.padding),
+            .line_height_px = scale.toDevice(text_lines.line_height),
         };
     }
 };

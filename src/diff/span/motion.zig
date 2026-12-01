@@ -3,7 +3,6 @@ const std = @import("std");
 const value = @import("../../value.zig");
 const cards = @import("../cards.zig");
 const columns = @import("../columns.zig");
-const pixel = @import("../pixel.zig");
 const rows = @import("../rows.zig");
 const Allocator = std.mem.Allocator;
 const Scope = @import("../scope.zig").Scope;
@@ -49,8 +48,7 @@ pub fn gatherMoves(allocator: Allocator, moves: *std.ArrayList(value.Move), scop
         try moves.append(allocator, .{
             .before = .{ .y = band.before, .height = height },
             .after = .{ .y = band.after, .height = height },
-            .x = span.x,
-            .width = span.width,
+            .columns = span,
         });
     }
     var kept = first;
@@ -60,8 +58,7 @@ pub fn gatherMoves(allocator: Allocator, moves: *std.ArrayList(value.Move), scop
         var full = move;
         const pitch = move.shift();
         if (cards.enclosingCard(scope.pair.before, span, scope.lane, move.before.y, cards.CardSearch.motion(span, pitch))) |card| {
-            full.x = card.x;
-            full.width = card.width;
+            full.columns = .{ .x = card.x, .width = card.width };
         }
         moves.items[kept] = full;
         kept += 1;
@@ -93,7 +90,7 @@ test "an aligned blank tail contributes no phantom move" {
     defer before.deinit();
     const after = try canvas.Canvas.init(64, 64);
     defer after.deinit();
-    const span: pixel.ColumnRange = .{ .x = 0, .width = 64 };
+    const span: value.ColumnRange = .{ .x = 0, .width = 64 };
     const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .limits = .{ .scroll_px = regions.scrollLimit(.one, std.math.inf(f64)), .local_px = regions.localLimit(4, 20) }, .lane = span, .part = .whole };
     const band: rows.Band = .{ .before = 26, .after = 58, .removed = 6, .inserted = 6 };
     var moves: std.ArrayList(value.Move) = .empty;

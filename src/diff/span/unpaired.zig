@@ -78,9 +78,9 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
     switch (rows.against) {
         .backdrop => |row| b = a.rowBackdrop(row),
         .plain, .element => if (y > 0 and y + rows.height < source.height) {
-            const above = scope.span.of(source, y - 1);
-            const below = scope.span.of(source, y + rows.height);
-            const last = scope.span.of(source, y + rows.height - 1);
+            const above = source.rowRun(y - 1, scope.span);
+            const below = source.rowRun(y + rows.height, scope.span);
+            const last = source.rowRun(y + rows.height - 1, scope.span);
             if (pixel.sameRun(above, below) or
                 (rows.against == .element and pixel.sameRun(above, last)))
             {
@@ -155,7 +155,7 @@ pub fn revealed(allocator: std.mem.Allocator, list: *std.ArrayList(value.Reveale
 pub fn sharedBackdrop(scope: Scope, old_y: usize, new_y: usize) Against {
     if (old_y >= scope.pair.before.height or new_y >= scope.pair.after.height) return .plain;
     const span = scope.span;
-    const new = span.of(scope.pair.after, new_y);
+    const new = scope.pair.after.rowRun(new_y, span);
     // The ordinary gap comparison already handles flat paint. Reuse a row
     // across the edit when both sides of the span show the same card edge.
     const edge = new[0];
@@ -165,7 +165,7 @@ pub fn sharedBackdrop(scope: Scope, old_y: usize, new_y: usize) Against {
     while (value.samePixel(edge, new[border])) : (border += 1) {}
     for (new[new.len - border ..]) |p| if (!value.samePixel(p, edge)) return .plain;
     for (new[border .. new.len - border]) |p| if (!value.samePixel(p, fill)) return .plain;
-    if (!pixel.sameRun(span.of(scope.pair.before, old_y), new)) return .plain;
+    if (!pixel.sameRun(scope.pair.before.rowRun(old_y, span), new)) return .plain;
     return .{ .backdrop = scope.pair.after.row(new_y) };
 }
 
@@ -173,35 +173,35 @@ fn clearRow(cells: []const mask.Cell, width: usize, y: usize) bool {
     return mask.nextCell(cells[y * width ..][0..width], 0, .changed) == null;
 }
 
-fn unchangedBlank(scope: Scope, bounds: pixel.ColumnRange, y: usize, opposite: usize, rows: usize) bool {
+fn unchangedBlank(scope: Scope, bounds: value.ColumnRange, y: usize, opposite: usize, rows: usize) bool {
     if (opposite >= scope.pair.after.height) return true;
-    const expected = bounds.of(scope.pair.before, y);
+    const expected = scope.pair.before.rowRun(y, bounds);
     var end = y + rows;
-    while (end < scope.pair.before.height and pixel.sameRun(bounds.of(scope.pair.before, end), expected)) end += 1;
+    while (end < scope.pair.before.height and pixel.sameRun(scope.pair.before.rowRun(end, bounds), expected)) end += 1;
     if (end == scope.pair.before.height) return hasEqualRun(expected, scope.pair.after, bounds, y, opposite, rows);
     if (end == y + rows and fixedLowerEdge(scope, bounds, expected, y, end)) return true;
 
     var first = y;
-    while (first > 0 and pixel.sameRun(bounds.of(scope.pair.before, first - 1), expected)) first -= 1;
+    while (first > 0 and pixel.sameRun(scope.pair.before.rowRun(first - 1, bounds), expected)) first -= 1;
     return interiorBlank(scope.pair.after, bounds, expected, first, end, opposite -| (y - first)) or
         fixedUpperBar(scope, bounds, expected, first);
 }
 
-fn fixedLowerEdge(scope: Scope, bounds: pixel.ColumnRange, paint: []const Pixel, y: usize, end: usize) bool {
+fn fixedLowerEdge(scope: Scope, bounds: value.ColumnRange, paint: []const Pixel, y: usize, end: usize) bool {
     return end < scope.pair.after.height and
-        pixel.sameRun(bounds.of(scope.pair.before, end), bounds.of(scope.pair.after, end)) and
+        pixel.sameRun(scope.pair.before.rowRun(end, bounds), scope.pair.after.rowRun(end, bounds)) and
         hasEqualRun(paint, scope.pair.after, bounds, y, y, end - y);
 }
 
-fn interiorBlank(after: Image, bounds: pixel.ColumnRange, paint: []const Pixel, first: usize, end: usize, opposite: usize) bool {
+fn interiorBlank(after: Image, bounds: value.ColumnRange, paint: []const Pixel, first: usize, end: usize, opposite: usize) bool {
     // Matching only the unpaired portion could hide space actually removed
     // between two lines of content. Match the whole interior run.
     return hasEqualRun(paint, after, bounds, first, opposite, end - first);
 }
 
-fn fixedUpperBar(scope: Scope, bounds: pixel.ColumnRange, paint: []const Pixel, first: usize) bool {
+fn fixedUpperBar(scope: Scope, bounds: value.ColumnRange, paint: []const Pixel, first: usize) bool {
     if (first < min_bar_rows or first >= scope.pair.after.height or
-        !pixel.sameRun(paint, bounds.of(scope.pair.after, first)) or
+        !pixel.sameRun(paint, scope.pair.after.rowRun(first, bounds)) or
         !columns.blankBand(scope.pair.before, first - min_bar_rows, min_bar_rows, bounds)) return false;
     // A viewport bar reaches the top. Check its paint at both margins so
     // icons and lettering can interrupt the interior of the bar.
@@ -217,12 +217,12 @@ fn fixedUpperBar(scope: Scope, bounds: pixel.ColumnRange, paint: []const Pixel, 
     return true;
 }
 
-fn hasEqualRun(expected: []const Pixel, image: Image, bounds: pixel.ColumnRange, y: usize, opposite: usize, needed: usize) bool {
+fn hasEqualRun(expected: []const Pixel, image: Image, bounds: value.ColumnRange, y: usize, opposite: usize, needed: usize) bool {
     const start = @min(y, opposite);
     const end = @min(image.height, @max(y, opposite) + needed);
     var run: usize = 0;
     for (start..end) |row| {
-        const paint = bounds.of(image, row);
+        const paint = image.rowRun(row, bounds);
         run = if (pixel.sameRun(expected, paint)) run + 1 else 0;
         if (run == needed) return true;
     }
@@ -240,7 +240,7 @@ test "an interior blank run is ignored only if the layout retains its length" {
     before.fill(10, 32, 30, 5, ink);
     after.fill(10, 20, 24, 5, ink);
     after.fill(10, 37, 30, 5, ink);
-    const span: pixel.ColumnRange = .{ .x = 0, .width = 64 };
+    const span: value.ColumnRange = .{ .x = 0, .width = 64 };
     const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .limits = test_limits, .lane = span, .part = .whole };
     try std.testing.expect(unchangedBlank(scope, span, 20, 25, 8));
     after.fill(10, 31, 30, 6, ink);

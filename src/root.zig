@@ -86,6 +86,8 @@ pub const Findings = value.Findings;
 pub const Revealed = value.Revealed;
 /// A vertically moved row range and its source columns.
 pub const Move = value.Move;
+/// A column range in source device pixels.
+pub const ColumnRange = value.ColumnRange;
 /// A row range in source device pixels.
 pub const RowRange = value.RowRange;
 /// A length in CSS pixels.
@@ -111,7 +113,7 @@ pub const compareFiles = pipeline.compareFiles;
 
 /// Padding added around each reported box, in CSS pixels, before conversion
 /// to device pixels and clipping to the corresponding image.
-pub const region_padding = diff.padding.count();
+pub const region_padding = diff.padding.length();
 
 /// The file pipeline's steps, which only the uidiff command sees; they are
 /// not part of the library's API, and the published module leaves this empty.

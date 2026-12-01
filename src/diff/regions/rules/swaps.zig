@@ -25,7 +25,7 @@ fn mergeSwap(boxes: []candidate.Candidate, moves: []const value.Move, pair: valu
     if (pair.before.width != pair.after.width or pair.before.height != pair.after.height) return null;
     if (moves.len == 1 and boxes.len == 2) return reciprocalMove(boxes, moves[0], pair);
     if (moves.len != 0 or boxes.len < 3 or boxes.len > value.max_regions) return null;
-    return positionalSwap(boxes, pair, scale.devicePixels(max_swap_pitch));
+    return positionalSwap(boxes, pair, scale.toDevice(max_swap_pitch));
 }
 
 fn reciprocalMove(boxes: []candidate.Candidate, move: value.Move, pair: value.Pair) ?usize {
@@ -38,8 +38,8 @@ fn reciprocalMove(boxes: []candidate.Candidate, move: value.Move, pair: value.Pa
     if (old.after != null or new.before != null) return null;
     const pitch = move.shift();
     if (pitch == 0 or move.before.height != pitch or move.after.height != pitch) return null;
-    const x: usize = @min(move.x, @as(usize, bounds.deviceIndex(@min(removed.x, inserted.x))));
-    const right: usize = @max(move.x + move.width, @as(usize, bounds.deviceIndex(@max(removed.right(), inserted.right()))));
+    const x: usize = @min(move.columns.x, @as(usize, bounds.deviceIndex(@min(removed.x, inserted.x))));
+    const right: usize = @max(move.columns.x + move.columns.width, @as(usize, bounds.deviceIndex(@max(removed.right(), inserted.right()))));
     const upper = @min(move.before.y, move.after.y);
     const cover = Box.fromPixels(x, upper, right - x, 2 * pitch);
     if (cover.overlap(removed) != removed.width * removed.height or cover.overlap(inserted) != inserted.width * inserted.height) return null;
@@ -107,8 +107,7 @@ test "reciprocal row moves are grouped only when both rows exchange intact" {
     const move: value.Move = .{
         .before = .{ .y = upper + pitch, .height = pitch },
         .after = .{ .y = upper, .height = pitch },
-        .x = 18,
-        .width = 200,
+        .columns = .{ .x = 18, .width = 200 },
     };
     var copy = candidates;
     try std.testing.expectEqual(@as(?usize, 1), mergeSwap(&copy, &.{move}, .{ .before = before.view, .after = after.view }, .one));

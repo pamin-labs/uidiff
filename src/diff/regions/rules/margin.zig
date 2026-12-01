@@ -39,9 +39,9 @@ fn shadeMarginEdit(region: Region, pair: value.Pair, scale: value.Scale) ?candid
     if (pair.before.width != pair.after.width or pair.before.height != pair.after.height) return null;
     const box = candidate.stationaryBox(region) orelse return null;
     const viewport = Box.fromPixels(0, 0, pair.before.width, pair.before.height);
-    if (std.meta.eql(box, viewport) or box.width < scale.devicePixels(shade_margin_width)) return null;
+    if (std.meta.eql(box, viewport) or box.width < scale.toDevice(shade_margin_width)) return null;
     const area = box.wholePixels();
-    const extent = bounds.deviceIndex(@min(scale.devicePixels(shade_margin_height), box.height / 2));
+    const extent = bounds.deviceIndex(@min(scale.toDevice(shade_margin_height), box.height / 2));
     return shadeMargin(pair, area, extent, .start) orelse shadeMargin(pair, area, extent, .end);
 }
 

@@ -128,11 +128,11 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
 // A uniform tail scrolled into view in paint already shown above it, such
 // as page backdrop below the last card, brings nothing new into view. A
 // tail of new paint is still compared against the band's backdrop row.
-fn knownPaint(image: value.Image, first: usize, count: usize, bounds: pixel.ColumnRange) bool {
+fn knownPaint(image: value.Image, first: usize, count: usize, bounds: value.ColumnRange) bool {
     if (count == 0 or !columns.blankBand(image, first, count, bounds)) return false;
-    const paint = bounds.of(image, first);
+    const paint = image.rowRun(first, bounds);
     for (0..first) |y| {
-        if (pixel.sameRun(bounds.of(image, y), paint)) return true;
+        if (pixel.sameRun(image.rowRun(y, bounds), paint)) return true;
     }
     return false;
 }
@@ -170,8 +170,8 @@ fn findReplacement(collector: *const Collector, scope: Scope, band: rows.Band) ?
     var pixels_changed: usize = 0;
     var inside = false;
     for (0..height) |y| {
-        const before = scope.span.of(scope.pair.before, first_old + y);
-        const after = scope.span.of(scope.pair.after, first_new + y);
+        const before = scope.pair.before.rowRun(first_old + y, scope.span);
+        const after = scope.pair.after.rowRun(first_new + y, scope.span);
         if (pixel.sameRun(before, after)) continue;
         for (before, after, 0..) |old, new, x| {
             if (!detect.aboveThreshold(old, new, detect.checkerboardIndex(scope.pair.before, left + x, first_old + y))) continue;
@@ -243,13 +243,13 @@ fn sameSpacing(scope: Scope, band: rows.Band, background_y: usize) bool {
     const side: value.Side = if (band.inserted != 0) .after else .before;
     const image = scope.pair.get(side);
     const first = if (side == .after) band.after else band.before;
-    return pixel.sameRows(image, first, band.removed + band.inserted, scope.span, scope.span.of(image, background_y));
+    return pixel.sameRows(image, first, band.removed + band.inserted, scope.span, image.rowRun(background_y, scope.span));
 }
 
 fn sameBandPixels(scope: Scope, band: rows.Band) bool {
     for (0..band.removed) |row| {
-        const before = scope.span.of(scope.pair.before, band.before + row);
-        const after = scope.span.of(scope.pair.after, band.after + row);
+        const before = scope.pair.before.rowRun(band.before + row, scope.span);
+        const after = scope.pair.after.rowRun(band.after + row, scope.span);
         if (!pixel.sameRun(before, after)) return false;
     }
     return true;
@@ -280,8 +280,8 @@ fn CollisionScene(comptime width: usize, comptime before_height: usize, comptime
 
         fn hashRows(self: *Self) void {
             const images = self.pair();
-            rows.keys(images.before, 0, width, self.keys[0..before_height]);
-            rows.keys(images.after, 0, width, self.keys[before_height..]);
+            rows.keys(images.before, .{ .x = 0, .width = width }, self.keys[0..before_height]);
+            rows.keys(images.after, .{ .x = 0, .width = width }, self.keys[before_height..]);
         }
 
         // Inks after's rows from first to end without changing their keys, as
@@ -301,7 +301,7 @@ fn CollisionScene(comptime width: usize, comptime before_height: usize, comptime
         // of each region found.
         fn compareOn(self: *Self, side: value.Side, found: *[value.max_regions]Box) ![]const Box {
             const allocator = std.testing.allocator;
-            const span: pixel.ColumnRange = .{ .x = 0, .width = width };
+            const span: value.ColumnRange = .{ .x = 0, .width = width };
             const scope: Scope = .{ .pair = self.pair(), .span = span, .limits = test_limits, .lane = span, .part = .whole };
             var bands: [before_height + after_height + 1]rows.Band = undefined;
             var filtered: [before_height + after_height]u64 = undefined;
@@ -343,7 +343,7 @@ test "pruneMatched keeps a hash-matched band whose pixels differ" {
         .before = .{ .width = 1, .height = 2, .pixels = &before_pixels },
         .after = .{ .width = 1, .height = 2, .pixels = &after_pixels },
     };
-    const span: pixel.ColumnRange = .{ .x = 0, .width = 1 };
+    const span: value.ColumnRange = .{ .x = 0, .width = 1 };
     const scope: Scope = .{ .pair = pair, .span = span, .limits = test_limits, .lane = span, .part = .whole };
     // Alignment marks a band a hash match on equal keys alone, so a collision
     // looks like this to pruneMatched.
@@ -488,7 +488,7 @@ test "a taller button excludes unchanged card borders on unpaired rows" {
         image.line(40, 305, 199 + growth, 5, 28);
         image.line(40, 300, 220 + growth, 6, 28);
     }
-    const span: pixel.ColumnRange = .{ .x = 24, .width = 298 };
+    const span: value.ColumnRange = .{ .x = 24, .width = 298 };
     const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .limits = test_limits, .lane = span, .part = .whole };
     var storage: [value.max_regions]regions.Candidate = undefined;
     var collector: Collector = .{ .boxes = &storage, .gap_px = 4, .merge_gap_px = 4, .max_gap_px = 20 };
@@ -498,8 +498,8 @@ test "a taller button excludes unchanged card borders on unpaired rows" {
     var revealed: std.ArrayList(value.Revealed) = .empty;
     defer revealed.deinit(allocator);
     var keys: [2 * height]u64 = undefined;
-    rows.keys(scope.pair.before, span.x, span.width, keys[0..height]);
-    rows.keys(scope.pair.after, span.x, span.width, keys[height..]);
+    rows.keys(scope.pair.before, span, keys[0..height]);
+    rows.keys(scope.pair.after, span, keys[height..]);
     try compareSpan(allocator, &collector, &revealed, scope, .{ .bands = &bands, .before = keys[0..height], .after = keys[height..] }, &workspace);
     const retained = collector.retain();
     try std.testing.expectEqual(@as(usize, 1), retained.count);

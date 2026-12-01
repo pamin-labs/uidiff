@@ -4,7 +4,6 @@ const std = @import("std");
 const band = @import("band.zig");
 const value = @import("../../value.zig");
 const columns = @import("../columns.zig");
-const pixel = @import("../pixel.zig");
 
 // Narrow paint can extend beyond the length of a normal row replacement.
 const narrow_paint_rows = 128;
@@ -37,7 +36,7 @@ pub fn paintDensity(part: usize, whole: usize) std.math.Order {
 pub fn positionalPaintBands(before: band.Keys, after: band.Keys, first: usize, bounds: band.Bounds, bands: []band.Band) ?[]band.Band {
     const sample = bounds.sample;
     const max_rows = @max(paint_cluster_rows, bounds.replacement_px);
-    const sample_columns: pixel.ColumnRange = sample.columns;
+    const sample_columns = sample.columns;
     const max_width = sample.pair.common().width / narrow_paint_width_divisor;
     var len: usize = 0;
     var start = first;
@@ -86,7 +85,7 @@ pub fn localEditCost(before: band.Keys, after: band.Keys, first: usize, bounds: 
     return .{ .cost = 2 * replaced, .end = end, .limit = limit };
 }
 
-fn stationaryContour(pair: value.Pair, changed: pixel.ColumnRange, first: usize, end: usize) bool {
+fn stationaryContour(pair: value.Pair, changed: value.ColumnRange, first: usize, end: usize) bool {
     const right = changed.x + changed.width;
     if (changed.x == 0 or right >= pair.common().width) return false;
     for (first..end) |y| {
@@ -102,13 +101,13 @@ fn stationaryContour(pair: value.Pair, changed: pixel.ColumnRange, first: usize,
     return true;
 }
 
-fn flatChanges(pair: value.Pair, changed: pixel.ColumnRange, first: usize, end: usize) bool {
+fn flatChanges(pair: value.Pair, changed: value.ColumnRange, first: usize, end: usize) bool {
     var colors: ?[2]value.Pixel = null;
     var old_flat = true;
     var new_flat = true;
     for (first..end) |y| {
-        const before = changed.of(pair.before, y);
-        const after = changed.of(pair.after, y);
+        const before = pair.before.rowRun(y, changed);
+        const after = pair.after.rowRun(y, changed);
         for (before, after) |old, new| {
             if (value.samePixel(old, new)) continue;
             if (colors == null) colors = .{ old, new };

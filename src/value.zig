@@ -48,6 +48,8 @@ pub const Kind = findings.Kind;
 pub const Region = findings.Region;
 /// Selects the source image for a region or annotation.
 pub const Side = geometry.Side;
+/// One column range in device pixels.
+pub const ColumnRange = geometry.ColumnRange;
 /// One aligned row range in device pixels.
 pub const RowRange = geometry.RowRange;
 /// A block aligned at different vertical positions, within the given columns.

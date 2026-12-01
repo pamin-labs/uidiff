@@ -42,10 +42,11 @@ pub const Comparison = struct {
 
     /// Releases the regions, moves and revealed content with the allocator
     /// passed to compare or compareFiles.
-    pub fn deinit(self: Comparison, allocator: Allocator) void {
+    pub fn deinit(self: *Comparison, allocator: Allocator) void {
         allocator.free(self.regions);
         allocator.free(self.moves);
         allocator.free(self.revealed);
+        self.* = undefined;
     }
 
     /// Borrows the regions, moves and revealed content for a report or a sheet.
@@ -83,7 +84,7 @@ pub fn compareChecked(allocator: Allocator, pair: value.Pair, options: Checked) 
     const width = combined.width;
     const height = combined.height;
     const max_gap_px: f64 = @floatFromInt(@max(width, height));
-    const gap_px = @min(options.scale.devicePixels(regions.merge_gap), max_gap_px);
+    const gap_px = @min(options.scale.toDevice(regions.merge_gap), max_gap_px);
     const limits: Limits = .{
         .scroll_px = regions.scrollLimit(options.scale, max_gap_px),
         .local_px = regions.localLimit(gap_px, max_gap_px),
@@ -128,7 +129,7 @@ test "a comparison's findings carry its scale to the sheet" {
     const scale: Scale = .{ .factor = 2 };
     // Equal images return early; changed ones run the whole comparison.
     for ([_]Image{ before, after }) |target| {
-        const result = try compare(std.testing.allocator, .{ .before = before, .after = target }, .{ .scale = scale });
+        var result = try compare(std.testing.allocator, .{ .before = before, .after = target }, .{ .scale = scale });
         defer result.deinit(std.testing.allocator);
         try std.testing.expectEqual(scale.factor, result.findings().scale.factor);
     }
@@ -137,7 +138,7 @@ test "a comparison's findings carry its scale to the sheet" {
 test "comparison releases each allocation on failure" {
     const fixture = struct {
         fn comparePair(allocator: Allocator, before: Image, after: Image) !void {
-            const result = try compare(allocator, .{ .before = before, .after = after }, .{});
+            var result = try compare(allocator, .{ .before = before, .after = after }, .{});
             defer result.deinit(allocator);
             try std.testing.expectEqual(@as(usize, 1), result.regions.len);
             try std.testing.expectEqual(value.Kind.inserted, result.regions[0].kind());

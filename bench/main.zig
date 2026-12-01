@@ -53,7 +53,7 @@ pub fn main(init: std.process.Init) BenchError!void {
     for (&pipeline_ms) |*total| {
         const start = Io.Clock.Timestamp.now(io, clock);
         var diagnostics: uidiff.Diagnostics = .{};
-        const result = try uidiff.compareFiles(io, allocator, .{ .before = args[2], .after = args[3] }, options, &diagnostics);
+        var result = try uidiff.compareFiles(io, allocator, .{ .before = args[2], .after = args[3] }, options, &diagnostics);
         defer result.deinit(allocator);
         total.* = elapsed(start, io);
         std.mem.doNotOptimizeAway(result.regions);
@@ -92,7 +92,7 @@ fn measureStages(io: Io, clock: Io.Clock, allocator: std.mem.Allocator, before_p
         defer after.deinit();
         dec_time.* = elapsed(start, io);
         const compare_start = Io.Clock.Timestamp.now(io, clock);
-        const result = try uidiff.compare(allocator, .{ .before = before.image, .after = after.image }, options);
+        var result = try uidiff.compare(allocator, .{ .before = before.image, .after = after.image }, options);
         defer result.deinit(allocator);
         cmp_time.* = elapsed(compare_start, io);
     }
@@ -103,7 +103,7 @@ fn measureStages(io: Io, clock: Io.Clock, allocator: std.mem.Allocator, before_p
     defer before.deinit();
     var after = try uidiff.decode(allocator, after_bytes, uidiff.max_decode_bytes);
     defer after.deinit();
-    const result = try uidiff.compare(allocator, .{ .before = before.image, .after = after.image }, options);
+    var result = try uidiff.compare(allocator, .{ .before = before.image, .after = after.image }, options);
     defer result.deinit(allocator);
     for (&stages.sheet) |*sheet_time| {
         encoded.clearRetainingCapacity();

@@ -229,7 +229,7 @@ fn generate(io: Io, allocator: Allocator, out: Io.Dir, comptime spec: cases.Case
         .banner_removed, .scroll_up => &.{.{ .after = scaled(revealed) }},
         else => &.{},
     };
-    const comparison = try uidiff.compare(allocator, .{ .before = before.image(), .after = after.image() }, .{ .scale = .{ .factor = cases.scale } });
+    var comparison = try uidiff.compare(allocator, .{ .before = before.image(), .after = after.image() }, .{ .scale = .{ .factor = cases.scale } });
     defer comparison.deinit(allocator);
     const moves = try allocator.alloc(report.Move, comparison.moves.len);
     defer allocator.free(moves);

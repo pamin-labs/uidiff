@@ -7,7 +7,6 @@ const Pass = @import("pass.zig").Pass;
 const text_lines = @import("text_lines.zig");
 const value = @import("../../../value.zig");
 const cards = @import("../../cards.zig");
-const pixel = @import("../../pixel.zig");
 const Scale = value.Scale;
 const Box = value.Box;
 const Region = value.Region;
@@ -60,7 +59,7 @@ pub noinline fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize)
             const a = boxes[i].region;
             const b = boxes[j].region;
             const related = text_lines.sameLine(a, b, pair, pass.line_height_px) or
-                stacked(a, b, pair, scale.devicePixels(stack_gap)) or
+                stacked(a, b, pair, scale.toDevice(stack_gap)) or
                 shiftedSideways(a, b, pair);
             const card = if (related or card_probes == 0) null else card: {
                 card_probes -= 1;
@@ -92,14 +91,14 @@ noinline fn commonCard(a: Region, b: Region, pair: value.Pair, scale: value.Scal
     if (!std.meta.eql(p, r) or !std.meta.eql(q, s)) return null;
     const overlap = @min(p.right(), q.right()) - @max(p.x, q.x);
     const gap_px = @max(p.y, q.y) - @min(p.bottom(), q.bottom());
-    if (overlap <= 0 or gap_px < 0 or gap_px > scale.devicePixels(stack_gap)) return null;
+    if (overlap <= 0 or gap_px < 0 or gap_px > scale.toDevice(stack_gap)) return null;
     const ink = Box.unite(p, q).?;
-    const max_height = scale.devicePixels(compact_card_height);
-    const max_width = scale.devicePixels(compact_card_width);
+    const max_height = scale.toDevice(compact_card_height);
+    const max_width = scale.toDevice(compact_card_width);
     if (ink.height >= max_height or ink.width >= max_width) return null;
-    const ink_columns: pixel.ColumnRange = .{ .x = bounds.deviceIndex(ink.x), .width = bounds.deviceIndex(ink.width) };
+    const ink_columns: value.ColumnRange = .{ .x = bounds.deviceIndex(ink.x), .width = bounds.deviceIndex(ink.width) };
     const y: usize = bounds.deviceIndex(ink.y);
-    const search = cards.CardSearch.compact(ink_columns, max_height, scale.devicePixels(card_corner_reach));
+    const search = cards.CardSearch.compact(ink_columns, max_height, scale.toDevice(card_corner_reach));
     const old_card = cards.enclosingCard(pair.before, ink_columns, .{ .x = 0, .width = pair.before.width }, y, search) orelse return null;
     if (old_card.bottom() < @as(usize, bounds.deviceIndex(ink.bottom())) or
         @as(f64, @floatFromInt(old_card.width)) > max_width) return null;
@@ -246,8 +245,7 @@ test {
     var row_moves = [_]value.Move{.{
         .before = .{ .y = 56, .height = 32 },
         .after = .{ .y = 74, .height = 32 },
-        .x = 160,
-        .width = 24,
+        .columns = .{ .x = 160, .width = 24 },
     }};
     var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &row_moves);
     const len = apply(&pass, &candidates, candidates.len);

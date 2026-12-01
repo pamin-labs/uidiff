@@ -62,8 +62,9 @@ pub const Sheet = struct {
     height: usize,
 
     /// Releases the pixels with the allocator passed to renderSheet.
-    pub fn deinit(self: Sheet, allocator: Allocator) void {
+    pub fn deinit(self: *Sheet, allocator: Allocator) void {
         value.freeUnfilled(Pixel, allocator, self.pixels);
+        self.* = undefined;
     }
 
     /// Borrows the sheet as an image.
@@ -291,7 +292,7 @@ test "the streaming gutter connects shifted rows and shows the insertion wedge" 
     const pixels: [32 * 128]Pixel = @splat(white);
     const image: Image = .{ .width = 32, .height = 128, .pixels = &pixels };
     const insert: Region = .{ .number = 1, .after = value.Box.fromPixels(3, 44, 20, 10) };
-    const moved: Move = .{ .before = .{ .y = 40, .height = 60 }, .after = .{ .y = 60, .height = 60 }, .x = 0, .width = 32 };
+    const moved: Move = .{ .before = .{ .y = 40, .height = 60 }, .after = .{ .y = 60, .height = 60 }, .columns = .{ .x = 0, .width = 32 } };
     var rows = try Rows.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{insert}, .moves = &.{moved} });
     defer rows.deinit(allocator);
     const storage = try allocator.alloc(Pixel, rows.plan.size.width);
@@ -336,7 +337,7 @@ test "panoramic overviews reserve no alignment strip even when rows move" {
     const allocator = std.testing.allocator;
     const pixels: [360 * 120]Pixel = @splat(white);
     const image: Image = .{ .width = 360, .height = 120, .pixels = &pixels };
-    const move: Move = .{ .before = .{ .y = 10, .height = 30 }, .after = .{ .y = 60, .height = 30 }, .x = 0, .width = 360 };
+    const move: Move = .{ .before = .{ .y = 10, .height = 30 }, .after = .{ .y = 60, .height = 30 }, .columns = .{ .x = 0, .width = 360 } };
     var rows = try Rows.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{}, .moves = &.{move} });
     defer rows.deinit(allocator);
     try std.testing.expectEqual(@as(usize, 0), rows.plan.ribbons.len);

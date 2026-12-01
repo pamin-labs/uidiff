@@ -29,8 +29,8 @@ pub fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize) usize {
     const label, const first, const last = parts[0..tab_parts].*;
     const a, const b = if (first.x < last.x) .{ first, last } else .{ last, first };
     if (label.height > pass.line_height_px or a.y != b.y or a.height != b.height or
-        a.height > scale.devicePixels(tab_indicator_height) or a.y < label.bottom() or
-        a.y - label.bottom() > scale.devicePixels(tab_label_gap) or a.right() >= b.x) return boxes.len;
+        a.height > scale.toDevice(tab_indicator_height) or a.y < label.bottom() or
+        a.y - label.bottom() > scale.toDevice(tab_label_gap) or a.right() >= b.x) return boxes.len;
     const background = indicatorTransfer(pair, a, b) orelse return boxes.len;
     if (!labelTransfer(pair, label, a, b, background)) return boxes.len;
     return candidate.collapse(boxes, Box.unite(Box.unite(a, b), label).?);

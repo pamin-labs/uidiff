@@ -6,6 +6,7 @@ const Box = geometry.Box;
 const Size = geometry.Size;
 const max_extent = geometry.max_extent;
 const PixelRect = geometry.PixelRect;
+const ColumnRange = geometry.ColumnRange;
 const RowRange = geometry.RowRange;
 const Side = geometry.Side;
 const Sizes = geometry.Sizes;
@@ -22,10 +23,8 @@ pub const Move = struct {
     before: RowRange,
     /// Aligned rows on the after image.
     after: RowRange,
-    /// Left edge of the source columns shared by both sides, in device pixels.
-    x: usize,
-    /// Number of source columns in the block.
-    width: usize,
+    /// The source columns shared by both sides.
+    columns: ColumnRange,
 
     /// A move with no rows or columns, unequal heights, no displacement, or
     /// rows or columns outside either image.
@@ -47,7 +46,7 @@ pub const Move = struct {
     pub fn check(self: Move, sizes: Sizes) CheckError!void {
         if (self.before.height == 0 or self.before.height != self.after.height or self.before.y == self.after.y) return error.InvalidMove;
         const width = @min(sizes.get(.before).width, sizes.get(.after).width);
-        if (self.width == 0 or self.x > width or self.width > width - self.x) return error.InvalidMove;
+        if (self.columns.width == 0 or self.columns.x > width or self.columns.width > width - self.columns.x) return error.InvalidMove;
         inline for (.{ .before, .after }) |side| {
             const rows = @field(self, @tagName(side));
             const height = sizes.get(side).height;
@@ -156,8 +155,8 @@ fn fits(box: Box, size: Size) bool {
 }
 
 test "a move's displacement is signed and its shift absolute" {
-    const down: Move = .{ .before = .{ .y = 10, .height = 4 }, .after = .{ .y = 16, .height = 4 }, .x = 0, .width = 8 };
-    const up: Move = .{ .before = down.after, .after = down.before, .x = 0, .width = 8 };
+    const down: Move = .{ .before = .{ .y = 10, .height = 4 }, .after = .{ .y = 16, .height = 4 }, .columns = .{ .x = 0, .width = 8 } };
+    const up: Move = .{ .before = down.after, .after = down.before, .columns = down.columns };
     try std.testing.expectEqual(@as(isize, 6), down.displacement());
     try std.testing.expectEqual(@as(isize, -6), up.displacement());
     try std.testing.expectEqual(@as(usize, 6), up.shift());
@@ -198,13 +197,13 @@ test "caller regions need whole boxes inside their image and a number" {
 
 test "caller moves need equal displaced rows within both images" {
     const sizes: Sizes = .init(.{ .before = .{ .width = 10, .height = 20 }, .after = .{ .width = 6, .height = 30 } });
-    const valid: Move = .{ .before = .{ .y = 2, .height = 10 }, .after = .{ .y = 20, .height = 10 }, .x = 1, .width = 5 };
+    const valid: Move = .{ .before = .{ .y = 2, .height = 10 }, .after = .{ .y = 20, .height = 10 }, .columns = .{ .x = 1, .width = 5 } };
     try valid.check(sizes);
     var invalid: [6]Move = @splat(valid);
     invalid[0].after.y = valid.before.y;
     invalid[1].after.height = 9;
-    invalid[2].width = 0;
-    invalid[3].width = 6;
+    invalid[2].columns.width = 0;
+    invalid[3].columns.width = 6;
     invalid[4].before.y = 11;
     invalid[5].before.height = 0;
     invalid[5].after.height = 0;

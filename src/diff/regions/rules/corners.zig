@@ -38,7 +38,7 @@ pub noinline fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize)
     const pair, const scale = .{ pass.pair, pass.scale };
     var len = boxes.len;
     const limit = pass.line_height_px;
-    const max_rail = scale.devicePixels(max_corner_rail);
+    const max_rail = scale.toDevice(max_corner_rail);
     if (len == 2 and croppedCorners(boxes, pair, limit, pass.padding_px, max_rail)) return candidate.merge(boxes, len, 0, 1);
     var i: usize = 0;
     while (i + outline_corners <= len) : (i += 1) {
