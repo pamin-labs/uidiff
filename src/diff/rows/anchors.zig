@@ -12,7 +12,7 @@ pub const Backgrounds = struct {
     after: ?u64,
 
     /// Reports whether a row key differs from both images’ background keys.
-    pub fn isContent(self: Backgrounds, key: u64) bool {
+    pub fn isContent(self: *const Backgrounds, key: u64) bool {
         return key != self.before and key != self.after;
     }
 };
@@ -75,7 +75,7 @@ pub fn extend(content: []band.Match, count: *usize, m: band.Match) void {
 }
 
 /// Aligns the foreground keys and restores their original row indices.
-pub fn alignContent(before: band.Keys, after: band.Keys, backgrounds: Backgrounds, explained: usize, frontier: []search.Diagonal, raw: []band.Match, filtered: []u64) ?[]const band.Match {
+pub fn alignContent(before: band.Keys, after: band.Keys, backgrounds: *const Backgrounds, explained: usize, frontier: []search.Diagonal, raw: []band.Match, filtered: []u64) ?[]const band.Match {
     const before_keys = selectContent(before, backgrounds, filtered[0..before.len]);
     const after_keys = selectContent(after, backgrounds, filtered[before.len..]);
     if (@min(before_keys.len, after_keys.len) <= explained) return null;
@@ -105,7 +105,7 @@ pub fn background(counts: *std.AutoHashMapUnmanaged(u64, usize), rows: band.Keys
     return key;
 }
 
-fn selectContent(input: band.Keys, backgrounds: Backgrounds, output: []u64) band.Keys {
+fn selectContent(input: band.Keys, backgrounds: *const Backgrounds, output: []u64) band.Keys {
     var len: usize = 0;
     for (input) |key| {
         if (!backgrounds.isContent(key)) continue;
@@ -115,7 +115,7 @@ fn selectContent(input: band.Keys, backgrounds: Backgrounds, output: []u64) band
     return output[0..len];
 }
 
-fn restoreRows(input: band.Keys, backgrounds: Backgrounds, matches: []band.Match, comptime side: value.Side) void {
+fn restoreRows(input: band.Keys, backgrounds: *const Backgrounds, matches: []band.Match, comptime side: value.Side) void {
     var selected: usize = 0;
     var next: usize = 0;
     for (input, 0..) |key, row| {

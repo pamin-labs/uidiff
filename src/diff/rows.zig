@@ -185,7 +185,7 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
         // background at the expense of content. Check the content-only path
         // before using the shortcut to compare everything at that offset.
         const alternative = if (ambiguous)
-            anchors.alignContent(before, after, backgrounds, @max(content_rows, explained), frontier, raw, filtered)
+            anchors.alignContent(before, after, &backgrounds, @max(content_rows, explained), frontier, raw, filtered)
         else
             null;
         if (alternative) |matches| {
@@ -207,7 +207,7 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
 
     var footer = count;
     if (viewport and count >= 2) {
-        footer = chrome.footerStart(content[0..count], before, after, backgrounds, bounds);
+        footer = chrome.footerStart(content[0..count], before, after, &backgrounds, bounds);
         if (footer < count) {
             // Footer edits can break the stationary run into several matches.
             // Compare the entire footer by position, including those edits.

@@ -32,7 +32,7 @@ pub fn inHeaderZone(y: usize, height: usize) bool {
 }
 
 /// Finds the first stationary footer anchor, or the end of the anchor list.
-pub fn footerStart(content_matches: []const band.Match, before: band.Keys, after: band.Keys, backgrounds: anchors.Backgrounds, bounds: band.Bounds) usize {
+pub fn footerStart(content_matches: []const band.Match, before: band.Keys, after: band.Keys, backgrounds: *const anchors.Backgrounds, bounds: band.Bounds) usize {
     const last = for (0..content_matches.len) |i| {
         const index = content_matches.len - 1 - i;
         if (content_matches[index].displacement() == 0) break index;
@@ -153,7 +153,7 @@ fn insetStripe(row_keys: band.Keys, background_key: ?u64, image: Image, start: u
     return false;
 }
 
-fn stationaryFooter(before: band.Keys, after: band.Keys, start: usize, backgrounds: anchors.Backgrounds, limit: usize) bool {
+fn stationaryFooter(before: band.Keys, after: band.Keys, start: usize, backgrounds: *const anchors.Backgrounds, limit: usize) bool {
     if (std.mem.eql(u64, before[start..], after[start..])) return true;
     // A button or label can change inside an otherwise fixed footer.
     // Require a stationary run of content beyond its last changed row.
