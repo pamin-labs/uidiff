@@ -57,8 +57,8 @@ fn shadeMargin(pair: value.Pair, area: value.PixelRect, extent: usize, edge: bou
     var strongest: f32 = 0;
     // A margin must reach a stronger change. A page-wide tint alone does
     // not provide evidence that a smaller mark is independent.
-    for (0..extent) |offset| {
-        const y = if (edge == .start) area.y + offset else area_bottom - 1 - offset;
+    for (0..extent) |row| {
+        const y = if (edge == .start) area.y + row else area_bottom - 1 - row;
         const before_row = pair.before.row(y);
         const after_row = pair.after.row(y);
         const source = scrim.tone(before_row[center]);

@@ -97,14 +97,14 @@ pub fn closesRoundedPanel(image: Image, ink: ColumnRange, y: usize, pitch: usize
 }
 
 noinline fn followsCorner(image: Image, y: usize, start: usize, ink: Pixel, reach: usize, side: enum { left, right }) bool {
-    var offset: usize = 0;
+    var traced_dx: usize = 0;
     var gap: usize = 0;
     var vertical: usize = 0;
     const extent = @min(reach, if (side == .left) start else image.width - 1 - start);
     for (1..reach + 1) |rise| {
         const row = image.row(y - rise);
-        const limit = @min(extent, offset + max_corner_step_px * (gap + 1));
-        const found = for (offset..limit + 1) |dx| {
+        const limit = @min(extent, traced_dx + max_corner_step_px * (gap + 1));
+        const found = for (traced_dx..limit + 1) |dx| {
             const x = if (side == .left) start - dx else start + dx;
             if (value.samePixel(row[x], ink)) break dx;
         } else {
@@ -113,8 +113,8 @@ noinline fn followsCorner(image: Image, y: usize, start: usize, ink: Pixel, reac
             vertical = 0;
             continue;
         };
-        vertical = if (found == offset and gap == 0) vertical + 1 else 1;
-        offset = found;
+        vertical = if (found == traced_dx and gap == 0) vertical + 1 else 1;
+        traced_dx = found;
         gap = 0;
     }
     return vertical >= 2;
