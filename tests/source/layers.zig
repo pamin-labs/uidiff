@@ -60,6 +60,16 @@ const Rules = struct {
         return null;
     }
 
+    /// The first test-only file or importer missing on disk, which would
+    /// leave the file unguarded under a misspelled name, or null.
+    fn missingTestOnlyPath(self: Rules, io: std.Io) ?[]const u8 {
+        for (self.test_only) |row| {
+            if (!exists(io, row.path)) return row.path;
+            for (row.importers) |importer| if (!exists(io, importer)) return importer;
+        }
+        return null;
+    }
+
     /// The unit holding a path, or null outside the tiered directories: the
     /// layer directories that hold a tier row's path.
     fn unitOf(self: Rules, path: []const u8) !?*const Unit {
@@ -225,13 +235,14 @@ fn parseRules(allocator: Allocator, text: []const u8) !Rules {
                 .module = std.mem.trim(u8, first, "` "),
                 .importers = try ticks(a, cells.next() orelse return error.ShortRow),
             }),
-            .test_only => try test_only.append(a, .{
-                .path = std.mem.trim(u8, first, "` "),
-                .importers = try ticks(a, cells.next() orelse return error.ShortRow),
-            }),
+            .test_only => {
+                const importers = try ticks(a, cells.next() orelse return error.ShortRow);
+                if (importers.len == 0) return error.NoImporters;
+                try test_only.append(a, .{ .path = std.mem.trim(u8, first, "` "), .importers = importers });
+            },
         }
     }
-    if (layers.items.len == 0 or grants.items.len == 0 or units.items.len == 0) return error.MissingTable;
+    if (layers.items.len == 0 or grants.items.len == 0 or units.items.len == 0 or test_only.items.len == 0) return error.MissingTable;
     const rules: Rules = .{ .layers = layers.items, .grants = grants.items, .submodules = submodules.items, .units = units.items, .test_only = test_only.items, .arena = arena };
     try rules.checkTiers();
     return rules;
@@ -369,6 +380,11 @@ fn checkWithText(path: []const u8, text: [:0]const u8) !void {
     try checkSource(allocator, rules, &source);
 }
 
+fn exists(io: std.Io, path: []const u8) bool {
+    std.Io.Dir.cwd().access(io, path, .{}) catch return false;
+    return true;
+}
+
 fn readAgents(allocator: Allocator) ![]u8 {
     return std.Io.Dir.cwd().readFileAlloc(testing.io, agents_path, allocator, .limited(max_agents_bytes));
 }
@@ -378,6 +394,12 @@ test "every file sits under a path AGENTS.md names, and every named path exists"
     const allocator = testing.allocator;
     const text = try readAgents(allocator);
     defer allocator.free(text);
+    var rules = try parseRules(allocator, text);
+    defer rules.deinit();
+    if (rules.missingTestOnlyPath(io)) |path| {
+        std.debug.print("{s} names {s}, which does not exist\n", .{ agents_path, path });
+        return error.MissingPath;
+    }
     const named = try sectionPaths(allocator, text, layout_heading);
     defer allocator.free(named);
     try testing.expect(named.len > 0);
@@ -572,6 +594,10 @@ test "a tier row tiers the layer directory holding it and must sit in one" {
         \\| --- | --- |
         \\| `named` | `src/fresh/` |
         \\
+        \\| Test-only file | Importers |
+        \\| --- | --- |
+        \\| `src/fresh/two.zig` | `src/fresh/deep/one.zig` |
+        \\
         \\
     ;
     var rules = try parseRules(testing.allocator, layers_text ++
@@ -588,4 +614,36 @@ test "a tier row tiers the layer directory holding it and must sit in one" {
         \\| --- | --- | --- |
         \\| 0 | `src/loose.zig` | |
     ));
+}
+
+test "the test-only table must be present, name importers and name files that exist" {
+    const head =
+        \\## Layers
+        \\| Layer | Paths | May import |
+        \\| --- | --- | --- |
+        \\| codec | `src/codec.zig` `src/codec/` | |
+        \\
+        \\| Module | Importers |
+        \\| --- | --- |
+        \\| `named` | `src/codec/` |
+        \\
+        \\| Tier | Paths | Holds |
+        \\| --- | --- | --- |
+        \\| 0 | `src/codec/png.zig` | |
+        \\
+        \\| Test-only file | Importers |
+        \\| --- | --- |
+        \\
+    ;
+    try testing.expectError(error.MissingTable, parseRules(testing.allocator, head));
+    try testing.expectError(error.NoImporters, parseRules(testing.allocator, head ++ "| `src/codec/png/streams.zig` | |\n"));
+    var listed = try parseRules(testing.allocator, head ++ "| `src/codec/png/streams.zig` | `src/codec/png/decoder.zig` |\n");
+    defer listed.deinit();
+    try testing.expectEqual(null, listed.missingTestOnlyPath(testing.io));
+    var misspelled = try parseRules(testing.allocator, head ++ "| `src/codec/png/stream.zig` | `src/codec/png/decoder.zig` |\n");
+    defer misspelled.deinit();
+    try testing.expectEqualStrings("src/codec/png/stream.zig", misspelled.missingTestOnlyPath(testing.io).?);
+    var unknown_importer = try parseRules(testing.allocator, head ++ "| `src/codec/png/streams.zig` | `src/codec/png/decode.zig` |\n");
+    defer unknown_importer.deinit();
+    try testing.expectEqualStrings("src/codec/png/decode.zig", unknown_importer.missingTestOnlyPath(testing.io).?);
 }
