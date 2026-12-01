@@ -18,9 +18,9 @@ const Scope = @import("../scope.zig").Scope;
 
 /// Rows on each side of a replacement that may hold part of a split edit.
 const replacement_context_rows = 4;
-/// The limits of a test scene at scale 1 with a 4 px merging gap, for tests
-/// that build a Scope by hand.
-const test_limits: Limits = .{
+/// The limits of a test scene at scale 1 with a 4 px merging gap, for the
+/// span unit's tests that build a Scope by hand.
+pub const test_limits: Limits = .{
     .scroll_px = regions.scrollLimit(.one, std.math.inf(f64)),
     .local_px = regions.localLimit(4, 20),
 };

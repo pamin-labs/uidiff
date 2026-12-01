@@ -84,14 +84,13 @@ fn columnMotion(scope: Scope, aligned: rows.Aligned, move: value.Move) bool {
 }
 
 test "an aligned blank tail contributes no phantom move" {
-    const regions = @import("../regions.zig");
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
     const before = try canvas.Canvas.init(64, 32);
     defer before.deinit();
     const after = try canvas.Canvas.init(64, 64);
     defer after.deinit();
     const span: value.ColumnRange = .{ .x = 0, .width = 64 };
-    const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .limits = .{ .scroll_px = regions.scrollLimit(.one, std.math.inf(f64)), .local_px = regions.localLimit(4, 20) }, .lane = span, .part = .whole };
+    const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .limits = @import("bands.zig").test_limits, .lane = span, .part = .whole };
     const band: rows.Band = .{ .before = 26, .after = 58, .removed = 6, .inserted = 6 };
     var moves: std.ArrayList(value.Move) = .empty;
     defer moves.deinit(std.testing.allocator);
