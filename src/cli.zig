@@ -6,7 +6,9 @@ const run = @import("cli/run.zig");
 const reuse = @import("cli/reuse.zig");
 const command_io = @import("cli/command_io.zig");
 const syntax = @import("cli/syntax.zig");
-const Status = @import("cli/status.zig").Status;
+const status = @import("cli/status.zig");
+const Status = status.Status;
+const Exit = status.Exit;
 const cli_options = @import("cli_options");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
@@ -51,19 +53,19 @@ pub fn main(init: std.process.Init.Minimal) MainError!u8 {
     var arena: std.heap.ArenaAllocator = .init(allocator);
     defer arena.deinit();
     var failed_stream: ?[]const u8 = null;
-    const status = start(io, allocator, arena.allocator(), init.args, &failed_stream) catch |err| status: {
+    const exit = start(io, allocator, arena.allocator(), init.args, &failed_stream) catch |err| exit: {
         if (failed_stream) |name| {
             log.err("{s}: {t}", .{ name, err });
         } else {
             log.err("{t}", .{err});
         }
-        break :status Status.failed;
+        break :exit Exit{ .run = .failed };
     };
-    return @backingInt(status);
+    return exit.code();
 }
 
 /// Runs the command; on a failed stream, failed_stream names it.
-fn start(io: Io, allocator: Allocator, arena: Allocator, input: std.process.Args, failed_stream: *?[]const u8) StartError!Status {
+fn start(io: Io, allocator: Allocator, arena: Allocator, input: std.process.Args, failed_stream: *?[]const u8) StartError!Exit {
     const argv = try input.toSlice(arena);
     const command = switch (try syntax.parse(arena, argv)) {
         .command => |command| command,
@@ -88,7 +90,7 @@ fn start(io: Io, allocator: Allocator, arena: Allocator, input: std.process.Args
             break :lines run.lines(io, &blocks, &stdin, &stdout.interface);
         },
     };
-    return result catch |err| switch (err) {
+    const worst = result catch |err| switch (err) {
         error.ReadFailed => {
             failed_stream.* = stdin_name;
             return stdin.err orelse err;
@@ -98,6 +100,7 @@ fn start(io: Io, allocator: Allocator, arena: Allocator, input: std.process.Args
             return stdout.err orelse err;
         },
     };
+    return .{ .run = worst };
 }
 
 fn writeMessage(output: *Io.Writer, message: []const u8) Io.Writer.Error!Status {
@@ -107,14 +110,14 @@ fn writeMessage(output: *Io.Writer, message: []const u8) Io.Writer.Error!Status 
 }
 
 /// Writes the issue and the usage text on stderr and returns the exit status.
-fn writeUsageError(io: Io, issue: syntax.Issue) Status {
+fn writeUsageError(io: Io, issue: syntax.Issue) Exit {
     @branchHint(.cold);
     var stderr = Io.File.stderr().writerStreaming(io, &.{});
     const separator: []const u8 = if (issue.argument.len == 0) "" else ": ";
     var message = [_][]const u8{ "uidiff: ", issue.message(), separator, issue.argument, "\n", syntax.usage };
     // A failing stderr leaves nowhere to name the failure, so the status alone reports it.
     stderr.interface.writeVecAll(&message) catch return .usage_unwritten;
-    return .failed;
+    return .{ .run = .failed };
 }
 
 test "fuzz command arguments and request lines" {
@@ -127,7 +130,7 @@ test {
     std.testing.refAllDecls(run);
     std.testing.refAllDecls(reuse);
     std.testing.refAllDecls(syntax);
-    std.testing.refAllDecls(@import("cli/status.zig"));
+    std.testing.refAllDecls(status);
 }
 
 test {
