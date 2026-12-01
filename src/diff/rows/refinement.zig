@@ -179,16 +179,16 @@ fn shapeKeepsShift(sample: band.Sample, scroll_px: usize, gap: band.Band) bool {
     return totals.appearance >= min_sample_support and totals.positional >= min_sample_support and totals.shifted == 0;
 }
 
-fn sampleBand(comptime mode: enum { color, silhouette }, pair: value.Pair, sample_columns: value.ColumnRange, row_band: PixelBand, backdrop: []const value.Pixel) PixelSamples {
+fn sampleBand(comptime mode: enum { color, silhouette }, pair: value.Pair, sample_columns: value.ColumnRange, pixel_band: PixelBand, backdrop: []const value.Pixel) PixelSamples {
     const columns_target = if (mode == .color) color_sample_columns else silhouette_sample_columns;
     const x_step = @max(1, sample_columns.width / columns_target);
-    const y_step = @max(1, row_band.height / sample_rows);
+    const y_step = @max(1, pixel_band.height / sample_rows);
     var totals: PixelSamples = .{};
     var y: usize = 0;
-    while (y < row_band.height) : (y += y_step) {
-        const before_row = pair.before.rowRun(row_band.before_y + y, sample_columns);
-        const same = pair.after.rowRun(row_band.after_y + y, sample_columns);
-        const moved = pair.after.rowRun(row_band.after_y + row_band.shift + y, sample_columns);
+    while (y < pixel_band.height) : (y += y_step) {
+        const before_row = pair.before.rowRun(pixel_band.before_y + y, sample_columns);
+        const same = pair.after.rowRun(pixel_band.after_y + y, sample_columns);
+        const moved = pair.after.rowRun(pixel_band.after_y + pixel_band.shift + y, sample_columns);
         var x: usize = 0;
         while (x < sample_columns.width) : (x += x_step) {
             if (mode == .color) {
