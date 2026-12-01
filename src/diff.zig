@@ -103,9 +103,9 @@ pub fn compareChecked(allocator: Allocator, pair: value.Pair, options: Checked) 
         try span.collect(allocator, &evidence, scope);
     }
     if (before.width != after.width) {
-        const old = before.width > after.width;
-        const box = Box.fromPixels(common_width, 0, width - common_width, if (old) before.height else after.height);
-        evidence.collector.addSide(if (old) .before else .after, box);
+        const before_wider = before.width > after.width;
+        const box = Box.fromPixels(common_width, 0, width - common_width, if (before_wider) before.height else after.height);
+        evidence.collector.addSide(if (before_wider) .before else .after, box);
     }
     const out = try regions.resolve(allocator, &evidence.collector, &evidence.moves, pair, options.scale, limits.scroll_px);
     errdefer allocator.free(out);
@@ -122,10 +122,10 @@ test "invalid borrowed shapes and non-finite scales fail at the comparison bound
 }
 
 test "a comparison's findings carry its scale to the sheet" {
-    const old = [_]value.Pixel{ .{ 0, 0, 0, 255 }, .{ 10, 0, 0, 255 } };
-    const new = [_]value.Pixel{ .{ 0, 0, 0, 255 }, .{ 64, 0, 0, 255 } };
-    const before: Image = .{ .width = 1, .height = old.len, .pixels = &old };
-    const after: Image = .{ .width = 1, .height = new.len, .pixels = &new };
+    const before_pixels = [_]value.Pixel{ .{ 0, 0, 0, 255 }, .{ 10, 0, 0, 255 } };
+    const after_pixels = [_]value.Pixel{ .{ 0, 0, 0, 255 }, .{ 64, 0, 0, 255 } };
+    const before: Image = .{ .width = 1, .height = before_pixels.len, .pixels = &before_pixels };
+    const after: Image = .{ .width = 1, .height = after_pixels.len, .pixels = &after_pixels };
     const scale: Scale = .{ .factor = 2 };
     // Equal images return early; changed ones run the whole comparison.
     for ([_]Image{ before, after }) |target| {
@@ -144,10 +144,10 @@ test "comparison releases each allocation on failure" {
             try std.testing.expectEqual(value.Kind.inserted, result.regions[0].kind());
         }
     };
-    const old = [_]value.Pixel{ .{ 0, 0, 0, 255 }, .{ 10, 0, 0, 255 }, .{ 20, 0, 0, 255 }, .{ 30, 0, 0, 255 } };
-    const new = old[0..2].* ++ [_]value.Pixel{.{ 64, 0, 0, 255 }} ++ old[2..].*;
-    const before = Image{ .width = 1, .height = old.len, .pixels = &old };
-    const after = Image{ .width = 1, .height = new.len, .pixels = &new };
+    const before_pixels = [_]value.Pixel{ .{ 0, 0, 0, 255 }, .{ 10, 0, 0, 255 }, .{ 20, 0, 0, 255 }, .{ 30, 0, 0, 255 } };
+    const after_pixels = before_pixels[0..2].* ++ [_]value.Pixel{.{ 64, 0, 0, 255 }} ++ before_pixels[2..].*;
+    const before = Image{ .width = 1, .height = before_pixels.len, .pixels = &before_pixels };
+    const after = Image{ .width = 1, .height = after_pixels.len, .pixels = &after_pixels };
     try std.testing.checkAllAllocationFailures(std.testing.allocator, fixture.comparePair, .{ before, after });
 }
 

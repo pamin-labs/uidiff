@@ -20,22 +20,22 @@ const revealed_tail = card_footer - 68;
 
 fn checkTallInsertion(height: usize, inserted: usize, viewport: enum { fixed, growing }) !void {
     const at = 64;
-    const old_height = if (viewport == .fixed) height else height - inserted;
-    const old = try std.testing.allocator.alloc(uidiff.Pixel, old_height);
-    defer std.testing.allocator.free(old);
-    const new = try std.testing.allocator.alloc(uidiff.Pixel, height);
-    defer std.testing.allocator.free(new);
-    for (old, 0..) |*pixel, row| {
+    const before_height = if (viewport == .fixed) height else height - inserted;
+    const before_pixels = try std.testing.allocator.alloc(uidiff.Pixel, before_height);
+    defer std.testing.allocator.free(before_pixels);
+    const after_pixels = try std.testing.allocator.alloc(uidiff.Pixel, height);
+    defer std.testing.allocator.free(after_pixels);
+    for (before_pixels, 0..) |*pixel, row| {
         pixel.* = .{ @intCast(row % 256), @intCast(row / 256), 0, 255 };
     }
-    @memcpy(new[0..at], old[0..at]);
-    @memset(new[at..][0..inserted], .{ 0, 0, 255, 255 });
-    @memcpy(new[at + inserted ..], old[at .. height - inserted]);
+    @memcpy(after_pixels[0..at], before_pixels[0..at]);
+    @memset(after_pixels[at..][0..inserted], .{ 0, 0, 255, 255 });
+    @memcpy(after_pixels[at + inserted ..], before_pixels[at .. height - inserted]);
     var result = try compare(
         std.testing.allocator,
         .{
-            .before = .{ .width = 1, .height = old.len, .pixels = old },
-            .after = .{ .width = 1, .height = height, .pixels = new },
+            .before = .{ .width = 1, .height = before_pixels.len, .pixels = before_pixels },
+            .after = .{ .width = 1, .height = height, .pixels = after_pixels },
         },
         .{},
     );

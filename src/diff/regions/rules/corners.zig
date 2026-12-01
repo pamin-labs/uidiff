@@ -2,7 +2,7 @@
 
 const std = @import("std");
 const candidate = @import("../candidate.zig");
-const bounds = @import("bounds.zig");
+const device = @import("device.zig");
 const Pass = @import("pass.zig").Pass;
 const scrim = @import("scrim.zig");
 const value = @import("../../../value.zig");
@@ -14,7 +14,10 @@ const Image = value.Image;
 /// Selects the horizontal or vertical coordinate order.
 const RailAxis = enum { horizontal, vertical };
 
-const RailDirection = struct { axis: RailAxis, exterior: bounds.RailEnd };
+/// Selects the start or end edge along an axis.
+const RailEnd = enum { start, end };
+
+const RailDirection = struct { axis: RailAxis, exterior: RailEnd };
 
 /// A complete rectangular outline has a mark at each of its corners.
 const outline_corners = 4;
@@ -95,17 +98,17 @@ fn tracedOutline(pair: value.Pair, top: Box, right: Box, bottom: Box, lower_righ
         rail(pair, right, lower_right, .{ .axis = .vertical, .exterior = .end }, max_rail)) return true;
 
     // Collector boxes use whole non-negative coordinates within the source image.
-    const mid_x: usize = bounds.deviceIndex((top.right() + right.x) / 2);
-    const mid_y: usize = bounds.deviceIndex((top.bottom() + bottom.y) / 2);
-    const top_y: usize = bounds.deviceIndex(top.y);
-    const top_end: usize = bounds.deviceIndex(top.bottom());
-    const bottom_y: usize = bounds.deviceIndex(bottom.y);
-    const bottom_end: usize = bounds.deviceIndex(bottom.bottom());
+    const mid_x: usize = device.index((top.right() + right.x) / 2);
+    const mid_y: usize = device.index((top.bottom() + bottom.y) / 2);
+    const top_y: usize = device.index(top.y);
+    const top_end: usize = device.index(top.bottom());
+    const bottom_y: usize = device.index(bottom.y);
+    const bottom_end: usize = device.index(bottom.bottom());
     const row = pair.before.row(mid_y);
-    const left_x: usize = bounds.deviceIndex(top.x);
-    const left_end: usize = bounds.deviceIndex(top.right());
-    const right_x: usize = bounds.deviceIndex(right.x);
-    const right_end: usize = bounds.deviceIndex(right.right());
+    const left_x: usize = device.index(top.x);
+    const left_end: usize = device.index(top.right());
+    const right_x: usize = device.index(right.x);
+    const right_end: usize = device.index(right.right());
     const above = pair.before.row(top_y -| 1)[mid_x];
     const outside = row[left_x -| 1];
     for (top_y..top_end) |y| {
@@ -124,11 +127,11 @@ fn rail(pair: value.Pair, start: Box, end: Box, direction: RailDirection, max_ra
     // before image, which holds them; the after image may be smaller.
     if (!inside(pair.after, start) or !inside(pair.after, end)) return false;
     const horizontal = direction.axis == .horizontal;
-    const rail_start = bounds.deviceIndex(if (horizontal) start.right() else start.bottom());
-    const rail_end = bounds.deviceIndex(if (horizontal) end.x else end.y);
+    const rail_start = device.index(if (horizontal) start.right() else start.bottom());
+    const rail_end = device.index(if (horizontal) end.x else end.y);
     if (rail_start >= rail_end or @as(f64, @floatFromInt(rail_end - rail_start)) > max_rail) return false;
-    const first = bounds.deviceIndex(if (horizontal) @max(start.y, end.y) else @max(start.x, end.x));
-    const last = bounds.deviceIndex(if (horizontal) @min(start.bottom(), end.bottom()) else @min(start.right(), end.right()));
+    const first = device.index(if (horizontal) @max(start.y, end.y) else @max(start.x, end.x));
+    const last = device.index(if (horizontal) @min(start.bottom(), end.bottom()) else @min(start.right(), end.right()));
     if (first >= last) return false;
     const extent = if (horizontal) pair.before.height else pair.before.width;
     const outside = switch (direction.exterior) {
@@ -142,11 +145,11 @@ fn rail(pair: value.Pair, start: Box, end: Box, direction: RailDirection, max_ra
                 scrim.toneDistance(ink, railPixel(pair.before, direction.axis, outside, x)) < corner_rail_contrast) break;
         } else {
             if (!horizontal) return true;
-            const old = pair.before.row(line);
-            if ((railTurns(pair.before, start, line, old[rail_start], .left, direction.exterior) and
-                railTurns(pair.before, end, line, old[rail_end - 1], .right, direction.exterior)) or
-                (railTurns(pair.after, start, line, old[rail_start], .left, direction.exterior) and
-                    railTurns(pair.after, end, line, old[rail_end - 1], .right, direction.exterior))) return true;
+            const before_row = pair.before.row(line);
+            if ((railTurns(pair.before, start, line, before_row[rail_start], .left, direction.exterior) and
+                railTurns(pair.before, end, line, before_row[rail_end - 1], .right, direction.exterior)) or
+                (railTurns(pair.after, start, line, before_row[rail_start], .left, direction.exterior) and
+                    railTurns(pair.after, end, line, before_row[rail_end - 1], .right, direction.exterior))) return true;
         }
     }
     return false;
@@ -164,14 +167,14 @@ fn inside(image: Image, box: Box) bool {
     return box.right() <= @as(f64, @floatFromInt(image.width)) and box.bottom() <= @as(f64, @floatFromInt(image.height));
 }
 
-fn railTurns(image: Image, corner_box: Box, y: usize, ink: value.Pixel, side: enum { left, right }, exterior: bounds.RailEnd) bool {
-    const left: usize = bounds.deviceIndex(corner_box.x);
-    const right: usize = bounds.deviceIndex(corner_box.right());
+fn railTurns(image: Image, corner_box: Box, y: usize, ink: value.Pixel, side: enum { left, right }, exterior: RailEnd) bool {
+    const left: usize = device.index(corner_box.x);
+    const right: usize = device.index(corner_box.right());
     const outside = switch (side) {
         .left => if (left != 0) left - 1 else return false,
         .right => if (right < image.width) right else return false,
     };
-    const interior_y: usize = bounds.deviceIndex(if (exterior == .start) corner_box.bottom() - 1 else corner_box.y);
+    const interior_y: usize = device.index(if (exterior == .start) corner_box.bottom() - 1 else corner_box.y);
     const leg_y = @min(y, interior_y) + (@max(y, interior_y) - @min(y, interior_y) + 1) / 2;
     if (leg_y == y) return false;
     const leg = image.row(leg_y);

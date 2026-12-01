@@ -63,11 +63,11 @@ pub fn partition(pair: value.Pair, bounds: ColumnRange, stationary: []bool) Part
             return .{ .left = bounds.x, .stationary = &.{}, .extent = bounds.x + bounds.width };
         }
     }
-    const tall = pair.get(pair.taller());
-    const edge = tall.rowRun(common - 1, bounds);
-    for (common..tall.height) |y| {
+    const taller = pair.get(pair.taller());
+    const edge = taller.rowRun(common - 1, bounds);
+    for (common..taller.height) |y| {
         // A column with new content in the extension is still compared.
-        setChanged(stationary, edge, tall.rowRun(y, bounds));
+        setChanged(stationary, edge, taller.rowRun(y, bounds));
     }
     return .{ .left = bounds.x, .stationary = stationary, .extent = pair.common().width };
 }
@@ -117,11 +117,11 @@ fn hasGutter(stationary: []const bool) bool {
 test "the last row includes both changed edges around a vector tail" {
     const lanes = value.pixel_lanes;
     const white: Pixel = @splat(255);
-    const old: [2 * (lanes + 1)]Pixel = @splat(white);
-    var new = old;
-    new[lanes + 1][0] = 0;
-    new[new.len - 1][3] = 128;
-    const found = span(.{ .before = .{ .width = lanes + 1, .height = 2, .pixels = &old }, .after = .{ .width = lanes + 1, .height = 2, .pixels = &new } }, lanes + 1);
+    const before_pixels: [2 * (lanes + 1)]Pixel = @splat(white);
+    var after_pixels = before_pixels;
+    after_pixels[lanes + 1][0] = 0;
+    after_pixels[after_pixels.len - 1][3] = 128;
+    const found = span(.{ .before = .{ .width = lanes + 1, .height = 2, .pixels = &before_pixels }, .after = .{ .width = lanes + 1, .height = 2, .pixels = &after_pixels } }, lanes + 1);
     try std.testing.expectEqual(@as(usize, 0), found.x);
     try std.testing.expectEqual(@as(usize, lanes + 1), found.width);
 }

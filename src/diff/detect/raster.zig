@@ -50,13 +50,13 @@ pub const SampledRaster = struct {
     pixels: []const Pixel,
     stride: usize,
     x_mask: usize,
-    offset: usize,
+    column_origin: usize,
     row_len: usize,
     real: bool,
 
     /// Selects the plane, stride and repeat masks `raster` is sampled through.
     pub fn init(raster: Raster) SampledRaster {
-        const stride, const pixels, const x_mask, const offset, const row_len = switch (raster.background) {
+        const stride, const pixels, const x_mask, const column_origin, const row_len = switch (raster.background) {
             .none => .{ raster.image.width, raster.image.pixels, std.math.maxInt(usize), @as(usize, 0), raster.width },
             .margin => .{ raster.image.width, raster.image.pixels, @as(usize, 0), raster.x, @as(usize, 1) },
             .row => |repeated| .{ @as(usize, 0), repeated, std.math.maxInt(usize), @as(usize, 0), raster.width },
@@ -70,7 +70,7 @@ pub const SampledRaster = struct {
             .pixels = pixels,
             .stride = stride,
             .x_mask = x_mask,
-            .offset = offset,
+            .column_origin = column_origin,
             .row_len = row_len,
             .real = raster.background == .none,
         };
@@ -99,7 +99,7 @@ pub const SampledRaster = struct {
     pub inline fn index(self: SampledRaster, x: usize, y: usize) usize {
         // Validated coordinates keep the affine index within the selected
         // plane. A zero stride or mask repeats its row or column.
-        return y * self.stride + (x & self.x_mask) + self.offset;
+        return y * self.stride + (x & self.x_mask) + self.column_origin;
     }
 };
 

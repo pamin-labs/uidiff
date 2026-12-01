@@ -40,27 +40,27 @@ pub fn panelInsertion(before: band.Keys, after: band.Keys, first: usize, bounds:
         candidate = start + 1;
         const shift = start - first;
         const available = after.len - start;
-        const length = std.mem.indexOfDiff(u64, before[first..][0..available], after[start..]) orelse available;
-        const edge = start + length;
-        if (edge < last or length < shift or edge == after.len) continue;
+        const height = std.mem.indexOfDiff(u64, before[first..][0..available], after[start..]) orelse available;
+        const edge = start + height;
+        if (edge < last or height < shift or edge == after.len) continue;
 
         // A fixed closing rule explains displaced content falling behind
         // the frame. Without that rule, require the lost tail to be paint.
         const inset = sample.columns;
         const closed_panel = edge == last and cards.closesRoundedPanel(image, inset, edge, shift);
         if (!closed_panel) {
-            if (length < 2 * shift or before[edge - shift - 1] != before[edge - shift] or
+            if (height < 2 * shift or before[edge - shift - 1] != before[edge - shift] or
                 !columns.blankBand(image, edge - shift, shift, sample.columns)) continue;
         }
         var moved_rows: usize = 0;
-        for (before[first..][0..length], before[start..edge]) |old, stationary| {
-            moved_rows += @intFromBool(old != stationary);
+        for (before[first..][0..height], before[start..edge]) |source, stationary| {
+            moved_rows += @intFromBool(source != stationary);
             if (moved_rows >= min_panel_evidence) break;
         }
         if (moved_rows < min_panel_evidence) continue;
         bands[0] = .{ .before = 0, .after = 0, .removed = first, .inserted = first, .mode = .hash_match };
         bands[1] = .{ .before = first, .after = first, .removed = 0, .inserted = shift, .mode = if (closed_panel) .element else .regular };
-        bands[2] = .{ .before = first, .after = start, .removed = length, .inserted = length, .mode = .hash_match };
+        bands[2] = .{ .before = first, .after = start, .removed = height, .inserted = height, .mode = .hash_match };
         bands[3] = .{ .before = edge, .after = edge, .removed = after.len - edge, .inserted = after.len - edge, .mode = .hash_match };
         return bands[0..4];
     }
@@ -71,19 +71,19 @@ pub fn panelInsertion(before: band.Keys, after: band.Keys, first: usize, bounds:
 // A single insertion followed by an exact shifted tail needs no Myers
 // frontier. Use the first distinct row as the candidate shift's anchor.
 pub fn clippedInsertion(problem: search.Problem, limit: usize, bands: []band.Band) ?[]band.Band {
-    const old = problem.a;
-    const new = problem.b;
-    const marker = for (old[1..], 1..) |key, y| {
-        if (key != old[0]) break y;
+    const before_keys = problem.a;
+    const after_keys = problem.b;
+    const marker = for (before_keys[1..], 1..) |key, y| {
+        if (key != before_keys[0]) break y;
     } else return null;
-    const at = std.mem.indexOfScalarPos(u64, new, marker + 1, old[marker]) orelse return null;
+    const at = std.mem.indexOfScalarPos(u64, after_keys, marker + 1, before_keys[marker]) orelse return null;
     const shift = at - marker;
-    const budget = search.editBudget(old.len + problem.prefix);
-    if (shift <= limit or shift > budget / 2 or !std.mem.eql(u64, old[0 .. old.len - shift], new[shift..])) return null;
+    const budget = search.editBudget(before_keys.len + problem.prefix);
+    if (shift <= limit or shift > budget / 2 or !std.mem.eql(u64, before_keys[0 .. before_keys.len - shift], after_keys[shift..])) return null;
     const prefix = problem.prefix;
     bands[0] = .{ .before = 0, .after = 0, .removed = prefix, .inserted = prefix, .mode = .hash_match };
     bands[1] = .{ .before = prefix, .after = prefix, .removed = 0, .inserted = shift };
-    bands[2] = .{ .before = prefix, .after = prefix + shift, .removed = old.len - shift, .inserted = old.len - shift, .mode = .hash_match };
+    bands[2] = .{ .before = prefix, .after = prefix + shift, .removed = before_keys.len - shift, .inserted = before_keys.len - shift, .mode = .hash_match };
     return bands[0..3];
 }
 

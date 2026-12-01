@@ -1,7 +1,7 @@
 //! Keeps text lines together without crossing a stationary divider.
 
 const std = @import("std");
-const bounds = @import("bounds.zig");
+const device = @import("device.zig");
 const value = @import("../../../value.zig");
 const Box = value.Box;
 const Region = value.Region;
@@ -13,41 +13,41 @@ pub const line_height = value.CssPx.init(48);
 
 const line_gap_factor = 3;
 
-const divider_context = 3;
+const divider_context_rows = 3;
 
 /// Reports whether two regions belong to one line of text.
 pub fn sameLine(a: Region, b: Region, pair: value.Pair, max_height: f64) bool {
-    const p = a.before orelse return false;
-    const q = b.before orelse return false;
-    const r = a.after orelse return false;
-    const s = b.after orelse return false;
-    if (!lineNeighbors(p, q, max_height) or !lineNeighbors(r, s, max_height)) return false;
-    return !betweenDividers(pair, p, q, r, s);
+    const before_a = a.before orelse return false;
+    const before_b = b.before orelse return false;
+    const after_a = a.after orelse return false;
+    const after_b = b.after orelse return false;
+    if (!lineNeighbors(before_a, before_b, max_height) or !lineNeighbors(after_a, after_b, max_height)) return false;
+    return !betweenDividers(pair, before_a, before_b, after_a, after_b);
 }
 
-fn betweenDividers(pair: value.Pair, p: Box, q: Box, r: Box, s: Box) bool {
-    const start = @max(@min(p.right(), q.right()), @min(r.right(), s.right()));
-    const end = @min(@max(p.x, q.x), @max(r.x, s.x));
+fn betweenDividers(pair: value.Pair, before_a: Box, before_b: Box, after_a: Box, after_b: Box) bool {
+    const start = @max(@min(before_a.right(), before_b.right()), @min(after_a.right(), after_b.right()));
+    const end = @min(@max(before_a.x, before_b.x), @max(after_a.x, after_b.x));
     if (start >= end) return false;
     // Boxes come from the collector and are within each validated image.
-    const left: usize = @max(1, @as(usize, bounds.deviceIndex(start)));
-    const right: usize = bounds.deviceIndex(end);
+    const left: usize = @max(1, @as(usize, device.index(start)));
+    const right: usize = device.index(end);
     if (left >= right) return false;
-    const top: usize = bounds.deviceIndex(@min(p.y, q.y, r.y, s.y));
-    const bottom: usize = bounds.deviceIndex(@max(p.bottom(), q.bottom(), r.bottom(), s.bottom()));
+    const top: usize = device.index(@min(before_a.y, before_b.y, after_a.y, after_b.y));
+    const bottom: usize = device.index(@max(before_a.bottom(), before_b.bottom(), after_a.bottom(), after_b.bottom()));
     const height = pair.common().height;
-    if (top < divider_context or bottom + divider_context >= height) return false;
-    const samples = [_]usize{ top - divider_context, (top + bottom) / 2, bottom + divider_context };
+    if (top < divider_context_rows or bottom + divider_context_rows >= height) return false;
+    const samples = [_]usize{ top - divider_context_rows, (top + bottom) / 2, bottom + divider_context_rows };
     for (left..right) |x| {
         const row = pair.before.row(samples[0]);
         const edge_left = row[x - 1];
         const edge_right = row[x];
         if (value.samePixel(edge_left, edge_right)) continue;
         for (samples) |y| {
-            const a = pair.before.row(y);
-            const z = pair.after.row(y);
-            if (!value.samePixel(a[x - 1], edge_left) or !value.samePixel(z[x - 1], edge_left) or
-                !value.samePixel(a[x], edge_right) or !value.samePixel(z[x], edge_right)) break;
+            const before_row = pair.before.row(y);
+            const after_row = pair.after.row(y);
+            if (!value.samePixel(before_row[x - 1], edge_left) or !value.samePixel(after_row[x - 1], edge_left) or
+                !value.samePixel(before_row[x], edge_right) or !value.samePixel(after_row[x], edge_right)) break;
         } else return true;
     }
     return false;

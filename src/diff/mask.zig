@@ -28,11 +28,11 @@ pub inline fn nextCell(cells: []const Cell, start: usize, state: Cell) ?usize {
 
 /// Bounds every changed cell of the mask, in mask coordinates, or returns
 /// null when fewer than `minimum` cells changed. Counting stops at `minimum`.
-pub fn extent(cells: Mask, minimum: usize) ?value.PixelRect {
+pub fn extent(change_mask: Mask, minimum: usize) ?value.PixelRect {
     var bounds: value.PixelBounds = .empty;
     var count: usize = 0;
-    for (0..cells.cells.len / cells.width) |y| {
-        const row = cells.cells[y * cells.width ..][0..cells.width];
+    for (0..change_mask.cells.len / change_mask.width) |y| {
+        const row = change_mask.cells[y * change_mask.width ..][0..change_mask.width];
         const first = nextCell(row, 0, .changed) orelse continue;
         const last = std.mem.lastIndexOfScalar(u8, std.mem.sliceAsBytes(row[first..]), @backingInt(Cell.changed)) orelse 0;
         bounds.includeRun(first, first + last + 1, y);
@@ -46,9 +46,9 @@ test "mask extent covers every changed cell once enough changed" {
     const c: Cell = .clear;
     const x: Cell = .changed;
     var cells = [_]Cell{ c, c, c, c, c, x, c, c, c, c, c, x, c, x, c, c };
-    const found: Mask = .{ .cells = &cells, .width = 4 };
-    try std.testing.expectEqual(value.PixelRect{ .x = 1, .y = 1, .width = 3, .height = 3 }, extent(found, 3).?);
-    try std.testing.expectEqual(@as(?value.PixelRect, null), extent(found, 4));
+    const change_mask: Mask = .{ .cells = &cells, .width = 4 };
+    try std.testing.expectEqual(value.PixelRect{ .x = 1, .y = 1, .width = 3, .height = 3 }, extent(change_mask, 3).?);
+    try std.testing.expectEqual(@as(?value.PixelRect, null), extent(change_mask, 4));
 }
 
 test {

@@ -2,7 +2,7 @@
 
 const std = @import("std");
 const candidate = @import("../candidate.zig");
-const bounds = @import("bounds.zig");
+const device = @import("device.zig");
 const collector = @import("../collector.zig");
 const Pass = @import("pass.zig").Pass;
 const scrim = @import("scrim.zig");
@@ -10,6 +10,9 @@ const value = @import("../../../value.zig");
 const Box = value.Box;
 const Region = value.Region;
 const Image = value.Image;
+
+/// The edge of an area a margin is read from.
+const MarginEdge = enum { top, bottom };
 
 const shade_margin_width = value.CssPx.init(64);
 
@@ -41,11 +44,11 @@ fn shadeMarginEdit(region: Region, pair: value.Pair, scale: value.Scale) ?candid
     const viewport = Box.fromPixels(0, 0, pair.before.width, pair.before.height);
     if (std.meta.eql(box, viewport) or box.width < scale.toDevice(shade_margin_width)) return null;
     const area = box.wholePixels();
-    const extent = bounds.deviceIndex(@min(scale.toDevice(shade_margin_height), box.height / 2));
-    return shadeMargin(pair, area, extent, .start) orelse shadeMargin(pair, area, extent, .end);
+    const extent = device.index(@min(scale.toDevice(shade_margin_height), box.height / 2));
+    return shadeMargin(pair, area, extent, .top) orelse shadeMargin(pair, area, extent, .bottom);
 }
 
-fn shadeMargin(pair: value.Pair, area: value.PixelRect, extent: usize, edge: bounds.RailEnd) ?candidate.Candidate {
+fn shadeMargin(pair: value.Pair, area: value.PixelRect, extent: usize, edge: MarginEdge) ?candidate.Candidate {
     const width = area.width;
     const area_right = area.right();
     const area_bottom = area.bottom();
@@ -57,29 +60,29 @@ fn shadeMargin(pair: value.Pair, area: value.PixelRect, extent: usize, edge: bou
     var strongest: f32 = 0;
     // A margin must reach a stronger change. A page-wide tint alone does
     // not provide evidence that a smaller mark is independent.
-    for (0..extent) |offset| {
-        const y = if (edge == .start) area.y + offset else area_bottom - 1 - offset;
-        const old = pair.before.row(y);
-        const new = pair.after.row(y);
-        const source = scrim.tone(old[center]);
+    for (0..extent) |row| {
+        const y = if (edge == .top) area.y + row else area_bottom - 1 - row;
+        const before_row = pair.before.row(y);
+        const after_row = pair.after.row(y);
+        const source = scrim.tone(before_row[center]);
         const brightness = @reduce(.Add, source);
         if (brightness == 0) break;
-        const transmission = @reduce(.Add, scrim.tone(new[center])) / brightness;
+        const transmission = @reduce(.Add, scrim.tone(after_row[center])) / brightness;
         const shade: scrim.Scrim = .{ .transmission = transmission, .base = @splat(0) };
-        if (transmission < scrim.min_shadow_transmission or transmission >= 1 or !shade.matches(old[center], new[center])) break;
+        if (transmission < scrim.min_shadow_transmission or transmission >= 1 or !shade.matches(before_row[center], after_row[center])) break;
         var support: usize = 0;
         var line_left = area_right;
         var line_right = area.x;
         var count: usize = 0;
         for (area.x..area_right) |x| {
-            if (value.samePixel(old[x], new[x])) continue;
-            if (shade.matches(old[x], new[x])) {
+            if (value.samePixel(before_row[x], after_row[x])) continue;
+            if (shade.matches(before_row[x], after_row[x])) {
                 support += 1;
             } else {
                 line_left = @min(line_left, x);
                 line_right = x + 1;
                 count += 1;
-                strongest = @max(strongest, shade.residual(old[x], new[x]));
+                strongest = @max(strongest, shade.residual(before_row[x], after_row[x]));
             }
         }
         if (support < min_support or line_right -| line_left > max_mark_width) break;
@@ -115,7 +118,7 @@ test "faint shadow variation at the margin is not a separate color edit" {
     const before = before_page.view;
     const after = after_page.view;
     const area: value.PixelRect = .{ .x = 0, .y = 0, .width = width, .height = height };
-    try std.testing.expectEqual(null, shadeMargin(.{ .before = before, .after = after }, area, 8, .start));
+    try std.testing.expectEqual(null, shadeMargin(.{ .before = before, .after = after }, area, 8, .top));
 }
 
 test {

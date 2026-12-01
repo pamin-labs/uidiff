@@ -27,64 +27,64 @@ pub fn buildBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anch
     const content = anchors.rows;
     const footer = anchors.footer;
     const first_displacement = anchors.first_displacement;
-    const old_background, const new_background = anchors.background;
+    const before_background, const after_background = anchors.background;
     const count = content.len;
     const viewport = before.len == after.len;
     const limit = bounds.scroll_px;
     const replacement_limit = @min(refinement.max_replacement_rows, bounds.replacement_px);
     var len: usize = 0;
-    var old_y: usize = 0;
-    var new_y: usize = 0;
+    var before_y: usize = 0;
+    var after_y: usize = 0;
     var i: usize = 0;
     while (i <= count) : (i += 1) {
-        if (i != 0 and i + 1 < count and (old_y != new_y or viewport) and
-            shortDetour(content[i], old_y, new_y, limit))
+        if (i != 0 and i + 1 < count and (before_y != after_y or viewport) and
+            shortDetour(content[i], before_y, after_y, limit))
         {
-            if (replacementEnd(content[i + 1 .. count], old_y, new_y, replacement_limit)) |skip| {
+            if (replacementEnd(content[i + 1 .. count], before_y, after_y, replacement_limit)) |skip| {
                 const next = content[i + 1 + skip];
-                const length = next.before - old_y;
-                band.append(bands, &len, .{ .before = old_y, .after = new_y, .removed = length, .inserted = length, .mode = .replacement });
-                old_y = next.before;
-                new_y = next.after;
+                const height = next.before - before_y;
+                band.append(bands, &len, .{ .before = before_y, .after = after_y, .removed = height, .inserted = height, .mode = .replacement });
+                before_y = next.before;
+                after_y = next.after;
                 i += skip;
                 continue;
             }
         }
         const end = i == count;
         const m = if (end) band.Match{ .before = before.len, .after = after.len, .height = 0 } else content[i];
-        const removed = m.before - old_y;
-        const added = m.after - new_y;
+        const removed = m.before - before_y;
+        const added = m.after - after_y;
         const paired = @min(removed, added);
         const shift = @max(removed, added) - paired;
         const under_header = i == 1 and first_displacement == 0 and shift <= limit and
-            (paired < shift or !std.mem.eql(u64, before[old_y..][0..shift], after[new_y..][0..shift]));
-        const blank_leading = viewport and i == 1 and first_displacement == 0 and old_y == new_y and
+            (paired < shift or !std.mem.eql(u64, before[before_y..][0..shift], after[after_y..][0..shift]));
+        const blank_leading = viewport and i == 1 and first_displacement == 0 and before_y == after_y and
             removed > added and shift <= leading_scroll_multiplier * limit and
-            chrome.inHeaderZone(old_y, before.len) and chrome.scrollPersists(content[0..footer], i) and
-            chrome.fixedHeaderPadding(bounds, old_y, m.before);
+            chrome.inHeaderZone(before_y, before.len) and chrome.scrollPersists(content[0..footer], i) and
+            chrome.fixedHeaderPadding(bounds, before_y, m.before);
         // A leading scroll remains in the displacement until the viewport
         // ends. A later insertion can add to that displacement.
         const leading = blank_leading or (viewport and (i == 0 and shift <= limit or under_header) and
             chrome.scrollPersists(content[0..footer], i));
         if (removed == added) {
             band.append(bands, &len, .{
-                .before = old_y,
-                .after = new_y,
+                .before = before_y,
+                .after = after_y,
                 .removed = removed,
                 .inserted = added,
-                .mode = if (i != 0 and !end and (old_y != new_y or viewport) and removed <= replacement_limit) .replacement else .regular,
+                .mode = if (i != 0 and !end and (before_y != after_y or viewport) and removed <= replacement_limit) .replacement else .regular,
             });
         } else if (viewport and (leading or end or i == footer)) {
             var visible = paired;
-            if (!leading and old_y < new_y and !chrome.hasVisibleStripe(before, old_background, bounds, old_y, paired)) {
+            if (!leading and before_y < after_y and !chrome.hasVisibleStripe(before, before_background, bounds, before_y, paired)) {
                 // Some stationary footer rows share the body's backdrop.
                 // They remain stationary even when the first anchor is lower.
-                const edge = band.changedEnd(before, after, new_y, m.after);
-                visible = @min(visible, edge - new_y);
+                const edge = band.changedEnd(before, after, after_y, m.after);
+                visible = @min(visible, edge - after_y);
             }
             band.append(bands, &len, .{
-                .before = if (leading) m.before - paired else old_y,
-                .after = if (leading) m.after - paired else new_y,
+                .before = if (leading) m.before - paired else before_y,
+                .after = if (leading) m.after - paired else after_y,
                 .removed = visible,
                 .inserted = visible,
             });
@@ -93,34 +93,34 @@ pub fn buildBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anch
             // from body backdrop, so a deletion landing in a trimmed run of at
             // most replacement_px rows stays unreported, and a footer strip
             // taller than replacement_px gets a spurious removed box.
-            if (!chrome.joinsFooter(bounds, paired - visible)) band.append(bands, &len, trimmedRemoval(before, after, bounds.sample, old_y + visible, new_y + visible, paired - visible));
+            if (!chrome.joinsFooter(bounds, paired - visible)) band.append(bands, &len, trimmedRemoval(before, after, bounds.sample, before_y + visible, after_y + visible, paired - visible));
             if ((end or i == footer) and added > paired) {
                 // A blank tail of paint already shown is dropped by the span's
                 // compare, which owns that rule; every tail is revealed here.
-                reveal(bands, &len, after[0..m.after], old_y + paired, new_y + paired, new_background);
+                reveal(bands, &len, after[0..m.after], before_y + paired, after_y + paired, after_background);
             }
         } else {
             const first_band = len;
-            const problem = search.Problem.init(before[old_y..m.before], after[new_y..m.after]);
+            const problem = search.Problem.init(before[before_y..m.before], after[after_y..m.after]);
             const edits = problem.distance(search.editBudget(problem.a.len + problem.b.len), frontier);
             const gap = if (edits) |found| problem.matches(found, frontier, raw) orelse &.{} else &.{};
             for (gap) |row| {
-                const a = m.before - removed + row.before;
-                const b = m.after - added + row.after;
-                band.append(bands, &len, .{ .before = old_y, .after = new_y, .removed = a - old_y, .inserted = b - new_y });
-                old_y = a + 1;
-                new_y = b + 1;
+                const match_before_y = m.before - removed + row.before;
+                const match_after_y = m.after - added + row.after;
+                band.append(bands, &len, .{ .before = before_y, .after = after_y, .removed = match_before_y - before_y, .inserted = match_after_y - after_y });
+                before_y = match_before_y + 1;
+                after_y = match_after_y + 1;
             }
-            band.append(bands, &len, .{ .before = old_y, .after = new_y, .removed = m.before - old_y, .inserted = m.after - new_y });
+            band.append(bands, &len, .{ .before = before_y, .after = after_y, .removed = m.before - before_y, .inserted = m.after - after_y });
             if (shift != 0) {
                 const inserted = added > removed;
-                chrome.tagSpacing(bands[first_band..len], if (inserted) after else before, if (inserted) new_background else old_background, if (inserted) .after else .before);
+                chrome.tagSpacing(bands[first_band..len], if (inserted) after else before, if (inserted) after_background else before_background, if (inserted) .after else .before);
             }
         }
         // Same-offset matches span any edits between their first and last row.
         band.append(bands, &len, .{ .before = m.before, .after = m.after, .removed = m.height, .inserted = m.height });
-        old_y = m.before + m.height;
-        new_y = m.after + m.height;
+        before_y = m.before + m.height;
+        after_y = m.after + m.height;
     }
     return bands[0..len];
 }
@@ -160,21 +160,21 @@ fn sameLanding(before: band.Keys, after: band.Keys, sample: *const band.Sample, 
         pixel.sameRun(sample.pair.before.rowRun(before_y, sample.columns), sample.pair.after.rowRun(after_y, sample.columns));
 }
 
-fn shortDetour(next: band.Match, old_y: usize, new_y: usize, limit: usize) bool {
-    const removed = next.before - old_y;
-    const inserted = next.after - new_y;
+fn shortDetour(next: band.Match, before_y: usize, after_y: usize, limit: usize) bool {
+    const removed = next.before - before_y;
+    const inserted = next.after - after_y;
     const shift = @max(removed, inserted) - @min(removed, inserted);
     // A returned shift can still be a real insertion and deletion.
     // Fold only shifts small enough to be alternate matches for one stroke.
-    return shift != 0 and (old_y != new_y or shift <= @max(min_detour_rows, detour_scroll_multiplier * limit));
+    return shift != 0 and (before_y != after_y or shift <= @max(min_detour_rows, detour_scroll_multiplier * limit));
 }
 
 // A brief detour through repeated rows can change the alignment's displacement
 // more than once. Compare the covered rows together if the shift resumes.
-fn replacementEnd(anchors: []const band.Match, old_y: usize, new_y: usize, limit: usize) ?usize {
+fn replacementEnd(anchors: []const band.Match, before_y: usize, after_y: usize, limit: usize) ?usize {
     for (anchors, 0..) |anchor, i| {
-        const removed = anchor.before - old_y;
-        const inserted = anchor.after - new_y;
+        const removed = anchor.before - before_y;
+        const inserted = anchor.after - after_y;
         if (@max(removed, inserted) > limit) break;
         if (removed == inserted) return i;
     }
@@ -188,34 +188,34 @@ test "fixed-header scroll reveals its tail, blank or new paint" {
     const height = 120;
     const header = 10;
     const body = 20;
-    const scroll = 6;
+    const scroll_rows = 6;
     const backdrop = canvas.white;
-    var old: [height][width]value.Pixel = @splat(@splat(backdrop));
-    var new = old;
-    for (old[0..header], new[0..header]) |*a, *b| {
+    var before_rows: [height][width]value.Pixel = @splat(@splat(backdrop));
+    var after_rows = before_rows;
+    for (before_rows[0..header], after_rows[0..header]) |*a, *b| {
         a.* = @splat(.{ 210, 215, 220, 255 });
         b.* = a.*;
     }
-    for (old[body..], body..) |*row, y| {
+    for (before_rows[body..], body..) |*row, y| {
         for (row[4..36]) |*ink| ink.* = .{ @intCast(y), 90, 40, 255 };
     }
-    @memcpy(new[body - scroll .. height - scroll], old[body..]);
-    const old_pixels = std.mem.bytesAsSlice(value.Pixel, std.mem.asBytes(&old));
-    const new_pixels = std.mem.bytesAsSlice(value.Pixel, std.mem.asBytes(&new));
-    const original: value.Image = .{ .width = width, .height = height, .pixels = old_pixels };
-    const scrolled: value.Image = .{ .width = width, .height = height, .pixels = new_pixels };
+    @memcpy(after_rows[body - scroll_rows .. height - scroll_rows], before_rows[body..]);
+    const before_pixels = std.mem.bytesAsSlice(value.Pixel, std.mem.asBytes(&before_rows));
+    const after_pixels = std.mem.bytesAsSlice(value.Pixel, std.mem.asBytes(&after_rows));
+    const original: value.Image = .{ .width = width, .height = height, .pixels = before_pixels };
+    const scrolled: value.Image = .{ .width = width, .height = height, .pixels = after_pixels };
     var a: [height]u64 = undefined;
     var b: [height]u64 = undefined;
     band.keys(original, .{ .x = 0, .width = width }, &a);
     const matches = [_]band.Match{
         .{ .before = 0, .after = 0, .height = header },
-        .{ .before = body, .after = body - scroll, .height = height - body },
+        .{ .before = body, .after = body - scroll_rows, .height = height - body },
     };
     var bands: [2 * height + 1]band.Band = undefined;
     var frontier: [search.frontierLen(height)]search.Diagonal = undefined;
     var raw: [height]band.Match = undefined;
     for ([_]bool{ false, true }) |has_content| {
-        if (has_content) for (new[height - scroll ..]) |*row| {
+        if (has_content) for (after_rows[height - scroll_rows ..]) |*row| {
             @memset(row[4..36], .{ 112, 96, 60, 255 });
         };
         band.keys(scrolled, .{ .x = 0, .width = width }, &b);
@@ -227,9 +227,9 @@ test "fixed-header scroll reveals its tail, blank or new paint" {
         }, &frontier, &raw, &bands);
         try std.testing.expectEqual(@as(usize, 4), result.len);
         for (result[0..3]) |row_band| try std.testing.expectEqual(row_band.removed, row_band.inserted);
-        try std.testing.expectEqual(@as(usize, scroll), result[2].before - result[2].after);
-        try std.testing.expectEqual(@as(usize, height - scroll), result[3].after);
-        try std.testing.expectEqual(@as(usize, scroll), result[3].inserted);
+        try std.testing.expectEqual(@as(usize, scroll_rows), result[2].before - result[2].after);
+        try std.testing.expectEqual(@as(usize, height - scroll_rows), result[3].after);
+        try std.testing.expectEqual(@as(usize, scroll_rows), result[3].inserted);
         try std.testing.expect(result[3].mode == .revealed);
     }
 }
