@@ -13,6 +13,7 @@ const Badge = @import("../detail.zig").Badge;
 const Pixel = value.Pixel;
 const Image = value.Image;
 const Crop = geometry.Crop;
+const Axis = geometry.Axis;
 
 /// Sheet-space endpoints of the visible connection to a mark.
 pub const Leader = struct {
@@ -86,21 +87,23 @@ fn adjacentOnPaint(mark: SheetRect, image: Image, crop: Crop, diameter: usize, o
     };
     var best: ?SheetRect = null;
     var distance: usize = std.math.maxInt(usize);
-    for (around, 0..) |bounds, side| {
+    // Above, left, below, right, as placement probes: a badge above or below
+    // the mark slides across columns.
+    for (around, [_]Axis{ .column, .row, .column, .row }) |bounds, axis| {
         const initial = placement.place(mark, bounds, diameter, obstacles) orelse continue;
         const radius = diameter / 2;
-        const across_rows = side % 2 != 0;
-        const low = if (across_rows) bounds.y else bounds.x;
-        const high = (if (across_rows) bounds.bottom() else bounds.right()) - diameter;
-        const center = if (across_rows) mark.y + mark.height / 2 else mark.x + mark.width / 2;
-        const at = std.math.clamp(center -| radius, low, high);
-        const first = if (across_rows) mark.y else mark.x;
-        const end = if (across_rows) mark.bottom() else mark.right();
-        const placed = if (across_rows) initial.y else initial.x;
+        const low, const bounds_end = axis.extent(bounds);
+        const high = bounds_end - diameter;
+        const first, const end = axis.extent(mark);
+        const at = std.math.clamp((first + (end - first) / 2) -| radius, low, high);
+        const placed = axis.extent(initial)[0];
         for ([_]usize{ at, @max(low, at -| radius), @min(high, at + radius), placed }) |along| {
             if (along >= end or along + diameter <= first) continue;
             var candidate = initial;
-            if (across_rows) candidate.y = along else candidate.x = along;
+            switch (axis) {
+                .column => candidate.x = along,
+                .row => candidate.y = along,
+            }
             const gap = candidate.distanceSquared(mark);
             if (gap >= distance or gap > diameter * diameter) continue;
             if (overlapsAny(candidate, obstacles) or !badgeOnPaint(image, crop, candidate)) continue;

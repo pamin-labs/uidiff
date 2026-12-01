@@ -1,12 +1,11 @@
 //! Finds room for annotation badges around overview and detail marks.
 const std = @import("std");
 const value = @import("../../value.zig");
+const geometry = @import("../geometry.zig");
 const SheetRect = value.SheetRect;
+const Axis = geometry.Axis;
 
 const Search = struct { result: ?SheetRect = null, distance: usize };
-/// The index a probe moves along: a column (x) or a row (y), in the words of
-/// `detail/crops.zig`'s axis.
-const Axis = enum { row, column };
 const gap = 6;
 
 /// Finds a badge position near its mark within the supplied bounds.
@@ -84,12 +83,10 @@ fn considerAcross(mark: SheetRect, bounds: SheetRect, diameter: usize, axis: Axi
     consider(mark, bounds, diameter, x, y, obstacles, best);
 }
 
-// A rectangle's first coordinate and exclusive end along an axis.
+// A rectangle's extent along an axis, signed for probes past its edges.
 fn extent(rect: SheetRect, axis: Axis) [2]isize {
-    return switch (axis) {
-        .column => .{ @intCast(rect.x), @intCast(rect.right()) },
-        .row => .{ @intCast(rect.y), @intCast(rect.bottom()) },
-    };
+    const start, const end = axis.extent(rect);
+    return .{ @intCast(start), @intCast(end) };
 }
 
 fn consider(mark: SheetRect, bounds: SheetRect, diameter: usize, x: isize, y: isize, obstacles: []const SheetRect, best: *Search) void {
