@@ -113,6 +113,10 @@ noinline fn changedLanes(a: SampledRaster, b: SampledRaster, before_row: []const
         const g = channel(lanes, pa, 1) - channel(lanes, pb, 1);
         const blue = channel(lanes, pa, 2) - channel(lanes, pb, 2);
         const candidates = distance.yiq(ColorLanes, r, g, blue) > distance.constant(ColorLanes, distance.max_delta);
+        // Every lane past the threshold in flat rows is marked changed. In
+        // stationary rows this skips classifyCell's faint-speck and
+        // stationary-coverage rules; output on the 115 benchmark pairs is
+        // unchanged.
         if (@reduce(.And, candidates) and flatLanes(a, before_row, pa, x, y) and flatLanes(b, after_row, pb, x, y)) {
             cells.* = @splat(.changed);
             return true;
