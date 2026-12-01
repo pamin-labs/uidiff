@@ -9,12 +9,13 @@ pub const Face = enum {
 
     /// Returns the row height for the requested font size.
     pub fn height(self: Face, size: usize) usize {
-        return ((if (self == .bold) @as(usize, bold_height) else regular_height) * size + self.em() - 1) / self.em();
+        const metrics = faces.get(self);
+        return (metrics.height * size + metrics.em - 1) / metrics.em;
     }
 
     /// The rasterized font's native size.
     pub fn em(self: Face) usize {
-        return if (self == .bold) bold_em else regular_em;
+        return faces.get(self).em;
     }
 };
 
@@ -84,10 +85,13 @@ const ParsedFace = struct {
     coverage: []const u8,
 };
 
-const regular_em = 24;
-const regular_height = 32;
-const bold_em = 34;
-const bold_height = 44;
+/// One face's native size and row height, in atlas pixels, and its glyphs.
+const Metrics = struct {
+    em: usize,
+    height: usize,
+    glyphs: *const ParsedFace,
+};
+
 const ascii_first = 32;
 const ascii_last = 126;
 const glyph_count = ascii_last - ascii_first + 1;
@@ -106,6 +110,10 @@ const regular_atlas = ascii[atlas_header_bytes..][0..regular_bytes];
 const bold_atlas = ascii[atlas_header_bytes + regular_bytes ..];
 const regular_glyphs = parseFace(regular_atlas);
 const bold_glyphs = parseFace(bold_atlas);
+const faces: std.EnumArray(Face, Metrics) = .init(.{
+    .regular = .{ .em = 24, .height = 32, .glyphs = &regular_glyphs },
+    .bold = .{ .em = 34, .height = 44, .glyphs = &bold_glyphs },
+});
 
 /// Measures a sheet label at the requested font size.
 pub fn textWidth(face: Face, size: usize, label: []const u8) usize {
@@ -129,7 +137,7 @@ pub fn glyph(face: Face, c: u8) Glyph {
 
 fn findGlyph(face: Face, c: u8) ?Glyph {
     if (c < ascii_first or c > ascii_last) return null;
-    const parsed = if (face == .bold) &bold_glyphs else &regular_glyphs;
+    const parsed = faces.get(face).glyphs;
     const entry = parsed.entries[c - ascii_first];
     if (entry.advance == 0) return null;
     return .{

@@ -53,22 +53,21 @@ pub const Zoom = struct {
 const Axis = enum { row, column };
 const Direction = enum { lower, higher };
 
-/// How far a close-up's edges search for a band of blank paint, and how wide
-/// that band must be, in a capture's device pixels.
+/// How far a close-up's edges search for a band of blank paint along one
+/// axis, and how wide that band must be, in a capture's device pixels.
+const AxisReach = struct { distance: usize, gap: usize };
+
+/// A close-up's search along rows and along columns.
 const Reach = struct {
-    row: usize,
-    column: usize,
-    row_gap: usize,
-    column_gap: usize,
+    row: AxisReach,
+    column: AxisReach,
 
     /// Converts the CSS distances for a capture at scale, searching rows as
     /// far as search.
     fn init(scale: Scale, search: CssPx, image: Image) Reach {
         return .{
-            .row = toWholeDevice(scale, search, image),
-            .column = toWholeDevice(scale, text_column_search, image),
-            .row_gap = toWholeDevice(scale, text_row_gap, image),
-            .column_gap = toWholeDevice(scale, text_column_gap, image),
+            .row = .{ .distance = toWholeDevice(scale, search, image), .gap = toWholeDevice(scale, text_row_gap, image) },
+            .column = .{ .distance = toWholeDevice(scale, text_column_search, image), .gap = toWholeDevice(scale, text_column_gap, image) },
         };
     }
 };
@@ -256,9 +255,12 @@ fn setCropRows(image: Image, grown: *PixelRect, initial: PixelRect, edit: PixelR
 
 // Share the search between all four edges of the crop.
 noinline fn backgroundEdge(axis: Axis, direction: Direction, image: Image, cut: PixelRect, edge: usize, edit_edge: usize, reach: Reach) usize {
-    const extent = if (axis == .row) image.height else image.width;
-    const distance = if (axis == .row) reach.row else reach.column;
-    const gap = if (axis == .row) reach.row_gap else reach.column_gap;
+    const extent, const along = switch (axis) {
+        .row => .{ image.height, reach.row },
+        .column => .{ image.width, reach.column },
+    };
+    const distance = along.distance;
+    const gap = along.gap;
     const lower = direction == .lower;
     const available = if (lower) edge else extent - 1 - edge;
     for ([_]bool{ false, true }) |trim| {
@@ -419,8 +421,8 @@ test "close-up trims an unattainable text edge while retaining the edit" {
     const initial: PixelRect = .{ .x = 20, .y = 27, .width = 60, .height = 95 };
     const edit: PixelRect = .{ .x = 40, .y = 80, .width = 20, .height = 8 };
     var reach: Reach = .init(.one, context_search, image);
-    reach.row = 12;
-    reach.column = 12;
+    reach.row.distance = 12;
+    reach.column.distance = 12;
     const result = growContext(image, initial, edit, reach);
     try std.testing.expectEqual(@as(usize, 64), result.y);
     try std.testing.expect(result.y <= edit.y);
