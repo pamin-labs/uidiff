@@ -40,6 +40,16 @@ pub const Case = struct {
     theme: Theme,
     change: Change = .insert,
 
+    /// Returns the encoded image width in device pixels.
+    pub fn deviceWidth(self: Case) usize {
+        return self.width * scale;
+    }
+
+    /// Returns the encoded image height in device pixels.
+    pub fn deviceHeight(self: Case) usize {
+        return self.height * scale;
+    }
+
     /// Returns one encoded image's path inside the generated directory.
     pub fn file(comptime self: Case, comptime side: Side, comptime format: Format) []const u8 {
         return comptime self.name ++ "/" ++ @tagName(side) ++ "." ++ @tagName(format);

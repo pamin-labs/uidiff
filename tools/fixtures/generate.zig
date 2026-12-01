@@ -22,8 +22,8 @@ const Canvas = struct {
     height: usize,
 
     fn init(allocator: Allocator, spec: cases.Case) Allocator.Error!Canvas {
-        const width = spec.width * cases.scale;
-        const height = spec.height * cases.scale;
+        const width = spec.deviceWidth();
+        const height = spec.deviceHeight();
         return .{ .width = width, .height = height, .pixels = try allocator.alloc(Pixel, width * height) };
     }
 
