@@ -159,10 +159,11 @@ fn paintClearance(image: Image, crop: Crop, area: SheetRect, remaining: *usize, 
     const right = @min(area.right(), crop.target.right()) - crop.target.x;
     const top = @max(area.y, crop.target.y) - crop.target.y;
     const bottom = @min(area.bottom(), crop.target.bottom()) - crop.target.y;
+    // The area overlaps the crop's target, so the target is not empty.
     const x0 = crop.source.x + left * crop.source.width / crop.target.width;
-    const x1 = crop.source.x + (right * crop.source.width + crop.target.width - 1) / crop.target.width;
+    const x1 = crop.source.x + @divCeil(right * crop.source.width, crop.target.width);
     const y0 = crop.source.y + top * crop.source.height / crop.target.height;
-    const y1 = crop.source.y + (bottom * crop.source.height + crop.target.height - 1) / crop.target.height;
+    const y1 = crop.source.y + @divCeil(bottom * crop.source.height, crop.target.height);
     const count = (x1 - x0) * (y1 - y0);
     if (count > remaining.*) return .obstructed;
     remaining.* -= count;

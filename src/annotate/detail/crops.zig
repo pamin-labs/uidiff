@@ -166,7 +166,8 @@ pub fn cropPair(pair: value.Pair, boxes: std.EnumArray(value.Side, ?PixelRect), 
         const long = @max(region.width, region.height);
         const bounds = cropBounds(image, region, slot, scale);
         source.* = bounds;
-        zoom = zoom.limitedBy((target + long - 1) / long, 1).fit(bounds, available);
+        // A checked region is never empty, so long is positive.
+        zoom = zoom.limitedBy(@divCeil(target, long), 1).fit(bounds, available);
     }
     // Keep integer enlargement so text and edges stay crisp.
     if (zoom.numerator >= zoom.denominator) zoom = .{ .numerator = zoom.numerator / zoom.denominator };

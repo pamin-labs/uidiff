@@ -249,7 +249,8 @@ fn ribbonEnd(ribbon: Ribbon) usize {
 
 fn edgeColumn(rows: usize, delta: usize, width: usize) usize {
     if (rows > delta) return width;
-    return (rows * (width - 1) + delta - 1) / delta;
+    // delta is positive: a preview move's shift, or the rows a wedge spans.
+    return @divCeil(rows * (width - 1), delta);
 }
 
 fn ribbonSpan(line: Line, x: usize, first: usize, end: usize, down: bool, width: usize, color: Pixel) void {

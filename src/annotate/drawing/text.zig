@@ -10,7 +10,7 @@ pub const Face = enum {
     /// Returns the row height for the requested font size.
     pub fn height(self: Face, size: usize) usize {
         const metrics = faces.get(self);
-        return (metrics.height * size + metrics.em - 1) / metrics.em;
+        return @divCeil(metrics.height * size, metrics.em);
     }
 
     /// The rasterized font's native size.

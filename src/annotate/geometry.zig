@@ -57,12 +57,13 @@ pub const PaneLayout = struct {
         const shortest = @min(before.width, before.height, after.width, after.height);
         const source_height = @max(before.height, after.height);
         const limit = max_side_pane_width;
+        // Callers pass sizes that passed Size.pixelCount, so no side is zero.
         const scale: [2]usize = if (source_height > max_preview_height and source_height * limit > source_width * max_preview_height)
             .{ max_preview_height, source_height }
         else if (source_width > limit)
             .{ limit, source_width }
         else
-            .{ @min((min_preview_side + shortest - 1) / shortest, limit / source_width, max_preview_height / source_height), 1 };
+            .{ @min(@divCeil(min_preview_side, shortest), limit / source_width, max_preview_height / source_height), 1 };
         const view_width = @max(1, source_width * scale[0] / scale[1]);
         return .{
             .percent = if (panoramic) 100 else @min(max_ui_percent, @max(100, (view_width * 100 + ui_base_width / 2) / ui_base_width)),
@@ -246,11 +247,12 @@ pub fn mapMark(region: PixelRect, source: PixelRect, pane: SheetRect) ?SheetRect
     const top = (region.y -| source.y) * pane.height / source.height;
     const right = (@min(region.right(), source.right()) - source.x) * pane.width;
     const bottom = (@min(region.bottom(), source.bottom()) - source.y) * pane.height;
+    // The two overlap, so source is not empty.
     return .{
         .x = pane.x + left,
         .y = pane.y + top,
-        .width = (right + source.width - 1) / source.width - left,
-        .height = (bottom + source.height - 1) / source.height - top,
+        .width = @divCeil(right, source.width) - left,
+        .height = @divCeil(bottom, source.height) - top,
     };
 }
 
