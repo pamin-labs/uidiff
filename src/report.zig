@@ -2,7 +2,7 @@
 const std = @import("std");
 const value = @import("value.zig");
 
-/// Version-one coordinates in whole device pixels.
+/// Wire coordinates in whole device pixels.
 pub const Box = struct {
     /// Left edge in source device pixels.
     x: usize,
@@ -23,7 +23,7 @@ pub const Box = struct {
     }
 };
 
-/// Version-one region. An absent side is serialized as null.
+/// Wire region. An absent side is serialized as null.
 pub const Region = struct {
     /// One-based region number in reading order.
     number: usize,
@@ -40,7 +40,7 @@ pub const Region = struct {
     }
 };
 
-/// Version-one row start and length in source device pixels.
+/// Wire row start and length in source device pixels.
 pub const RowRange = struct {
     /// First row of the range in source device pixels.
     y: usize,
@@ -48,7 +48,7 @@ pub const RowRange = struct {
     height: usize,
 };
 
-/// Version-one alignment record in source device pixels.
+/// Wire alignment record in source device pixels.
 pub const Move = struct {
     /// Aligned rows on the before image.
     before: RowRange,
@@ -70,7 +70,7 @@ pub const Move = struct {
     }
 };
 
-/// Version-one content scrolled into view, which is not a region.
+/// Wire record of content scrolled into view, which is not a region.
 pub const Revealed = struct {
     /// Box on the after image.
     after: Box,

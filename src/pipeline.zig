@@ -157,17 +157,17 @@ test "overlapped decodes preserve PNG and JPEG errors and results" {
     defer allocator.free(after);
     const paths: Paths = .{ .before = before, .after = after };
     const samples = [_][]const u8{ output.written(), &jpeg.gray };
-    for (samples) |old| {
-        for (samples) |new| {
-            var a = try codec.decode(allocator, old, value.max_decode_bytes);
+    for (samples) |before_bytes| {
+        for (samples) |after_bytes| {
+            var a = try codec.decode(allocator, before_bytes, value.max_decode_bytes);
             defer a.deinit();
-            var b = try codec.decode(allocator, new, value.max_decode_bytes);
+            var b = try codec.decode(allocator, after_bytes, value.max_decode_bytes);
             defer b.deinit();
             var expected = try diff.compare(allocator, .{ .before = a.image, .after = b.image }, .{});
             defer expected.deinit(allocator);
 
-            try tmp.dir.writeFile(io, .{ .sub_path = before_name, .data = old });
-            try tmp.dir.writeFile(io, .{ .sub_path = after_name, .data = new });
+            try tmp.dir.writeFile(io, .{ .sub_path = before_name, .data = before_bytes });
+            try tmp.dir.writeFile(io, .{ .sub_path = after_name, .data = after_bytes });
             var diagnostics: Diagnostics = .{};
             var actual = try compareFiles(io, allocator, paths, .{}, &diagnostics);
             defer actual.deinit(allocator);
