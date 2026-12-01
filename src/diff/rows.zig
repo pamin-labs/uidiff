@@ -3,6 +3,7 @@
 const std = @import("std");
 
 const band = @import("rows/band.zig");
+const row_key = @import("rows/row_key.zig");
 const search = @import("rows/search.zig");
 const anchors = @import("rows/anchors.zig");
 const assembly = @import("rows/assembly.zig");
@@ -25,7 +26,7 @@ pub const gapBefore = band.gapBefore;
 /// Gives the rows of a gap that sit at the same index on both sides.
 pub const stationaryGap = band.stationaryGap;
 /// Hashes each image row across a column range.
-pub const keys = band.keys;
+pub const keys = row_key.keys;
 
 /// Reuses the frontier, row matches, and frequency map across column alignments.
 pub const Workspace = struct {
