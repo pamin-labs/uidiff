@@ -113,7 +113,7 @@ fn removeCardParts(boxes: []candidate.Candidate, card: usize, cover: Box) usize 
         if (index != card) {
             if (part.region.before) |before_box| if (part.region.after) |after_box| {
                 const same_position = std.meta.eql(before_box, after_box);
-                if (same_position and cover.overlap(before_box) == before_box.width * before_box.height) continue;
+                if (same_position and cover.contains(before_box)) continue;
             };
         }
         boxes[len] = part;

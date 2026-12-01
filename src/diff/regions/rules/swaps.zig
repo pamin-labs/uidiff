@@ -42,7 +42,7 @@ fn reciprocalMove(boxes: []candidate.Candidate, move: value.Move, pair: value.Pa
     const right: usize = @max(move.columns.end(), @as(usize, device.index(@max(removed.right(), inserted.right()))));
     const upper = @min(move.before.y, move.after.y);
     const cover = Box.fromPixels(x, upper, right - x, 2 * pitch);
-    if (cover.overlap(removed) != removed.width * removed.height or cover.overlap(inserted) != inserted.width * inserted.height) return null;
+    if (!cover.contains(removed) or !cover.contains(inserted)) return null;
     if (right > pair.before.width or upper + 2 * pitch > pair.before.height or !exchangedRows(pair, cover, pitch, pitch)) return null;
     return candidate.collapse(boxes, cover);
 }

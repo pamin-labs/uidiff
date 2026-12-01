@@ -52,6 +52,11 @@ pub const Box = struct {
         return self.y + self.height;
     }
 
+    /// Reports whether `other` lies inside this box, edges included.
+    pub fn contains(self: Self, other: Self) bool {
+        return other.x >= self.x and other.y >= self.y and other.right() <= self.right() and other.bottom() <= self.bottom();
+    }
+
     /// Returns the intersection area in square pixels.
     pub fn overlap(self: Self, other: Self) f64 {
         return @max(0, @min(self.right(), other.right()) - @max(self.x, other.x)) *
@@ -262,6 +267,14 @@ test "whole pixels truncate each edge" {
     try std.testing.expectEqual(PixelRect{ .x = 3, .y = 4, .width = 5, .height = 6 }, exact.wholePixels());
     const fractional: Box = .{ .x = 1.5, .y = 0.25, .width = 2, .height = 1.5 };
     try std.testing.expectEqual(PixelRect{ .x = 1, .y = 0, .width = 2, .height = 1 }, fractional.wholePixels());
+}
+
+test "a box contains another only when every edge lies inside it" {
+    const cover = Box.fromPixels(2, 3, 10, 8);
+    try std.testing.expect(cover.contains(cover));
+    try std.testing.expect(cover.contains(Box.fromPixels(4, 5, 2, 2)));
+    try std.testing.expect(!cover.contains(Box.fromPixels(1, 5, 2, 2)));
+    try std.testing.expect(!cover.contains(Box.fromPixels(4, 5, 9, 2)));
 }
 
 test "displacement is after minus before" {
