@@ -165,15 +165,15 @@ pub fn cropPair(pair: value.Pair, boxes: std.EnumArray(value.Side, ?PixelRect), 
         const image = pair.get(side);
         const region = box orelse continue;
         const long = @max(region.width, region.height);
-        const from = cropBounds(image, region, slot, scale);
-        window.* = from;
-        zoom = zoom.limitedBy((target + long - 1) / long, 1).fit(from, available);
+        const source = cropBounds(image, region, slot, scale);
+        window.* = source;
+        zoom = zoom.limitedBy((target + long - 1) / long, 1).fit(source, available);
     }
     // Keep integer enlargement so text and edges stay crisp.
     if (zoom.numerator >= zoom.denominator) zoom = .{ .numerator = zoom.numerator / zoom.denominator };
     var crops: std.EnumArray(value.Side, ?Crop) = .initFill(null);
-    for (&crops.values, windows.values, x.values) |*crop, from, left| {
-        if (from) |window| crop.* = zoom.apply(window, left + inset, y + inset);
+    for (&crops.values, windows.values, x.values) |*crop, side_window, side_x| {
+        if (side_window) |window| crop.* = zoom.apply(window, side_x + inset, y + inset);
     }
     return crops;
 }
@@ -184,12 +184,12 @@ pub fn framedHeight(crop: Crop, pane_layout: PaneLayout) usize {
 }
 
 /// Draws the detail crop or its absent-side label on one row.
-pub noinline fn drawDetail(line: Line, crop: ?Crop, image: Image, x: usize, slot: usize, top: usize, height: usize, mark: Mark, pane_layout: PaneLayout) void {
-    if (crop) |p| {
+pub noinline fn drawDetail(line: Line, detail_crop: ?Crop, image: Image, x: usize, slot: usize, top: usize, height: usize, mark: Mark, pane_layout: PaneLayout) void {
+    if (detail_crop) |crop| {
         const border = pane_layout.toSheet(detail_border);
-        const rect = p.target.outset(border);
+        const rect = crop.target.outset(border);
         if (!rect.containsRow(line.y)) return;
-        drawCrop(line, p, image);
+        drawCrop(line, crop, image);
         line.stroke(rect, pane_layout.toSheet(detail_radius), border, mark.tint());
     } else {
         const rect: SheetRect = .{ .x = x, .y = top, .width = slot, .height = height };
@@ -207,10 +207,10 @@ pub fn drawCrop(line: Line, crop: Crop, image: Image) void {
     cropRow(crop, image, line.y - crop.target.y, output);
 }
 
-fn cropRow(c: Crop, image: Image, y: usize, output: []Pixel) void {
-    const first_y = c.source.y + y * c.source.height / c.target.height;
-    if (c.source.width <= c.target.width and c.source.height <= c.target.height) {
-        const source = image.rowRun(first_y, .{ .x = c.source.x, .width = c.source.width });
+fn cropRow(crop: Crop, image: Image, y: usize, output: []Pixel) void {
+    const first_y = crop.source.y + y * crop.source.height / crop.target.height;
+    if (crop.source.width <= crop.target.width and crop.source.height <= crop.target.height) {
+        const source = image.rowRun(first_y, .{ .x = crop.source.x, .width = crop.source.width });
         if (source.len == output.len) {
             @memcpy(output, source);
         } else {
@@ -218,10 +218,10 @@ fn cropRow(c: Crop, image: Image, y: usize, output: []Pixel) void {
         }
         return;
     }
-    const end_y = @max(first_y + 1, c.source.y + (y + 1) * c.source.height / c.target.height);
-    var first_x = c.source.x;
+    const end_y = @max(first_y + 1, crop.source.y + (y + 1) * crop.source.height / crop.target.height);
+    var first_x = crop.source.x;
     for (output, 0..) |*pixel, x| {
-        const edge_x = c.source.x + (x + 1) * c.source.width / c.target.width;
+        const edge_x = crop.source.x + (x + 1) * crop.source.width / crop.target.width;
         const end_x = @max(first_x + 1, edge_x);
         var totals: @Vector(4, u32) = @splat(0);
         for (first_y..end_y) |source_y| {
@@ -292,14 +292,14 @@ fn uniformRow(image: Image, cut: PixelRect, at: usize) bool {
 /// Grows a box by CSS-pixel context for a close-up drawn into a slot `slot`
 /// sheet pixels wide.
 fn cropBounds(image: Image, box: PixelRect, slot: usize, scale: Scale) PixelRect {
-    var from = box.outset(toWholeDevice(scale, base_context, image));
-    from.width = @min(from.width, image.width - from.x);
-    from.height = @min(from.height, image.height - from.y);
+    var source = box.outset(toWholeDevice(scale, base_context, image));
+    source.width = @min(source.width, image.width - source.x);
+    source.height = @min(source.height, image.height - source.y);
     // An edit at least as wide as its slot is drawn at or below its own size
     // and needs less surrounding paint. Skip a nearby partial line before it
     // makes the whole crop smaller to read.
     const search = if (box.width >= slot) wide_crop_context else context_search;
-    return growContext(image, from, box, .init(scale, search, image));
+    return growContext(image, source, box, .init(scale, search, image));
 }
 
 /// Converts a CSS distance into whole device pixels, truncated as the
@@ -320,27 +320,27 @@ test "paired close-ups render enlarged content at the same zoom" {
     defer before_page.deinit();
     const after_page = try painters.Canvas.init(180, 130);
     defer after_page.deinit();
-    const old: PixelRect = .{ .x = 40, .y = 40, .width = 30, .height = 12 };
-    const new: PixelRect = .{ .x = 40, .y = 40, .width = 60, .height = 18 };
-    before_page.fill(old.x, old.y, old.width, old.height, palette.ink);
-    after_page.fill(new.x, new.y, new.width, new.height, palette.ink);
+    const before_box: PixelRect = .{ .x = 40, .y = 40, .width = 30, .height = 12 };
+    const after_box: PixelRect = .{ .x = 40, .y = 40, .width = 60, .height = 18 };
+    before_page.fill(before_box.x, before_box.y, before_box.width, before_box.height, palette.ink);
+    after_page.fill(after_box.x, after_box.y, after_box.width, after_box.height, palette.ink);
     const before = before_page.view;
     const after = after_page.view;
     const pane_layout: PaneLayout = .{ .arrangement = .side_by_side, .percent = 100, .numerator = 1, .denominator = 1 };
-    const pair = cropPair(.{ .before = before, .after = after }, .init(.{ .before = old, .after = new }), .initFill(0), 0, pane_layout.toSheet(max_crop_width), pane_layout, .one);
-    const a = pair.get(.before).?;
-    const b = pair.get(.after).?;
-    try std.testing.expectEqual(a.target.width * b.source.width, b.target.width * a.source.width);
-    try std.testing.expectEqual(a.target.height * b.source.height, b.target.height * a.source.height);
+    const pair = cropPair(.{ .before = before, .after = after }, .init(.{ .before = before_box, .after = after_box }), .initFill(0), 0, pane_layout.toSheet(max_crop_width), pane_layout, .one);
+    const before_crop = pair.get(.before).?;
+    const after_crop = pair.get(.after).?;
+    try std.testing.expectEqual(before_crop.target.width * after_crop.source.width, after_crop.target.width * before_crop.source.width);
+    try std.testing.expectEqual(before_crop.target.height * after_crop.source.height, after_crop.target.height * before_crop.source.height);
     var counts: [2]usize = @splat(0);
     const output = try std.testing.allocator.alloc(Pixel, pane_layout.toSheet(max_crop_width));
     defer std.testing.allocator.free(output);
-    for ([_]Crop{ a, b }, [_]Image{ before, after }, [_]PixelRect{ old, new }, &counts) |crop, image, box, *count| {
+    for ([_]Crop{ before_crop, after_crop }, [_]Image{ before, after }, [_]PixelRect{ before_box, after_box }, &counts) |crop, image, box, *count| {
         const y = (box.y - crop.source.y) * crop.target.height / crop.source.height;
         cropRow(crop, image, y, output[0..crop.target.width]);
         for (output[0..crop.target.width]) |pixel| count.* += @intFromBool(value.samePixel(pixel, palette.ink));
     }
-    try std.testing.expectEqual(new.width * counts[0], old.width * counts[1]);
+    try std.testing.expectEqual(after_box.width * counts[0], before_box.width * counts[1]);
     try std.testing.expect(counts[1] > counts[0]);
 }
 

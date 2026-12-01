@@ -61,7 +61,7 @@ pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize, pane_layou
         const root = focusRoot(details, i);
         region_detail.view.panoramic.focus = root;
         if (root == i) continue;
-        for (&focuses[root].windows.values, focuses[i].windows.values) |*to, from| to.* = PixelRect.unite(to.*, from);
+        for (&focuses[root].windows.values, focuses[i].windows.values) |*target, source| target.* = PixelRect.unite(target.*, source);
     }
     var top = start;
     for (focuses, details, 0..) |*focus, region_detail, index| {
@@ -70,20 +70,20 @@ pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize, pane_layou
         var height: usize = min_focus_height;
         var zoom: Zoom = .{ .numerator = 1 };
         for (focus.windows.values) |window| {
-            const from = window orelse continue;
-            zoom = zoom.fit(from, .{ .width = focus_slot_width, .height = value.max_extent });
+            const source = window orelse continue;
+            zoom = zoom.fit(source, .{ .width = focus_slot_width, .height = value.max_extent });
         }
         for (focus.windows.values, &focus.crops.values, &focus.captions.values, copy.side_names.values, std.enums.values(value.Side)) |window, *crop, *caption, name, side| {
-            const from = window orelse {
+            const source = window orelse {
                 caption.* = Text.format(copy.name_format, .{name});
                 continue;
             };
-            const projected = zoom.apply(from, focusColumn(pane_layout, side), top + focus_caption_height);
+            const projected = zoom.apply(source, focusColumn(pane_layout, side), top + focus_caption_height);
             crop.* = projected;
             caption.* = if (zoom.numerator == zoom.denominator)
-                Text.format(copy.focus_format, .{ name, from.x, from.right() })
+                Text.format(copy.focus_format, .{ name, source.x, source.right() })
             else
-                Text.format(copy.scaled_focus_format, .{ name, from.x, from.right(), @max(1, (100 * zoom.numerator + zoom.denominator / 2) / zoom.denominator) });
+                Text.format(copy.scaled_focus_format, .{ name, source.x, source.right(), @max(1, (100 * zoom.numerator + zoom.denominator / 2) / zoom.denominator) });
             height = @max(height, projected.target.height);
         }
         focus.height = focus_caption_height + height;

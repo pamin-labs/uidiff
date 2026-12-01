@@ -231,20 +231,20 @@ fn planDetails(allocator: Allocator, pair: value.Pair, regions: []const Region, 
     const focuses = try allocator.alloc(Focus, if (pane_layout.arrangement == .panoramic) regions.len else 0);
     errdefer allocator.free(focuses);
     for (regions, details, 0..) |region, *region_detail, index| {
-        const old = sourceRect(region.before);
-        const new = sourceRect(region.after);
-        const before_mark = offsetMark(old, panes.get(.before), pair.before.size());
-        const after_mark = offsetMark(new, panes.get(.after), pair.after.size());
+        const before_box = sourceRect(region.before);
+        const after_box = sourceRect(region.after);
+        const before_mark = offsetMark(before_box, panes.get(.before), pair.before.size());
+        const after_mark = offsetMark(after_box, panes.get(.after), pair.after.size());
         const view: DetailView = switch (pane_layout.arrangement) {
             .side_by_side => close_ups: {
-                const crops = cropPair(pair, .init(.{ .before = old, .after = new }), placement.x, top, slot, pane_layout, placement.scale);
-                const height = @max(pane_layout.toSheet(min_slot_height), if (crops.get(.before)) |p| framedHeight(p, pane_layout) else 0, if (crops.get(.after)) |p| framedHeight(p, pane_layout) else 0);
+                const crops = cropPair(pair, .init(.{ .before = before_box, .after = after_box }), placement.x, top, slot, pane_layout, placement.scale);
+                const height = @max(pane_layout.toSheet(min_slot_height), if (crops.get(.before)) |crop| framedHeight(crop, pane_layout) else 0, if (crops.get(.after)) |crop| framedHeight(crop, pane_layout) else 0);
                 const close_ups: CloseUps = .{ .crops = crops, .top = top, .height = height };
                 top = try geometry.sheetAdd(top, height + pane_layout.toSheet(detail_gap));
                 break :close_ups .{ .side_by_side = close_ups };
             },
             .panoramic => shown: {
-                focuses[index] = .{ .windows = .init(.{ .before = focusWindow(old orelse new, pair.before.size()), .after = focusWindow(new orelse old, pair.after.size()) }) };
+                focuses[index] = .{ .windows = .init(.{ .before = focusWindow(before_box orelse after_box, pair.before.size()), .after = focusWindow(after_box orelse before_box, pair.after.size()) }) };
                 break :shown .{ .panoramic = .{ .focus = index } };
             },
         };
@@ -585,8 +585,8 @@ test "panoramic sheets use bounded overviews and merge overlapping focus crops" 
     const allocator = std.testing.allocator;
     const pixels = try allocator.alloc(Pixel, 3600 * 300);
     defer allocator.free(pixels);
-    const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    @memset(pixels, canvas.white);
+    const painters = @import("uidiff_test_canvas").Painters(value.Image);
+    @memset(pixels, painters.white);
     const image: Image = .{ .width = 3600, .height = 300, .pixels = pixels };
     const regions = [_]Region{
         .{ .number = 1, .before = value.Box.fromPixels(450, 30, 80, 20), .after = value.Box.fromPixels(450, 30, 80, 20) },

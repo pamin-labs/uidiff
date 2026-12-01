@@ -71,8 +71,8 @@ pub fn placeBadges(allocator: Allocator, details: []Detail, focuses: []const Foc
     defer allocator.free(storage);
     placeOverview(details, storage, panes, pair, size, pane_layout, captions, gutter);
     for (focuses, 0..) |window, group| {
-        for (window.crops.values, std.enums.values(value.Side)) |crop, side| {
-            if (crop) |p| placeFocus(details, storage, pair.get(side), p, side, group, textWidth(.regular, text.caption_size, window.captions.get(side).bytes()) + text.caption_padding, window.top + window.height, pane_layout);
+        for (window.crops.values, std.enums.values(value.Side)) |side_crop, side| {
+            if (side_crop) |crop| placeFocus(details, storage, pair.get(side), crop, side, group, textWidth(.regular, text.caption_size, window.captions.get(side).bytes()) + text.caption_padding, window.top + window.height, pane_layout);
         }
     }
 }
