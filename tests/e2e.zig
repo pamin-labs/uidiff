@@ -378,13 +378,18 @@ test "groups and request lines are answered as one run per pair would be" {
 
     try std.json.Stringify.value(Request{ .before = "missing.png", .after = inputs[1] }, .{}, &input.writer);
     try input.writer.writeByte('\n');
-    try expected.writer.writeAll("{\"status\":2,\"error\":\"FileNotFound\",\"path\":\"missing.png\"}\n");
     try std.json.Stringify.value(Request{ .before = inputs[0], .after = inputs[1], .annotate = "" }, .{ .emit_null_optional_fields = false }, &input.writer);
     try input.writer.writeByte('\n');
-    try expected.writer.writeAll("{\"status\":2,\"error\":\"EmptySheetPath\"}\n");
     try input.writer.splatByteAll('x', over_long_line_bytes);
     try input.writer.writeByte('\n');
-    try expected.writer.writeAll("{\"status\":2,\"error\":\"LineTooLong\"}\n");
+    for ([_]Line{
+        .{ .status = 2, .@"error" = "FileNotFound", .path = "missing.png" },
+        .{ .status = 2, .@"error" = "EmptySheetPath" },
+        .{ .status = 2, .@"error" = "LineTooLong" },
+    }) |line| {
+        try std.json.Stringify.value(line, .{ .emit_null_optional_fields = false }, &expected.writer);
+        try expected.writer.writeByte('\n');
+    }
 
     var child = try std.process.spawn(testing.io, .{ .argv = &.{exe}, .cwd = .{ .dir = tmp.dir }, .stdin = .pipe, .stdout = .pipe, .stderr = .ignore });
     defer child.kill(testing.io);
