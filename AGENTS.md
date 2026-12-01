@@ -110,6 +110,7 @@ Files that only test declarations import, and the only files whose test declarat
 
 | Test-only file | Importers |
 | --- | --- |
+| `src/cli/run/answer_lines.zig` | `src/cli/run.zig` `src/cli/run/answers.zig` |
 | `src/codec/png/streams.zig` | `src/codec/png/decoder.zig` |
 | `src/testing/jpeg.zig` | `src/codec.zig` `src/codec/jpeg.zig` `src/pipeline.zig` |
 | `src/testing/required.zig` | `src/root.zig` |

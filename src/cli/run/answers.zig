@@ -104,8 +104,7 @@ noinline fn writeFailed(output: *Io.Writer, err: RequestError, path: ?[]const u8
 }
 
 test "answer lines carry the status, the raw report or the error and path" {
-    const allocator = std.testing.allocator;
-    var output: Io.Writer.Allocating = .init(allocator);
+    var output: Io.Writer.Allocating = .init(std.testing.allocator);
     defer output.deinit();
     // The report is echoed raw, so its bytes are what is checked.
     try writeReported(&output.writer, .changed, "{\"version\":1}\n");
@@ -117,13 +116,7 @@ test "answer lines carry the status, the raw report or the error and path" {
     };
     try writeFailed(&output.writer, error.FileNotFound, expected[0].path);
     try writeFailed(&output.writer, error.InvalidInput, expected[1].path);
-    var lines = std.mem.splitScalar(u8, output.written(), '\n');
-    for (expected) |want| {
-        const line = try std.json.parseFromSlice(Failed, allocator, lines.next().?, .{});
-        defer line.deinit();
-        try std.testing.expectEqualDeep(want, line.value);
-    }
-    try std.testing.expectEqualStrings("", lines.rest());
+    try @import("answer_lines.zig").expectFailures(&expected, output.written());
 }
 
 test {

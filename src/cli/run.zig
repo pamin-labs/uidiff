@@ -14,7 +14,6 @@ const Io = std.Io;
 const Request = syntax.Request;
 const Job = @import("run/job.zig").Job;
 const Answers = @import("run/answers.zig").Answers;
-const Failed = @import("run/answers.zig").Failed;
 
 /// The longest input line, without its newline; a longer one is answered
 /// with `LineTooLong` and skipped.
@@ -93,17 +92,6 @@ fn answerAll(io: Io, blocks: *reuse.LargeBlocks, source: anytype, output: *Io.Wr
     }
 }
 
-/// Decodes each answer line in output and checks it against expected.
-fn expectFailures(expected: []const Failed, output: []const u8) !void {
-    var replies = std.mem.splitScalar(u8, output, '\n');
-    for (expected) |want| {
-        const line = try std.json.parseFromSlice(Failed, std.testing.allocator, replies.next().?, .{});
-        defer line.deinit();
-        try std.testing.expectEqualDeep(want, line.value);
-    }
-    try std.testing.expectEqualStrings("", replies.rest());
-}
-
 test "input lines are answered in order and the worst status wins" {
     const io = std.testing.io;
     const long: [max_line_bytes + 1]u8 = @splat('x');
@@ -123,7 +111,7 @@ test "input lines are answered in order and the worst status wins" {
     defer output.deinit();
     const status = try lines(io, &blocks, &input, &output.writer);
     try std.testing.expectEqual(Status.failed, status);
-    try expectFailures(&.{
+    try @import("run/answer_lines.zig").expectFailures(&.{
         .{ .@"error" = "FileNotFound", .path = "missing-before.png" },
         .{ .@"error" = "LineTooLong" },
         .{ .@"error" = "InvalidInput" },
@@ -143,7 +131,7 @@ test "command line requests are answered in order" {
     };
     const status = try requests(std.testing.io, &blocks, &list, &output.writer);
     try std.testing.expectEqual(Status.failed, status);
-    try expectFailures(&.{
+    try @import("run/answer_lines.zig").expectFailures(&.{
         .{ .@"error" = "FileNotFound", .path = "missing-a.png" },
         .{ .@"error" = "FileNotFound", .path = "missing-c.png" },
     }, output.written());
@@ -200,7 +188,7 @@ test "a caller that waits for each answer before the next line is answered" {
     const status = lines(io, &blocks, &input, &output.interface);
     thread.join();
     try std.testing.expectEqual(Status.failed, try status);
-    try expectFailures(&.{
+    try @import("run/answer_lines.zig").expectFailures(&.{
         .{ .@"error" = "FileNotFound", .path = "missing-a.png" },
         .{ .@"error" = "FileNotFound", .path = "missing-c.png" },
     }, caller.received.written());
