@@ -385,7 +385,7 @@ test "panoramic focus rows close the crop outline and mark frames below the crop
 
 test "the pane shadow's last row is drawn when its scaled parts round up" {
     const allocator = std.testing.allocator;
-    // A 930-pixel square previews at 119%, where px(8) + px(4) exceeds px(12).
+    // A 930-pixel square previews at 119%, where toSheet(8) + toSheet(4) exceeds toSheet(12).
     const side = 930;
     const pixels = try allocator.alloc(Pixel, side * side);
     defer allocator.free(pixels);
