@@ -283,10 +283,6 @@ noinline fn drawPane(line: Line, pane: *const Pane, x: usize, y: usize, pane_lay
     }
 }
 
-test {
-    std.testing.refAllDecls(@This());
-}
-
 test "the streaming gutter connects shifted rows and shows the insertion wedge" {
     const allocator = std.testing.allocator;
     const pixels: [32 * 128]Pixel = @splat(white);
@@ -401,4 +397,8 @@ test "the pane shadow's last row is drawn when its scaled parts round up" {
     // drawPane offsets the outermost tone by its spread and its drop, each scaled on its own.
     const last = pane.bottom() + pane_layout.toSheet(pane_shadow_spreads[0]) + pane_layout.toSheet(pane_shadow_drop) - 1;
     try std.testing.expectEqual(palette.pane_shadow[0], rows.row(last, storage)[pane.x + pane.width / 2]);
+}
+
+test {
+    std.testing.refAllDecls(@This());
 }

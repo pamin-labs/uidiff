@@ -579,10 +579,6 @@ test "source safety check rejects literal and computed opt-outs" {
     try checkWithText(path, "fn f() void { @setRuntimeSafety(true); } // @setRuntimeSafety(false)");
 }
 
-test {
-    std.testing.refAllDecls(@This());
-}
-
 test "a tier row tiers the layer directory holding it and must sit in one" {
     const layers_text =
         \\## Layers
@@ -646,4 +642,8 @@ test "the test-only table must be present, name importers and name files that ex
     var unknown_importer = try parseRules(testing.allocator, head ++ "| `src/codec/png/streams.zig` | `src/codec/png/decode.zig` |\n");
     defer unknown_importer.deinit();
     try testing.expectEqualStrings("src/codec/png/decode.zig", unknown_importer.missingTestOnlyPath(testing.io).?);
+}
+
+test {
+    std.testing.refAllDecls(@This());
 }

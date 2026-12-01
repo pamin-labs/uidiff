@@ -97,10 +97,6 @@ test "scale is parsed strictly as a positive finite decimal number" {
     }
 }
 
-test {
-    std.testing.refAllDecls(@This());
-}
-
 test "scale parsing matches parseFloat on random accepted inputs" {
     var prng: std.Random.DefaultPrng = .init(std.testing.random_seed);
     const random = prng.random();
@@ -124,4 +120,8 @@ test "scale parsing matches parseFloat on random accepted inputs" {
         const text = buffer[0..len];
         if (Scale.parse(text)) |scale| try std.testing.expectEqual(try std.fmt.parseFloat(f64, text), scale.factor);
     }
+}
+
+test {
+    std.testing.refAllDecls(@This());
 }

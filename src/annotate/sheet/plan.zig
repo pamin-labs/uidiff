@@ -396,10 +396,6 @@ fn reserveBadgeLanes(panes: *geometry.SideRects, size: *Size, pane_layout: PaneL
     if (right) size.width = @max(size.width, panes.get(.after).right() + needed, panes.get(.before).right() + needed);
 }
 
-test {
-    std.testing.refAllDecls(@This());
-}
-
 test "large sources fit their reduced previews" {
     const source: Size = .{ .width = 3000, .height = 22_000 };
     const size = try minimumSize(source, source);
@@ -652,4 +648,8 @@ test "focus badges use space outside a crop when available" {
     var plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{.{ .number = 1, .before = box, .after = box }} });
     defer plan.deinit(allocator);
     try std.testing.expect(!plan.details[0].view.panoramic.badges.get(.before).position().?.overlaps(plan.focuses[0].crops.get(.before).?.target));
+}
+
+test {
+    std.testing.refAllDecls(@This());
 }
