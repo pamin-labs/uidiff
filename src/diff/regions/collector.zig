@@ -200,7 +200,7 @@ fn nearby(a: ?Box, b: ?Box, gap_px: f64) bool {
 
 test "a gap between an insertion and a recolor separates their boxes" {
     var boxes: [4]candidate.Candidate = undefined;
-    var collector: Collector = .{ .boxes = &boxes, .gap_px = @floatFromInt(candidate.merge_gap.px()), .merge_gap_px = candidate.merge_gap.px(), .max_gap_px = 100 };
+    var collector: Collector = .{ .boxes = &boxes, .gap_px = @floatFromInt(candidate.merge_gap.length()), .merge_gap_px = candidate.merge_gap.length(), .max_gap_px = 100 };
     const insertion = Box.fromPixels(10, 10, 30, 10);
     const recolor = Box.fromPixels(12, 32, 26, 5);
     collector.add(.{ .after = insertion });
@@ -211,7 +211,7 @@ test "a gap between an insertion and a recolor separates their boxes" {
 
 test "a full pending buffer expands and accepts another distinct box" {
     var storage: [max_pending_regions]candidate.Candidate = undefined;
-    var collector: Collector = .{ .boxes = &storage, .gap_px = @floatFromInt(candidate.merge_gap.px()), .merge_gap_px = candidate.merge_gap.px(), .max_gap_px = 65_536 };
+    var collector: Collector = .{ .boxes = &storage, .gap_px = @floatFromInt(candidate.merge_gap.length()), .merge_gap_px = candidate.merge_gap.length(), .max_gap_px = 65_536 };
     for (0..storage.len + 1) |i| collector.add(.{ .after = Box.fromPixels(i * 15, 0, 1, 1) });
     collector.growGap();
     try std.testing.expectEqual(@as(usize, 1), collector.len);

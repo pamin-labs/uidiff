@@ -6,12 +6,12 @@ pub const CssPx = enum(usize) {
     _,
 
     /// Wraps a CSS-pixel length.
-    pub fn init(length: usize) CssPx {
-        return @fromBackingInt(@intCast(length));
+    pub fn init(pixels: usize) CssPx {
+        return @fromBackingInt(@intCast(pixels));
     }
 
     /// Returns the length in CSS pixels.
-    pub fn px(self: CssPx) usize {
+    pub fn length(self: CssPx) usize {
         return @backingInt(self);
     }
 };
@@ -33,8 +33,8 @@ pub const Scale = struct {
     }
 
     /// Converts a CSS length to device pixels.
-    pub fn toDevice(self: Scale, length: CssPx) f64 {
-        return @as(f64, @floatFromInt(length.px())) * self.factor;
+    pub fn toDevice(self: Scale, css: CssPx) f64 {
+        return @as(f64, @floatFromInt(css.length())) * self.factor;
     }
 
     /// Parses a device scale written as plain decimal digits with an optional
