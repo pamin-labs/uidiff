@@ -167,7 +167,7 @@ test "8-bit grayscale decodes to opaque RGBA and releases partial allocations" {
 
 test "only complete 8-bit Huffman frame headers are accepted" {
     const jpeg = @import("../testing/jpeg.zig");
-    var header = jpeg.soi ++ jpeg.startOfFrame(.progressive, 2, 1);
+    var header = jpeg.header(.progressive, 2, 1);
     try std.testing.expectEqual(Size{ .width = 2, .height = 1 }, (try probe(&header)).size);
     try std.testing.expectError(error.InvalidImage, probe(header[0 .. header.len - 1]));
     header[6] = 12;

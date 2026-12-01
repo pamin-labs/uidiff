@@ -494,7 +494,3 @@ fn addJpegFixtures(b: *Build) Build.LazyPath {
     b.step("jpeg-fixtures", "Regenerate the small JPEG profile fixtures with the pinned encoder").dependOn(&update.step);
     return output;
 }
-
-test {
-    std.testing.refAllDecls(@This());
-}

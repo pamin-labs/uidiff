@@ -168,14 +168,14 @@ const sample_agents =
 
 /// Returns the backticked paths in a section of AGENTS.md. The caller frees the list.
 fn sectionPaths(allocator: Allocator, text: []const u8, heading: []const u8) ![]const []const u8 {
-    var paths: std.ArrayList([]const u8) = .empty;
-    errdefer paths.deinit(allocator);
-    var pieces = std.mem.splitScalar(u8, try section(text, heading), '`');
-    var inside = false;
-    while (pieces.next()) |piece| : (inside = !inside) {
-        if (inside and std.mem.indexOfScalar(u8, piece, '/') != null) try paths.append(allocator, piece);
-    }
-    return paths.toOwnedSlice(allocator);
+    const items = try ticks(allocator, try section(text, heading));
+    errdefer allocator.free(items);
+    var kept: usize = 0;
+    for (items) |item| if (std.mem.indexOfScalar(u8, item, '/') != null) {
+        items[kept] = item;
+        kept += 1;
+    };
+    return allocator.realloc(items, kept);
 }
 
 fn section(text: []const u8, heading: []const u8) ![]const u8 {
@@ -249,14 +249,15 @@ fn parseRules(allocator: Allocator, text: []const u8) !Rules {
 }
 
 /// The backticked items of a cell.
-fn ticks(allocator: Allocator, cell: []const u8) ![]const []const u8 {
+fn ticks(allocator: Allocator, cell: []const u8) ![][]const u8 {
     var items: std.ArrayList([]const u8) = .empty;
+    errdefer items.deinit(allocator);
     var pieces = std.mem.splitScalar(u8, cell, '`');
     var inside = false;
     while (pieces.next()) |piece| : (inside = !inside) {
         if (inside) try items.append(allocator, piece);
     }
-    return items.items;
+    return items.toOwnedSlice(allocator);
 }
 
 /// The comma-separated items of a cell, backticks dropped.
@@ -289,12 +290,14 @@ fn isRoot(row: *const Layer, path: []const u8) bool {
     return false;
 }
 
-fn enclosingDeclaration(tree: *const Ast, node: Ast.Node.Index) ?Ast.Node.Index {
+/// Whether node lies inside a test declaration of source.
+fn inTest(source: *const Source, node: Ast.Node.Index) bool {
+    const tree = &source.tree;
     const token = tree.nodeMainToken(node);
     for (tree.rootDecls()) |decl| {
-        if (token >= tree.firstToken(decl) and token <= tree.lastToken(decl)) return decl;
+        if (token >= tree.firstToken(decl) and token <= tree.lastToken(decl)) return tree.nodeTag(decl) == .test_decl;
     }
-    return null;
+    return false;
 }
 
 fn allowedImport(allocator: Allocator, rules: Rules, source: *const Source, node: Ast.Node.Index, target: []const u8) !bool {
@@ -303,8 +306,7 @@ fn allowedImport(allocator: Allocator, rules: Rules, source: *const Source, node
     const importer = rules.layerOf(importer_path) orelse return error.UnclassifiedSource;
     if (!files.isZig(target)) {
         if (std.mem.eql(u8, target, "uidiff_test_canvas") and !std.mem.eql(u8, importer.paths[0], testing_root)) {
-            const decl = enclosingDeclaration(&source.tree, node) orelse return false;
-            if (source.tree.nodeTag(decl) != .test_decl) return false;
+            if (!inTest(source, node)) return false;
         }
         return contains(importer.imports, target) or rules.granted(target, importer_path);
     }
@@ -313,8 +315,7 @@ fn allowedImport(allocator: Allocator, rules: Rules, source: *const Source, node
     const imported = rules.layerOf(resolved) orelse return false;
     const testing_file = std.mem.eql(u8, imported.paths[0], testing_root);
     if (rules.testOnly(resolved)) |row| {
-        const decl = enclosingDeclaration(&source.tree, node) orelse return false;
-        if (source.tree.nodeTag(decl) != .test_decl or !covered(row.importers, importer_path)) return false;
+        if (!inTest(source, node) or !covered(row.importers, importer_path)) return false;
         // A listed file in `src/testing/` belongs to `uidiff`, so its importers cross no layer.
         if (testing_file) return true;
     }
@@ -579,10 +580,6 @@ test "source safety check rejects literal and computed opt-outs" {
     try checkWithText(path, "fn f() void { @setRuntimeSafety(true); } // @setRuntimeSafety(false)");
 }
 
-test {
-    std.testing.refAllDecls(@This());
-}
-
 test "a tier row tiers the layer directory holding it and must sit in one" {
     const layers_text =
         \\## Layers
@@ -646,4 +643,8 @@ test "the test-only table must be present, name importers and name files that ex
     var unknown_importer = try parseRules(testing.allocator, head ++ "| `src/codec/png/streams.zig` | `src/codec/png/decode.zig` |\n");
     defer unknown_importer.deinit();
     try testing.expectEqualStrings("src/codec/png/decode.zig", unknown_importer.missingTestOnlyPath(testing.io).?);
+}
+
+test {
+    std.testing.refAllDecls(@This());
 }

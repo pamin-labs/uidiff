@@ -107,7 +107,7 @@ fn besideShows(image: value.Image, y: usize, move_columns: value.ColumnRange, co
     return right == image.width or value.samePixel(row[right], color);
 }
 
-test {
+test "moves inside a padded edit are dropped and the rest keep their order" {
     const padding = @import("candidate.zig").padding;
     const box = Box.fromPixels(6, 16, 58, 42);
     const edits = [_]Region{.{ .number = 1, .before = box, .after = box }};
@@ -127,9 +127,9 @@ test {
 test "a move ends at its last content row, not on the backdrop below it" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
     const shortest: usize = @intFromFloat(Scale.one.toDevice(min_move_height));
-    const before = try canvas.Canvas.init(64, 64);
+    var before = try canvas.Canvas.init(64, 64);
     defer before.deinit();
-    const after = try canvas.Canvas.init(64, 80);
+    var after = try canvas.Canvas.init(64, 80);
     defer after.deinit();
     before.fill(3, 12, 8, 2, canvas.inkShade(70, 4));
     after.fill(3, 28, 8, 2, canvas.inkShade(70, 4));
@@ -142,9 +142,9 @@ test "a move ends at its last content row, not on the backdrop below it" {
 
 test "a move keeps content cut off at its bottom" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const before = try canvas.Canvas.init(64, 64);
+    var before = try canvas.Canvas.init(64, 64);
     defer before.deinit();
-    const after = try canvas.Canvas.init(64, 80);
+    var after = try canvas.Canvas.init(64, 80);
     defer after.deinit();
     before.fill(3, 34, 40, 6, canvas.inkShade(70, 4));
     after.fill(3, 50, 40, 6, canvas.inkShade(70, 4));
@@ -157,9 +157,9 @@ test "a move keeps content cut off at its bottom" {
 test "a divider thinner than a move at a move's bottom stays in the move" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
     const shortest: usize = @intFromFloat(Scale.one.toDevice(min_move_height));
-    const before = try canvas.Canvas.init(64, 64);
+    var before = try canvas.Canvas.init(64, 64);
     defer before.deinit();
-    const after = try canvas.Canvas.init(64, 80);
+    var after = try canvas.Canvas.init(64, 80);
     defer after.deinit();
     const height = 4 + shortest + 2 + shortest - 1;
     before.fill(3, 12, 8, 2, canvas.inkShade(70, 4));
@@ -175,9 +175,9 @@ test "a divider thinner than a move at a move's bottom stays in the move" {
 test "a band of one color the page beside the move does not show stays in the move" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
     const shortest: usize = @intFromFloat(Scale.one.toDevice(min_move_height));
-    const before = try canvas.Canvas.init(64, 64);
+    var before = try canvas.Canvas.init(64, 64);
     defer before.deinit();
-    const after = try canvas.Canvas.init(64, 80);
+    var after = try canvas.Canvas.init(64, 80);
     defer after.deinit();
     const band = shortest + 1;
     const height = 4 + band;
@@ -199,9 +199,9 @@ test "a blank tail stays when the page beside one side's bottom row differs" {
     // Each case marks one pixel beside one side's bottom row: the before
     // image's left neighbor, then the after image's right neighbor.
     for ([_]struct { side: value.Side, x: usize }{ .{ .side = .before, .x = 7 }, .{ .side = .after, .x = 56 } }) |case| {
-        const before = try canvas.Canvas.init(64, 64);
+        var before = try canvas.Canvas.init(64, 64);
         defer before.deinit();
-        const after = try canvas.Canvas.init(64, 80);
+        var after = try canvas.Canvas.init(64, 80);
         defer after.deinit();
         before.fill(11, 12, 8, 2, canvas.inkShade(70, 4));
         after.fill(11, 28, 8, 2, canvas.inkShade(70, 4));
@@ -218,9 +218,9 @@ test "a blank tail stays when the page beside one side's bottom row differs" {
 test "a blank tail ends where either side shows content" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
     const shortest: usize = @intFromFloat(Scale.one.toDevice(min_move_height));
-    const before = try canvas.Canvas.init(64, 64);
+    var before = try canvas.Canvas.init(64, 64);
     defer before.deinit();
-    const after = try canvas.Canvas.init(64, 80);
+    var after = try canvas.Canvas.init(64, 80);
     defer after.deinit();
     const tail = shortest + 1;
     const height = 4 + 3 + 2 + tail;
@@ -235,9 +235,9 @@ test "a blank tail ends where either side shows content" {
 
 test "a move of backdrop alone keeps one row" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const before = try canvas.Canvas.init(64, 64);
+    var before = try canvas.Canvas.init(64, 64);
     defer before.deinit();
-    const after = try canvas.Canvas.init(64, 80);
+    var after = try canvas.Canvas.init(64, 80);
     defer after.deinit();
     var moves = [_]value.Move{.{ .before = .{ .y = 10, .height = 30 }, .after = .{ .y = 26, .height = 30 }, .columns = .{ .x = 0, .width = 64 } }};
     trimBlankTails(&moves, .{ .before = before.view, .after = after.view }, .one);

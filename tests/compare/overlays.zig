@@ -8,7 +8,7 @@ const canvas = uidiff_testing.canvas;
 const Kind = uidiff.Kind;
 
 fn dimmedPage() !struct { canvas.Canvas, canvas.Canvas } {
-    const before = try canvas.Canvas.init(192, 160);
+    var before = try canvas.Canvas.init(192, 160);
     errdefer before.deinit();
     const after = try canvas.Canvas.init(192, 160);
     before.fill(0, 0, 50, 160, canvas.inkShade(192, 4));
@@ -30,69 +30,69 @@ fn hasSeparateMark(found: []const uidiff.Region, x: usize, y: usize, body_x: usi
 }
 
 test "a dimmed viewport with a new opaque center pane is an inserted overlay" {
-    const before, const after = try dimmedPage();
+    var before, var after = try dimmedPage();
     defer before.deinit();
     defer after.deinit();
-    var dimmed = try expect.compareCanvases(before, after, 1);
+    var dimmed = try expect.compareCanvases(before, after, .one);
     defer dimmed.deinit(std.testing.allocator);
     try std.testing.expectEqual(Kind.changed, dimmed.regions[0].kind());
     after.fill(52, 52, 88, 56, canvas.inkShade(216, 4));
-    var shown = try expect.compareCanvases(before, after, 1);
+    var shown = try expect.compareCanvases(before, after, .one);
     defer shown.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 1), shown.regions.len);
     try std.testing.expectEqual(Kind.inserted, shown.regions[0].kind());
-    var hidden = try expect.compareCanvases(after, before, 1);
+    var hidden = try expect.compareCanvases(after, before, .one);
     defer hidden.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 1), hidden.regions.len);
     try std.testing.expectEqual(Kind.removed, hidden.regions[0].kind());
 }
 
 test "a colored edit next to a floating panel remains visible on both sides" {
-    const before = try canvas.Canvas.init(256, 144);
+    var before = try canvas.Canvas.init(256, 144);
     defer before.deinit();
-    const after = try canvas.Canvas.init(256, 144);
+    var after = try canvas.Canvas.init(256, 144);
     defer after.deinit();
     before.line(54, 160, 62, 1, 64);
     after.fill(22, 50, 196, 46, canvas.inkShade(220, 4));
     after.fill(28, 54, 184, 32, canvas.inkShade(36, 4));
     after.fill(22, 50, 18, 4, .{ 168, 31, 48, 255 });
-    var result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, .one);
     defer result.deinit(std.testing.allocator);
     try std.testing.expect(hasSeparateMark(result.regions, 26, 52, 100, 70));
 }
 
-test "audit: a gray label turning black beside a toast remains two-sided" {
-    const before = try canvas.Canvas.init(256, 144);
+test "a gray label turning black beside a toast remains two-sided" {
+    var before = try canvas.Canvas.init(256, 144);
     defer before.deinit();
-    const after = try canvas.Canvas.init(256, 144);
+    var after = try canvas.Canvas.init(256, 144);
     defer after.deinit();
     before.fill(28, 88, 18, 5, .{ 136, 136, 136, 255 });
     after.fill(22, 50, 196, 46, .{ 220, 220, 220, 255 });
     after.fill(28, 54, 184, 32, .{ 36, 36, 36, 255 });
     after.fill(28, 88, 18, 5, .{ 0, 0, 0, 255 });
-    var result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, .one);
     defer result.deinit(std.testing.allocator);
     try std.testing.expect(hasSeparateMark(result.regions, 34, 90, 110, 75));
 }
 
-test "round 25 audit: a darkened gray label cannot set its own shadow transmission" {
-    const before = try canvas.Canvas.init(256, 144);
+test "a darkened gray label cannot set its own shadow transmission" {
+    var before = try canvas.Canvas.init(256, 144);
     defer before.deinit();
-    const after = try canvas.Canvas.init(256, 144);
+    var after = try canvas.Canvas.init(256, 144);
     defer after.deinit();
     before.fill(28, 88, 18, 5, .{ 136, 136, 136, 255 });
     after.fill(22, 50, 196, 46, .{ 230, 230, 230, 255 });
     after.fill(28, 54, 184, 32, .{ 36, 36, 36, 255 });
     after.fill(28, 88, 18, 5, .{ 115, 115, 115, 255 });
-    var result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, .one);
     defer result.deinit(std.testing.allocator);
     try std.testing.expect(hasSeparateMark(result.regions, 34, 90, 110, 75));
 }
 
-test "round 25 audit: narrow, edge-touching and gradient panels retain the old side" {
-    const before = try canvas.Canvas.init(300, 164);
+test "narrow, edge-touching and gradient panels retain the old side" {
+    var before = try canvas.Canvas.init(300, 164);
     defer before.deinit();
-    const after = try canvas.Canvas.init(300, 164);
+    var after = try canvas.Canvas.init(300, 164);
     defer after.deinit();
     const background: uidiff.Pixel = .{ 240, 240, 240, 255 };
     for ([_]enum { narrow, edge, gradient }{ .narrow, .edge, .gradient }) |profile| {
@@ -109,7 +109,7 @@ test "round 25 audit: narrow, edge-touching and gradient panels retain the old s
         }
         before.fill(42, 111, 18, 5, .{ 136, 136, 136, 255 });
         after.fill(42, 111, 18, 5, .{ 115, 115, 115, 255 });
-        var result = try expect.compareCanvases(before, after, 1);
+        var result = try expect.compareCanvases(before, after, .one);
         defer result.deinit(std.testing.allocator);
         const prior_x: usize = if (profile == .edge) 20 else 90;
         try std.testing.expect(expect.hasRegion(result.regions, .before, prior_x, 80, null));
@@ -118,10 +118,10 @@ test "round 25 audit: narrow, edge-touching and gradient panels retain the old s
     }
 }
 
-test "audit: growing or replacing a toast retains the old panel" {
-    const before = try canvas.Canvas.init(300, 180);
+test "growing or replacing a toast retains the old panel" {
+    var before = try canvas.Canvas.init(300, 180);
     defer before.deinit();
-    const after = try canvas.Canvas.init(300, 180);
+    var after = try canvas.Canvas.init(300, 180);
     defer after.deinit();
     before.fill(42, 59, 216, 48, .{ 40, 82, 46, 255 });
     before.line(60, 180, 76, 1, 218);
@@ -131,7 +131,7 @@ test "audit: growing or replacing a toast retains the old panel" {
     after.line(60, 190, 76, 2, 218);
     before.fill(42, 128, 18, 4, .{ 136, 136, 136, 255 });
     after.fill(42, 128, 18, 4, .{ 115, 115, 115, 255 });
-    var result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, .one);
     defer result.deinit(std.testing.allocator);
     try std.testing.expect(expect.hasRegion(result.regions, .before, 48, 88, null));
     try std.testing.expect(expect.hasRegion(result.regions, .after, 48, 88, null));
@@ -139,12 +139,12 @@ test "audit: growing or replacing a toast retains the old panel" {
 }
 
 test "a modal does not hide a changed page behind its scrim" {
-    const before, const after = try dimmedPage();
+    var before, var after = try dimmedPage();
     defer before.deinit();
     defer after.deinit();
     after.fill(52, 52, 88, 56, canvas.inkShade(216, 4));
     after.fill(12, 20, 24, 16, canvas.inkShade(58, 4));
-    var result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, .one);
     defer result.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 1), result.regions.len);
     try std.testing.expectEqual(Kind.changed, result.regions[0].kind());

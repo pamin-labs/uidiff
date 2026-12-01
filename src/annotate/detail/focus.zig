@@ -115,7 +115,7 @@ fn windowsOverlap(a: std.EnumArray(value.Side, ?PixelRect), b: std.EnumArray(val
     return false;
 }
 
-test {
+test "a tall source keeps vertical context above and below its box" {
     const tall = focusWindow(.{ .x = 240, .y = 250, .width = 10, .height = 20 }, .{ .width = 1500, .height = 600 }).?;
     try std.testing.expectEqual(@as(usize, 130), tall.y);
     try std.testing.expectEqual(@as(usize, 260), tall.height);

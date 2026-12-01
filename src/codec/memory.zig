@@ -167,7 +167,7 @@ test "codec blocks retain their owning allocator and restore the decode budget" 
     // Refusing every remap makes realloc move the block to a fresh one.
     var moving: std.testing.FailingAllocator = .init(std.testing.allocator, .{ .resize_fail_index = 0 });
     begin(moving.allocator(), 64);
-    defer current = null;
+    defer end();
     const block = allocBytes(3) orelse return error.OutOfMemory;
     @memcpy(block, "abc");
     const grown = allocatedBytes(uidiff_codec_realloc(block.ptr, 64) orelse return error.OutOfMemory);
