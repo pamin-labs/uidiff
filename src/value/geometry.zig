@@ -138,6 +138,11 @@ pub const ColumnRange = struct {
     x: usize,
     /// Number of columns in the half-open range.
     width: usize,
+
+    /// Returns the exclusive end column.
+    pub fn end(self: ColumnRange) usize {
+        return self.x + self.width;
+    }
 };
 
 /// One aligned row range in device pixels.
@@ -163,6 +168,11 @@ fn PixelRows(comptime _: PixelSpace) type {
         y: usize,
         /// Number of rows in the half-open range.
         height: usize,
+
+        /// Returns the exclusive end row.
+        pub fn end(self: @This()) usize {
+            return self.y + self.height;
+        }
     };
 }
 
