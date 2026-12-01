@@ -58,16 +58,16 @@ pub fn partition(pair: value.Pair, bounds: ColumnRange, stationary: []bool) Part
     @memset(stationary, true);
     const common = pair.common().height;
     for (0..common) |y| {
-        setChanged(stationary, bounds.of(pair.before, y), bounds.of(pair.after, y));
+        setChanged(stationary, pair.before.rowRun(y, bounds), pair.after.rowRun(y, bounds));
         if ((y + 1) % gutter_check_rows == 0 and !hasGutter(stationary)) {
             return .{ .left = bounds.x, .stationary = &.{}, .extent = bounds.x + bounds.width };
         }
     }
     const tall = pair.get(pair.taller());
-    const edge = bounds.of(tall, common - 1);
+    const edge = tall.rowRun(common - 1, bounds);
     for (common..tall.height) |y| {
         // A column with new content in the extension is still compared.
-        setChanged(stationary, edge, bounds.of(tall, y));
+        setChanged(stationary, edge, tall.rowRun(y, bounds));
     }
     return .{ .left = bounds.x, .stationary = stationary, .extent = pair.common().width };
 }
@@ -77,7 +77,7 @@ pub fn partition(pair: value.Pair, bounds: ColumnRange, stationary: []bool) Part
 pub fn blankBand(source: Image, y: usize, height: usize, bounds: ColumnRange) bool {
     std.debug.assert(height > 0);
     std.debug.assert(bounds.width > 0);
-    const head = bounds.of(source, y);
+    const head = source.rowRun(y, bounds);
     return pixel.sameRun(head[1..], head[0 .. head.len - 1]) and pixel.sameRows(source, y + 1, height - 1, bounds, head);
 }
 
@@ -88,8 +88,8 @@ pub fn spanRows(pair: value.Pair, bounds: ColumnRange, first: usize, end: usize)
     var right: usize = 0;
     for (first..end) |y| {
         if (left == 0 and right == width) break;
-        const a = bounds.of(pair.before, y);
-        const b = bounds.of(pair.after, y);
+        const a = pair.before.rowRun(y, bounds);
+        const b = pair.after.rowRun(y, bounds);
         if (pixel.findDiff(.first, a[0..left], b[0..left])) |x| {
             left = x;
             right = @max(right, x + 1);

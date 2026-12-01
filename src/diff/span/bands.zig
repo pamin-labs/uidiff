@@ -130,9 +130,9 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
 // tail of new paint is still compared against the band's backdrop row.
 fn knownPaint(image: value.Image, first: usize, count: usize, bounds: value.ColumnRange) bool {
     if (count == 0 or !columns.blankBand(image, first, count, bounds)) return false;
-    const paint = bounds.of(image, first);
+    const paint = image.rowRun(first, bounds);
     for (0..first) |y| {
-        if (pixel.sameRun(bounds.of(image, y), paint)) return true;
+        if (pixel.sameRun(image.rowRun(y, bounds), paint)) return true;
     }
     return false;
 }
@@ -170,8 +170,8 @@ fn findReplacement(collector: *const Collector, scope: Scope, band: rows.Band) ?
     var pixels_changed: usize = 0;
     var inside = false;
     for (0..height) |y| {
-        const before = scope.span.of(scope.pair.before, first_old + y);
-        const after = scope.span.of(scope.pair.after, first_new + y);
+        const before = scope.pair.before.rowRun(first_old + y, scope.span);
+        const after = scope.pair.after.rowRun(first_new + y, scope.span);
         if (pixel.sameRun(before, after)) continue;
         for (before, after, 0..) |old, new, x| {
             if (!detect.aboveThreshold(old, new, detect.checkerboardIndex(scope.pair.before, left + x, first_old + y))) continue;
@@ -243,13 +243,13 @@ fn sameSpacing(scope: Scope, band: rows.Band, background_y: usize) bool {
     const side: value.Side = if (band.inserted != 0) .after else .before;
     const image = scope.pair.get(side);
     const first = if (side == .after) band.after else band.before;
-    return pixel.sameRows(image, first, band.removed + band.inserted, scope.span, scope.span.of(image, background_y));
+    return pixel.sameRows(image, first, band.removed + band.inserted, scope.span, image.rowRun(background_y, scope.span));
 }
 
 fn sameBandPixels(scope: Scope, band: rows.Band) bool {
     for (0..band.removed) |row| {
-        const before = scope.span.of(scope.pair.before, band.before + row);
-        const after = scope.span.of(scope.pair.after, band.after + row);
+        const before = scope.pair.before.rowRun(band.before + row, scope.span);
+        const after = scope.pair.after.rowRun(band.after + row, scope.span);
         if (!pixel.sameRun(before, after)) return false;
     }
     return true;

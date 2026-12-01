@@ -210,7 +210,7 @@ pub fn drawCrop(line: Line, crop: Crop, image: Image) void {
 fn cropRow(c: Crop, image: Image, y: usize, output: []Pixel) void {
     const first_y = c.source.y + y * c.source.height / c.target.height;
     if (c.source.width <= c.target.width and c.source.height <= c.target.height) {
-        const source = image.rowRun(first_y, c.source.x, c.source.width);
+        const source = image.rowRun(first_y, .{ .x = c.source.x, .width = c.source.width });
         if (source.len == output.len) {
             @memcpy(output, source);
         } else {

@@ -64,13 +64,13 @@ fn shiftedGrid(pair: value.Pair, slots: []const Box, top: usize, bottom: usize) 
     const last: usize = bounds.deviceIndex(slots[slots.len - 1].x);
     const background = pair.after.row(top)[last];
     for (top..bottom) |y| {
-        for (pair.after.rowRun(y, last, width)) |p| if (!value.samePixel(p, background)) return false;
+        for (pair.after.rowRun(y, .{ .x = last, .width = width })) |p| if (!value.samePixel(p, background)) return false;
     }
     for (slots[1..], slots[0 .. slots.len - 1]) |old, new| {
         const from: usize = bounds.deviceIndex(old.x);
         const to: usize = bounds.deviceIndex(new.x);
         for (top..bottom) |y| {
-            if (!pixel.sameRun(pair.before.rowRun(y, from, width), pair.after.rowRun(y, to, width))) return false;
+            if (!pixel.sameRun(pair.before.rowRun(y, .{ .x = from, .width = width }), pair.after.rowRun(y, .{ .x = to, .width = width }))) return false;
         }
     }
     return true;

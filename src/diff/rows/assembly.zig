@@ -157,7 +157,7 @@ fn trimmedRemoval(before: band.Keys, after: band.Keys, sample: *const band.Sampl
 // Keys first, so the bytes are read only for rows the keys cannot tell apart.
 fn sameLanding(before: band.Keys, after: band.Keys, sample: *const band.Sample, before_y: usize, after_y: usize) bool {
     return before[before_y] == after[after_y] and
-        pixel.sameRun(sample.columns.of(sample.pair.before, before_y), sample.columns.of(sample.pair.after, after_y));
+        pixel.sameRun(sample.pair.before.rowRun(before_y, sample.columns), sample.pair.after.rowRun(after_y, sample.columns));
 }
 
 fn shortDetour(next: band.Match, old_y: usize, new_y: usize, limit: usize) bool {

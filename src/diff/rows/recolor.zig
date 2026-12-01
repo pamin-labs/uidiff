@@ -106,8 +106,8 @@ fn flatChanges(pair: value.Pair, changed: value.ColumnRange, first: usize, end: 
     var old_flat = true;
     var new_flat = true;
     for (first..end) |y| {
-        const before = changed.of(pair.before, y);
-        const after = changed.of(pair.after, y);
+        const before = pair.before.rowRun(y, changed);
+        const after = pair.after.rowRun(y, changed);
         for (before, after) |old, new| {
             if (value.samePixel(old, new)) continue;
             if (colors == null) colors = .{ old, new };

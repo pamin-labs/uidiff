@@ -1,5 +1,5 @@
-//! Row views over a column range and the pixel kernels: equality and the first or
-//! last difference of a run, a 64-byte block and one vector step.
+//! Rows that repeat across a column range, and the pixel kernels: equality and
+//! the first or last difference of a run, a 64-byte block and one vector step.
 const std = @import("std");
 const value = @import("../value.zig");
 const Image = value.Image;
@@ -44,7 +44,7 @@ pub fn findDiff(comptime from: From, a: []const Pixel, b: []const Pixel) ?usize 
 pub fn sameRows(image: Image, y: usize, height: usize, columns: ColumnRange, expected: []const Pixel) bool {
     std.debug.assert(y <= image.height);
     std.debug.assert(height <= image.height - y);
-    for (y..y + height) |row| if (!sameRun(columns.of(image, row), expected)) return false;
+    for (y..y + height) |row| if (!sameRun(image.rowRun(row, columns), expected)) return false;
     return true;
 }
 
@@ -52,7 +52,7 @@ pub fn sameRows(image: Image, y: usize, height: usize, columns: ColumnRange, exp
 /// the columns. Asserts the image has a row.
 pub fn uniformRows(image: Image, columns: ColumnRange) bool {
     std.debug.assert(image.height > 0);
-    return sameRows(image, 1, image.height - 1, columns, columns.of(image, 0));
+    return sameRows(image, 1, image.height - 1, columns, image.rowRun(0, columns));
 }
 
 /// Compares one vector step of packed pixels, already loaded as words, with
@@ -114,8 +114,8 @@ test "row views compare only their columns and rows" {
     const right: ColumnRange = .{ .x = 1, .width = 3 };
     try std.testing.expect(uniformRows(image, left));
     try std.testing.expect(!uniformRows(image, right));
-    try std.testing.expect(sameRows(image, 1, 1, right, right.of(image, 0)));
-    try std.testing.expect(!sameRows(image, 1, 2, right, right.of(image, 0)));
+    try std.testing.expect(sameRows(image, 1, 1, right, image.rowRun(0, right)));
+    try std.testing.expect(!sameRows(image, 1, 2, right, image.rowRun(0, right)));
 }
 
 test "block and tail comparisons find differences in every lane" {

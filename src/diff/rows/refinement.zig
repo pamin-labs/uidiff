@@ -166,8 +166,8 @@ fn shapeKeepsShift(sample: band.Sample, scroll: usize, gap: band.Band) bool {
     const long = sample.pair.get(long_side);
     const short_y = if (inserted) gap.before else gap.after;
     const long_y = if (inserted) gap.after else gap.before;
-    const backdrop = sample.columns.of(short, short_y - 1);
-    const opposite = sample.columns.of(long, long_y - 1);
+    const backdrop = short.rowRun(short_y - 1, sample.columns);
+    const opposite = long.rowRun(long_y - 1, sample.columns);
     if (!pixel.sameRun(backdrop, opposite)) return false;
 
     const totals = sampleBand(.silhouette, .{ .before = short, .after = long }, sample.columns, .{
@@ -186,9 +186,9 @@ fn sampleBand(comptime mode: enum { color, silhouette }, pair: value.Pair, sampl
     var totals: PixelSamples = .{};
     var y: usize = 0;
     while (y < row_band.height) : (y += y_step) {
-        const old = sample_columns.of(pair.before, row_band.before_y + y);
-        const same = sample_columns.of(pair.after, row_band.after_y + y);
-        const moved = sample_columns.of(pair.after, row_band.after_y + row_band.shift + y);
+        const old = pair.before.rowRun(row_band.before_y + y, sample_columns);
+        const same = pair.after.rowRun(row_band.after_y + y, sample_columns);
+        const moved = pair.after.rowRun(row_band.after_y + row_band.shift + y, sample_columns);
         var x: usize = 0;
         while (x < sample_columns.width) : (x += x_step) {
             if (mode == .color) {
