@@ -39,9 +39,8 @@ pub fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize) usize {
 }
 
 fn shadeMarginEdit(region: Region, pair: value.Pair, scale: value.Scale) ?candidate.Candidate {
-    if (pair.before.width != pair.after.width or pair.before.height != pair.after.height) return null;
+    const viewport = device.viewport(pair) orelse return null;
     const box = candidate.stationaryBox(region) orelse return null;
-    const viewport = Box.fromPixels(0, 0, pair.before.width, pair.before.height);
     if (std.meta.eql(box, viewport) or box.width < scale.toDevice(shade_margin_width)) return null;
     const area = box.wholePixels();
     const extent = device.index(@min(scale.toDevice(shade_margin_height), box.height / 2));
