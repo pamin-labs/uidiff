@@ -63,15 +63,15 @@ pub noinline fn drawBadge(line: Line, bounds: SheetRect, mark: Mark, number: []c
 }
 
 fn drawLeader(line: Line, mark: SheetRect, badge_box: SheetRect, color: Pixel) void {
-    if (routing.Leader.init(mark, badge_box).span(mark, line.y)) |span| line.fill(span[0], span[1], color);
+    if (routing.Leader.init(mark, badge_box).span(mark, line.y)) |span| line.fill(span.x, span.end(), color);
 }
 
 fn strokeOutside(line: Line, frame: SheetRect, radius: usize, thickness: usize, color: Pixel, protected: SheetRect) void {
     if (!protected.containsRow(line.y)) return line.stroke(frame, radius, thickness, color);
     const outer = roundSpan(frame, radius, line.y) orelse return;
-    const inner = roundSpan(frame.inset(thickness), radius -| thickness, line.y) orelse .{ protected.x, protected.right() };
-    line.fill(outer[0], @min(inner[0], protected.x, outer[1]), color);
-    line.fill(@max(inner[1], protected.right(), outer[0]), outer[1], color);
+    const inner = roundSpan(frame.inset(thickness), radius -| thickness, line.y) orelse value.SheetColumnRange{ .x = protected.x, .width = protected.width };
+    line.fill(outer.x, @min(inner.x, protected.x, outer.end()), color);
+    line.fill(@max(inner.end(), protected.right(), outer.x), outer.end(), color);
 }
 
 test "a distant badge gets a leader outside the marked pixels" {

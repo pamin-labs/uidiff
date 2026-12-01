@@ -3,6 +3,7 @@ const std = @import("std");
 const value = @import("../../value.zig");
 const text = @import("text.zig");
 const SheetRect = value.SheetRect;
+const SheetColumnRange = value.SheetColumnRange;
 const Pixel = value.Pixel;
 const Face = text.Face;
 const Glyph = text.Glyph;
@@ -24,16 +25,16 @@ pub const Line = struct {
     /// Draws one row of a rounded rectangle.
     pub fn rounded(self: Line, rect: SheetRect, radius: usize, color: Pixel) void {
         const span = roundSpan(rect, radius, self.y) orelse return;
-        self.fill(span[0], span[1], color);
+        self.fill(span.x, span.end(), color);
     }
 
     /// Draws one row of a rounded outline.
     pub fn stroke(self: Line, rect: SheetRect, radius: usize, thickness: usize, color: Pixel) void {
         const outer = roundSpan(rect, radius, self.y) orelse return;
         if (roundSpan(rect.inset(thickness), radius -| thickness, self.y)) |inner| {
-            self.fill(outer[0], inner[0], color);
-            self.fill(inner[1], outer[1], color);
-        } else self.fill(outer[0], outer[1], color);
+            self.fill(outer.x, inner.x, color);
+            self.fill(inner.end(), outer.end(), color);
+        } else self.fill(outer.x, outer.end(), color);
     }
 
     /// Draws the visible part of a sheet label on this row.
@@ -45,7 +46,7 @@ pub const Line = struct {
         for (label) |c| {
             const g = glyph(face, c);
             if (gy >= g.top and gy - g.top < g.height) {
-                self.glyphRow(g, gy - g.top, .scaled, left, size, em, .{ 0, self.pixels.len }, color);
+                self.glyphRow(g, gy - g.top, .scaled, left, size, em, .{ .x = 0, .width = self.pixels.len }, color);
             }
             left += advanceWidth(face, g, size);
         }
@@ -85,14 +86,14 @@ pub const Line = struct {
 
     // Scaled captions retain atlas bearings. Fitted digits use the rounded
     // glyph endpoints as their destination range.
-    fn glyphRow(self: Line, g: Glyph, gy: usize, comptime mapping: enum { scaled, fitted }, origin: usize, width: usize, denominator: usize, clip: [2]usize, color: Pixel) void {
+    fn glyphRow(self: Line, g: Glyph, gy: usize, comptime mapping: enum { scaled, fitted }, origin: usize, width: usize, denominator: usize, clip: SheetColumnRange, color: Pixel) void {
         for (0..g.width) |gx| {
             const alpha: u16 = g.alpha(gx, gy);
             if (alpha == 0) continue;
             const bearing: usize = if (mapping == .scaled) g.bearing else 0;
             const rounding: usize = if (mapping == .fitted) denominator - 1 else 0;
-            const first = @max(clip[0], origin + ((bearing + gx) * width + rounding) / denominator);
-            const end = @min(clip[1], self.pixels.len, origin + ((bearing + gx + 1) * width + rounding) / denominator);
+            const first = @max(clip.x, origin + ((bearing + gx) * width + rounding) / denominator);
+            const end = @min(clip.end(), self.pixels.len, origin + ((bearing + gx + 1) * width + rounding) / denominator);
             if (first >= end) continue;
             for (self.pixels[first..end]) |*pixel| {
                 inline for (0..3) |k| pixel[k] = @intCast((@as(u16, pixel[k]) * (15 - alpha) + @as(u16, color[k]) * alpha + 7) / 15);
@@ -103,13 +104,13 @@ pub const Line = struct {
 };
 
 /// Finds the covered sheet columns of a rounded rectangle on one row.
-pub noinline fn roundSpan(rect: SheetRect, radius: usize, y: usize) ?[2]usize {
+pub noinline fn roundSpan(rect: SheetRect, radius: usize, y: usize) ?SheetColumnRange {
     if (!rect.containsRow(y) or rect.width == 0) return null;
     const r = @min(radius, rect.width / 2, rect.height / 2);
     const distance = @min(y - rect.y, rect.bottom() - 1 - y);
     const dy = r -| distance;
     const cut = if (dy == 0) 0 else r - @as(usize, @intFromFloat(@sqrt(@as(f64, @floatFromInt(r * r - dy * dy)))));
-    return .{ rect.x + cut, rect.right() - cut };
+    return .{ .x = rect.x + cut, .width = rect.width - 2 * cut };
 }
 
 test {

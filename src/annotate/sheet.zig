@@ -267,8 +267,8 @@ noinline fn drawPane(line: Line, pane: *const Pane, rect: value.SheetRect, pane_
     }
     const visible = roundSpan(rect, radius, line.y);
     if (visible) |span| {
-        line.fill(x, span[0], page);
-        line.fill(span[1], rect.right(), page);
+        line.fill(x, span.x, page);
+        line.fill(span.end(), rect.right(), page);
     } else line.fill(x, rect.right(), page);
 
     // Layer short bands of softening shadow while leaving the pane interior
@@ -277,13 +277,13 @@ noinline fn drawPane(line: Line, pane: *const Pane, rect: value.SheetRect, pane_
         const shadow = paneShadow(rect, spread, pane_layout);
         if (roundSpan(shadow, radius + pane_layout.toSheet(spread), line.y)) |span| {
             if (visible) |inside| {
-                line.fill(span[0], @min(inside[0], span[1]), tone);
-                line.fill(@max(inside[1], span[0]), span[1], tone);
-            } else line.fill(span[0], span[1], tone);
+                line.fill(span.x, @min(inside.x, span.end()), tone);
+                line.fill(@max(inside.end(), span.x), span.end(), tone);
+            } else line.fill(span.x, span.end(), tone);
         }
     }
     if (visible) |span| {
-        pane.copy(rect.height, line.y - y, span[0] - x, line.pixels[span[0]..span[1]]);
+        pane.copy(rect.height, line.y - y, span.x - x, line.pixels[span.x..span.end()]);
     }
 }
 

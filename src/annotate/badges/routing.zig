@@ -37,7 +37,7 @@ pub const Leader = struct {
     }
 
     /// Returns the leader stroke on a sheet row outside the marked pixels.
-    pub fn span(self: Leader, mark: SheetRect, y: usize) ?[2]usize {
+    pub fn span(self: Leader, mark: SheetRect, y: usize) ?value.SheetColumnRange {
         if (y < self.first_y or y > self.last_y) return null;
         const dx = @max(self.top_x, self.bottom_x) - @min(self.top_x, self.bottom_x);
         const dy = self.last_y - self.first_y;
@@ -49,7 +49,7 @@ pub const Leader = struct {
             // A span reaches the mark from only one side.
             if (left < mark.x) right = @min(right, mark.x) else left = @max(left, mark.right());
         }
-        return if (left < right) .{ left, right } else null;
+        return if (left < right) .{ .x = left, .width = right - left } else null;
     }
 };
 
@@ -124,7 +124,7 @@ fn badgeOnPaint(image: Image, crop: Crop, badge_box: SheetRect) bool {
     var background: ?Pixel = null;
     for (badge_box.y..badge_box.bottom()) |y| {
         const span = roundSpan(badge_box, badge_box.width / 2, y) orelse continue;
-        const row: SheetRect = .{ .x = span[0], .y = y, .width = span[1] - span[0], .height = 1 };
+        const row: SheetRect = .{ .x = span.x, .y = y, .width = span.width, .height = 1 };
         if (paintClearance(image, crop, row, &remaining, &background) != .clear) return false;
     }
     return true;
@@ -139,13 +139,13 @@ fn leaderClearance(mark: SheetRect, badge_box: SheetRect, image: Image, crop: Cr
     const padding: usize = if (leader.top_x != leader.bottom_x and leader.first_y != leader.last_y) diagonal_clearance else 0;
     for (leader.first_y..leader.last_y + 1) |y| {
         const span = leader.span(mark, y) orelse continue;
-        const line: SheetRect = .{ .x = span[0], .y = y, .width = span[1] - span[0], .height = 1 };
+        const line: SheetRect = .{ .x = span.x, .y = y, .width = span.width, .height = 1 };
         obstructed = obstructed or overlapsAny(line, obstacles);
         if (!line.overlaps(crop.target)) continue;
-        var start = span[0] -| padding;
-        var end = span[1] + padding;
+        var start = span.x -| padding;
+        var end = span.end() + padding;
         if (mark.containsRow(y)) {
-            if (span[0] < mark.x) end = @min(end, mark.x) else start = @max(start, mark.right());
+            if (span.x < mark.x) end = @min(end, mark.x) else start = @max(start, mark.right());
         }
         const top = @max(y -| padding, crop.target.y);
         const bottom = @min(y + padding + 1, crop.target.bottom());
