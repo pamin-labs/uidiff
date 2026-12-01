@@ -48,15 +48,11 @@ pub const RenderError = Allocator.Error || Image.Invalid || value.Findings.Check
 
 const Captions = struct { size: usize, bounds: geometry.SideRects };
 
+/// A line of text: its left column, the sheet rows it covers and its size.
 const Label = struct {
     x: usize,
-    y: usize,
+    rows: value.SheetRowRange,
     size: usize,
-    height: usize,
-
-    pub fn containsRow(self: Label, y: usize) bool {
-        return y >= self.y and y - self.y < self.height;
-    }
 };
 
 const LegendEntry = struct {
@@ -240,7 +236,7 @@ fn planDetails(allocator: Allocator, pair: value.Pair, regions: []const Region, 
             .side_by_side => close_ups: {
                 const crops = cropPair(pair, .init(.{ .before = before_box, .after = after_box }), placement.x, top, slot, pane_layout, placement.scale);
                 const height = @max(pane_layout.toSheet(min_slot_height), if (crops.get(.before)) |crop| framedHeight(crop, pane_layout) else 0, if (crops.get(.after)) |crop| framedHeight(crop, pane_layout) else 0);
-                const close_ups: CloseUps = .{ .crops = crops, .top = top, .height = height };
+                const close_ups: CloseUps = .{ .crops = crops, .rows = .{ .y = top, .height = height } };
                 top = try geometry.sheetAdd(top, height + pane_layout.toSheet(detail_gap));
                 break :close_ups .{ .side_by_side = close_ups };
             },
@@ -344,7 +340,7 @@ fn layoutLabels(pane_layout: PaneLayout, left: usize, pane_end: usize, shown: st
 }
 
 fn buildLabel(x: usize, y: usize, size: usize, face: text.Face) Label {
-    return .{ .x = x, .y = y, .size = size, .height = face.height(size) };
+    return .{ .x = x, .rows = .{ .y = y, .height = face.height(size) }, .size = size };
 }
 
 fn layoutCaptions(pane_layout: PaneLayout, panes: geometry.SideRects, width: usize) Captions {

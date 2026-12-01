@@ -25,11 +25,10 @@ pub const Badge = union(enum) {
     }
 };
 
-/// A detail row's paired close-up crops and its vertical extent.
+/// A detail row's paired close-up crops and the sheet rows it covers.
 pub const CloseUps = struct {
     crops: std.EnumArray(value.Side, ?Crop),
-    top: usize,
-    height: usize,
+    rows: value.SheetRowRange,
 };
 
 /// A region's marks and badges on the focus window that shows it.

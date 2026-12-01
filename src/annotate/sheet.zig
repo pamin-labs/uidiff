@@ -28,6 +28,7 @@ const insert_band = palette.insert_band;
 const Line = canvas.Line;
 const focus_caption_height = geometry.focus_caption_height;
 const focusColumn = geometry.focusColumn;
+const containsRow = geometry.containsRow;
 const Pane = geometry.Pane;
 const roundSpan = canvas.roundSpan;
 const drawDetail = detail.drawDetail;
@@ -111,10 +112,11 @@ pub const Rows = struct {
         if (pane_layout.arrangement == .panoramic or y < a.y or y >= sheet_plan.pane_end) @memset(pixels, page);
         if (y < a.y) {
             const title = labels.title;
-            if (title.containsRow(y)) line.text(title.x, title.y, sheet_plan.heading.bytes(), .bold, title.size, ink);
+            if (containsRow(title.rows, y)) line.text(title.x, title.rows.y, sheet_plan.heading.bytes(), .bold, title.size, ink);
             for (labels.legend) |entry| if (entry) |e| {
                 if (e.box.containsRow(y)) line.rounded(e.box, e.radius, e.mark.tint());
-                if (e.label.containsRow(y)) line.text(e.label.x, e.label.y, e.mark.name(), .regular, e.label.size, secondary);
+                const label = e.label;
+                if (containsRow(label.rows, y)) line.text(label.x, label.rows.y, e.mark.name(), .regular, label.size, secondary);
             };
             const caption = sheet_plan.captions.bounds.get(.before);
             if (caption.containsRow(y)) line.text(caption.x, caption.y, copy.before, .bold, sheet_plan.captions.size, secondary);
@@ -143,9 +145,9 @@ pub const Rows = struct {
         }
         if (sheet_plan.details.len != 0 and y >= sheet_plan.pane_end) {
             const heading = labels.details;
-            if (heading.containsRow(y)) {
+            if (containsRow(heading.rows, y)) {
                 const title = if (pane_layout.arrangement == .panoramic) copy.at_full_size else copy.detail_section_title;
-                line.text(heading.x, heading.y, title, .bold, heading.size, ink);
+                line.text(heading.x, heading.rows.y, title, .bold, heading.size, ink);
             }
             if (pane_layout.arrangement == .panoramic) {
                 self.drawFocus(line);
@@ -153,12 +155,13 @@ pub const Rows = struct {
             }
             for (sheet_plan.details) |*region_detail| {
                 const close_ups = region_detail.closeUps();
-                if (y < close_ups.top or y >= close_ups.top + close_ups.height) continue;
+                const rows = close_ups.rows;
+                if (!containsRow(rows, y)) continue;
                 const diameter = labels.detail_badge;
-                drawBadge(line, .{ .x = left_x, .y = close_ups.top, .width = diameter, .height = diameter }, region_detail.mark(), region_detail.number.bytes(), pane_layout);
-                line.text(labels.detail_kind_x, close_ups.top + labels.detail_kind_offset, region_detail.mark().name(), .regular, labels.body_size, secondary);
+                drawBadge(line, .{ .x = left_x, .y = rows.y, .width = diameter, .height = diameter }, region_detail.mark(), region_detail.number.bytes(), pane_layout);
+                line.text(labels.detail_kind_x, rows.y + labels.detail_kind_offset, region_detail.mark().name(), .regular, labels.body_size, secondary);
                 for (&close_ups.crops.values, &sheet_plan.sources.values, &sheet_plan.detail_x.values) |crop, *source, x| {
-                    drawDetail(line, crop, source.image, x, sheet_plan.detail_slot_width, close_ups.top, close_ups.height, region_detail.mark(), pane_layout);
+                    drawDetail(line, crop, source.image, x, sheet_plan.detail_slot_width, rows, region_detail.mark(), pane_layout);
                 }
                 break;
             }
@@ -173,16 +176,17 @@ pub const Rows = struct {
             // A badge placed above a short crop can extend into the gap
             // before the caption, and the crop outline and mark frames extend
             // past the crop's bottom. Unused merge entries have zero height.
-            if (focus.height == 0 or line.y + badge_reach < focus.top or line.y >= focus.top + focus.height + focus_reach_below) continue;
+            const rows = focus.rows;
+            if (rows.height == 0 or line.y + badge_reach < rows.y or line.y >= rows.end() + focus_reach_below) continue;
             for (std.enums.values(value.Side)) |side| {
                 const x = focusColumn(sheet_plan.pane_layout, side);
                 const caption = focus.captions.getPtrConst(side);
-                line.text(x, focus.top, caption.bytes(), .regular, text.caption_size, secondary);
+                line.text(x, rows.y, caption.bytes(), .regular, text.caption_size, secondary);
                 if (focus.crops.get(side)) |crop| {
                     drawCrop(line, crop, sheet_plan.sources.getPtrConst(side).image);
                     line.stroke(crop.target.outset(crop_outline_outset), 2, crop_outline_outset, outline_gray);
                 } else {
-                    line.text(x, focus.top + focus_caption_height, copy.not_on_side, .regular, text.caption_size, muted);
+                    line.text(x, rows.y + focus_caption_height, copy.not_on_side, .regular, text.caption_size, muted);
                 }
             }
             for (sheet_plan.details) |*region_detail| {

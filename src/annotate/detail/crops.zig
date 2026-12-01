@@ -184,7 +184,7 @@ pub fn framedHeight(crop: Crop, pane_layout: PaneLayout) usize {
 }
 
 /// Draws the detail crop or its absent-side label on one row.
-pub noinline fn drawDetail(line: Line, detail_crop: ?Crop, image: Image, x: usize, slot: usize, top: usize, height: usize, mark: Mark, pane_layout: PaneLayout) void {
+pub noinline fn drawDetail(line: Line, detail_crop: ?Crop, image: Image, x: usize, slot: usize, rows: value.SheetRowRange, mark: Mark, pane_layout: PaneLayout) void {
     if (detail_crop) |crop| {
         const border = pane_layout.toSheet(detail_border);
         const rect = crop.target.outset(border);
@@ -192,11 +192,11 @@ pub noinline fn drawDetail(line: Line, detail_crop: ?Crop, image: Image, x: usiz
         drawCrop(line, crop, image);
         line.stroke(rect, pane_layout.toSheet(detail_radius), border, mark.tint());
     } else {
-        const rect: SheetRect = .{ .x = x, .y = top, .width = slot, .height = height };
+        const rect: SheetRect = .{ .x = x, .y = rows.y, .width = slot, .height = rows.height };
         line.stroke(rect, pane_layout.toSheet(absent_radius), pane_layout.toSheet(absent_border), outline_gray);
         const label = copy.not_on_side;
         const size = @max(1, @min(pane_layout.toSheet(absent_label_size), text.caption_size * (rect.width -| absent_label_room) / textWidth(.regular, text.caption_size, label)));
-        line.text(x + (rect.width -| textWidth(.regular, size, label)) / 2, top + (height - Face.regular.height(size)) / 2, label, .regular, size, muted);
+        line.text(x + (rect.width -| textWidth(.regular, size, label)) / 2, rows.y + (rows.height - Face.regular.height(size)) / 2, label, .regular, size, muted);
     }
 }
 

@@ -223,6 +223,11 @@ pub fn focusColumn(pane_layout: PaneLayout, side: value.Side) usize {
     return pane_layout.toSheet(margin) + @as(usize, @backingInt(side)) * (focus_slot_width + focus_gap);
 }
 
+/// Reports whether sheet row y lies in rows.
+pub fn containsRow(rows: value.SheetRowRange, y: usize) bool {
+    return y >= rows.y and y - rows.y < rows.height;
+}
+
 /// Returns the rectangle covering a whole image of the given size.
 pub fn wholeImage(size: Size) PixelRect {
     return .{ .x = 0, .y = 0, .width = size.width, .height = size.height };

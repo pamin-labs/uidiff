@@ -24,8 +24,9 @@ pub const Focus = struct {
     windows: std.EnumArray(value.Side, ?PixelRect),
     crops: std.EnumArray(value.Side, ?Crop) = .initFill(null),
     captions: std.EnumArray(value.Side, Text) = .initFill(.{}),
-    top: usize = 0,
-    height: usize = 0,
+    /// The sheet rows of the captions and crops; empty for a window merged
+    /// into another.
+    rows: value.SheetRowRange = .{ .y = 0, .height = 0 },
 };
 
 const horizontal_context = 200;
@@ -66,7 +67,7 @@ pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize, pane_layou
     var top = start;
     for (focuses, details, 0..) |*focus, *region_detail, index| {
         if (region_detail.focusMarks().focus != index) continue;
-        focus.top = top;
+        focus.rows.y = top;
         var height: usize = min_focus_height;
         var zoom: Zoom = .{ .numerator = 1 };
         for (focus.windows.values) |window| {
@@ -86,8 +87,8 @@ pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize, pane_layou
                 Text.format(copy.scaled_focus_format, .{ name, source.x, source.right(), @max(1, (100 * zoom.numerator + zoom.denominator / 2) / zoom.denominator) });
             height = @max(height, projected.target.height);
         }
-        focus.height = focus_caption_height + height;
-        top = try geometry.sheetAdd(top, focus.height + pane_layout.toSheet(detail_gap));
+        focus.rows.height = focus_caption_height + height;
+        top = try geometry.sheetAdd(top, focus.rows.height + pane_layout.toSheet(detail_gap));
     }
     for (details) |*region_detail| {
         const shown = region_detail.focusMarks();
