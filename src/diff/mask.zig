@@ -22,7 +22,7 @@ pub const Mask = struct {
 pub const Scratch = struct { cells: []Cell, seeds: []u32 };
 
 /// Finds the next mask state using the standard library's byte search.
-pub inline fn nextCell(cells: []const Cell, start: usize, state: Cell) ?usize {
+pub fn nextCell(cells: []const Cell, start: usize, state: Cell) ?usize {
     return std.mem.indexOfScalarPos(u8, std.mem.sliceAsBytes(cells), start, @backingInt(state));
 }
 

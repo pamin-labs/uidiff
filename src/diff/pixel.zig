@@ -77,7 +77,7 @@ pub fn load(block: *const [lanes]Pixel) @Vector(lanes, u32) {
 }
 
 /// Compares one block of packed pixels with a single reduction.
-inline fn sameBlock(a: *const [block_pixels]Pixel, b: *const [block_pixels]Pixel) bool {
+fn sameBlock(a: *const [block_pixels]Pixel, b: *const [block_pixels]Pixel) bool {
     const va: @Vector(block_pixels, u32) = @bitCast(a.*);
     const vb: @Vector(block_pixels, u32) = @bitCast(b.*);
     return @reduce(.And, va == vb);

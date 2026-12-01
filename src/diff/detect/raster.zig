@@ -77,26 +77,26 @@ pub const SampledRaster = struct {
     }
 
     /// Returns row y of the raster, or its one repeated pixel.
-    pub inline fn row(self: SampledRaster, y: usize) []const Pixel {
+    pub fn row(self: SampledRaster, y: usize) []const Pixel {
         // The crop fits the source image or the selected repeated row.
 
         return self.pixels[self.index(self.x, self.y + y)..][0..self.row_len];
     }
 
     /// Returns the pixel at (x, y) in raster coordinates.
-    pub inline fn at(self: SampledRaster, x: usize, y: usize) Pixel {
+    pub fn at(self: SampledRaster, x: usize, y: usize) Pixel {
         return self.sample(self.x + x, self.y + y);
     }
 
     /// Returns the pixel at (x, y) in image coordinates.
-    pub inline fn sample(self: SampledRaster, x: usize, y: usize) Pixel {
+    pub fn sample(self: SampledRaster, x: usize, y: usize) Pixel {
         // All neighbor lookups are clamped to the source extent.
 
         return self.pixels[self.index(x, y)];
     }
 
     /// Returns the index in `pixels` of (x, y) in image coordinates.
-    pub inline fn index(self: SampledRaster, x: usize, y: usize) usize {
+    pub fn index(self: SampledRaster, x: usize, y: usize) usize {
         // Validated coordinates keep the affine index within the selected
         // plane. A zero stride or mask repeats its row or column.
         return y * self.stride + (x & self.x_mask) + self.column_origin;
