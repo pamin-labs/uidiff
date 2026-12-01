@@ -169,6 +169,7 @@ const sample_agents =
 /// Returns the backticked paths in a section of AGENTS.md. The caller frees the list.
 fn sectionPaths(allocator: Allocator, text: []const u8, heading: []const u8) ![]const []const u8 {
     const items = try ticks(allocator, try section(text, heading));
+    errdefer allocator.free(items);
     var kept: usize = 0;
     for (items) |item| if (std.mem.indexOfScalar(u8, item, '/') != null) {
         items[kept] = item;
