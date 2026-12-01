@@ -74,7 +74,7 @@ pub fn closesPanel(image: Image, ink: ColumnRange, y: usize) bool {
     if (y < 2 or ink.width == image.width) return false;
     const lane: ColumnRange = .{ .x = 0, .width = image.width };
     const edge = horizontalEdge(image, y, ink, lane, ink.width) orelse return false;
-    if (edge.left >= ink.x or edge.right <= ink.x + ink.width) return false;
+    if (edge.left >= ink.x or edge.right <= ink.end()) return false;
     const above = image.row(y - 1);
     const previous = image.row(y - 2);
     const left = edge.left;
@@ -124,13 +124,13 @@ fn horizontalEdge(image: Image, y: usize, ink: ColumnRange, lane: ColumnRange, m
     const row = image.row(y);
     const center = ink.x + ink.width / 2;
     const color = row[center];
-    const limit = lane.x + lane.width;
+    const limit = lane.end();
     if (value.samePixel(row[lane.x], color) and value.samePixel(row[limit - 1], color)) return null;
     var left = center;
     while (left > lane.x and value.samePixel(row[left - 1], color)) left -= 1;
     var right = center + 1;
     while (right < limit and value.samePixel(row[right], color)) right += 1;
-    if (left > ink.x or right < ink.x + ink.width or right - left < minimum or
+    if (left > ink.x or right < ink.end() or right - left < minimum or
         left == lane.x or right == limit) return null;
     return .{ .left = left, .right = right, .color = color };
 }
@@ -140,7 +140,7 @@ fn outlineSides(image: Image, middle: usize, edge: Edge, lane: ColumnRange, reac
     const other = image.row(middle + 1);
     if (value.samePixel(row[edge.left + (edge.right - edge.left) / 2], edge.color)) return null;
     const left_limit = @max(lane.x, edge.left -| reach);
-    const right_limit = @min(lane.x + lane.width, edge.right + reach);
+    const right_limit = @min(lane.end(), edge.right + reach);
     const left = for (left_limit..edge.left + 1) |x| {
         if (value.samePixel(row[x], edge.color) and value.samePixel(other[x], edge.color)) break x;
     } else return null;

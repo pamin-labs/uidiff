@@ -86,7 +86,7 @@ pub fn localEditCost(before: band.Keys, after: band.Keys, first: usize, bounds: 
 }
 
 fn stationaryContour(pair: value.Pair, changed: value.ColumnRange, first: usize, end: usize) bool {
-    const right = changed.x + changed.width;
+    const right = changed.end();
     if (changed.x == 0 or right >= pair.common().width) return false;
     for (first..end) |y| {
         const before_row = pair.before.row(y);

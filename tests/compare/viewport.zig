@@ -209,7 +209,7 @@ test "insertion above a fixed footer preserves a narrow edit inside the footer" 
     const move = result.moves[0];
     try std.testing.expectEqual(@as(usize, inserted_rows), move.after.y - move.before.y);
     // The move ends at the card's last row, not on the backdrop above the footer.
-    try std.testing.expectEqual(@as(usize, card_end + inserted_rows), move.after.y + move.after.height);
+    try std.testing.expectEqual(@as(usize, card_end + inserted_rows), move.after.end());
     try expect.check(after, before, 2, &.{
         .{ .before = Box.fromPixels(249, 468, 282, 34) },
         .{ .before = button, .after = button },
@@ -401,7 +401,7 @@ test "fixed footers with internal edits clip shifted content" {
             try std.testing.expectEqual(@as(usize, 1), result.moves.len);
             const move = result.moves[0];
             try std.testing.expectEqual(@as(usize, 30), move.after.y - move.before.y);
-            try std.testing.expectEqual(@as(usize, 350), move.after.y + move.after.height);
+            try std.testing.expectEqual(@as(usize, 350), move.after.end());
             if (edit) |row| {
                 const expected = Box.fromPixels(26, row - 4, 18, 18);
                 try std.testing.expectEqual(expected, result.regions[1].before.?);

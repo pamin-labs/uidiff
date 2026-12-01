@@ -101,7 +101,7 @@ pub fn tagSpacing(bands: []band.Band, row_keys: band.Keys, background_key: ?u64,
     for (bands) |row_band| {
         const paired = @min(row_band.removed, row_band.inserted);
         const rows = onSide(row_band, side);
-        if (rows.height > paired and !std.mem.allEqual(u64, row_keys[rows.y + paired .. rows.y + rows.height], key)) {
+        if (rows.height > paired and !std.mem.allEqual(u64, row_keys[rows.y + paired .. rows.end()], key)) {
             content = true;
             break;
         }
@@ -111,7 +111,7 @@ pub fn tagSpacing(bands: []band.Band, row_keys: band.Keys, background_key: ?u64,
     for (bands) |*row_band| {
         const rows = onSide(row_band.*, side);
         const other = onSide(row_band.*, side.other()).height;
-        if (other == 0 and rows.height != 0 and std.mem.allEqual(u64, row_keys[rows.y .. rows.y + rows.height], key)) row_band.mode = .{ .spacing = background_y };
+        if (other == 0 and rows.height != 0 and std.mem.allEqual(u64, row_keys[rows.y..rows.end()], key)) row_band.mode = .{ .spacing = background_y };
     }
 }
 
