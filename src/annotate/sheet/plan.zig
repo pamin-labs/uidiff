@@ -469,7 +469,7 @@ test {
     const region: Region = .{ .number = 1, .after = value.Box.fromPixels(400, 0, 12, 12) };
     var plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{region} });
     defer plan.deinit(allocator);
-    const region_detail = &plan.details[0];
+    const region_detail = plan.details[0];
     const overview = region_detail.badges.get(.after).position().?;
     const focus_badge = region_detail.focusMarks().badges.get(.after).position().?;
     const pane_layout = PaneLayout.init(image.size(), image.size());
@@ -604,7 +604,7 @@ test "panoramic sheets use bounded overviews and merge overlapping focus crops" 
     const shrunk = plan.focuses[2].crops.get(.after).?;
     try std.testing.expectEqual(@as(usize, geometry.focus_slot_width), shrunk.target.width);
     try std.testing.expect(shrunk.target.height < shrunk.source.height);
-    for (plan.details) |*region_detail| {
+    for (plan.details) |region_detail| {
         const shown = region_detail.focusMarks();
         if (region_detail.badges.get(.after).position()) |b| try std.testing.expect(!b.overlaps(region_detail.marks.get(.after).?));
         if (shown.badges.get(.after).position()) |b| try std.testing.expect(!b.overlaps(shown.marks.get(.after).?));

@@ -55,17 +55,17 @@ pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize, pane_layou
             if (!windowsOverlap(focus.windows, prior.windows)) continue;
             const a = focusRoot(details, i);
             const b = focusRoot(details, j);
-            details[@max(a, b)].focusMarks().focus = @min(a, b);
+            details[@max(a, b)].focusMarksPtr().focus = @min(a, b);
         }
     }
     for (details, 0..) |*region_detail, i| {
         const root = focusRoot(details, i);
-        region_detail.focusMarks().focus = root;
+        region_detail.focusMarksPtr().focus = root;
         if (root == i) continue;
         for (&focuses[root].windows.values, focuses[i].windows.values) |*target, source| target.* = PixelRect.unite(target.*, source);
     }
     var top = start;
-    for (focuses, details, 0..) |*focus, *region_detail, index| {
+    for (focuses, details, 0..) |*focus, region_detail, index| {
         if (region_detail.focusMarks().focus != index) continue;
         focus.rows.y = top;
         var height: usize = min_focus_height;
@@ -91,7 +91,7 @@ pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize, pane_layou
         top = try geometry.sheetAdd(top, focus.rows.height + pane_layout.toSheet(detail_gap));
     }
     for (details) |*region_detail| {
-        const shown = region_detail.focusMarks();
+        const shown = region_detail.focusMarksPtr();
         const focus_crops = focuses[shown.focus].crops;
         for (focus_crops.values, &shown.marks.values, std.enums.values(value.Side)) |maybe_crop, *mark, side| {
             const crop = maybe_crop orelse continue;
@@ -102,7 +102,7 @@ pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize, pane_layou
     return top;
 }
 
-fn focusRoot(details: []Detail, index: usize) usize {
+fn focusRoot(details: []const Detail, index: usize) usize {
     var root = index;
     while (details[root].focusMarks().focus != root) root = details[root].focusMarks().focus;
     return root;

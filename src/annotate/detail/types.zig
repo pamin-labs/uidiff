@@ -66,7 +66,13 @@ pub const Detail = struct {
     }
 
     /// Returns the detail's marks on its focus window. Asserts a panoramic sheet.
-    pub fn focusMarks(self: *Detail) *FocusMarks {
+    pub fn focusMarks(self: *const Detail) *const FocusMarks {
+        return &self.view.panoramic;
+    }
+
+    /// Returns the detail's marks on its focus window for planning to fill
+    /// in. Asserts a panoramic sheet.
+    pub fn focusMarksPtr(self: *Detail) *FocusMarks {
         return &self.view.panoramic;
     }
 };

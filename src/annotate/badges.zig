@@ -165,7 +165,7 @@ fn placeFocus(details: []Detail, storage: []SheetRect, image: Image, crop: Crop,
     const reach = focusHeaderReach(pane_layout);
     storage[0] = SheetRect{ .x = pane.x, .y = pane.y -| reach, .width = caption_width, .height = reach };
     var len: usize = 1;
-    for (details) |*region_detail| {
+    for (details) |region_detail| {
         const shown = region_detail.focusMarks();
         if (shown.focus != group) continue;
         if (shown.marks.get(side)) |r| {
@@ -177,7 +177,7 @@ fn placeFocus(details: []Detail, storage: []SheetRect, image: Image, crop: Crop,
     const beside: SheetRect = .{ .x = pane.right(), .y = pane.y, .width = focus_slot_width - pane.width, .height = pane.height };
     const below: SheetRect = .{ .x = pane.x, .y = pane.bottom(), .width = pane.width, .height = row_bottom - pane.bottom() };
     for (details) |*region_detail| {
-        const shown = region_detail.focusMarks();
+        const shown = region_detail.focusMarksPtr();
         if (shown.focus != group) continue;
         const mark = shown.marks.get(side) orelse continue;
         const used = storage[0..len];
