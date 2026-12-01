@@ -101,7 +101,7 @@ pub const Rows = struct {
     }
 
     /// Draws one output row into storage supplied by the encoder.
-    pub noinline fn row(self: Rows, y: usize, pixels: []Pixel) []const Pixel {
+    pub fn row(self: Rows, y: usize, pixels: []Pixel) []const Pixel {
         const sheet_plan = &self.plan;
         const line: Line = .{ .pixels = pixels, .y = y };
         const pane_layout = sheet_plan.pane_layout;
@@ -169,6 +169,8 @@ pub const Rows = struct {
         return pixels;
     }
 
+    // Out of line because inlining made the x86_64 Windows CLI 512 bytes
+    // larger with Zig 0.17.1.
     noinline fn drawFocus(self: Rows, line: Line) void {
         const sheet_plan = &self.plan;
         const badge_reach = focusHeaderReach(sheet_plan.pane_layout) -| focus_caption_height;
@@ -248,7 +250,7 @@ fn paneShadow(pane: value.SheetRect, spread: BaseUnit, pane_layout: PaneLayout) 
 }
 
 /// Copies the visible preview pixels for one row.
-noinline fn drawPane(line: Line, pane: *const Pane, rect: value.SheetRect, pane_layout: PaneLayout) void {
+fn drawPane(line: Line, pane: *const Pane, rect: value.SheetRect, pane_layout: PaneLayout) void {
     const x = rect.x;
     const y = rect.y;
     const radius = pane_layout.toSheet(pane_radius);

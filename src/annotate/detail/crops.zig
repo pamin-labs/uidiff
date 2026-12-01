@@ -184,7 +184,7 @@ pub fn framedHeight(crop: Crop, pane_layout: PaneLayout) usize {
 }
 
 /// Draws the detail crop or its absent-side label on one row.
-pub noinline fn drawDetail(line: Line, detail_crop: ?Crop, image: Image, x: usize, slot: usize, rows: value.SheetRowRange, mark: Mark, pane_layout: PaneLayout) void {
+pub fn drawDetail(line: Line, detail_crop: ?Crop, image: Image, x: usize, slot: usize, rows: value.SheetRowRange, mark: Mark, pane_layout: PaneLayout) void {
     if (detail_crop) |crop| {
         const border = pane_layout.toSheet(detail_border);
         const rect = crop.target.outset(border);
@@ -255,7 +255,7 @@ fn setCropRows(image: Image, grown: *PixelRect, initial: PixelRect, edit: PixelR
 }
 
 // Share the search between all four edges of the crop.
-noinline fn backgroundEdge(axis: Axis, direction: Direction, image: Image, cut: PixelRect, edge: usize, edit_edge: usize, reach: Reach) usize {
+fn backgroundEdge(axis: Axis, direction: Direction, image: Image, cut: PixelRect, edge: usize, edit_edge: usize, reach: Reach) usize {
     const extent, const along = switch (axis) {
         .row => .{ image.height, reach.row },
         .column => .{ image.width, reach.column },

@@ -153,7 +153,7 @@ fn trapOf(comptime operation: Operation) @FieldType(Io.VTable, @tagName(operatio
 }
 
 /// Shared by every stub, so each adds only a call.
-noinline fn unimplemented(operation: Operation) noreturn {
+fn unimplemented(operation: Operation) noreturn {
     @branchHint(.cold);
     const prefix = "uidiff called an Io operation it does not implement: ";
     const name = @tagName(operation);
