@@ -32,12 +32,12 @@ pub fn inHeaderZone(y: usize, rows: usize) bool {
 }
 
 /// Finds the first stationary footer anchor, or the end of the anchor list.
-pub fn footerStart(content_matches: []const band.Match, before: band.Keys, after: band.Keys, old_background: ?u64, new_background: ?u64, bounds: band.Bounds) usize {
+pub fn footerStart(content_matches: []const band.Match, before: band.Keys, after: band.Keys, before_background: ?u64, after_background: ?u64, bounds: band.Bounds) usize {
     const last = for (0..content_matches.len) |i| {
         const index = content_matches.len - 1 - i;
         if (content_matches[index].displacement() == 0) break index;
     } else return content_matches.len;
-    if (!stationaryFooter(before, after, content_matches[last].before, old_background, new_background, bounds.scroll_px)) return content_matches.len;
+    if (!stationaryFooter(before, after, content_matches[last].before, before_background, after_background, bounds.scroll_px)) return content_matches.len;
 
     var first = last;
     var next = last;
@@ -64,11 +64,11 @@ pub fn footerStart(content_matches: []const band.Match, before: band.Keys, after
         edge += @intFromBool(!value.samePixel(above, below) and !value.samePixel(new_above, new_below));
     }
     if (sample.columns.width != 0 and cards.closesPanel(image, sample.columns, start)) return first;
-    if (insetStripe(before, old_background, image, start)) return content_matches.len;
+    if (insetStripe(before, before_background, image, start)) return content_matches.len;
     if (footer_edge_divisor * edge >= shared_width) return first;
     // Clipping can put paint from the moving pane immediately above the
     // fixed edge on one side. Compare the footer with the body's backdrop.
-    const background_y = std.mem.indexOfScalar(u64, before, old_background orelse return content_matches.len) orelse return content_matches.len;
+    const background_y = std.mem.indexOfScalar(u64, before, before_background orelse return content_matches.len) orelse return content_matches.len;
     var changed: usize = 0;
     for (image.row(start), image.row(background_y)) |chrome, body| {
         changed += @intFromBool(!value.samePixel(chrome, body));
@@ -122,12 +122,12 @@ pub fn fixedHeaderPadding(bounds: band.Bounds, start: usize, end: usize) bool {
     const left = sample.columns.x;
     const right = left + sample.columns.width - 1;
     const header = sample.pair.before.row(start - 1);
-    const old = sample.pair.before.row(start);
-    const new = sample.pair.after.row(start);
-    if (value.samePixel(header[left], old[left]) or value.samePixel(header[right], old[right])) return false;
+    const before_row = sample.pair.before.row(start);
+    const after_row = sample.pair.after.row(start);
+    if (value.samePixel(header[left], before_row[left]) or value.samePixel(header[right], before_row[right])) return false;
     // The stationary header and the unclipped paint meet at the same
     // position on both sides of the moving content.
-    return value.samePixel(old[left], new[left]) and value.samePixel(old[right], new[right]);
+    return value.samePixel(before_row[left], after_row[left]) and value.samePixel(before_row[right], after_row[right]);
 }
 
 /// Reports whether a scroll offset persists through the remaining anchors.
@@ -161,7 +161,7 @@ fn insetStripe(row_keys: band.Keys, background_key: ?u64, image: Image, start: u
     return false;
 }
 
-fn stationaryFooter(before: band.Keys, after: band.Keys, start: usize, old_background: ?u64, new_background: ?u64, limit: usize) bool {
+fn stationaryFooter(before: band.Keys, after: band.Keys, start: usize, before_background: ?u64, after_background: ?u64, limit: usize) bool {
     if (std.mem.eql(u64, before[start..], after[start..])) return true;
     // A button or label can change inside an otherwise fixed footer.
     // Require a stationary run of content beyond its last changed row.
@@ -170,7 +170,7 @@ fn stationaryFooter(before: band.Keys, after: band.Keys, start: usize, old_backg
     while (y > start) {
         y -= 1;
         if (before[y] != after[y]) break;
-        if (anchors.isContent(before[y], old_background, new_background)) matched += 1;
+        if (anchors.isContent(before[y], before_background, after_background)) matched += 1;
     }
     return matched > 2 * limit;
 }

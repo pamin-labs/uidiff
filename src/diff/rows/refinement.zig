@@ -186,16 +186,16 @@ fn sampleBand(comptime mode: enum { color, silhouette }, pair: value.Pair, sampl
     var totals: PixelSamples = .{};
     var y: usize = 0;
     while (y < row_band.height) : (y += y_step) {
-        const old = pair.before.rowRun(row_band.before_y + y, sample_columns);
+        const before_row = pair.before.rowRun(row_band.before_y + y, sample_columns);
         const same = pair.after.rowRun(row_band.after_y + y, sample_columns);
         const moved = pair.after.rowRun(row_band.after_y + row_band.shift + y, sample_columns);
         var x: usize = 0;
         while (x < sample_columns.width) : (x += x_step) {
             if (mode == .color) {
-                totals.positional += @intFromBool(!value.samePixel(old[x], same[x]));
-                totals.shifted += @intFromBool(!value.samePixel(old[x], moved[x]));
+                totals.positional += @intFromBool(!value.samePixel(before_row[x], same[x]));
+                totals.shifted += @intFromBool(!value.samePixel(before_row[x], moved[x]));
             } else {
-                const ink = !value.samePixel(old[x], backdrop[x]);
+                const ink = !value.samePixel(before_row[x], backdrop[x]);
                 totals.appearance += @intFromBool(ink);
                 totals.positional += @intFromBool(ink != !value.samePixel(same[x], backdrop[x]));
                 totals.shifted += @intFromBool(ink != !value.samePixel(moved[x], backdrop[x]));
@@ -218,16 +218,16 @@ test "growth pairs an edited row head with its displaced body" {
     after.copyRows(110, before, 70, before.view.height);
     after.fill(48, 72, 105, 29, .{ 210, 120, 90, 255 });
     after.fill(100, 114, 16, 12, canvas.inkShade(115, 4));
-    var old: [180]u64 = undefined;
-    var new: [220]u64 = undefined;
-    band.keys(before.view, .{ .x = 0, .width = 200 }, &old);
-    band.keys(after.view, .{ .x = 0, .width = 200 }, &new);
+    var before_keys: [180]u64 = undefined;
+    var after_keys: [220]u64 = undefined;
+    band.keys(before.view, .{ .x = 0, .width = 200 }, &before_keys);
+    band.keys(after.view, .{ .x = 0, .width = 200 }, &after_keys);
     var bands = [_]band.Band{
         .{ .before = 0, .after = 0, .removed = 70, .inserted = 70 },
         .{ .before = 70, .after = 70, .removed = 32, .inserted = 72 },
         .{ .before = 102, .after = 142, .removed = 78, .inserted = 78 },
     };
-    refineElements(&old, &new, .{ .scroll_px = 2, .replacement_px = 24, .sample = &.{ .pair = .{ .before = before.view, .after = after.view }, .columns = .{ .x = 0, .width = 200 } } }, &bands);
+    refineElements(&before_keys, &after_keys, .{ .scroll_px = 2, .replacement_px = 24, .sample = &.{ .pair = .{ .before = before.view, .after = after.view }, .columns = .{ .x = 0, .width = 200 } } }, &bands);
     try std.testing.expectEqual(@as(usize, 0), bands[1].removed);
     try std.testing.expectEqual(@as(usize, 40), bands[1].inserted);
     try std.testing.expectEqual(@as(usize, 110), bands[2].after);

@@ -142,11 +142,11 @@ fn rail(pair: value.Pair, start: Box, end: Box, direction: RailDirection, max_ra
                 scrim.toneDistance(ink, railPixel(pair.before, direction.axis, outside, x)) < corner_rail_contrast) break;
         } else {
             if (!horizontal) return true;
-            const old = pair.before.row(line);
-            if ((railTurns(pair.before, start, line, old[rail_start], .left, direction.exterior) and
-                railTurns(pair.before, end, line, old[rail_end - 1], .right, direction.exterior)) or
-                (railTurns(pair.after, start, line, old[rail_start], .left, direction.exterior) and
-                    railTurns(pair.after, end, line, old[rail_end - 1], .right, direction.exterior))) return true;
+            const before_row = pair.before.row(line);
+            if ((railTurns(pair.before, start, line, before_row[rail_start], .left, direction.exterior) and
+                railTurns(pair.before, end, line, before_row[rail_end - 1], .right, direction.exterior)) or
+                (railTurns(pair.after, start, line, before_row[rail_start], .left, direction.exterior) and
+                    railTurns(pair.after, end, line, before_row[rail_end - 1], .right, direction.exterior))) return true;
         }
     }
     return false;

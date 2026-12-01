@@ -39,12 +39,12 @@ pub const Problem = struct {
         return out[0..len];
     }
 
-    fn recover(self: Problem, edits: usize, frontier: []Diagonal, out: []band.Match, old_y: usize, new_y: usize) bool {
-        for (out[0..self.prefix], 0..) |*m, row| m.* = .{ .before = old_y + row, .after = new_y + row };
+    fn recover(self: Problem, edits: usize, frontier: []Diagonal, out: []band.Match, before_y: usize, after_y: usize) bool {
+        for (out[0..self.prefix], 0..) |*m, row| m.* = .{ .before = before_y + row, .after = after_y + row };
         const tail = out[self.prefix..];
         if (tail.len == 0) return true;
-        const a = old_y + self.prefix;
-        const b = new_y + self.prefix;
+        const a = before_y + self.prefix;
+        const b = after_y + self.prefix;
         const delta = @max(self.a.len, self.b.len) - @min(self.a.len, self.b.len);
         if (edits == delta) return self.oneDirection(tail, a, b);
 
@@ -62,7 +62,7 @@ pub const Problem = struct {
             Problem.init(self.a[x..], self.b[y..]).recover(edits - half, frontier, tail[first_len..], a + x, b + y);
     }
 
-    fn oneDirection(self: Problem, out: ?[]band.Match, old_y: usize, new_y: usize) bool {
+    fn oneDirection(self: Problem, out: ?[]band.Match, before_y: usize, after_y: usize) bool {
         const insertions = self.a.len < self.b.len;
         const short = if (insertions) self.a else self.b;
         const long = if (insertions) self.b else self.a;
@@ -71,8 +71,8 @@ pub const Problem = struct {
             if (j == short.len) break;
             if (key != short[j]) continue;
             if (out) |result| result[j] = .{
-                .before = old_y + if (insertions) j else i,
-                .after = new_y + if (insertions) i else j,
+                .before = before_y + if (insertions) j else i,
+                .after = after_y + if (insertions) i else j,
             };
             j += 1;
         }
@@ -145,13 +145,13 @@ fn search(comptime track_middle: bool, a: band.Keys, b: band.Keys, budget: usize
 test "linear frontier recovers shortest matches through repeated rows" {
     const rows = 5;
     var frontier: [frontierLen(rows)]Diagonal = undefined;
-    for (0..1 << rows) |old_bits| {
-        for (0..1 << rows) |new_bits| {
+    for (0..1 << rows) |before_bits| {
+        for (0..1 << rows) |after_bits| {
             var before: [rows]u64 = undefined;
             var after: [rows]u64 = undefined;
             for (0..rows) |i| {
-                before[i] = (old_bits >> @intCast(i)) & 1;
-                after[i] = (new_bits >> @intCast(i)) & 1;
+                before[i] = (before_bits >> @intCast(i)) & 1;
+                after[i] = (after_bits >> @intCast(i)) & 1;
             }
             var lcs: [rows + 1][rows + 1]usize = @splat(@splat(0));
             for (before, 1..) |left, x| {

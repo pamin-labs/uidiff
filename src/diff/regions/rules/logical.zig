@@ -99,21 +99,21 @@ noinline fn commonCard(a: Region, b: Region, pair: value.Pair, scale: value.Scal
     const ink_columns: value.ColumnRange = .{ .x = bounds.deviceIndex(ink.x), .width = bounds.deviceIndex(ink.width) };
     const y: usize = bounds.deviceIndex(ink.y);
     const search = cards.CardSearch.compact(ink_columns, max_height, scale.toDevice(card_corner_reach));
-    const old_card = cards.enclosingCard(pair.before, ink_columns, .{ .x = 0, .width = pair.before.width }, y, search) orelse return null;
-    if (old_card.bottom() < @as(usize, bounds.deviceIndex(ink.bottom())) or
-        @as(f64, @floatFromInt(old_card.width)) > max_width) return null;
-    const new_card = cards.enclosingCard(pair.after, ink_columns, .{ .x = 0, .width = pair.after.width }, y, search) orelse return null;
-    if (!std.meta.eql(old_card, new_card)) return null;
-    return Box.fromPixels(old_card.x, old_card.y, old_card.width, old_card.height);
+    const before_card = cards.enclosingCard(pair.before, ink_columns, .{ .x = 0, .width = pair.before.width }, y, search) orelse return null;
+    if (before_card.bottom() < @as(usize, bounds.deviceIndex(ink.bottom())) or
+        @as(f64, @floatFromInt(before_card.width)) > max_width) return null;
+    const after_card = cards.enclosingCard(pair.after, ink_columns, .{ .x = 0, .width = pair.after.width }, y, search) orelse return null;
+    if (!std.meta.eql(before_card, after_card)) return null;
+    return Box.fromPixels(before_card.x, before_card.y, before_card.width, before_card.height);
 }
 
 fn removeCardParts(boxes: []candidate.Candidate, card: usize, cover: Box) usize {
     var len: usize = 0;
     for (boxes, 0..) |part, index| {
         if (index != card) {
-            if (part.region.before) |old| if (part.region.after) |new| {
-                const same_position = std.meta.eql(old, new);
-                if (same_position and cover.overlap(old) == old.width * old.height) continue;
+            if (part.region.before) |before_box| if (part.region.after) |after_box| {
+                const same_position = std.meta.eql(before_box, after_box);
+                if (same_position and cover.overlap(before_box) == before_box.width * before_box.height) continue;
             };
         }
         boxes[len] = part;
@@ -192,10 +192,10 @@ noinline fn shiftedSideways(a: Region, b: Region, pair: value.Pair) bool {
     return false;
 }
 
-noinline fn shiftEvidence(old: []const value.Pixel, new: []const value.Pixel, start: usize, end: usize, from: usize, stride: usize) struct { changed: usize, explained: usize, same: usize } {
-    const original = old[start..end];
-    const shifted = old[from..][0..original.len];
-    const current = new[start..end];
+noinline fn shiftEvidence(before_row: []const value.Pixel, after_row: []const value.Pixel, start: usize, end: usize, from: usize, stride: usize) struct { changed: usize, explained: usize, same: usize } {
+    const original = before_row[start..end];
+    const shifted = before_row[from..][0..original.len];
+    const current = after_row[start..end];
     var same: usize = 0;
     var changed: usize = 0;
     var explained: usize = 0;

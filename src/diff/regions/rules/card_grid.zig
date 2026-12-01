@@ -45,13 +45,13 @@ fn pairCardGrid(boxes: []candidate.Candidate, pass: *const Pass) void {
         top = @min(top, slot.y);
         bottom = @max(bottom, slot.bottom());
     }
-    const old_to_left = shiftedGrid(pair, row, bounds.deviceIndex(top), bounds.deviceIndex(bottom));
-    if (!old_to_left and !shiftedGrid(value.reversePair(pair), row, bounds.deviceIndex(top), bounds.deviceIndex(bottom))) return;
+    const before_to_left = shiftedGrid(pair, row, bounds.deviceIndex(top), bounds.deviceIndex(bottom));
+    if (!before_to_left and !shiftedGrid(value.reversePair(pair), row, bounds.deviceIndex(top), bounds.deviceIndex(bottom))) return;
     // Each translated slot has an exact counterpart. The only unpaired
     // slot is the card at the start of the row, in either direction.
-    boxes[0].region = if (old_to_left) .{ .before = first } else .{ .after = first };
+    boxes[0].region = if (before_to_left) .{ .before = first } else .{ .after = first };
     for (boxes[1..], row[1..], row[0 .. row.len - 1]) |*entry, from, to| {
-        entry.region = if (old_to_left) .{ .before = from, .after = to } else .{ .before = to, .after = from };
+        entry.region = if (before_to_left) .{ .before = from, .after = to } else .{ .before = to, .after = from };
     }
 }
 
@@ -66,9 +66,9 @@ fn shiftedGrid(pair: value.Pair, slots: []const Box, top: usize, bottom: usize) 
     for (top..bottom) |y| {
         for (pair.after.rowRun(y, .{ .x = last, .width = width })) |p| if (!value.samePixel(p, background)) return false;
     }
-    for (slots[1..], slots[0 .. slots.len - 1]) |old, new| {
-        const from: usize = bounds.deviceIndex(old.x);
-        const to: usize = bounds.deviceIndex(new.x);
+    for (slots[1..], slots[0 .. slots.len - 1]) |before_slot, after_slot| {
+        const from: usize = bounds.deviceIndex(before_slot.x);
+        const to: usize = bounds.deviceIndex(after_slot.x);
         for (top..bottom) |y| {
             if (!pixel.sameRun(pair.before.rowRun(y, .{ .x = from, .width = width }), pair.after.rowRun(y, .{ .x = to, .width = width }))) return false;
         }

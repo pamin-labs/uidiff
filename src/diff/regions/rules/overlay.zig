@@ -36,9 +36,9 @@ const scrim_window_contrast = 12.0;
 pub fn classify(region: *Region, pair: value.Pair, scale: value.Scale) void {
     if (pair.before.width != pair.after.width or pair.before.height != pair.after.height) return;
     const viewport = Box.fromPixels(0, 0, pair.before.width, pair.before.height);
-    const old = region.before orelse return;
-    const new = region.after orelse return;
-    if (!std.meta.eql(old, viewport) or !std.meta.eql(new, viewport)) return;
+    const before_box = region.before orelse return;
+    const after_box = region.after orelse return;
+    if (!std.meta.eql(before_box, viewport) or !std.meta.eql(after_box, viewport)) return;
     const radius: usize = bounds.deviceIndex(@min(scale.toDevice(scrim_shadow_radius), max_scrim_shadow_radius_px));
     if (overlaid(pair, radius)) region.before = null else if (overlaid(value.reversePair(pair), radius)) region.after = null;
 }
@@ -50,16 +50,16 @@ fn checkScrimShadow(pair: value.Pair, panel: value.PixelRect, radius: usize, sha
     const bottom = panel.bottom();
     var y: usize = 0;
     while (true) : (y = @min(y + scrim_sample_pitch, last_y)) {
-        const old = pair.before.row(y);
-        const new = pair.after.row(y);
+        const before_row = pair.before.row(y);
+        const after_row = pair.after.row(y);
         const in_panel_rows = y >= panel.y and y < bottom;
         var x: usize = 0;
         while (true) : (x = @min(x + scrim_sample_pitch, last_x)) {
             const inside = in_panel_rows and x >= panel.x and x < right;
             if (!inside) {
-                const matches = shade.matches(old[x], new[x]);
+                const matches = shade.matches(before_row[x], after_row[x]);
                 if (!matches and (y < panel.y -| radius or y >= bottom + radius or
-                    x < panel.x -| radius or x >= right + radius or !shade.shadow(old[x], new[x]))) return false;
+                    x < panel.x -| radius or x >= right + radius or !shade.shadow(before_row[x], after_row[x]))) return false;
             }
             if (x == last_x) break;
         }

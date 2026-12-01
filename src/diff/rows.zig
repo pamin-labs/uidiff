@@ -125,7 +125,7 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
     const counts = &scratch.frequencies;
     counts.clearRetainingCapacity();
     try counts.ensureTotalCapacity(allocator, @intCast(@max(before.len, after.len)));
-    const old_background = anchors.background(counts, before);
+    const before_background = anchors.background(counts, before);
     var shared: usize = 0;
     for (after) |row| {
         const count = counts.getPtr(row) orelse continue;
@@ -135,7 +135,7 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
     }
     if (before.len + after.len - 2 * shared > budget) return null;
     counts.clearRetainingCapacity();
-    const new_background = anchors.background(counts, after);
+    const after_background = anchors.background(counts, after);
 
     const frontier_len = search.frontierLen(search.editBudget(before.len + after.len));
     const frontier = try value.reserveUnfilled(search.Diagonal, allocator, &scratch.frontier, frontier_len);
@@ -145,8 +145,8 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
     if (positional) |edit| {
         // A local overwrite still has same-position ink below it. A change
         // reaching the end of the column can be an insertion and clipping.
-        for (before[edit.end..], after[edit.end..], edit.end..) |old, new, y| {
-            if (old == new and anchors.isContent(old, old_background, new_background)) {
+        for (before[edit.end..], after[edit.end..], edit.end..) |before_key, after_key, y| {
+            if (before_key == after_key and anchors.isContent(before_key, before_background, after_background)) {
                 const image = bounds.sample.pair.before;
                 if (chrome.inFooterZone(y, before.len) and columns.blankBand(image, y, 1, .{ .x = 0, .width = image.width })) break;
                 if (edit.cost <= distance + 2 * edit.limit) return null;
@@ -161,7 +161,7 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
     const interior = equal.len != 0 and (equal[equal.len - 1].before != equal.len - 1 or equal[equal.len - 1].after != equal.len - 1);
     var count: usize = 0;
     for (equal) |m| {
-        if (!anchors.isContent(before[m.before], old_background, new_background)) continue;
+        if (!anchors.isContent(before[m.before], before_background, after_background)) continue;
         content_rows += 1;
         anchors.extend(content, &count, m);
     }
@@ -169,22 +169,22 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
     var first_displacement = if (count > 0) content[0].displacement() else 0;
     if (viewport and first_displacement != 0 and @abs(first_displacement) <= limit) {
         const skip = @abs(first_displacement);
-        const old_start = if (first_displacement < 0) skip else 0;
-        const new_start = if (first_displacement > 0) skip else 0;
+        const before_start = if (first_displacement < 0) skip else 0;
+        const after_start = if (first_displacement > 0) skip else 0;
         const rows = overlap - skip;
         var explained: usize = 0;
         var ambiguous = false;
-        for (before[old_start..][0..rows], after[new_start..][0..rows]) |old, new| {
-            if (old != new or !anchors.isContent(old, old_background, new_background)) continue;
+        for (before[before_start..][0..rows], after[after_start..][0..rows]) |before_key, after_key| {
+            if (before_key != after_key or !anchors.isContent(before_key, before_background, after_background)) continue;
             explained += 1;
-            if (!ambiguous) ambiguous = (counts.get(old) orelse 0) > 1;
+            if (!ambiguous) ambiguous = (counts.get(before_key) orelse 0) > 1;
         }
 
         // A short, mostly repeated shift can win Myers' row count by matching
         // background at the expense of content. Check the content-only path
         // before using the shortcut to compare everything at that offset.
         const alternative = if (ambiguous)
-            anchors.alignContent(before, after, old_background, new_background, @max(content_rows, explained), frontier, raw, filtered)
+            anchors.alignContent(before, after, before_background, after_background, @max(content_rows, explained), frontier, raw, filtered)
         else
             null;
         if (alternative) |matches| {
@@ -193,8 +193,8 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
             first_displacement = content[0].displacement();
         } else if (count == 1 and explained >= content_rows) {
             var len: usize = 0;
-            band.append(bands, &len, .{ .before = old_start, .after = new_start, .removed = rows, .inserted = rows });
-            if (first_displacement < 0) assembly.reveal(bands, &len, after, before.len, rows, new_background);
+            band.append(bands, &len, .{ .before = before_start, .after = after_start, .removed = rows, .inserted = rows });
+            if (first_displacement < 0) assembly.reveal(bands, &len, after, before.len, rows, after_background);
             return bands[0..len];
         }
     }
@@ -206,7 +206,7 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
 
     var footer = count;
     if (viewport and count >= 2) {
-        footer = chrome.footerStart(content[0..count], before, after, old_background, new_background, bounds);
+        footer = chrome.footerStart(content[0..count], before, after, before_background, after_background, bounds);
         if (footer < count) {
             // Footer edits can break the stationary run into several matches.
             // Compare the entire footer by position, including those edits.
@@ -230,7 +230,7 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
         .rows = content[0..count],
         .footer = footer,
         .first_displacement = first_displacement,
-        .background = .{ old_background, new_background },
+        .background = .{ before_background, after_background },
     }, frontier, raw, bands);
 }
 
@@ -243,26 +243,26 @@ test "a gap can replace every row without losing surrounding anchors" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
     const before_rows = try canvas.keyRows(&before);
     defer before_rows.deinit();
-    for (replacements) |new_rows| {
-        const size = before.len + new_rows.len - 1;
+    for (replacements) |inserted_keys| {
+        const size = before.len + inserted_keys.len - 1;
         @memcpy(after[0..2], before[0..2]);
-        @memcpy(after[2..][0..new_rows.len], new_rows);
-        @memcpy(after[2 + new_rows.len .. size], before[3..]);
+        @memcpy(after[2..][0..inserted_keys.len], inserted_keys);
+        @memcpy(after[2 + inserted_keys.len .. size], before[3..]);
         var scratch: Workspace = .{};
         defer scratch.deinit(std.testing.allocator);
         const after_rows = try canvas.keyRows(after[0..size]);
         defer after_rows.deinit();
         const sample: band.Sample = .{ .pair = .{ .before = before_rows.view, .after = after_rows.view }, .columns = .{ .x = 0, .width = 1 } };
         const result = try matchBands(std.testing.allocator, &before, after[0..size], .{ .scroll_px = 2, .replacement_px = 48, .sample = &sample }, &bands, &filtered, &scratch);
-        if (new_rows.len == 1) {
+        if (inserted_keys.len == 1) {
             try std.testing.expect(result == null); // Equal-height positional replacement.
             continue;
         }
         const actual = result orelse return error.ExpectedAlignment;
         const expected = [_]band.Band{
             .{ .before = 0, .after = 0, .removed = 2, .inserted = 2 },
-            .{ .before = 2, .after = 2, .removed = 1, .inserted = new_rows.len },
-            .{ .before = 3, .after = 2 + new_rows.len, .removed = 6, .inserted = 6 },
+            .{ .before = 2, .after = 2, .removed = 1, .inserted = inserted_keys.len },
+            .{ .before = 3, .after = 2 + inserted_keys.len, .removed = 6, .inserted = 6 },
         };
         try std.testing.expectEqualDeep(@as([]const band.Band, &expected), @as([]const band.Band, actual));
     }
@@ -308,22 +308,22 @@ test "inserting and deleting above a divider preserves the deletion" {
     const edge = 72;
     const white = canvas.white;
     const rule: value.Pixel = .{ 130, 134, 140, 255 };
-    var old: [height][width]value.Pixel = @splat(@splat(white));
-    var new = old;
-    for (old[first..edge], first..) |*row, y| {
+    var before_rows: [height][width]value.Pixel = @splat(@splat(white));
+    var after_rows = before_rows;
+    for (before_rows[first..edge], first..) |*row, y| {
         @memset(row[24..72], .{ @intCast(y), 90, 40, 255 });
     }
-    @memcpy(new[first + pitch .. edge], old[first .. edge - pitch]);
-    for (new[first .. first + pitch]) |*row| @memset(row[24..72], .{ 224, 36, 80, 255 });
-    for ([_]*[height][width]value.Pixel{ &old, &new }) |pixels| {
+    @memcpy(after_rows[first + pitch .. edge], before_rows[first .. edge - pitch]);
+    for (after_rows[first .. first + pitch]) |*row| @memset(row[24..72], .{ 224, 36, 80, 255 });
+    for ([_]*[height][width]value.Pixel{ &before_rows, &after_rows }) |pixels| {
         @memset(pixels[edge][20..76], rule);
         for (edge - pitch / 2..edge - pitch / 2 + 2) |y| {
             pixels[y][12] = rule;
             pixels[y][83] = rule;
         }
     }
-    const a: value.Image = .{ .width = width, .height = height, .pixels = std.mem.bytesAsSlice(value.Pixel, std.mem.asBytes(&old)) };
-    const b: value.Image = .{ .width = width, .height = height, .pixels = std.mem.bytesAsSlice(value.Pixel, std.mem.asBytes(&new)) };
+    const a: value.Image = .{ .width = width, .height = height, .pixels = std.mem.bytesAsSlice(value.Pixel, std.mem.asBytes(&before_rows)) };
+    const b: value.Image = .{ .width = width, .height = height, .pixels = std.mem.bytesAsSlice(value.Pixel, std.mem.asBytes(&after_rows)) };
     const bounds: band.Bounds = .{ .scroll_px = 2, .replacement_px = 24, .sample = &.{ .pair = .{ .before = a, .after = b }, .columns = .{ .x = 24, .width = 48 } } };
     var before: [height]u64 = undefined;
     var after: [height]u64 = undefined;

@@ -52,14 +52,14 @@ pub fn positionalPaintBands(before: band.Keys, after: band.Keys, first: usize, b
         if (bottom == before.len) return null;
         const changed = columns.spanRows(sample.pair, sample_columns, start, bottom);
         if (changed.width == 0 or changed.width > max_width) return null;
-        const old_flat = columns.blankBand(sample.pair.before, start, bottom - start, changed);
-        const new_flat = columns.blankBand(sample.pair.after, start, bottom - start, changed);
+        const before_flat = columns.blankBand(sample.pair.before, start, bottom - start, changed);
+        const after_flat = columns.blankBand(sample.pair.after, start, bottom - start, changed);
         // Two distant overpaints can overlap vertically. In that case the
         // bounding rectangle includes paint and untouched space between them.
-        if (!old_flat and !new_flat and !flatChanges(sample.pair, changed, start, bottom) and
+        if (!before_flat and !after_flat and !flatChanges(sample.pair, changed, start, bottom) and
             (changed.width > sample.pair.common().width / repeated_badge_width_divisor or bottom - start > bounds.replacement_px / repeated_badge_height_divisor or
                 !stationaryContour(sample.pair, changed, start, bottom))) return null;
-        interrupted_ink = interrupted_ink or !(old_flat and new_flat);
+        interrupted_ink = interrupted_ink or !(before_flat and after_flat);
         band.append(bands, &len, .{ .before = start, .after = start, .removed = bottom - start, .inserted = bottom - start });
         start = end + (std.mem.indexOfDiff(u64, before[end..], after[end..]) orelse break);
     }
@@ -73,7 +73,7 @@ pub fn localEditCost(before: band.Keys, after: band.Keys, first: usize, bounds: 
     const end = band.changedEnd(before, after, first, before.len);
     if (end == before.len or end - first > limit) return null;
     var replaced: usize = 0;
-    for (before[first..end], after[first..end]) |old, new| replaced += @intFromBool(old != new);
+    for (before[first..end], after[first..end]) |before_key, after_key| replaced += @intFromBool(before_key != after_key);
     // Separated edits are weaker evidence for one overpaint. In particular,
     // a short insertion can move a distant line while leaving the rows in
     // between equal at their original positions.
@@ -89,13 +89,13 @@ fn stationaryContour(pair: value.Pair, changed: value.ColumnRange, first: usize,
     const right = changed.x + changed.width;
     if (changed.x == 0 or right >= pair.common().width) return false;
     for (first..end) |y| {
-        const old = pair.before.row(y);
-        const new = pair.after.row(y);
-        const backdrop = old[changed.x - 1];
-        if (!value.samePixel(backdrop, old[right]) or !value.samePixel(backdrop, new[changed.x - 1]) or
-            !value.samePixel(backdrop, new[right])) return false;
-        for (old[changed.x..right], new[changed.x..right]) |before, after| {
-            if (value.samePixel(before, backdrop) != value.samePixel(after, backdrop)) return false;
+        const before_row = pair.before.row(y);
+        const after_row = pair.after.row(y);
+        const backdrop = before_row[changed.x - 1];
+        if (!value.samePixel(backdrop, before_row[right]) or !value.samePixel(backdrop, after_row[changed.x - 1]) or
+            !value.samePixel(backdrop, after_row[right])) return false;
+        for (before_row[changed.x..right], after_row[changed.x..right]) |old, new| {
+            if (value.samePixel(old, backdrop) != value.samePixel(new, backdrop)) return false;
         }
     }
     return true;
@@ -103,17 +103,17 @@ fn stationaryContour(pair: value.Pair, changed: value.ColumnRange, first: usize,
 
 fn flatChanges(pair: value.Pair, changed: value.ColumnRange, first: usize, end: usize) bool {
     var colors: ?[2]value.Pixel = null;
-    var old_flat = true;
-    var new_flat = true;
+    var before_flat = true;
+    var after_flat = true;
     for (first..end) |y| {
         const before = pair.before.rowRun(y, changed);
         const after = pair.after.rowRun(y, changed);
         for (before, after) |old, new| {
             if (value.samePixel(old, new)) continue;
             if (colors == null) colors = .{ old, new };
-            old_flat = old_flat and value.samePixel(old, colors.?[0]);
-            new_flat = new_flat and value.samePixel(new, colors.?[1]);
-            if (!old_flat and !new_flat) return false;
+            before_flat = before_flat and value.samePixel(old, colors.?[0]);
+            after_flat = after_flat and value.samePixel(new, colors.?[1]);
+            if (!before_flat and !after_flat) return false;
         }
     }
     return colors != null;

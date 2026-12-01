@@ -29,13 +29,13 @@ fn mergeSwap(boxes: []candidate.Candidate, moves: []const value.Move, pair: valu
 }
 
 fn reciprocalMove(boxes: []candidate.Candidate, move: value.Move, pair: value.Pair) ?usize {
-    const old, const new = if (boxes[0].region.before != null)
+    const before_region, const after_region = if (boxes[0].region.before != null)
         .{ boxes[0].region, boxes[1].region }
     else
         .{ boxes[1].region, boxes[0].region };
-    const removed = old.before orelse return null;
-    const inserted = new.after orelse return null;
-    if (old.after != null or new.before != null) return null;
+    const removed = before_region.before orelse return null;
+    const inserted = after_region.after orelse return null;
+    if (before_region.after != null or after_region.before != null) return null;
     const pitch = move.shift();
     if (pitch == 0 or move.before.height != pitch or move.after.height != pitch) return null;
     const x: usize = @min(move.columns.x, @as(usize, bounds.deviceIndex(@min(removed.x, inserted.x))));
