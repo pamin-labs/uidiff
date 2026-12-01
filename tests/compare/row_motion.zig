@@ -118,11 +118,11 @@ test "two-pixel vertical shift boxes the edited word and lists any revealed cont
     before.red(30, 60, 11, 4, 0);
     after.copyRows(2, before, 0, 62);
     after.red(32, 22, 3, 4, 0);
-    const old = expect.paddedBox(32, 20, 3, 4);
-    const new = expect.paddedBox(32, 22, 3, 4);
-    try expect.check(before, after, 1, &.{.{ .before = old, .after = new }});
+    const before_box = expect.paddedBox(32, 20, 3, 4);
+    const after_box = expect.paddedBox(32, 22, 3, 4);
+    try expect.check(before, after, 1, &.{.{ .before = before_box, .after = after_box }});
     try expect.checkFindings(after, before, 1, .{
-        .regions = &.{.{ .before = new, .after = old }},
+        .regions = &.{.{ .before = after_box, .after = before_box }},
         .revealed = &.{.{ .after = .{ .x = 30, .y = 62, .width = 11, .height = 2 } }},
     });
 }
@@ -159,15 +159,15 @@ test "unrelated tall shots beyond the budget compare by position" {
 
 test "a tall image against its reverse stops at the edit budget" {
     const height = uidiff.max_extent;
-    const old = try std.testing.allocator.alloc(Pixel, height);
-    defer std.testing.allocator.free(old);
-    const new = try std.testing.allocator.alloc(Pixel, height);
-    defer std.testing.allocator.free(new);
-    for (old, 0..) |*pixel, row| pixel.* = .{ @intCast(row % 256), @intCast(row / 256 % 256), 0, 255 };
-    for (new, 0..) |*pixel, row| pixel.* = old[height - 1 - row];
+    const before_pixels = try std.testing.allocator.alloc(Pixel, height);
+    defer std.testing.allocator.free(before_pixels);
+    const after_pixels = try std.testing.allocator.alloc(Pixel, height);
+    defer std.testing.allocator.free(after_pixels);
+    for (before_pixels, 0..) |*pixel, row| pixel.* = .{ @intCast(row % 256), @intCast(row / 256 % 256), 0, 255 };
+    for (after_pixels, 0..) |*pixel, row| pixel.* = before_pixels[height - 1 - row];
     var result = try compare(std.testing.allocator, .{
-        .before = .{ .width = 1, .height = height, .pixels = old },
-        .after = .{ .width = 1, .height = height, .pixels = new },
+        .before = .{ .width = 1, .height = height, .pixels = before_pixels },
+        .after = .{ .width = 1, .height = height, .pixels = after_pixels },
     }, .{});
     defer result.deinit(std.testing.allocator);
     try std.testing.expect(result.regions.len > 0);
