@@ -12,7 +12,7 @@ pub fn hasRegion(found: []const uidiff.Region, side: uidiff.Side, x: usize, y: u
     const py: f64 = @floatFromInt(y);
     for (found) |region| {
         if (kind != null and kind != region.kind()) continue;
-        const box = (if (side == .before) region.before else region.after) orelse continue;
+        const box = region.boxOn(side) orelse continue;
         if (box.x <= px and box.right() > px and box.y <= py and box.bottom() > py) return true;
     }
     return false;
