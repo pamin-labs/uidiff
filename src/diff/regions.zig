@@ -22,7 +22,7 @@ pub const merge_gap = candidate.merge_gap;
 pub const padding = candidate.padding;
 /// Seeds the flood fill keeps at once (4 bytes each); more are found again by
 /// rescanning their rows, so memory stays fixed however large the mask.
-pub const max_fill_seeds = fill.max_fill_seeds;
+pub const max_fill_seeds = fill.max_seeds;
 /// The largest shift, in device pixels, treated as a short scroll.
 pub const scrollLimit = moves.scrollLimit;
 /// The tallest run of rows, in device pixels, a local edit replaces.
