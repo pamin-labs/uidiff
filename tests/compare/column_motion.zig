@@ -23,9 +23,9 @@ fn growMainColumn(before: canvas.Canvas) !canvas.Canvas {
     const height = before.view.height;
     const inserted = 60;
     const after = try canvas.Canvas.init(width, height + inserted);
-    after.copyColumns(before, 0, 60, 0, height, 0);
-    after.copyColumns(before, 96, width, 0, 40, 0);
-    after.copyColumns(before, 96, width, 40, height, 40 + inserted);
+    after.copyColumns(0, before, 0, height, 0, 60);
+    after.copyColumns(0, before, 0, 40, 96, width);
+    after.copyColumns(40 + inserted, before, 40, height, 96, width);
     after.fill(100, 44, 200, 50, .{ 200, 220, 240, 255 });
     return after;
 }
@@ -209,10 +209,10 @@ test "both moving columns preserve a two-sided edit in each" {
     defer before.deinit();
     const after = try canvas.Canvas.init(320, height);
     defer after.deinit();
-    after.copyColumns(before, 0, 60, 0, 30, 0);
-    after.copyColumns(before, 0, 60, 30, height - 20, 50);
-    after.copyColumns(before, 96, 320, 0, 40, 0);
-    after.copyColumns(before, 96, 320, 40, height - 60, 100);
+    after.copyColumns(0, before, 0, 30, 0, 60);
+    after.copyColumns(50, before, 30, height - 20, 0, 60);
+    after.copyColumns(0, before, 0, 40, 96, 320);
+    after.copyColumns(100, before, 40, height - 60, 96, 320);
     after.fill(4, 32, 50, 16, .{ 220, 200, 240, 255 });
     after.fill(100, 44, 200, 50, .{ 200, 220, 240, 255 });
     after.fill(28, 302, 3, 6, canvas.inkShade(30, 4));
@@ -230,9 +230,9 @@ test "sparse marks and real extensions survive independent column alignment" {
     defer before.deinit();
     const after = try canvas.Canvas.init(320, height + 60);
     defer after.deinit();
-    after.copyColumns(before, 0, 60, 0, height, 0);
-    after.copyColumns(before, 96, 320, 0, 40, 0);
-    after.copyColumns(before, 96, 320, 40, height, 100);
+    after.copyColumns(0, before, 0, height, 0, 60);
+    after.copyColumns(0, before, 0, 40, 96, 320);
+    after.copyColumns(100, before, 40, height, 96, 320);
     after.fill(100, 44, 200, 50, .{ 200, 220, 240, 255 });
     for ([_][4]usize{
         .{ 20, 430, 2, 2 }, .{ 20, 430, 1, 4 }, .{ 20, 430, 4, 1 },
@@ -259,12 +259,12 @@ test "independently aligned columns retain clipped text and different strides" {
     for ([_]usize{ 300, 320 }, [_]usize{ 400, 403 }) |width, height| {
         const before = try canvas.Canvas.init(width, height);
         defer before.deinit();
-        before.copyColumns(full, 0, width, 0, height, 0);
+        before.copyColumns(0, full, 0, height, 0, width);
         const after = try canvas.Canvas.init(320, height + 60);
         defer after.deinit();
-        after.copyColumns(full, 0, 60, 0, if (width == 300) height else height + 60, 0);
-        after.copyColumns(before, 96, width, 0, 40, 0);
-        after.copyColumns(before, 96, width, 40, height, 100);
+        after.copyColumns(0, full, 0, if (width == 300) height else height + 60, 0, 60);
+        after.copyColumns(0, before, 0, 40, 96, width);
+        after.copyColumns(100, before, 40, height, 96, width);
         after.fill(100, 44, 180, 50, .{ 200, 220, 240, 255 });
         const x: usize = if (width == 300) 20 else 30;
         const y: usize = if (width == 300) 440 else 300;
@@ -296,8 +296,8 @@ test "a moved main column describes its own x span beside a fixed sidebar" {
     defer after.deinit();
     @memcpy(after.pixels, before.pixels);
     after.fill(96, 40, 224, 310, canvas.inkShade(255, 4));
-    after.copyColumns(before, 96, 320, 40, 120, 40);
-    after.copyColumns(before, 96, 320, 120, 310, 160);
+    after.copyColumns(40, before, 40, 120, 96, 320);
+    after.copyColumns(160, before, 120, 310, 96, 320);
     after.fill(100, 124, 200, 32, .{ 200, 220, 240, 255 });
     for (0..2) |pass| {
         if (pass == 1) after.fill(20, 200, 3, 6, canvas.inkShade(30, 4));
@@ -320,7 +320,7 @@ test "a compact insertion at the end of a narrow column retains its shift" {
     defer after.deinit();
     @memcpy(after.pixels, before.pixels);
     const row = 10 + 19 * 18;
-    after.copyColumns(before, 20, 38, row, 580, row + 20);
+    after.copyColumns(row + 20, before, row, 580, 20, 38);
     after.fill(20, row, 18, 20, .{ 200, 220, 240, 255 });
     var found = try expect.compareCanvases(before, after, 1);
     defer found.deinit(std.testing.allocator);

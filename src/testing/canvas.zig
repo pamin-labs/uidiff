@@ -42,7 +42,7 @@ pub fn Painters(comptime Image: type) type {
             }
 
             /// Copies part of each row into the corresponding destination columns.
-            pub fn copyColumns(self: Canvas, source: Canvas, left: usize, right: usize, first: usize, end: usize, target_y: usize) void {
+            pub fn copyColumns(self: Canvas, target_y: usize, source: Canvas, first: usize, end: usize, left: usize, right: usize) void {
                 for (first..end, target_y..) |source_y, row_y| @memcpy(self.row(row_y)[left..right], source.row(source_y)[left..right]);
             }
 

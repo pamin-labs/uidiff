@@ -87,7 +87,7 @@ test "exact panel shifts outrank repeated stationary paint" {
     @memcpy(after.pixels, before.pixels);
     after.fill(80, 110, 176, 26, paint);
     after.fill(100, 110, 94, 4, canvas.inkShade(130, 4));
-    after.copyColumns(before, 80, 256, 110, 216, 136);
+    after.copyColumns(136, before, 110, 216, 80, 256);
 
     var result = try expect.compareCanvases(before, after, 2);
     defer result.deinit(std.testing.allocator);
