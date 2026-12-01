@@ -30,7 +30,7 @@ pub const Cells = struct {
     start: usize = 0,
 
     /// Returns the index of the next cell in the state, if any.
-    pub inline fn next(self: *Cells) ?usize {
+    pub fn next(self: *Cells) ?usize {
         const index = nextCell(self.cells, self.start, self.state) orelse return null;
         self.start = index + 1;
         return index;
