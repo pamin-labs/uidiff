@@ -76,7 +76,7 @@ pub const Revealed = struct {
     after: Box,
 
     /// Converts revealed content that passed Revealed.check to its wire form.
-    pub fn convert(revealed: value.Revealed) Revealed {
+    fn convert(revealed: value.Revealed) Revealed {
         return .{ .after = .fromRect(revealed.after) };
     }
 };
