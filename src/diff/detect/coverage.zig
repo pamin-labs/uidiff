@@ -32,8 +32,8 @@ pub fn clearMovedCoverage(before: Raster, after: Raster, y: usize, cells: []mask
             // A uniform color change along an aliased stroke can be
             // interrupted in the mask where it crosses nearby glyphs.
             const row_start = index - x;
-            @memset(cells[row_start + stroke[0] .. row_start + stroke[1]], .changed);
-            start = row_start + stroke[1];
+            @memset(cells[row_start + stroke.x ..][0..stroke.width], .changed);
+            start = row_start + stroke.x + stroke.width;
         }
     }
 }
@@ -75,7 +75,7 @@ pub fn stationaryCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize
     return redistributedCoverage(before, after, old_x - origin_x, old_y - origin_y);
 }
 
-fn recoloredStroke(old: []const Pixel, new: []const Pixel, x: usize) ?[2]usize {
+fn recoloredStroke(old: []const Pixel, new: []const Pixel, x: usize) ?value.ColumnRange {
     const before = old[x];
     const after = new[x];
     if (!value.bothOpaque(before, after) or distance.channelDelta(before, after) <= distance.faint_speck_delta) return null;
@@ -83,7 +83,7 @@ fn recoloredStroke(old: []const Pixel, new: []const Pixel, x: usize) ?[2]usize {
     while (left > 0 and value.samePixel(old[left - 1], before) and value.samePixel(new[left - 1], after)) left -= 1;
     var right = x + 1;
     while (right < old.len and value.samePixel(old[right], before) and value.samePixel(new[right], after)) right += 1;
-    return if (right - left >= min_recolored_stroke_px) .{ left, right } else null;
+    return if (right - left >= min_recolored_stroke_px) .{ .x = left, .width = right - left } else null;
 }
 
 fn redistributedCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize) bool {
