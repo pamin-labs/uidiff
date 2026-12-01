@@ -42,7 +42,7 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
     // pruneMatched writes each band it returns: at most two gap bands before
     // each band, the band, and two gap bands after the last.
     const changes: []const rows.Band = if (aligned) |alignment|
-        pruneMatched(scope, alignment, try value.reserveUnfilled(rows.Band, allocator, &workspace.changes, 3 * alignment.bands.len + 2))
+        pruneMatched(scope, alignment, try workspace.reserveChanges(allocator, 3 * alignment.bands.len + 2))
     else
         &.{.{ .before = 0, .after = 0, .removed = common, .inserted = common }};
 

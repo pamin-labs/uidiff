@@ -71,6 +71,11 @@ pub const Workspace = struct {
         self.alignment = .{};
     }
 
+    /// Grows the pruned bands to count and lends them, unfilled.
+    pub fn reserveChanges(self: *Workspace, allocator: Allocator, count: usize) Allocator.Error![]rows.Band {
+        return value.reserveUnfilled(rows.Band, allocator, &self.changes, count);
+    }
+
     /// Grows the mask to area cells and the seeds to the fill's need, and
     /// lends both for one span. The cells are unfilled.
     pub fn prepare(self: *Workspace, allocator: Allocator, area: usize) Allocator.Error!Scratch {

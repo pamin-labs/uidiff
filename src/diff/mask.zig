@@ -21,6 +21,27 @@ pub const Mask = struct {
 /// Scratch reused by every band: one mask cell per pixel and the fill's seeds.
 pub const Scratch = struct { cells: []Cell, seeds: []u32 };
 
+/// Walks the cells in one state in index order. Each step searches from the
+/// cell after the last one found, so it sees what the caller changes ahead;
+/// `skipTo` resumes the search past cells the caller handled itself.
+pub const Cells = struct {
+    cells: []const Cell,
+    state: Cell,
+    start: usize = 0,
+
+    /// Returns the index of the next cell in the state, if any.
+    pub inline fn next(self: *Cells) ?usize {
+        const index = nextCell(self.cells, self.start, self.state) orelse return null;
+        self.start = index + 1;
+        return index;
+    }
+
+    /// Resumes the search at index.
+    pub fn skipTo(self: *Cells, index: usize) void {
+        self.start = index;
+    }
+};
+
 /// Finds the next mask state using the standard library's byte search.
 pub fn nextCell(cells: []const Cell, start: usize, state: Cell) ?usize {
     return std.mem.indexOfScalarPos(u8, std.mem.sliceAsBytes(cells), start, @backingInt(state));

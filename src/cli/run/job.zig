@@ -18,13 +18,12 @@ pub const Job = struct {
     strings: std.heap.ArenaAllocator,
     parsed: RequestError!Request,
     diagnostics: uidiff.Diagnostics = .{},
-    /// Holds the decoded pair once outcome is .loaded.
-    loaded: uidiff.command.Loaded = undefined,
     outcome: Outcome = .pending,
 
+    /// Where the request's load stands; a loaded request holds its decoded pair.
     const Outcome = union(enum) {
         pending,
-        loaded,
+        loaded: uidiff.command.Loaded,
         failed: RequestError,
     };
 
@@ -35,7 +34,10 @@ pub const Job = struct {
 
     /// Releases the decoded pair, if loaded, and the strings.
     pub fn deinit(self: *Job) void {
-        if (self.outcome == .loaded) self.loaded.deinit();
+        switch (self.outcome) {
+            .loaded => |*loaded| loaded.deinit(),
+            .pending, .failed => {},
+        }
         self.strings.deinit();
         self.* = undefined;
     }
@@ -47,11 +49,12 @@ pub const Job = struct {
             self.outcome = .{ .failed = err };
             return;
         };
-        self.loaded.load(io, allocator, item.paths, item.options, &self.diagnostics) catch |err| {
+        // The pair is decoded in place, since the job does not move.
+        self.outcome = .{ .loaded = undefined };
+        self.outcome.loaded.load(io, allocator, item.paths, item.options, &self.diagnostics) catch |err| {
             self.outcome = .{ .failed = err };
             return;
         };
-        self.outcome = .loaded;
     }
 
     /// Whether this request may read the sheet the earlier one writes, so it

@@ -25,6 +25,21 @@ pub const Arrangement = enum {
     panoramic,
 };
 
+/// The index a search or probe moves along: a column (x) or a row (y).
+pub const Axis = enum {
+    row,
+    column,
+
+    /// Returns a sheet rectangle's first coordinate and exclusive end along
+    /// this axis.
+    pub fn extent(axis: Axis, rect: SheetRect) [2]usize {
+        return switch (axis) {
+            .column => .{ rect.x, rect.right() },
+            .row => .{ rect.y, rect.bottom() },
+        };
+    }
+};
+
 /// A sheet length at the base UI scale, where a pane is ui_base_width sheet
 /// pixels wide. Only PaneLayout.toSheet turns it into sheet pixels, so a length
 /// is scaled exactly once.

@@ -11,6 +11,7 @@ const SheetRect = value.SheetRect;
 const PixelRect = value.PixelRect;
 const PaneLayout = geometry.PaneLayout;
 const BaseUnit = geometry.BaseUnit;
+const Axis = geometry.Axis;
 const Line = canvas.Line;
 const Face = text.Face;
 const textWidth = text.textWidth;
@@ -50,7 +51,6 @@ pub const Zoom = struct {
     }
 };
 
-const Axis = enum { row, column };
 const Direction = enum { lower, higher };
 
 /// How far a close-up's edges search for a band of blank paint along one

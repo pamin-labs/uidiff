@@ -42,6 +42,8 @@ pub const Sizes = geometry.Sizes;
 pub const max_regions = findings.max_regions;
 /// Rows in the rendered sheet's coordinate space.
 pub const SheetRowRange = geometry.SheetRowRange;
+/// Columns in the rendered sheet's coordinate space.
+pub const SheetColumnRange = geometry.SheetColumnRange;
 /// The sides affected by a change.
 pub const Kind = findings.Kind;
 /// A numbered change with boxes on the affected sides.
