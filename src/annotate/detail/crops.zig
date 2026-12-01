@@ -160,20 +160,20 @@ pub fn cropPair(pair: value.Pair, boxes: std.EnumArray(value.Side, ?PixelRect), 
     const available: value.Size = .{ .width = slot - 2 * inset, .height = pane_layout.toSheet(max_crop_height) - 2 * inset };
     const target = pane_layout.toSheet(detail_zoom_target);
     var zoom: Zoom = .{ .numerator = target };
-    var windows: std.EnumArray(value.Side, ?PixelRect) = .initFill(null);
-    for (std.enums.values(value.Side), boxes.values, &windows.values) |side, box, *window| {
+    var sources: std.EnumArray(value.Side, ?PixelRect) = .initFill(null);
+    for (std.enums.values(value.Side), boxes.values, &sources.values) |side, box, *source| {
         const image = pair.get(side);
         const region = box orelse continue;
         const long = @max(region.width, region.height);
-        const source = cropBounds(image, region, slot, scale);
-        window.* = source;
-        zoom = zoom.limitedBy((target + long - 1) / long, 1).fit(source, available);
+        const bounds = cropBounds(image, region, slot, scale);
+        source.* = bounds;
+        zoom = zoom.limitedBy((target + long - 1) / long, 1).fit(bounds, available);
     }
     // Keep integer enlargement so text and edges stay crisp.
     if (zoom.numerator >= zoom.denominator) zoom = .{ .numerator = zoom.numerator / zoom.denominator };
     var crops: std.EnumArray(value.Side, ?Crop) = .initFill(null);
-    for (&crops.values, windows.values, x.values) |*crop, side_window, side_x| {
-        if (side_window) |window| crop.* = zoom.apply(window, side_x + inset, y + inset);
+    for (&crops.values, sources.values, x.values) |*crop, side_source, side_x| {
+        if (side_source) |source| crop.* = zoom.apply(source, side_x + inset, y + inset);
     }
     return crops;
 }
