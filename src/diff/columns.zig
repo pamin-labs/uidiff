@@ -63,11 +63,11 @@ pub fn partition(pair: value.Pair, bounds: ColumnRange, stationary: []bool) Part
             return .{ .left = bounds.x, .stationary = &.{}, .extent = bounds.x + bounds.width };
         }
     }
-    const tall = pair.get(pair.taller());
-    const edge = tall.rowRun(common - 1, bounds);
-    for (common..tall.height) |y| {
+    const taller = pair.get(pair.taller());
+    const edge = taller.rowRun(common - 1, bounds);
+    for (common..taller.height) |y| {
         // A column with new content in the extension is still compared.
-        setChanged(stationary, edge, tall.rowRun(y, bounds));
+        setChanged(stationary, edge, taller.rowRun(y, bounds));
     }
     return .{ .left = bounds.x, .stationary = stationary, .extent = pair.common().width };
 }

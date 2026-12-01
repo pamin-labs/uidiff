@@ -109,18 +109,18 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
         });
     }
     if (aligned == null and extension != 0) {
-        const tall = scope.pair.taller();
+        const taller_side = scope.pair.taller();
         switch (scope.part) {
             .group => {
-                const shorter = scope.pair.get(tall.other());
+                const shorter = scope.pair.get(taller_side.other());
                 unpaired.collect(collector, scope, scratch, .{
-                    .side = tall,
+                    .side = taller_side,
                     .y = common,
                     .height = extension,
                     .against = .{ .backdrop = shorter.row(common - 1) },
                 });
             },
-            .whole => collector.addSide(tall, Box.fromPixels(scope.lane.x, common, scope.lane.width, extension)),
+            .whole => collector.addSide(taller_side, Box.fromPixels(scope.lane.x, common, scope.lane.width, extension)),
         }
     }
 }
