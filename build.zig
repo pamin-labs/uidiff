@@ -44,6 +44,9 @@ const styled_sheet_fuzz_source = fuzz_directory ++ "/sheet.zig";
 const fuzz_use_llvm = true;
 /// Tests that read source files outside the compiler's import graph.
 const source_tests = [_][]const u8{ "tests/source/layers.zig", "tests/source/order.zig" };
+/// The name of src/testing/required.zig's test, which every required test
+/// run selects and which skips itself when it counts a filter's matches.
+const required_selection = "required test selection";
 
 /// Configures the installed binary and verification steps.
 pub fn build(b: *Build) void {
@@ -167,6 +170,7 @@ fn addCheckedLibrary(b: *Build, target: Build.ResolvedTarget, optimize: Optimize
     // Only the library's test runners read this; addRequiredTest sets the filters.
     const defaults = b.addOptions();
     defaults.addOption([]const []const u8, "filters", &.{});
+    defaults.addOption([]const u8, "selection", required_selection);
     module.addImport("required_test_options", defaults.createModule());
     module.addImport("uidiff_test_canvas", b.createModule(.{
         .root_source_file = b.path("src/testing/canvas.zig"),
@@ -352,8 +356,9 @@ fn addPngTestGates(b: *Build, target: Build.ResolvedTarget, optimize: Optimize, 
 fn addRequiredTest(b: *Build, library: *Build.Module, name: []const u8, description: []const u8, required: []const []const u8) void {
     const options = b.addOptions();
     options.addOption([]const []const u8, "filters", required);
+    options.addOption([]const u8, "selection", required_selection);
     library.addImport("required_test_options", options.createModule());
-    const filters = std.mem.concat(b.allocator, []const u8, &.{ required, &.{"required test selection"} }) catch @panic("OOM");
+    const filters = std.mem.concat(b.allocator, []const u8, &.{ required, &.{required_selection} }) catch @panic("OOM");
     b.step(name, description).dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = library, .filters = filters })).step);
 }
 
