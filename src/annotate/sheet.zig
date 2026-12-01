@@ -34,7 +34,7 @@ const roundSpan = canvas.roundSpan;
 const drawDetail = detail.drawDetail;
 const drawCrop = detail.drawCrop;
 const focusHeaderReach = badges.focusHeaderReach;
-const badge = badges.badge;
+const drawBadge = badges.drawBadge;
 const drawMark = badges.drawMark;
 const drawFrame = badges.drawFrame;
 const mark_overhang = badges.mark_overhang;
@@ -156,7 +156,7 @@ pub const Rows = struct {
                 const close_ups = &region_detail.view.side_by_side;
                 if (y < close_ups.top or y >= close_ups.top + close_ups.height) continue;
                 const diameter = labels.detail_badge;
-                badge(line, .{ .x = left_x, .y = close_ups.top, .width = diameter, .height = diameter }, region_detail.mark(), region_detail.number.bytes(), pane_layout);
+                drawBadge(line, .{ .x = left_x, .y = close_ups.top, .width = diameter, .height = diameter }, region_detail.mark(), region_detail.number.bytes(), pane_layout);
                 line.text(labels.detail_kind_x, close_ups.top + labels.detail_kind_offset, region_detail.mark().name(), .regular, labels.body_size, secondary);
                 for (&close_ups.crops.values, &sheet_plan.sources.values, &sheet_plan.detail_x.values) |crop, *source, x| {
                     drawDetail(line, crop, source.image, x, sheet_plan.detail_slot_width, close_ups.top, close_ups.height, region_detail.mark(), pane_layout);
@@ -170,20 +170,20 @@ pub const Rows = struct {
     noinline fn drawFocus(self: Rows, line: Line) void {
         const sheet_plan = &self.plan;
         const badge_reach = focusHeaderReach(sheet_plan.pane_layout) -| focus_caption_height;
-        for (sheet_plan.focuses, 0..) |*window, index| {
+        for (sheet_plan.focuses, 0..) |*focus, index| {
             // A badge placed above a short crop can extend into the gap
             // before the caption, and the crop outline and mark frames extend
             // past the crop's bottom. Unused merge entries have zero height.
-            if (window.height == 0 or line.y + badge_reach < window.top or line.y >= window.top + window.height + focus_reach_below) continue;
+            if (focus.height == 0 or line.y + badge_reach < focus.top or line.y >= focus.top + focus.height + focus_reach_below) continue;
             for (std.enums.values(value.Side)) |side| {
                 const x = focusColumn(sheet_plan.pane_layout, side);
-                const caption = window.captions.getPtrConst(side);
-                line.text(x, window.top, caption.bytes(), .regular, text.caption_size, secondary);
-                if (window.crops.get(side)) |crop| {
+                const caption = focus.captions.getPtrConst(side);
+                line.text(x, focus.top, caption.bytes(), .regular, text.caption_size, secondary);
+                if (focus.crops.get(side)) |crop| {
                     drawCrop(line, crop, sheet_plan.sources.getPtrConst(side).image);
                     line.stroke(crop.target.outset(crop_outline_outset), 2, crop_outline_outset, outline_gray);
                 } else {
-                    line.text(x, window.top + focus_caption_height, copy.not_on_side, .regular, text.caption_size, muted);
+                    line.text(x, focus.top + focus_caption_height, copy.not_on_side, .regular, text.caption_size, muted);
                 }
             }
             for (sheet_plan.details) |*region_detail| {
@@ -212,7 +212,7 @@ const pane_radius: BaseUnit = .init(16);
 /// since the dropped shadow's corners reach past the radius.
 const pane_shadow_corner_reach: BaseUnit = .init(5);
 
-/// Rows a focus crop's outline paints beyond the crop on each side.
+/// Rows a focus crop's outline draws beyond the crop on each side.
 const crop_outline_outset = 1;
 
 /// Rows below a focus window's crops that its outline and mark frames reach.
@@ -223,7 +223,7 @@ pub fn render(allocator: Allocator, pair: value.Pair, findings: value.Findings) 
     var rows = try Rows.init(allocator, pair, findings);
     defer rows.deinit(allocator);
     const size = rows.size();
-    // Rows.row paints every pixel of the row it is given, so the storage
+    // Rows.row draws every pixel of the row it is given, so the storage
     // is not filled first.
     const pixels = try value.allocUnfilled(Pixel, allocator, size.pixelCount().?);
     for (0..size.height) |y| _ = rows.row(y, pixels[y * size.width ..][0..size.width]);
@@ -231,7 +231,7 @@ pub fn render(allocator: Allocator, pair: value.Pair, findings: value.Findings) 
 }
 
 /// Reports whether a row is within the pane shadow's spread above the pane
-/// or the outermost shadow drawPane paints below it.
+/// or the outermost shadow drawPane draws below it.
 fn nearPane(y: usize, pane: value.SheetRect, pane_layout: PaneLayout) bool {
     return y + pane_layout.toSheet(pane_shadow_spreads[0]) >= pane.y and y < paneShadow(pane, pane_shadow_spreads[0], pane_layout).bottom();
 }
@@ -268,7 +268,7 @@ noinline fn drawPane(line: Line, pane: *const Pane, x: usize, y: usize, pane_lay
     } else line.fill(x, x + rect.width, page);
 
     // Layer short bands of softening shadow while leaving the pane interior
-    // to its source copy. The extra painting only touches the perimeter.
+    // to its source copy. The extra drawing only touches the perimeter.
     for (pane_shadow_spreads, palette.pane_shadow) |spread, tone| {
         const shadow = paneShadow(rect, spread, pane_layout);
         if (roundSpan(shadow, radius + pane_layout.toSheet(spread), line.y)) |span| {
@@ -378,14 +378,14 @@ test "panoramic focus rows close the crop outline and mark frames below the crop
     const middle = mark.x + mark.width / 2;
     try std.testing.expectEqual(white, rows.row(mark.bottom() + mark_overhang - 1, storage)[middle]);
     try std.testing.expectEqual(page, rows.row(crop.bottom() + focus_reach_below, storage)[middle]);
-    // drawFocus paints only the first window a row falls in, so the reach
+    // drawFocus draws only the first window a row falls in, so the reach
     // below one window must not meet the next window's badges above it.
     try std.testing.expect(focusHeaderReach(rows.plan.pane_layout) -| focus_caption_height + focus_reach_below <= rows.plan.pane_layout.toSheet(geometry.detail_gap));
 }
 
 test "the pane shadow's last row is drawn when its scaled parts round up" {
     const allocator = std.testing.allocator;
-    // A 930-pixel square previews at 119%, where px(8) + px(4) exceeds px(12).
+    // A 930-pixel square previews at 119%, where toSheet(8) + toSheet(4) exceeds toSheet(12).
     const side = 930;
     const pixels = try allocator.alloc(Pixel, side * side);
     defer allocator.free(pixels);

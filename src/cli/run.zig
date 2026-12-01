@@ -31,7 +31,7 @@ pub fn requests(io: Io, blocks: *reuse.LargeBlocks, list: []const Request, outpu
 }
 
 /// Answers every line of input on output, comparing through blocks, and
-/// returns the worst status. input's buffer must hold a line of
+/// returns the worst status. file's buffer must hold a line of
 /// max_line_bytes and its newline.
 pub fn lines(io: Io, blocks: *reuse.LargeBlocks, file: *Io.File.Reader, output: *Io.Writer) Error!Status {
     std.debug.assert(file.interface.buffer.len > max_line_bytes);

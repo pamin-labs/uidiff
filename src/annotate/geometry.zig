@@ -150,12 +150,12 @@ pub const Pane = struct {
     }
 
     /// Copies visible pixels from a preview row into caller-owned storage.
-    pub fn copy(self: Pane, y: usize, left: usize, dest: []Pixel) void {
+    pub fn copy(self: Pane, y: usize, x: usize, dest: []Pixel) void {
         const source = self.image.row(y * self.image.height / self.dimensions.height);
         if (self.samples.len == 0) {
-            @memcpy(dest, source[left..][0..dest.len]);
+            @memcpy(dest, source[x..][0..dest.len]);
         } else {
-            for (dest, self.samples[left..][0..dest.len]) |*pixel, x| pixel.* = source[x];
+            for (dest, self.samples[x..][0..dest.len]) |*pixel, source_x| pixel.* = source[source_x];
         }
     }
 };

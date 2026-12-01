@@ -1,4 +1,4 @@
-//! Row painting, typography, colors and labels for the sheet.
+//! Row drawing, typography, colors and labels for the sheet.
 const std = @import("std");
 
 pub const canvas = @import("drawing/canvas.zig");

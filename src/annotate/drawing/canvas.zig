@@ -1,4 +1,4 @@
-//! Rasterizes paint and bitmap text one sheet row at a time.
+//! Rasterizes shapes and bitmap text one sheet row at a time.
 const std = @import("std");
 const value = @import("../../value.zig");
 const text = @import("text.zig");
@@ -14,9 +14,9 @@ pub const Line = struct {
     y: usize,
 
     /// Draws a span clipped to this row.
-    pub fn fill(self: Line, first: usize, last: usize, color: Pixel) void {
+    pub fn fill(self: Line, first: usize, end: usize, color: Pixel) void {
         const a = @min(first, self.pixels.len);
-        const b = @min(last, self.pixels.len);
+        const b = @min(end, self.pixels.len);
         if (a < b) @memset(self.pixels[a..b], color);
     }
 
@@ -74,10 +74,10 @@ pub const Line = struct {
             const first = start + pen * size / em;
             const end = start + (pen + g.width) * size / em;
             pen += @as(usize, g.width) + 2;
-            const glyph_h = @max(1, @as(usize, g.height) * size / em);
+            const glyph_height = @max(1, @as(usize, g.height) * size / em);
             const baseline = top + height;
-            if (self.y < baseline - glyph_h or first == end) continue;
-            const gy = (self.y - (baseline - glyph_h)) * g.height / glyph_h;
+            if (self.y < baseline - glyph_height or first == end) continue;
+            const gy = (self.y - (baseline - glyph_height)) * g.height / glyph_height;
             self.glyphRow(g, gy, .fitted, first, end - first, g.width, span, color);
         }
     }
