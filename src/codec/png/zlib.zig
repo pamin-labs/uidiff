@@ -304,7 +304,7 @@ test "a reused strip compresses as a fresh one does" {
     var reused: Strip = undefined;
     try reused.init(&backing);
     defer reused.deinit();
-    var prng: std.Random.DefaultPrng = .init(0x5715);
+    var prng: std.Random.DefaultPrng = .init(std.testing.random_seed);
     const random = prng.random();
     const allocator = std.testing.allocator;
     // Inputs longer than twice the window reach nothing new.

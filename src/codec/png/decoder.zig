@@ -106,7 +106,7 @@ test "RGBA8 rows that straddle the in-place inflate steps reconstruct the source
     defer allocator.free(raw);
     const filtered = try allocator.alloc(u8, size.height * (row_bytes + 1));
     defer allocator.free(filtered);
-    var prng: std.Random.DefaultPrng = .init(0x57ad);
+    var prng: std.Random.DefaultPrng = .init(std.testing.random_seed);
     const random = prng.random();
     // Few distinct values keep the stream compressible, as screenshots are.
     for (raw) |*byte| byte.* = 16 * random.uintLessThan(u8, 4);

@@ -480,7 +480,7 @@ test "a column batch agrees with a column-by-column check in both directions" {
     const width = 150;
     const height = 70;
     var pixels: [width * height]Pixel = @splat(palette.white);
-    var prng: std.Random.DefaultPrng = .init(0xc01);
+    var prng: std.Random.DefaultPrng = .init(std.testing.random_seed);
     const random = prng.random();
     for (0..width) |x| {
         if (random.boolean()) pixels[random.intRangeLessThan(usize, 0, height) * width + x] = palette.ink;

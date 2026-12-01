@@ -102,7 +102,7 @@ test {
 }
 
 test "scale parsing matches parseFloat on random accepted inputs" {
-    var prng: std.Random.DefaultPrng = .init(0x5ca1e);
+    var prng: std.Random.DefaultPrng = .init(std.testing.random_seed);
     const random = prng.random();
     var buffer: [48]u8 = undefined;
     for (0..200_000) |_| {
