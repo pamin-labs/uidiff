@@ -212,7 +212,7 @@ const pane_radius: BaseUnit = .init(16);
 /// since the dropped shadow's corners reach past the radius.
 const pane_shadow_corner_reach: BaseUnit = .init(5);
 
-/// Rows a focus crop's outline paints beyond the crop on each side.
+/// Rows a focus crop's outline draws beyond the crop on each side.
 const crop_outline_outset = 1;
 
 /// Rows below a focus window's crops that its outline and mark frames reach.
@@ -223,7 +223,7 @@ pub fn render(allocator: Allocator, pair: value.Pair, findings: value.Findings) 
     var rows = try Rows.init(allocator, pair, findings);
     defer rows.deinit(allocator);
     const size = rows.size();
-    // Rows.row paints every pixel of the row it is given, so the storage
+    // Rows.row draws every pixel of the row it is given, so the storage
     // is not filled first.
     const pixels = try value.allocUnfilled(Pixel, allocator, size.pixelCount().?);
     for (0..size.height) |y| _ = rows.row(y, pixels[y * size.width ..][0..size.width]);
@@ -231,7 +231,7 @@ pub fn render(allocator: Allocator, pair: value.Pair, findings: value.Findings) 
 }
 
 /// Reports whether a row is within the pane shadow's spread above the pane
-/// or the outermost shadow drawPane paints below it.
+/// or the outermost shadow drawPane draws below it.
 fn nearPane(y: usize, pane: value.SheetRect, pane_layout: PaneLayout) bool {
     return y + pane_layout.toSheet(pane_shadow_spreads[0]) >= pane.y and y < paneShadow(pane, pane_shadow_spreads[0], pane_layout).bottom();
 }
@@ -378,7 +378,7 @@ test "panoramic focus rows close the crop outline and mark frames below the crop
     const middle = mark.x + mark.width / 2;
     try std.testing.expectEqual(white, rows.row(mark.bottom() + mark_overhang - 1, storage)[middle]);
     try std.testing.expectEqual(page, rows.row(crop.bottom() + focus_reach_below, storage)[middle]);
-    // drawFocus paints only the first window a row falls in, so the reach
+    // drawFocus draws only the first window a row falls in, so the reach
     // below one window must not meet the next window's badges above it.
     try std.testing.expect(focusHeaderReach(rows.plan.pane_layout) -| focus_caption_height + focus_reach_below <= rows.plan.pane_layout.toSheet(geometry.detail_gap));
 }

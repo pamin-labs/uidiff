@@ -86,7 +86,7 @@ pub fn wedgeTop(details: []const Detail, move: Move) ?usize {
 
 /// Places each ribbon's shift label once, in the gutter between the panes.
 /// The ribbons are in end order; a label whose rows an earlier ribbon draws
-/// is dropped, since the gutter paints one ribbon per row.
+/// is dropped, since the gutter draws one ribbon per row.
 pub fn placeLabels(ribbons: []Ribbon, pane_layout: PaneLayout, panes: geometry.SideRects) void {
     if (ribbons.len == 0) return;
     std.debug.assert(pane_layout.arrangement == .side_by_side);
@@ -266,17 +266,17 @@ test "a three-digit shift label leaves space at both gutter edges" {
     }};
     placeLabels(&ribbons, pane_layout, panes);
     var pixels: [1024]Pixel = undefined;
-    var painted = false;
+    var drawn = false;
     for (20..370) |y| {
         @memset(&pixels, stationary);
         drawGutter(.{ .pixels = &pixels, .y = panes.get(.before).y + y }, y, pane_layout, panes, &ribbons);
         for (pixels, 0..) |pixel, x| {
             if (!value.samePixel(pixel, blue)) continue;
-            painted = true;
+            drawn = true;
             try std.testing.expect(x >= panes.get(.before).right() + pane_layout.toSheet(label_margin) and x < panes.get(.after).x - pane_layout.toSheet(label_margin));
         }
     }
-    try std.testing.expect(painted);
+    try std.testing.expect(drawn);
 }
 
 test "a ribbon too short to hold its shift label still draws it" {
@@ -291,13 +291,13 @@ test "a ribbon too short to hold its shift label still draws it" {
     }};
     placeLabels(&ribbons, pane_layout, panes);
     var pixels: [1024]Pixel = undefined;
-    var painted = false;
+    var drawn = false;
     for (0..428) |y| {
         @memset(&pixels, stationary);
         drawGutter(.{ .pixels = &pixels, .y = panes.get(.before).y + y }, y, pane_layout, panes, &ribbons);
-        for (pixels) |pixel| painted = painted or value.samePixel(pixel, blue);
+        for (pixels) |pixel| drawn = drawn or value.samePixel(pixel, blue);
     }
-    try std.testing.expect(painted);
+    try std.testing.expect(drawn);
 }
 
 test "a label beside a short ribbon stays off the wedge side and inside the gutter" {

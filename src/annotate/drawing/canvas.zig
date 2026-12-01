@@ -1,4 +1,4 @@
-//! Rasterizes paint and bitmap text one sheet row at a time.
+//! Rasterizes shapes and bitmap text one sheet row at a time.
 const std = @import("std");
 const value = @import("../../value.zig");
 const text = @import("text.zig");
