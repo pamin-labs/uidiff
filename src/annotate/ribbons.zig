@@ -34,7 +34,7 @@ const PreviewMove = struct {
 
     /// Returns the row past the lower copy's last row.
     fn end(self: PreviewMove) usize {
-        return @max(self.before.y, self.after.y) + self.before.height;
+        return (if (self.down()) self.after else self.before).end();
     }
 
     /// Returns how many rows the copies' first rows are apart.
