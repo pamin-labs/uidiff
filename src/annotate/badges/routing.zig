@@ -57,7 +57,7 @@ const LeaderClearance = enum { clear, ink, obstructed };
 // Stop looking for flat paint on very long paths over scaled captures.
 const max_leader_samples = 64 * 1024;
 
-const diagonal_clearance_px = 32;
+const diagonal_clearance = 32;
 
 /// Chooses a badge position and checks whether its leader crosses ink.
 pub fn routeBadge(mark: SheetRect, outside: ?SheetRect, image: Image, crop: Crop, diameter: usize, obstacles: []const SheetRect) Badge {
@@ -133,7 +133,7 @@ fn leaderClearance(mark: SheetRect, badge_box: SheetRect, image: Image, crop: Cr
     var background: ?Pixel = null;
     var obstructed = false;
     // A diagonal needs room beside it to stay visually clear of other rows.
-    const padding: usize = if (leader.top_x != leader.bottom_x and leader.first_y != leader.last_y) diagonal_clearance_px else 0;
+    const padding: usize = if (leader.top_x != leader.bottom_x and leader.first_y != leader.last_y) diagonal_clearance else 0;
     for (leader.first_y..leader.last_y + 1) |y| {
         const span = leader.span(mark, y) orelse continue;
         const line: SheetRect = .{ .x = span[0], .y = y, .width = span[1] - span[0], .height = 1 };

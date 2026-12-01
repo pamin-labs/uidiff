@@ -263,16 +263,16 @@ fn planRibbons(allocator: Allocator, moves: []const Move, details: []const Detai
     // A single gutter represents a single vertical path. For independent
     // columns depict the path that covers the most moved pixels.
     var area: usize = 0;
-    var column: ?Move = null;
+    var widest: ?Move = null;
     for (moves) |move| {
         const weight = move.columns.width *| move.before.height;
         if (weight > area) {
             area = weight;
-            column = move;
+            widest = move;
         }
     }
     var count: usize = 0;
-    if (pane_layout.arrangement == .side_by_side) if (column) |chosen| {
+    if (pane_layout.arrangement == .side_by_side) if (widest) |chosen| {
         for (moves) |move| {
             if (std.meta.eql(move.columns, chosen.columns) and previewMove(move, pane_layout) != null) count += 1;
         }
@@ -280,7 +280,7 @@ fn planRibbons(allocator: Allocator, moves: []const Move, details: []const Detai
     const planned_ribbons = try allocator.alloc(Ribbon, count);
     errdefer allocator.free(planned_ribbons);
     var index: usize = 0;
-    if (pane_layout.arrangement == .side_by_side) if (column) |chosen| {
+    if (pane_layout.arrangement == .side_by_side) if (widest) |chosen| {
         for (moves) |move| {
             if (!std.meta.eql(move.columns, chosen.columns)) continue;
             const drawn = previewMove(move, pane_layout) orelse continue;
@@ -322,14 +322,14 @@ fn layoutHeading(region_count: usize, moves: []const Move) Text {
 
 fn layoutLabels(pane_layout: PaneLayout, left: usize, pane_end: usize, shown: std.EnumSet(Mark)) Labels {
     const body = pane_layout.toSheet(body_size);
-    const mark = badges.badgeDiameter(pane_layout);
+    const diameter = badges.badgeDiameter(pane_layout);
     var labels: Labels = .{
         .title = buildLabel(left, pane_layout.toSheet(title_top), pane_layout.toSheet(title_size), .bold),
         .legend = @splat(null),
         .details = buildLabel(if (pane_layout.arrangement == .panoramic) pane_layout.toSheet(margin) else left, pane_end + pane_layout.toSheet(detail_title_gap), pane_layout.toSheet(detail_title_size), .bold),
         .detail_kind_x = left + pane_layout.toSheet(detail_kind_gap),
-        .detail_kind_offset = mark / 2 - text.Face.regular.height(body) / 2,
-        .detail_badge = mark,
+        .detail_kind_offset = diameter / 2 - text.Face.regular.height(body) / 2,
+        .detail_badge = diameter,
         .body_size = body,
     };
     var x = left;
