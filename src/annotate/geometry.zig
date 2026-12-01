@@ -247,7 +247,9 @@ pub fn mapMark(region: PixelRect, source: PixelRect, pane: SheetRect) ?SheetRect
     const top = (region.y -| source.y) * pane.height / source.height;
     const right = (@min(region.right(), source.right()) - source.x) * pane.width;
     const bottom = (@min(region.bottom(), source.bottom()) - source.y) * pane.height;
-    // The two overlap, so source is not empty.
+    // source is never empty: it is a whole image that passed Image.valid
+    // (offsetMark) or a focus window, which keeps at least one column and row
+    // around a checked, non-empty region box (focusWindow).
     return .{
         .x = pane.x + left,
         .y = pane.y + top,

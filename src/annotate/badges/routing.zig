@@ -159,7 +159,9 @@ fn paintClearance(image: Image, crop: Crop, area: SheetRect, remaining: *usize, 
     const right = @min(area.right(), crop.target.right()) - crop.target.x;
     const top = @max(area.y, crop.target.y) - crop.target.y;
     const bottom = @min(area.bottom(), crop.target.bottom()) - crop.target.y;
-    // The area overlaps the crop's target, so the target is not empty.
+    // A crop's target is at least one pixel each way: a pane's preview size
+    // (PaneLayout.preview) and a zoomed crop (Zoom.apply) keep each side at
+    // least 1.
     const x0 = crop.source.x + left * crop.source.width / crop.target.width;
     const x1 = crop.source.x + @divCeil(right * crop.source.width, crop.target.width);
     const y0 = crop.source.y + top * crop.source.height / crop.target.height;
