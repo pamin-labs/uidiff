@@ -237,11 +237,11 @@ test "every format refuses pixels past the decode budget when probing" {
     var png_bytes: Io.Writer.Allocating = .init(allocator);
     defer png_bytes.deinit();
     try encodePng(allocator, .{ .width = 2, .height = 1, .pixels = &pixels }, &png_bytes.writer);
-    const jpeg_frame = "\xff\xd8\xff\xc0\x00\x0b\x08\x00\x01\x00\x02\x01\x01\x11\x00";
+    const jpeg_frame = @import("testing/jpeg.zig").header(.baseline, 2, 1);
     // A lossless WebP header: signature 0x2f, then width - 1 and height - 1.
     const webp_header = "RIFF\x12\x00\x00\x00WEBPVP8L\x05\x00\x00\x00\x2f\x01\x00\x00\x00\x00";
     const budget = pixels.len * @sizeOf(Pixel);
-    for ([_][]const u8{ png_bytes.written(), jpeg_frame, webp_header }) |bytes| {
+    for ([_][]const u8{ png_bytes.written(), &jpeg_frame, webp_header }) |bytes| {
         try std.testing.expectEqual(Size{ .width = 2, .height = 1 }, try probeSize(bytes, budget));
         try std.testing.expectError(error.ImageTooLarge, probeSize(bytes, budget - 1));
     }
@@ -253,11 +253,11 @@ test "header preflight handles JPEG metadata beyond its initial read" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
     const metadata_len = probe_prefix_bytes + 128;
-    const frame = "\xff\xc0\x00\x0b\x08\x00\x01\x00\x02\x01\x01\x11\x00";
+    const frame = @import("testing/jpeg.zig").startOfFrame(.baseline, 2, 1);
     var bytes: [6 + metadata_len + frame.len]u8 = @splat(0);
     bytes[0..4].* = "\xff\xd8\xff\xe1".*;
     std.mem.writeInt(u16, bytes[4..6], metadata_len + 2, .big);
-    bytes[6 + metadata_len ..][0..frame.len].* = frame.*;
+    bytes[6 + metadata_len ..][0..frame.len].* = frame;
     try tmp.dir.writeFile(io, .{ .sub_path = "header.jpg", .data = &bytes });
     const path = try tmp.dir.realPathFileAlloc(io, "header.jpg", allocator);
     defer allocator.free(path);
