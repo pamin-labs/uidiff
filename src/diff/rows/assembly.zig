@@ -105,11 +105,11 @@ pub fn buildBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anch
             const edits = problem.distance(search.editBudget(problem.a.len + problem.b.len), frontier);
             const gap = if (edits) |found| problem.matches(found, frontier, raw) orelse &.{} else &.{};
             for (gap) |row| {
-                const a = m.before - removed + row.before;
-                const b = m.after - added + row.after;
-                band.append(bands, &len, .{ .before = before_y, .after = after_y, .removed = a - before_y, .inserted = b - after_y });
-                before_y = a + 1;
-                after_y = b + 1;
+                const match_before_y = m.before - removed + row.before;
+                const match_after_y = m.after - added + row.after;
+                band.append(bands, &len, .{ .before = before_y, .after = after_y, .removed = match_before_y - before_y, .inserted = match_after_y - after_y });
+                before_y = match_before_y + 1;
+                after_y = match_after_y + 1;
             }
             band.append(bands, &len, .{ .before = before_y, .after = after_y, .removed = m.before - before_y, .inserted = m.after - after_y });
             if (shift != 0) {

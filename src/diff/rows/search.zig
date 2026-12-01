@@ -43,10 +43,10 @@ pub const Problem = struct {
         for (out[0..self.prefix], 0..) |*m, row| m.* = .{ .before = before_y + row, .after = after_y + row };
         const tail = out[self.prefix..];
         if (tail.len == 0) return true;
-        const a = before_y + self.prefix;
-        const b = after_y + self.prefix;
+        const tail_before_y = before_y + self.prefix;
+        const tail_after_y = after_y + self.prefix;
         const delta = @max(self.a.len, self.b.len) - @min(self.a.len, self.b.len);
-        if (edits == delta) return self.oneDirection(tail, a, b);
+        if (edits == delta) return self.oneDirection(tail, tail_before_y, tail_after_y);
 
         // Carry the chosen path's middle coordinate on each diagonal. Split at
         // that coordinate, then reuse the frontier. Each half has at most
@@ -58,8 +58,8 @@ pub const Problem = struct {
         const y: usize = result.middle.y;
         // Each edit advances one coordinate, and each equal row advances both.
         const first_len = (x + y - half) / 2;
-        return Problem.init(self.a[0..x], self.b[0..y]).recover(half, frontier, tail[0..first_len], a, b) and
-            Problem.init(self.a[x..], self.b[y..]).recover(edits - half, frontier, tail[first_len..], a + x, b + y);
+        return Problem.init(self.a[0..x], self.b[0..y]).recover(half, frontier, tail[0..first_len], tail_before_y, tail_after_y) and
+            Problem.init(self.a[x..], self.b[y..]).recover(edits - half, frontier, tail[first_len..], tail_before_y + x, tail_after_y + y);
     }
 
     fn oneDirection(self: Problem, out: ?[]band.Match, before_y: usize, after_y: usize) bool {
