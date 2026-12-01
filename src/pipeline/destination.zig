@@ -81,19 +81,22 @@ test "a later load reads a sheet under any spelling or link, and maybe one not y
     defer tmp.cleanup();
     try tmp.dir.writeFile(io, .{ .sub_path = "sheet", .data = "" });
     try tmp.dir.writeFile(io, .{ .sub_path = "other", .data = "x" });
-    for ([_][]const u8{ "sheet", "./sheet" }) |spelling| {
-        try std.testing.expect(readsSheetIn(io, tmp.dir, .{ .before = "other", .after = spelling }, "sheet"));
-        try std.testing.expect(readsSheetIn(io, tmp.dir, .{ .before = spelling, .after = "other" }, "./sheet"));
-    }
+    const Case = struct { paths: Paths, sheet: []const u8, reads: bool };
+    for ([_]Case{
+        .{ .paths = .{ .before = "other", .after = "sheet" }, .sheet = "sheet", .reads = true },
+        .{ .paths = .{ .before = "sheet", .after = "other" }, .sheet = "./sheet", .reads = true },
+        .{ .paths = .{ .before = "other", .after = "./sheet" }, .sheet = "sheet", .reads = true },
+        .{ .paths = .{ .before = "./sheet", .after = "other" }, .sheet = "./sheet", .reads = true },
+        .{ .paths = .{ .before = "other", .after = "other" }, .sheet = "sheet", .reads = false },
+        // A sheet not yet written may become an input that is not found yet.
+        .{ .paths = .{ .before = "other", .after = "./new" }, .sheet = "new", .reads = true },
+        .{ .paths = .{ .before = "other", .after = "sheet" }, .sheet = "new", .reads = false },
+    }) |case| try std.testing.expectEqual(case.reads, readsSheetIn(io, tmp.dir, case.paths, case.sheet));
     // Zig's Windows I/O backend does not implement hard-link creation yet.
     if (builtin.os.tag != .windows) {
         try tmp.dir.hardLink("sheet", tmp.dir, "hard-link", io, .{});
         try std.testing.expect(readsSheetIn(io, tmp.dir, .{ .before = "other", .after = "hard-link" }, "sheet"));
     }
-    try std.testing.expect(!readsSheetIn(io, tmp.dir, .{ .before = "other", .after = "other" }, "sheet"));
-    // A sheet not yet written may become an input that is not found yet.
-    try std.testing.expect(readsSheetIn(io, tmp.dir, .{ .before = "other", .after = "./new" }, "new"));
-    try std.testing.expect(!readsSheetIn(io, tmp.dir, .{ .before = "other", .after = "sheet" }, "new"));
 }
 
 test {
