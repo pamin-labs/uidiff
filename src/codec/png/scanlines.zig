@@ -177,6 +177,8 @@ const channels = @sizeOf(value.Pixel);
 const rgb_samples = format.Color.rgb.samples();
 // A PLTE entry is one red, green and blue byte.
 const palette_entry_bytes = 3;
+// An 8-bit sample indexes at most this many palette entries.
+const max_palette_entries = 256;
 const rgb_block_bytes = scanline_bytes / channels * rgb_samples;
 // The larger span amortizes dictionary updates on Apple silicon.
 const inflate_bytes = if (builtin.os.tag == .macos and builtin.cpu.arch == .aarch64) 64 * 1024 else 32 * 1024;
@@ -198,7 +200,7 @@ pub fn streamingProfile(header: format.Ihdr) ?Profile {
 pub fn decode(bytes: []const u8, size: value.Size) memory.Error!?[]value.Pixel {
     const header = format.Ihdr.read(bytes) orelse return null;
     const profile = streamingProfile(header) orelse return null;
-    var palette: [256]value.Pixel = undefined;
+    var palette: [max_palette_entries]value.Pixel = undefined;
     // Outlining keeps the chunk walk out of the file decoder. On Zig 0.17.1
     // it measured smaller on aarch64-linux-musl and aarch64-windows than
     // automatic inlining. Re-measure on a Zig upgrade.
@@ -260,7 +262,7 @@ fn decodeRows(idat: []const u8, size: value.Size, samples: RowSamples) memory.Er
     return std.mem.bytesAsSlice(value.Pixel, pixels);
 }
 
-fn collectChunks(bytes: []const u8, profile: Profile, palette: *[256]value.Pixel) ?Chunks {
+fn collectChunks(bytes: []const u8, profile: Profile, palette: *[max_palette_entries]value.Pixel) ?Chunks {
     if (format.header_end > bytes.len) return null;
     var chunks: format.Chunks = .{ .remaining = bytes[format.header_end..] };
     var range: ?ByteSpan = null;
@@ -272,19 +274,19 @@ fn collectChunks(bytes: []const u8, profile: Profile, palette: *[256]value.Pixel
         const end = bytes.len -% chunks.remaining.len;
         const size = chunk.data.len;
         const kind = chunk.kind;
-        switch (@as(u32, @bitCast(kind))) {
-            @as(u32, @bitCast(@as([4]u8, format.idat_type.*))) => {
+        switch (tag(&kind)) {
+            tag(format.idat_type) => {
                 if (profile == .indexed and palette_len == 0) return null;
                 if (range) |prior| {
                     if (prior.start + prior.length != start) return null;
                     range = .{ .start = prior.start, .length = end - prior.start };
                 } else range = .{ .start = start, .length = end - start };
             },
-            @as(u32, @bitCast(@as([4]u8, format.iend_type.*))) => {
+            tag(format.iend_type) => {
                 if (size != 0) return null;
                 return .{ .idat = range orelse return null, .palette = palette[0..palette_len] };
             },
-            @as(u32, @bitCast(@as([4]u8, format.plte_type.*))) => {
+            tag(format.plte_type) => {
                 if (profile != .indexed or range != null or palette_len != 0) return null;
                 if (size == 0 or size % palette_entry_bytes != 0 or size > palette.len * palette_entry_bytes) return null;
                 const data = chunk.data;
@@ -293,18 +295,23 @@ fn collectChunks(bytes: []const u8, profile: Profile, palette: *[256]value.Pixel
                     pixel.* = rgb ++ [1]u8{255};
                 }
             },
-            @as(u32, @bitCast(@as([4]u8, format.trns_type.*))) => {
+            tag(format.trns_type) => {
                 if (profile != .indexed or range != null or has_alpha or palette_len == 0 or size > palette_len) return null;
                 const data = chunk.data;
                 for (palette[0..size], data) |*pixel, alpha| pixel[3] = alpha;
                 has_alpha = true;
             },
-            @as(u32, @bitCast(@as([4]u8, "acTL".*))) => return null,
+            tag(format.actl_type) => return null,
             else => if (kind[0] & 32 == 0) return null,
         }
         start = end;
     }
     return null;
+}
+
+// Reads a chunk tag as one integer, so a switch matches it.
+fn tag(name: *const [4]u8) u32 {
+    return @bitCast(name.*);
 }
 
 /// Reconstructs one row. dst may overlap src only by starting at or before

@@ -103,6 +103,8 @@ pub const idat_type = "IDAT";
 pub const iend_type = "IEND";
 pub const plte_type = "PLTE";
 pub const trns_type = "tRNS";
+/// The animation control chunk tag, which marks an APNG.
+pub const actl_type = "acTL";
 /// Number of data bytes in the first chunk.
 pub const header_data_bytes = 13;
 /// Signature, chunk length and chunk type before the header data.
