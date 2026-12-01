@@ -72,7 +72,7 @@ pub fn placeBadges(allocator: Allocator, details: []Detail, focuses: []const Foc
     placeOverview(details, storage, panes, pair, size, pane_layout, captions, gutter);
     for (focuses, 0..) |focus, group| {
         for (focus.crops.values, std.enums.values(value.Side)) |side_crop, side| {
-            if (side_crop) |crop| placeFocus(details, storage, pair.get(side), crop, side, group, textWidth(.regular, text.caption_size, focus.captions.get(side).bytes()) + text.caption_padding, focus.top + focus.height, pane_layout);
+            if (side_crop) |crop| placeFocus(details, storage, pair.get(side), crop, side, group, textWidth(.regular, text.caption_size, focus.captions.get(side).bytes()) + text.caption_padding, focus.rows.end(), pane_layout);
         }
     }
 }
@@ -117,7 +117,7 @@ fn placeOverview(details: []Detail, storage: []SheetRect, panes: geometry.SideRe
             else
                 levelWithMark(mark, lanes, diameter, used);
             const route = routing.routeBadge(mark, preferred orelse nearestOutside(mark, &outside, diameter, used), image, .{
-                .source = .{ .x = 0, .y = 0, .width = image.width, .height = image.height },
+                .source = geometry.wholeImage(image.size()),
                 .target = pane,
             }, diameter, used);
             region_detail.badges.set(side, route);
@@ -166,8 +166,9 @@ fn placeFocus(details: []Detail, storage: []SheetRect, image: Image, crop: Crop,
     storage[0] = SheetRect{ .x = pane.x, .y = pane.y -| reach, .width = caption_width, .height = reach };
     var len: usize = 1;
     for (details) |region_detail| {
-        if (region_detail.view.panoramic.focus != group) continue;
-        if (region_detail.view.panoramic.marks.get(side)) |r| {
+        const shown = region_detail.focusMarks();
+        if (shown.focus != group) continue;
+        if (shown.marks.get(side)) |r| {
             storage[len] = r;
             len += 1;
         }
@@ -176,7 +177,7 @@ fn placeFocus(details: []Detail, storage: []SheetRect, image: Image, crop: Crop,
     const beside: SheetRect = .{ .x = pane.right(), .y = pane.y, .width = focus_slot_width - pane.width, .height = pane.height };
     const below: SheetRect = .{ .x = pane.x, .y = pane.bottom(), .width = pane.width, .height = row_bottom - pane.bottom() };
     for (details) |*region_detail| {
-        const shown = &region_detail.view.panoramic;
+        const shown = region_detail.focusMarksPtr();
         if (shown.focus != group) continue;
         const mark = shown.marks.get(side) orelse continue;
         const used = storage[0..len];

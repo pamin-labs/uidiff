@@ -22,7 +22,35 @@ const blue = palette.blue;
 const Move = value.Move;
 const Pixel = value.Pixel;
 
-const PreviewMove = struct { before: value.SheetRowRange, after: value.SheetRowRange };
+/// A move's rows on the preview, the same height on both sides.
+const PreviewMove = struct {
+    before: value.SheetRowRange,
+    after: value.SheetRowRange,
+
+    /// Returns the upper copy's first row.
+    fn first(self: PreviewMove) usize {
+        return @min(self.before.y, self.after.y);
+    }
+
+    /// Returns the row past the lower copy's last row.
+    fn end(self: PreviewMove) usize {
+        // Both copies have one height, so the lower copy is the later row
+        // and that height; a select between the copies grew aarch64-linux
+        // by 64 bytes and x86_64-linux by 240.
+        const lower: value.SheetRowRange = .{ .y = @max(self.before.y, self.after.y), .height = self.before.height };
+        return lower.end();
+    }
+
+    /// Returns how many rows the copies' first rows are apart.
+    fn shift(self: PreviewMove) usize {
+        return @max(self.before.y, self.after.y) - self.first();
+    }
+
+    /// Reports whether the rows moved down.
+    fn down(self: PreviewMove) bool {
+        return self.after.y > self.before.y;
+    }
+};
 
 /// Where a ribbon's shift label is drawn: the sheet rows it spans and its
 /// column from the gutter's left edge.
@@ -112,21 +140,21 @@ pub fn drawGutter(line: Line, y: usize, pane_layout: PaneLayout, panes: geometry
     line.fill(x, x + width, stationary);
     for (ribbons[firstEndingAfter(ribbons, y)..]) |ribbon| {
         const m = ribbon.move;
-        const low = @min(m.before.y, m.after.y);
+        const low = m.first();
         if (y < ribbonStart(ribbon) or y >= ribbonEnd(ribbon)) continue;
-        const down = m.after.y > m.before.y;
-        const delta = @max(m.before.y, m.after.y) - low;
+        const down = m.down();
+        const shift = m.shift();
         if (y >= low) {
             const local = y - low;
-            const right = edgeColumn(local + 1, delta, width);
-            ribbonSpan(line, x, edgeColumn((local + 1) -| m.before.height, delta, width), right, down, width, moved_band);
+            const right = edgeColumn(local + 1, shift, width);
+            ribbonSpan(line, x, edgeColumn((local + 1) -| m.before.height, shift, width), right, down, width, moved_band);
             if (ribbon.wedge_top != null) ribbonSpan(line, x, right, width, down, width, if (down) insert_band else remove_band);
         } else if (ribbon.wedge_top) |top| {
             ribbonSpan(line, x, edgeColumn(low - y, low - top, width), width, down, width, if (down) insert_band else remove_band);
         }
         if (ribbon.place) |place| {
             const rows = place.rows;
-            if (y >= rows.y and y - rows.y < rows.height) line.text(x + place.column, panes.get(.before).y + rows.y, ribbon.label.bytes(), .bold, pane_layout.toSheet(label_size), blue);
+            if (geometry.containsRow(rows, y)) line.text(x + place.column, panes.get(.before).y + rows.y, ribbon.label.bytes(), .bold, pane_layout.toSheet(label_size), blue);
         }
         return;
     }
@@ -156,20 +184,20 @@ fn labelPlace(move: PreviewMove, width: usize, box: LabelBox) ?LabelPlace {
 }
 
 fn findLabelPlace(move: PreviewMove, width: usize, box: LabelBox) ?LabelPlace {
-    const low = @min(move.before.y, move.after.y);
-    const delta = @max(move.before.y, move.after.y) - low;
+    const low = move.first();
+    const shift = move.shift();
     const height = move.before.height;
-    const down = move.after.y > move.before.y;
-    std.debug.assert(delta > 0);
+    const down = move.down();
+    std.debug.assert(shift > 0);
     std.debug.assert(width > 1);
     std.debug.assert(box.width > 0);
-    const ribbon_height = delta + height;
+    const ribbon_height = shift + height;
     if (ribbon_height < box.height) return null;
     const centered = (ribbon_height - box.height) / 2;
     // A single signed value leaves space on either side of the ribbon.
     if (height >= box.height) {
-        const first = edgeColumn((centered + box.height) -| height, delta, width);
-        const end = edgeColumn(centered + 1, delta, width);
+        const first = edgeColumn((centered + box.height) -| height, shift, width);
+        const end = edgeColumn(centered + 1, shift, width);
         if (end >= first + box.width + 2 * box.margin) {
             const left = if (down) first else width - end;
             return .{ .rows = .{ .y = low + centered, .height = box.height }, .column = left + (end - first - box.width) / 2 };
@@ -181,11 +209,11 @@ fn findLabelPlace(move: PreviewMove, width: usize, box: LabelBox) ?LabelPlace {
     if (room > width) return null;
     // room <= width keeps the first clearing row at or above the ribbon's
     // last leading-edge row.
-    const clearing = (room - 1) * delta / (width - 1);
-    std.debug.assert(clearing <= delta);
+    const clearing = (room - 1) * shift / (width - 1);
+    std.debug.assert(clearing <= shift);
     const local = @max(centered, clearing);
     if (local + box.height > ribbon_height) return null;
-    const first = edgeColumn(local + 1, delta, width) - box.margin - box.width;
+    const first = edgeColumn(local + 1, shift, width) - box.margin - box.width;
     return .{ .rows = .{ .y = low + local, .height = box.height }, .column = if (down) first else width - first - box.width };
 }
 
@@ -212,7 +240,7 @@ fn firstEndingAfter(ribbons: []const Ribbon, y: usize) usize {
 }
 
 fn ribbonStart(ribbon: Ribbon) usize {
-    return ribbon.wedge_top orelse @min(ribbon.move.before.y, ribbon.move.after.y);
+    return ribbon.wedge_top orelse ribbon.move.first();
 }
 
 fn gutterWidth(panes: geometry.SideRects) usize {
@@ -220,12 +248,13 @@ fn gutterWidth(panes: geometry.SideRects) usize {
 }
 
 fn ribbonEnd(ribbon: Ribbon) usize {
-    return @max(ribbon.move.before.y, ribbon.move.after.y) + ribbon.move.before.height;
+    return ribbon.move.end();
 }
 
 fn edgeColumn(rows: usize, delta: usize, width: usize) usize {
     if (rows > delta) return width;
-    return (rows * (width - 1) + delta - 1) / delta;
+    // delta is positive: a preview move's shift, or the rows a wedge spans.
+    return @divCeil(rows * (width - 1), delta);
 }
 
 fn ribbonSpan(line: Line, x: usize, first: usize, end: usize, down: bool, width: usize, color: Pixel) void {

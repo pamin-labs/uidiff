@@ -53,22 +53,21 @@ pub const Zoom = struct {
 const Axis = enum { row, column };
 const Direction = enum { lower, higher };
 
-/// How far a close-up's edges search for a band of blank paint, and how wide
-/// that band must be, in a capture's device pixels.
+/// How far a close-up's edges search for a band of blank paint along one
+/// axis, and how wide that band must be, in a capture's device pixels.
+const AxisReach = struct { distance: usize, gap: usize };
+
+/// A close-up's search along rows and along columns.
 const Reach = struct {
-    row: usize,
-    column: usize,
-    row_gap: usize,
-    column_gap: usize,
+    row: AxisReach,
+    column: AxisReach,
 
     /// Converts the CSS distances for a capture at scale, searching rows as
     /// far as search.
     fn init(scale: Scale, search: CssPx, image: Image) Reach {
         return .{
-            .row = toWholeDevice(scale, search, image),
-            .column = toWholeDevice(scale, text_column_search, image),
-            .row_gap = toWholeDevice(scale, text_row_gap, image),
-            .column_gap = toWholeDevice(scale, text_column_gap, image),
+            .row = .{ .distance = toWholeDevice(scale, search, image), .gap = toWholeDevice(scale, text_row_gap, image) },
+            .column = .{ .distance = toWholeDevice(scale, text_column_search, image), .gap = toWholeDevice(scale, text_column_gap, image) },
         };
     }
 };
@@ -167,7 +166,8 @@ pub fn cropPair(pair: value.Pair, boxes: std.EnumArray(value.Side, ?PixelRect), 
         const long = @max(region.width, region.height);
         const bounds = cropBounds(image, region, slot, scale);
         source.* = bounds;
-        zoom = zoom.limitedBy((target + long - 1) / long, 1).fit(bounds, available);
+        // A checked region is never empty, so long is positive.
+        zoom = zoom.limitedBy(@divCeil(target, long), 1).fit(bounds, available);
     }
     // Keep integer enlargement so text and edges stay crisp.
     if (zoom.numerator >= zoom.denominator) zoom = .{ .numerator = zoom.numerator / zoom.denominator };
@@ -184,7 +184,7 @@ pub fn framedHeight(crop: Crop, pane_layout: PaneLayout) usize {
 }
 
 /// Draws the detail crop or its absent-side label on one row.
-pub noinline fn drawDetail(line: Line, detail_crop: ?Crop, image: Image, x: usize, slot: usize, top: usize, height: usize, mark: Mark, pane_layout: PaneLayout) void {
+pub noinline fn drawDetail(line: Line, detail_crop: ?Crop, image: Image, x: usize, slot: usize, rows: value.SheetRowRange, mark: Mark, pane_layout: PaneLayout) void {
     if (detail_crop) |crop| {
         const border = pane_layout.toSheet(detail_border);
         const rect = crop.target.outset(border);
@@ -192,11 +192,11 @@ pub noinline fn drawDetail(line: Line, detail_crop: ?Crop, image: Image, x: usiz
         drawCrop(line, crop, image);
         line.stroke(rect, pane_layout.toSheet(detail_radius), border, mark.tint());
     } else {
-        const rect: SheetRect = .{ .x = x, .y = top, .width = slot, .height = height };
+        const rect: SheetRect = .{ .x = x, .y = rows.y, .width = slot, .height = rows.height };
         line.stroke(rect, pane_layout.toSheet(absent_radius), pane_layout.toSheet(absent_border), outline_gray);
         const label = copy.not_on_side;
         const size = @max(1, @min(pane_layout.toSheet(absent_label_size), text.caption_size * (rect.width -| absent_label_room) / textWidth(.regular, text.caption_size, label)));
-        line.text(x + (rect.width -| textWidth(.regular, size, label)) / 2, top + (height - Face.regular.height(size)) / 2, label, .regular, size, muted);
+        line.text(x + (rect.width -| textWidth(.regular, size, label)) / 2, rows.y + (rows.height - Face.regular.height(size)) / 2, label, .regular, size, muted);
     }
 }
 
@@ -256,9 +256,12 @@ fn setCropRows(image: Image, grown: *PixelRect, initial: PixelRect, edit: PixelR
 
 // Share the search between all four edges of the crop.
 noinline fn backgroundEdge(axis: Axis, direction: Direction, image: Image, cut: PixelRect, edge: usize, edit_edge: usize, reach: Reach) usize {
-    const extent = if (axis == .row) image.height else image.width;
-    const distance = if (axis == .row) reach.row else reach.column;
-    const gap = if (axis == .row) reach.row_gap else reach.column_gap;
+    const extent, const along = switch (axis) {
+        .row => .{ image.height, reach.row },
+        .column => .{ image.width, reach.column },
+    };
+    const distance = along.distance;
+    const gap = along.gap;
     const lower = direction == .lower;
     const available = if (lower) edge else extent - 1 - edge;
     for ([_]bool{ false, true }) |trim| {
@@ -370,7 +373,7 @@ test "close-up bounds extend outward to nearby blank rows" {
     const pane_layout = PaneLayout.init(image.size(), image.size());
     const cut = cropBounds(image, .{ .x = 18, .y = 38, .width = 12, .height = 8 }, pane_layout.toSheet(max_crop_width), .one);
     try std.testing.expectEqual(@as(usize, 9), cut.y);
-    try std.testing.expectEqual(@as(usize, 74), cut.y + cut.height);
+    try std.testing.expectEqual(@as(usize, 74), cut.bottom());
 }
 test "a narrow close-up keeps the complete labels above and beside an edit" {
     const painters = @import("uidiff_test_canvas").Painters(Image);
@@ -419,8 +422,8 @@ test "close-up trims an unattainable text edge while retaining the edit" {
     const initial: PixelRect = .{ .x = 20, .y = 27, .width = 60, .height = 95 };
     const edit: PixelRect = .{ .x = 40, .y = 80, .width = 20, .height = 8 };
     var reach: Reach = .init(.one, context_search, image);
-    reach.row = 12;
-    reach.column = 12;
+    reach.row.distance = 12;
+    reach.column.distance = 12;
     const result = growContext(image, initial, edit, reach);
     try std.testing.expectEqual(@as(usize, 64), result.y);
     try std.testing.expect(result.y <= edit.y);

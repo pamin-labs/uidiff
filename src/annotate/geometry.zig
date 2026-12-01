@@ -57,12 +57,13 @@ pub const PaneLayout = struct {
         const shortest = @min(before.width, before.height, after.width, after.height);
         const source_height = @max(before.height, after.height);
         const limit = max_side_pane_width;
+        // Callers pass sizes that passed Size.pixelCount, so no side is zero.
         const scale: [2]usize = if (source_height > max_preview_height and source_height * limit > source_width * max_preview_height)
             .{ max_preview_height, source_height }
         else if (source_width > limit)
             .{ limit, source_width }
         else
-            .{ @min((min_preview_side + shortest - 1) / shortest, limit / source_width, max_preview_height / source_height), 1 };
+            .{ @min(@divCeil(min_preview_side, shortest), limit / source_width, max_preview_height / source_height), 1 };
         const view_width = @max(1, source_width * scale[0] / scale[1]);
         return .{
             .percent = if (panoramic) 100 else @min(max_ui_percent, @max(100, (view_width * 100 + ui_base_width / 2) / ui_base_width)),
@@ -121,21 +122,21 @@ pub const PaneLayout = struct {
     }
 };
 
-/// A borrowed source image with an optional owned column sampling table.
+/// A borrowed source image with an optional owned column sampling table. Its
+/// preview's size is the pane's rectangle in the plan.
 pub const Pane = struct {
     image: Image,
-    dimensions: Size,
     samples: []const u16,
 
     /// Builds the optional column sampling table. Release with deinit.
     pub fn init(allocator: Allocator, image: Image, pane_layout: PaneLayout) Allocator.Error!Pane {
         const size = pane_layout.preview(image.size());
-        if (size.width == image.width) return .{ .image = image, .dimensions = size, .samples = &.{} };
+        if (size.width == image.width) return .{ .image = image, .samples = &.{} };
         // Every sample is a column below image.width <= max_extent.
         comptime std.debug.assert(value.max_extent - 1 <= std.math.maxInt(u16));
         const samples = try allocator.alloc(u16, size.width);
         for (samples, 0..) |*x, i| x.* = @intCast(i * image.width / size.width);
-        return .{ .image = image, .dimensions = size, .samples = samples };
+        return .{ .image = image, .samples = samples };
     }
 
     /// Releases only the sampling table.
@@ -149,9 +150,10 @@ pub const Pane = struct {
         return self.image.isOpaque();
     }
 
-    /// Copies visible pixels from a preview row into caller-owned storage.
-    pub fn copy(self: Pane, y: usize, x: usize, dest: []Pixel) void {
-        const source = self.image.row(y * self.image.height / self.dimensions.height);
+    /// Copies visible pixels from row y of a preview preview_height rows tall
+    /// into caller-owned storage.
+    pub fn copy(self: Pane, preview_height: usize, y: usize, x: usize, dest: []Pixel) void {
+        const source = self.image.row(y * self.image.height / preview_height);
         if (self.samples.len == 0) {
             @memcpy(dest, source[x..][0..dest.len]);
         } else {
@@ -208,11 +210,6 @@ pub const focus_caption_height = 36;
 /// Vertical space between consecutive detail rows.
 pub const detail_gap: BaseUnit = .init(30);
 
-/// Creates a sheet rectangle at the supplied position and size.
-pub fn paneRect(x: usize, y: usize, size: Size) SheetRect {
-    return .{ .x = x, .y = y, .width = size.width, .height = size.height };
-}
-
 /// Returns the sheet row height rows below top, or SheetTooLarge when that
 /// passes the tallest image a sheet may be. The detail and focus rows grow
 /// with the regions an input brings, so each of them adds through here.
@@ -227,10 +224,20 @@ pub fn focusColumn(pane_layout: PaneLayout, side: value.Side) usize {
     return pane_layout.toSheet(margin) + @as(usize, @backingInt(side)) * (focus_slot_width + focus_gap);
 }
 
+/// Reports whether sheet row y lies in rows.
+pub fn containsRow(rows: value.SheetRowRange, y: usize) bool {
+    return y >= rows.y and y - rows.y < rows.height;
+}
+
+/// Returns the rectangle covering a whole image of the given size.
+pub fn wholeImage(size: Size) PixelRect {
+    return .{ .x = 0, .y = 0, .width = size.width, .height = size.height };
+}
+
 /// Projects a source rectangle onto a pane showing the complete image.
 pub noinline fn offsetMark(box: ?PixelRect, pane: SheetRect, size: Size) ?SheetRect {
     const source = box orelse return null;
-    return mapMark(source, .{ .x = 0, .y = 0, .width = size.width, .height = size.height }, pane);
+    return mapMark(source, wholeImage(size), pane);
 }
 
 /// Projects a source rectangle onto the sheet, clipping to the shown window.
@@ -240,17 +247,25 @@ pub fn mapMark(region: PixelRect, source: PixelRect, pane: SheetRect) ?SheetRect
     const top = (region.y -| source.y) * pane.height / source.height;
     const right = (@min(region.right(), source.right()) - source.x) * pane.width;
     const bottom = (@min(region.bottom(), source.bottom()) - source.y) * pane.height;
+    // source is never empty: it is a whole image that passed Image.valid
+    // (offsetMark) or a focus window, which keeps at least one column and row
+    // around a checked, non-empty region box (focusWindow).
     return .{
         .x = pane.x + left,
         .y = pane.y + top,
-        .width = (right + source.width - 1) / source.width - left,
-        .height = (bottom + source.height - 1) / source.height - top,
+        .width = @divCeil(right, source.width) - left,
+        .height = @divCeil(bottom, source.height) - top,
     };
 }
 
 /// Converts a box that passed Region.check to whole pixels.
 pub noinline fn sourceRect(box: ?value.Box) ?PixelRect {
     return (box orelse return null).wholePixels();
+}
+
+/// Creates a sheet rectangle at the supplied position and size.
+fn paneRect(x: usize, y: usize, size: Size) SheetRect {
+    return .{ .x = x, .y = y, .width = size.width, .height = size.height };
 }
 
 test "stacked overviews fit both axes at a single scale" {

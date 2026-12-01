@@ -24,8 +24,9 @@ pub const Focus = struct {
     windows: std.EnumArray(value.Side, ?PixelRect),
     crops: std.EnumArray(value.Side, ?Crop) = .initFill(null),
     captions: std.EnumArray(value.Side, Text) = .initFill(.{}),
-    top: usize = 0,
-    height: usize = 0,
+    /// The sheet rows of the captions and crops; empty for a window merged
+    /// into another.
+    rows: value.SheetRowRange = .{ .y = 0, .height = 0 },
 };
 
 const horizontal_context = 200;
@@ -54,19 +55,19 @@ pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize, pane_layou
             if (!windowsOverlap(focus.windows, prior.windows)) continue;
             const a = focusRoot(details, i);
             const b = focusRoot(details, j);
-            details[@max(a, b)].view.panoramic.focus = @min(a, b);
+            details[@max(a, b)].focusMarksPtr().focus = @min(a, b);
         }
     }
     for (details, 0..) |*region_detail, i| {
         const root = focusRoot(details, i);
-        region_detail.view.panoramic.focus = root;
+        region_detail.focusMarksPtr().focus = root;
         if (root == i) continue;
         for (&focuses[root].windows.values, focuses[i].windows.values) |*target, source| target.* = PixelRect.unite(target.*, source);
     }
     var top = start;
     for (focuses, details, 0..) |*focus, region_detail, index| {
-        if (region_detail.view.panoramic.focus != index) continue;
-        focus.top = top;
+        if (region_detail.focusMarks().focus != index) continue;
+        focus.rows.y = top;
         var height: usize = min_focus_height;
         var zoom: Zoom = .{ .numerator = 1 };
         for (focus.windows.values) |window| {
@@ -86,11 +87,11 @@ pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize, pane_layou
                 Text.format(copy.scaled_focus_format, .{ name, source.x, source.right(), @max(1, (100 * zoom.numerator + zoom.denominator / 2) / zoom.denominator) });
             height = @max(height, projected.target.height);
         }
-        focus.height = focus_caption_height + height;
-        top = try geometry.sheetAdd(top, focus.height + pane_layout.toSheet(detail_gap));
+        focus.rows.height = focus_caption_height + height;
+        top = try geometry.sheetAdd(top, focus.rows.height + pane_layout.toSheet(detail_gap));
     }
     for (details) |*region_detail| {
-        const shown = &region_detail.view.panoramic;
+        const shown = region_detail.focusMarksPtr();
         const focus_crops = focuses[shown.focus].crops;
         for (focus_crops.values, &shown.marks.values, std.enums.values(value.Side)) |maybe_crop, *mark, side| {
             const crop = maybe_crop orelse continue;
@@ -103,7 +104,7 @@ pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize, pane_layou
 
 fn focusRoot(details: []const Detail, index: usize) usize {
     var root = index;
-    while (details[root].view.panoramic.focus != root) root = details[root].view.panoramic.focus;
+    while (details[root].focusMarks().focus != root) root = details[root].focusMarks().focus;
     return root;
 }
 
