@@ -183,7 +183,7 @@ test "overview leaders move a blocked badge near the edited box" {
     defer page.deinit();
     const image = page.view;
     const crop: Crop = .{
-        .source = .{ .x = 0, .y = 0, .width = width, .height = height },
+        .source = geometry.wholeImage(image.size()),
         .target = .{ .x = 60, .y = 0, .width = width, .height = height },
     };
     const mark: SheetRect = .{ .x = 330, .y = 70, .width = 20, .height = 20 };
@@ -208,7 +208,7 @@ test "an in-pane badge avoids text directly above the edited box" {
     defer page.deinit();
     const image = page.view;
     const crop: Crop = .{
-        .source = .{ .x = 0, .y = 0, .width = width, .height = height },
+        .source = geometry.wholeImage(image.size()),
         .target = .{ .x = 0, .y = 0, .width = width, .height = height },
     };
     const mark: SheetRect = .{ .x = 20, .y = 104, .width = 80, .height = 30 };

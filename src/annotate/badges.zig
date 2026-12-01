@@ -117,7 +117,7 @@ fn placeOverview(details: []Detail, storage: []SheetRect, panes: geometry.SideRe
             else
                 levelWithMark(mark, lanes, diameter, used);
             const route = routing.routeBadge(mark, preferred orelse nearestOutside(mark, &outside, diameter, used), image, .{
-                .source = .{ .x = 0, .y = 0, .width = image.width, .height = image.height },
+                .source = geometry.wholeImage(image.size()),
                 .target = pane,
             }, diameter, used);
             region_detail.badges.set(side, route);

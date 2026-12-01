@@ -223,10 +223,15 @@ pub fn focusColumn(pane_layout: PaneLayout, side: value.Side) usize {
     return pane_layout.toSheet(margin) + @as(usize, @backingInt(side)) * (focus_slot_width + focus_gap);
 }
 
+/// Returns the rectangle covering a whole image of the given size.
+pub fn wholeImage(size: Size) PixelRect {
+    return .{ .x = 0, .y = 0, .width = size.width, .height = size.height };
+}
+
 /// Projects a source rectangle onto a pane showing the complete image.
 pub noinline fn offsetMark(box: ?PixelRect, pane: SheetRect, size: Size) ?SheetRect {
     const source = box orelse return null;
-    return mapMark(source, .{ .x = 0, .y = 0, .width = size.width, .height = size.height }, pane);
+    return mapMark(source, wholeImage(size), pane);
 }
 
 /// Projects a source rectangle onto the sheet, clipping to the shown window.
