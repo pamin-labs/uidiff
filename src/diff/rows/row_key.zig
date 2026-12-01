@@ -37,7 +37,7 @@ pub fn keys(image: Image, columns: value.ColumnRange, output: []u64) void {
 /// folds, which separates accidental differences such as one flipped bit.
 /// The rounds use fixed public keys, so the hash does not resist crafted
 /// input, as Wyhash at seed 0 does not.
-pub fn rowKey(bytes: []const u8) u64 {
+fn rowKey(bytes: []const u8) u64 {
     if (comptime !has_aes) return std.hash.Wyhash.hash(0, bytes);
     const key: State = @bitCast(round_key);
     var chains: [key_chains]State = undefined;
