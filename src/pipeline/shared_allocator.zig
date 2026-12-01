@@ -23,28 +23,28 @@ pub const SharedAllocator = struct {
         return self;
     }
 
-    fn alloc(context: *anyopaque, len: usize, align_: std.mem.Alignment, ra: usize) ?[*]u8 {
+    fn alloc(context: *anyopaque, len: usize, alignment: std.mem.Alignment, ra: usize) ?[*]u8 {
         const self = lock(context);
         defer self.mutex.unlock(self.io);
-        return self.backing.rawAlloc(len, align_, ra);
+        return self.backing.rawAlloc(len, alignment, ra);
     }
 
-    fn resize(context: *anyopaque, block: []u8, align_: std.mem.Alignment, len: usize, ra: usize) bool {
+    fn resize(context: *anyopaque, memory: []u8, alignment: std.mem.Alignment, len: usize, ra: usize) bool {
         const self = lock(context);
         defer self.mutex.unlock(self.io);
-        return self.backing.rawResize(block, align_, len, ra);
+        return self.backing.rawResize(memory, alignment, len, ra);
     }
 
-    fn remap(context: *anyopaque, block: []u8, align_: std.mem.Alignment, len: usize, ra: usize) ?[*]u8 {
+    fn remap(context: *anyopaque, memory: []u8, alignment: std.mem.Alignment, len: usize, ra: usize) ?[*]u8 {
         const self = lock(context);
         defer self.mutex.unlock(self.io);
-        return self.backing.rawRemap(block, align_, len, ra);
+        return self.backing.rawRemap(memory, alignment, len, ra);
     }
 
-    fn free(context: *anyopaque, block: []u8, align_: std.mem.Alignment, ra: usize) void {
+    fn free(context: *anyopaque, memory: []u8, alignment: std.mem.Alignment, ra: usize) void {
         const self = lock(context);
         defer self.mutex.unlock(self.io);
-        self.backing.rawFree(block, align_, ra);
+        self.backing.rawFree(memory, alignment, ra);
     }
 };
 

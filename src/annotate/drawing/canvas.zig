@@ -74,10 +74,10 @@ pub const Line = struct {
             const first = start + pen * size / em;
             const end = start + (pen + g.width) * size / em;
             pen += @as(usize, g.width) + 2;
-            const glyph_h = @max(1, @as(usize, g.height) * size / em);
+            const glyph_height = @max(1, @as(usize, g.height) * size / em);
             const baseline = top + height;
-            if (self.y < baseline - glyph_h or first == end) continue;
-            const gy = (self.y - (baseline - glyph_h)) * g.height / glyph_h;
+            if (self.y < baseline - glyph_height or first == end) continue;
+            const gy = (self.y - (baseline - glyph_height)) * g.height / glyph_height;
             self.glyphRow(g, gy, .fitted, first, end - first, g.width, span, color);
         }
     }

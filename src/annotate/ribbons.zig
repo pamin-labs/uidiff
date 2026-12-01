@@ -130,13 +130,13 @@ pub fn drawGutter(line: Line, y: usize, pane_layout: PaneLayout, panes: geometry
         }
         return;
     }
-    const before_h = panes.get(.before).height;
-    const after_h = panes.get(.after).height;
-    const overlap = @min(before_h, after_h);
-    if (y >= overlap and before_h != after_h) {
-        const delta = @max(before_h, after_h) - overlap;
+    const before_height = panes.get(.before).height;
+    const after_height = panes.get(.after).height;
+    const overlap = @min(before_height, after_height);
+    if (y >= overlap and before_height != after_height) {
+        const delta = @max(before_height, after_height) - overlap;
         const tail_width = (delta - (y - overlap)) * width / delta;
-        if (after_h > before_h) {
+        if (after_height > before_height) {
             line.fill(x + width - tail_width, x + width, insert_band);
         } else {
             line.fill(x, x + tail_width, remove_band);
@@ -160,36 +160,33 @@ fn findLabelPlace(move: PreviewMove, width: usize, box: LabelBox) ?LabelPlace {
     const delta = @max(move.before.y, move.after.y) - low;
     const height = move.before.height;
     const down = move.after.y > move.before.y;
-    const needed = box.width;
-    const line_h = box.height;
-    const margin = box.margin;
     std.debug.assert(delta > 0);
     std.debug.assert(width > 1);
-    std.debug.assert(needed > 0);
-    const span = delta + height;
-    if (span < line_h) return null;
-    const centered = (span - line_h) / 2;
+    std.debug.assert(box.width > 0);
+    const ribbon_height = delta + height;
+    if (ribbon_height < box.height) return null;
+    const centered = (ribbon_height - box.height) / 2;
     // A single signed value leaves space on either side of the ribbon.
-    if (height >= line_h) {
-        const first = edgeColumn((centered + line_h) -| height, delta, width);
+    if (height >= box.height) {
+        const first = edgeColumn((centered + box.height) -| height, delta, width);
         const end = edgeColumn(centered + 1, delta, width);
-        if (end >= first + needed + 2 * margin) {
+        if (end >= first + box.width + 2 * box.margin) {
             const left = if (down) first else width - end;
-            return .{ .rows = .{ .y = low + centered, .height = line_h }, .column = left + (end - first - needed) / 2 };
+            return .{ .rows = .{ .y = low + centered, .height = box.height }, .column = left + (end - first - box.width) / 2 };
         }
     }
     // The wedge lies past the leading edge, so the label keeps to its near
     // side, from the first row whose leading edge clears the label and margins.
-    const room = needed + 2 * margin;
+    const room = box.width + 2 * box.margin;
     if (room > width) return null;
     // room <= width keeps the first clearing row at or above the ribbon's
     // last leading-edge row.
     const clearing = (room - 1) * delta / (width - 1);
     std.debug.assert(clearing <= delta);
     const local = @max(centered, clearing);
-    if (local + line_h > span) return null;
-    const first = edgeColumn(local + 1, delta, width) - margin - needed;
-    return .{ .rows = .{ .y = low + local, .height = line_h }, .column = if (down) first else width - first - needed };
+    if (local + box.height > ribbon_height) return null;
+    const first = edgeColumn(local + 1, delta, width) - box.margin - box.width;
+    return .{ .rows = .{ .y = low + local, .height = box.height }, .column = if (down) first else width - first - box.width };
 }
 
 // Reports whether any of the earlier ribbons, in end order, draws one of the
