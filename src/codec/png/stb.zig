@@ -66,7 +66,7 @@ fn loadStb(bytes: []const u8, expected: Size) DecodeError![]Pixel {
     return std.mem.bytesAsSlice(Pixel, allocation[0..used]);
 }
 
-noinline fn begin(allocator: Allocator, header: Header, len: usize, budget_bytes: usize) DecodeError!void {
+fn begin(allocator: Allocator, header: Header, len: usize, budget_bytes: usize) DecodeError!void {
     const stb_bytes = budget(header, len, budget_bytes) orelse return error.ImageTooLarge;
     memory.begin(allocator, stb_bytes);
 }

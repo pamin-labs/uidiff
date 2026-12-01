@@ -30,7 +30,7 @@ pub const Cells = struct {
     start: usize = 0,
 
     /// Returns the index of the next cell in the state, if any.
-    pub inline fn next(self: *Cells) ?usize {
+    pub fn next(self: *Cells) ?usize {
         const index = nextCell(self.cells, self.start, self.state) orelse return null;
         self.start = index + 1;
         return index;
@@ -43,7 +43,7 @@ pub const Cells = struct {
 };
 
 /// Finds the next mask state using the standard library's byte search.
-pub inline fn nextCell(cells: []const Cell, start: usize, state: Cell) ?usize {
+pub fn nextCell(cells: []const Cell, start: usize, state: Cell) ?usize {
     return std.mem.indexOfScalarPos(u8, std.mem.sliceAsBytes(cells), start, @backingInt(state));
 }
 

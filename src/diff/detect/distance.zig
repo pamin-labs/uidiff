@@ -29,7 +29,7 @@ pub const max_delta = 35215 * threshold * threshold;
 pub const faint_speck_delta = 4;
 
 /// Reports whether two pixels differ beyond the color threshold.
-pub inline fn aboveThreshold(a: Pixel, b: Pixel, byte_offset: usize) bool {
+pub fn aboveThreshold(a: Pixel, b: Pixel, byte_offset: usize) bool {
     if (value.samePixel(a, b)) return false;
     return aboveColorThreshold(a, b, byte_offset);
 }

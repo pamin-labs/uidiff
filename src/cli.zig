@@ -112,7 +112,7 @@ fn writeMessage(output: *Io.Writer, message: []const u8) Io.Writer.Error!Status 
     return .unchanged;
 }
 
-noinline fn writeUsageError(io: Io, issue: syntax.Issue) void {
+fn writeUsageError(io: Io, issue: syntax.Issue) void {
     @branchHint(.cold);
     var stderr = Io.File.stderr().writerStreaming(io, &.{});
     const separator: []const u8 = if (issue.argument.len == 0) "" else ": ";

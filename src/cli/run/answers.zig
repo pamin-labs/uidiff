@@ -97,7 +97,7 @@ fn writeReported(output: *Io.Writer, status: Status, report: []const u8) Io.Writ
     try output.writeByte('\n');
 }
 
-noinline fn writeFailed(output: *Io.Writer, err: RequestError, path: ?[]const u8) Io.Writer.Error!void {
+fn writeFailed(output: *Io.Writer, err: RequestError, path: ?[]const u8) Io.Writer.Error!void {
     @branchHint(.cold);
     try std.json.Stringify.value(Failed{ .@"error" = @errorName(err), .path = path }, output_options, output);
     try output.writeByte('\n');

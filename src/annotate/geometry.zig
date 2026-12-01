@@ -250,7 +250,7 @@ pub fn wholeImage(size: Size) PixelRect {
 }
 
 /// Projects a source rectangle onto a pane showing the complete image.
-pub noinline fn offsetMark(box: ?PixelRect, pane: SheetRect, size: Size) ?SheetRect {
+pub fn offsetMark(box: ?PixelRect, pane: SheetRect, size: Size) ?SheetRect {
     const source = box orelse return null;
     return mapMark(source, wholeImage(size), pane);
 }
@@ -273,7 +273,9 @@ pub fn mapMark(region: PixelRect, source: PixelRect, pane: SheetRect) ?SheetRect
     };
 }
 
-/// Converts a box that passed Region.check to whole pixels.
+/// Converts a box that passed Region.check to whole pixels. Out of line
+/// because inlining made the x86_64 Linux musl CLI 1280 bytes larger with
+/// Zig 0.17.1.
 pub noinline fn sourceRect(box: ?value.Box) ?PixelRect {
     return (box orelse return null).wholePixels();
 }

@@ -38,7 +38,7 @@ pub const Line = struct {
     }
 
     /// Draws the visible part of a sheet label on this row.
-    pub noinline fn text(self: Line, x: usize, top: usize, label: []const u8, face: Face, size: usize, color: Pixel) void {
+    pub fn text(self: Line, x: usize, top: usize, label: []const u8, face: Face, size: usize, color: Pixel) void {
         if (self.y < top or self.y - top >= face.height(size)) return;
         const em = face.em();
         const gy = (self.y - top) * em / size;
@@ -103,7 +103,9 @@ pub const Line = struct {
     }
 };
 
-/// Finds the covered sheet columns of a rounded rectangle on one row.
+/// Finds the covered sheet columns of a rounded rectangle on one row. Out of
+/// line because inlining made the x86_64 Windows CLI 1024 bytes larger with
+/// Zig 0.17.1.
 pub noinline fn roundedColumns(rect: SheetRect, radius: usize, y: usize) ?SheetColumnRange {
     if (!rect.containsRow(y) or rect.width == 0) return null;
     const r = @min(radius, rect.width / 2, rect.height / 2);

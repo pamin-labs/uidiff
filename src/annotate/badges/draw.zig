@@ -33,7 +33,9 @@ const frame_radius: BaseUnit = .init(6);
 /// Rows a mark's frame and halo reach beyond its rectangle on each side.
 pub const mark_overhang = frame_outset + halo;
 
-/// Draws the outward halo and assigned badge on one sheet row.
+/// Draws the outward halo and assigned badge on one sheet row. Out of line
+/// because inlining made the x86_64 Linux musl CLI 1680 bytes larger with
+/// Zig 0.17.1.
 pub noinline fn drawMark(line: Line, box: ?SheetRect, route: Badge, mark: Mark, number: *const text.Text, pane_layout: PaneLayout) void {
     const rect = box orelse return;
     if (route == .linked) drawLeader(line, rect, route.linked, mark.tint());
@@ -42,7 +44,7 @@ pub noinline fn drawMark(line: Line, box: ?SheetRect, route: Badge, mark: Mark, 
 }
 
 /// Draws the tinted frame and its white halo around a mark on one sheet row.
-pub noinline fn drawFrame(line: Line, rect: SheetRect, mark: Mark, pane_layout: PaneLayout) void {
+pub fn drawFrame(line: Line, rect: SheetRect, mark: Mark, pane_layout: PaneLayout) void {
     const width = 2;
     const frame = rect.outset(frame_outset);
     if (line.y < frame.y -| halo or line.y >= frame.bottom() + halo) return;
@@ -52,7 +54,7 @@ pub noinline fn drawFrame(line: Line, rect: SheetRect, mark: Mark, pane_layout: 
 }
 
 /// Draws the visible row of a numbered badge.
-pub noinline fn drawBadge(line: Line, bounds: SheetRect, mark: Mark, number: []const u8, pane_layout: PaneLayout) void {
+pub fn drawBadge(line: Line, bounds: SheetRect, mark: Mark, number: []const u8, pane_layout: PaneLayout) void {
     if (!bounds.containsRow(line.y)) return;
     const outer = bounds.width / 2;
     const ring = @min(pane_layout.toSheet(badge_ring), outer / 3);
