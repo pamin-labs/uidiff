@@ -4,6 +4,7 @@ const std = @import("std");
 const band = @import("band.zig");
 const value = @import("../../value.zig");
 const columns = @import("../columns.zig");
+const pixel = @import("../pixel.zig");
 
 // Narrow paint can extend beyond the length of a normal row replacement.
 const narrow_paint_rows = 128;
@@ -52,8 +53,8 @@ pub fn positionalPaintBands(before: band.Keys, after: band.Keys, first: usize, b
         if (bottom == before.len) return null;
         const changed = columns.spanRows(sample.pair, sample_columns, start, bottom);
         if (changed.width == 0 or changed.width > max_width) return null;
-        const before_flat = columns.blankBand(sample.pair.before, start, bottom - start, changed);
-        const after_flat = columns.blankBand(sample.pair.after, start, bottom - start, changed);
+        const before_flat = pixel.blankBand(sample.pair.before, start, bottom - start, changed);
+        const after_flat = pixel.blankBand(sample.pair.after, start, bottom - start, changed);
         // Two distant overpaints can overlap vertically. In that case the
         // bounding rectangle includes paint and untouched space between them.
         if (!before_flat and !after_flat and !flatChanges(sample.pair, changed, start, bottom) and
@@ -80,7 +81,7 @@ pub fn localEditCost(before: band.Keys, after: band.Keys, first: usize, bounds: 
     if (paintDensity(replaced, end - first) == .lt) return null;
     if (!bounds.narrow_edit) {
         const sample = bounds.sample;
-        if (!columns.blankBand(sample.pair.before, first, end - first, sample.columns) and !columns.blankBand(sample.pair.after, first, end - first, sample.columns)) return null;
+        if (!pixel.blankBand(sample.pair.before, first, end - first, sample.columns) and !pixel.blankBand(sample.pair.after, first, end - first, sample.columns)) return null;
     }
     return .{ .cost = 2 * replaced, .end = end, .limit = limit };
 }

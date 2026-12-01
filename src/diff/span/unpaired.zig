@@ -3,7 +3,6 @@ const std = @import("std");
 const value = @import("../../value.zig");
 const mask = @import("../mask.zig");
 const cards = @import("../cards.zig");
-const columns = @import("../columns.zig");
 const detect = @import("../detect.zig");
 const pixel = @import("../pixel.zig");
 const regions = @import("../regions.zig");
@@ -101,13 +100,13 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
     }
     if (rows.against == .backdrop) return;
     const scope_bounds = scope.bounds();
-    const blank = columns.blankBand(source, y, rows.height, scope_bounds);
+    const blank = pixel.blankBand(source, y, rows.height, scope_bounds);
     // An empty band that changes layout spans its column.
     const bounds = if (blank) scope_bounds else scope.span;
     if (rows.side == .before) if (rows.opposite) |opposite| {
         // Unchanged columns outside the reported span can contain unrelated
         // paint. Test the same columns that the fallback would report.
-        if ((blank or (bounds.width != scope_bounds.width and columns.blankBand(source, y, rows.height, bounds))) and
+        if ((blank or (bounds.width != scope_bounds.width and pixel.blankBand(source, y, rows.height, bounds))) and
             unchangedBlank(scope, bounds, y, opposite, rows.height)) return;
     };
     const box = Box.fromPixels(bounds.x, y, bounds.width, rows.height);
@@ -202,7 +201,7 @@ fn interiorBlank(after: Image, bounds: value.ColumnRange, paint: []const Pixel, 
 fn fixedUpperBar(scope: Scope, bounds: value.ColumnRange, paint: []const Pixel, first: usize) bool {
     if (first < min_bar_rows or first >= scope.pair.after.height or
         !pixel.sameRun(paint, scope.pair.after.rowRun(first, bounds)) or
-        !columns.blankBand(scope.pair.before, first - min_bar_rows, min_bar_rows, bounds)) return false;
+        !pixel.blankBand(scope.pair.before, first - min_bar_rows, min_bar_rows, bounds)) return false;
     // A viewport bar reaches the top. Check its paint at both margins so
     // icons and lettering can interrupt the interior of the bar.
     const left = bounds.x;

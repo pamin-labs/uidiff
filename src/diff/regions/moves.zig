@@ -3,7 +3,6 @@
 
 const std = @import("std");
 const value = @import("../../value.zig");
-const columns = @import("../columns.zig");
 const pixel = @import("../pixel.zig");
 const Scale = value.Scale;
 const Box = value.Box;
@@ -86,7 +85,7 @@ fn blankTail(move: value.Move, pair: value.Pair) usize {
     const move_columns = move.columns;
     const before_end = move.before.y + move.before.height;
     const after_end = move.after.y + move.after.height;
-    if (!columns.blankBand(pair.before, before_end - 1, 1, move_columns)) return 0;
+    if (!pixel.blankBand(pair.before, before_end - 1, 1, move_columns)) return 0;
     const backdrop = pair.before.rowRun(before_end - 1, move_columns);
     if (!besideShows(pair.before, before_end - 1, move_columns, backdrop[0]) or
         !besideShows(pair.after, after_end - 1, move_columns, backdrop[0])) return 0;

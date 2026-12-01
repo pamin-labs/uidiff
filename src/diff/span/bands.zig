@@ -1,7 +1,6 @@
 //! Compares a changed span's rows band by band.
 const std = @import("std");
 const value = @import("../../value.zig");
-const columns = @import("../columns.zig");
 const detect = @import("../detect.zig");
 const mask = @import("../mask.zig");
 const pixel = @import("../pixel.zig");
@@ -129,7 +128,7 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
 // as page backdrop below the last card, brings nothing new into view. A
 // tail of new paint is still compared against the band's backdrop row.
 fn knownPaint(image: value.Image, first: usize, count: usize, bounds: value.ColumnRange) bool {
-    if (count == 0 or !columns.blankBand(image, first, count, bounds)) return false;
+    if (count == 0 or !pixel.blankBand(image, first, count, bounds)) return false;
     const paint = image.rowRun(first, bounds);
     for (0..first) |y| {
         if (pixel.sameRun(image.rowRun(y, bounds), paint)) return true;

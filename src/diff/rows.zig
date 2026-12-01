@@ -10,7 +10,7 @@ const chrome = @import("rows/chrome.zig");
 const insertion = @import("rows/insertion.zig");
 const recolor = @import("rows/recolor.zig");
 const refinement = @import("rows/refinement.zig");
-const columns = @import("columns.zig");
+const pixel = @import("pixel.zig");
 const value = @import("../value.zig");
 const Scope = @import("scope.zig").Scope;
 const Image = value.Image;
@@ -148,7 +148,7 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
         for (before[edit.end..], after[edit.end..], edit.end..) |before_key, after_key, y| {
             if (before_key == after_key and anchors.isContent(before_key, before_background, after_background)) {
                 const image = bounds.sample.pair.before;
-                if (chrome.inFooterZone(y, before.len) and columns.blankBand(image, y, 1, .{ .x = 0, .width = image.width })) break;
+                if (chrome.inFooterZone(y, before.len) and pixel.blankBand(image, y, 1, .{ .x = 0, .width = image.width })) break;
                 if (edit.cost <= distance + 2 * edit.limit) return null;
                 break;
             }

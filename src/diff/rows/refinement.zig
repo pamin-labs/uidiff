@@ -4,7 +4,6 @@ const std = @import("std");
 const band = @import("band.zig");
 const insertion = @import("insertion.zig");
 const recolor = @import("recolor.zig");
-const columns = @import("../columns.zig");
 const value = @import("../../value.zig");
 const pixel = @import("../pixel.zig");
 const Image = value.Image;
@@ -105,10 +104,10 @@ fn compactElement(image: Image, first: usize, last: usize, count: usize, sample_
     for (first..last + 1) |y| {
         const bottom = y + count;
         while (end < bottom) : (end += 1) {
-            if (!columns.blankBand(image, end, 1, sample_columns)) bottom_ink = end + 1;
+            if (!pixel.blankBand(image, end, 1, sample_columns)) bottom_ink = end + 1;
         }
         top = @max(y, top);
-        while (top < bottom_ink and columns.blankBand(image, top, 1, sample_columns)) : (top += 1) {}
+        while (top < bottom_ink and pixel.blankBand(image, top, 1, sample_columns)) : (top += 1) {}
         if (bottom_ink <= top) continue;
         const height = bottom_ink - top;
         if (height < best_height or (height == best_height and top <= best_top)) {
