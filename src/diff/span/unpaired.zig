@@ -173,7 +173,7 @@ fn clearRow(cells: []const mask.Cell, width: usize, y: usize) bool {
     return mask.nextCell(cells[y * width ..][0..width], 0, .changed) == null;
 }
 
-fn unchangedBlank(scope: Scope, bounds: pixel.ColumnRange, y: usize, opposite: usize, rows: usize) bool {
+fn unchangedBlank(scope: Scope, bounds: value.ColumnRange, y: usize, opposite: usize, rows: usize) bool {
     if (opposite >= scope.pair.after.height) return true;
     const expected = bounds.of(scope.pair.before, y);
     var end = y + rows;
@@ -187,19 +187,19 @@ fn unchangedBlank(scope: Scope, bounds: pixel.ColumnRange, y: usize, opposite: u
         fixedUpperBar(scope, bounds, expected, first);
 }
 
-fn fixedLowerEdge(scope: Scope, bounds: pixel.ColumnRange, paint: []const Pixel, y: usize, end: usize) bool {
+fn fixedLowerEdge(scope: Scope, bounds: value.ColumnRange, paint: []const Pixel, y: usize, end: usize) bool {
     return end < scope.pair.after.height and
         pixel.sameRun(bounds.of(scope.pair.before, end), bounds.of(scope.pair.after, end)) and
         hasEqualRun(paint, scope.pair.after, bounds, y, y, end - y);
 }
 
-fn interiorBlank(after: Image, bounds: pixel.ColumnRange, paint: []const Pixel, first: usize, end: usize, opposite: usize) bool {
+fn interiorBlank(after: Image, bounds: value.ColumnRange, paint: []const Pixel, first: usize, end: usize, opposite: usize) bool {
     // Matching only the unpaired portion could hide space actually removed
     // between two lines of content. Match the whole interior run.
     return hasEqualRun(paint, after, bounds, first, opposite, end - first);
 }
 
-fn fixedUpperBar(scope: Scope, bounds: pixel.ColumnRange, paint: []const Pixel, first: usize) bool {
+fn fixedUpperBar(scope: Scope, bounds: value.ColumnRange, paint: []const Pixel, first: usize) bool {
     if (first < min_bar_rows or first >= scope.pair.after.height or
         !pixel.sameRun(paint, bounds.of(scope.pair.after, first)) or
         !columns.blankBand(scope.pair.before, first - min_bar_rows, min_bar_rows, bounds)) return false;
@@ -217,7 +217,7 @@ fn fixedUpperBar(scope: Scope, bounds: pixel.ColumnRange, paint: []const Pixel, 
     return true;
 }
 
-fn hasEqualRun(expected: []const Pixel, image: Image, bounds: pixel.ColumnRange, y: usize, opposite: usize, needed: usize) bool {
+fn hasEqualRun(expected: []const Pixel, image: Image, bounds: value.ColumnRange, y: usize, opposite: usize, needed: usize) bool {
     const start = @min(y, opposite);
     const end = @min(image.height, @max(y, opposite) + needed);
     var run: usize = 0;
@@ -240,7 +240,7 @@ test "an interior blank run is ignored only if the layout retains its length" {
     before.fill(10, 32, 30, 5, ink);
     after.fill(10, 20, 24, 5, ink);
     after.fill(10, 37, 30, 5, ink);
-    const span: pixel.ColumnRange = .{ .x = 0, .width = 64 };
+    const span: value.ColumnRange = .{ .x = 0, .width = 64 };
     const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .limits = test_limits, .lane = span, .part = .whole };
     try std.testing.expect(unchangedBlank(scope, span, 20, 25, 8));
     after.fill(10, 31, 30, 6, ink);

@@ -94,7 +94,7 @@ fn prefersGrowthOffset(sample: band.Sample, row_band: band.Band, growth: usize) 
 
 // Equivalent repeated rows can match at several boundaries. Prefer the
 // smallest enclosure that covers the changed content.
-fn compactElement(image: Image, first: usize, last: usize, count: usize, sample_columns: pixel.ColumnRange) usize {
+fn compactElement(image: Image, first: usize, last: usize, count: usize, sample_columns: value.ColumnRange) usize {
     if (first == last) return last;
     var best = last;
     var best_top = image.height;
@@ -179,7 +179,7 @@ fn shapeKeepsShift(sample: band.Sample, scroll: usize, gap: band.Band) bool {
     return totals.appearance >= min_sample_support and totals.positional >= min_sample_support and totals.shifted == 0;
 }
 
-fn sampleBand(comptime mode: enum { color, silhouette }, pair: value.Pair, sample_columns: pixel.ColumnRange, row_band: PixelBand, backdrop: []const value.Pixel) PixelSamples {
+fn sampleBand(comptime mode: enum { color, silhouette }, pair: value.Pair, sample_columns: value.ColumnRange, row_band: PixelBand, backdrop: []const value.Pixel) PixelSamples {
     const columns_target = if (mode == .color) color_sample_columns else silhouette_sample_columns;
     const x_step = @max(1, sample_columns.width / columns_target);
     const y_step = @max(1, row_band.height / sample_rows);

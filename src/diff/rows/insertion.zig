@@ -5,7 +5,6 @@ const band = @import("band.zig");
 const search = @import("search.zig");
 const cards = @import("../cards.zig");
 const columns = @import("../columns.zig");
-const pixel = @import("../pixel.zig");
 
 const min_panel_evidence = 4;
 
@@ -47,7 +46,7 @@ pub fn panelInsertion(before: band.Keys, after: band.Keys, first: usize, bounds:
 
         // A fixed closing rule explains displaced content falling behind
         // the frame. Without that rule, require the lost tail to be paint.
-        const inset: pixel.ColumnRange = sample.columns;
+        const inset = sample.columns;
         const closed_panel = edge == last and cards.closesRoundedPanel(image, inset, edge, shift);
         if (!closed_panel) {
             if (length < 2 * shift or before[edge - shift - 1] != before[edge - shift] or

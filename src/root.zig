@@ -86,6 +86,8 @@ pub const Findings = value.Findings;
 pub const Revealed = value.Revealed;
 /// A vertically moved row range and its source columns.
 pub const Move = value.Move;
+/// A column range in source device pixels.
+pub const ColumnRange = value.ColumnRange;
 /// A row range in source device pixels.
 pub const RowRange = value.RowRange;
 /// A length in CSS pixels.

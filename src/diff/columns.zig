@@ -4,7 +4,7 @@ const value = @import("../value.zig");
 const pixel = @import("pixel.zig");
 const Image = value.Image;
 const Pixel = value.Pixel;
-const ColumnRange = pixel.ColumnRange;
+const ColumnRange = value.ColumnRange;
 
 /// A changed span and the columns available up to the middle of its gutters.
 pub const Group = struct { span: ColumnRange, lane: ColumnRange };

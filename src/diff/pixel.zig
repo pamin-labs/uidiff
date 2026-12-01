@@ -1,25 +1,11 @@
-//! Column ranges, row views and the pixel kernels: equality and the first or
+//! Row views over a column range and the pixel kernels: equality and the first or
 //! last difference of a run, a 64-byte block and one vector step.
 const std = @import("std");
 const value = @import("../value.zig");
 const Image = value.Image;
 const Pixel = value.Pixel;
+const ColumnRange = value.ColumnRange;
 const lanes = value.pixel_lanes;
-
-/// A run of columns in device pixels.
-pub const ColumnRange = struct {
-    x: usize,
-    width: usize,
-
-    /// Borrows the range of row y of a valid image. Asserts y is within the
-    /// image and the range within its width.
-    pub fn of(self: ColumnRange, image: Image, y: usize) []const Pixel {
-        std.debug.assert(y < image.height);
-        std.debug.assert(self.x <= image.width);
-        std.debug.assert(self.width <= image.width - self.x);
-        return image.rowRun(y, self.x, self.width);
-    }
-};
 
 /// The pixel of a run a difference scan starts from.
 const From = enum { first, last };

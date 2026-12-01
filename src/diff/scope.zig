@@ -2,8 +2,7 @@
 //! limits.
 const std = @import("std");
 const value = @import("../value.zig");
-const pixel = @import("pixel.zig");
-const ColumnRange = pixel.ColumnRange;
+const ColumnRange = value.ColumnRange;
 
 /// The device-pixel limits of one comparison, built once from its scale and
 /// merging distance.

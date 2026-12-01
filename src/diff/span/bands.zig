@@ -128,7 +128,7 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
 // A uniform tail scrolled into view in paint already shown above it, such
 // as page backdrop below the last card, brings nothing new into view. A
 // tail of new paint is still compared against the band's backdrop row.
-fn knownPaint(image: value.Image, first: usize, count: usize, bounds: pixel.ColumnRange) bool {
+fn knownPaint(image: value.Image, first: usize, count: usize, bounds: value.ColumnRange) bool {
     if (count == 0 or !columns.blankBand(image, first, count, bounds)) return false;
     const paint = bounds.of(image, first);
     for (0..first) |y| {
@@ -301,7 +301,7 @@ fn CollisionScene(comptime width: usize, comptime before_height: usize, comptime
         // of each region found.
         fn compareOn(self: *Self, side: value.Side, found: *[value.max_regions]Box) ![]const Box {
             const allocator = std.testing.allocator;
-            const span: pixel.ColumnRange = .{ .x = 0, .width = width };
+            const span: value.ColumnRange = .{ .x = 0, .width = width };
             const scope: Scope = .{ .pair = self.pair(), .span = span, .limits = test_limits, .lane = span, .part = .whole };
             var bands: [before_height + after_height + 1]rows.Band = undefined;
             var filtered: [before_height + after_height]u64 = undefined;
@@ -343,7 +343,7 @@ test "pruneMatched keeps a hash-matched band whose pixels differ" {
         .before = .{ .width = 1, .height = 2, .pixels = &before_pixels },
         .after = .{ .width = 1, .height = 2, .pixels = &after_pixels },
     };
-    const span: pixel.ColumnRange = .{ .x = 0, .width = 1 };
+    const span: value.ColumnRange = .{ .x = 0, .width = 1 };
     const scope: Scope = .{ .pair = pair, .span = span, .limits = test_limits, .lane = span, .part = .whole };
     // Alignment marks a band a hash match on equal keys alone, so a collision
     // looks like this to pruneMatched.
@@ -488,7 +488,7 @@ test "a taller button excludes unchanged card borders on unpaired rows" {
         image.line(40, 305, 199 + growth, 5, 28);
         image.line(40, 300, 220 + growth, 6, 28);
     }
-    const span: pixel.ColumnRange = .{ .x = 24, .width = 298 };
+    const span: value.ColumnRange = .{ .x = 24, .width = 298 };
     const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .limits = test_limits, .lane = span, .part = .whole };
     var storage: [value.max_regions]regions.Candidate = undefined;
     var collector: Collector = .{ .boxes = &storage, .gap_px = 4, .merge_gap_px = 4, .max_gap_px = 20 };

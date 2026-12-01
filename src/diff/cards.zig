@@ -1,10 +1,9 @@
 //! Finds card and panel outlines around aligned ink.
 const std = @import("std");
 const value = @import("../value.zig");
-const pixel = @import("pixel.zig");
 const Image = value.Image;
 const Pixel = value.Pixel;
-const ColumnRange = pixel.ColumnRange;
+const ColumnRange = value.ColumnRange;
 
 /// Bounds the rule and corner probes for one card search.
 pub const CardSearch = struct {

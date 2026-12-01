@@ -3,7 +3,6 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const value = @import("../../value.zig");
-const pixel = @import("../pixel.zig");
 const Image = value.Image;
 
 /// A pair of row ranges, with any surplus treated as one-sided.
@@ -21,7 +20,7 @@ pub const Band = struct {
 /// The source pixels available to refine hash-based row alignment.
 pub const Sample = struct {
     pair: value.Pair,
-    columns: pixel.ColumnRange,
+    columns: value.ColumnRange,
 };
 
 /// The alignment's bounds, in device pixels, for identifying small scrolls
