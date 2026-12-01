@@ -48,8 +48,7 @@ pub fn gatherMoves(allocator: Allocator, moves: *std.ArrayList(value.Move), scop
         try moves.append(allocator, .{
             .before = .{ .y = band.before, .height = height },
             .after = .{ .y = band.after, .height = height },
-            .x = span.x,
-            .width = span.width,
+            .columns = span,
         });
     }
     var kept = first;
@@ -59,8 +58,7 @@ pub fn gatherMoves(allocator: Allocator, moves: *std.ArrayList(value.Move), scop
         var full = move;
         const pitch = move.shift();
         if (cards.enclosingCard(scope.pair.before, span, scope.lane, move.before.y, cards.CardSearch.motion(span, pitch))) |card| {
-            full.x = card.x;
-            full.width = card.width;
+            full.columns = .{ .x = card.x, .width = card.width };
         }
         moves.items[kept] = full;
         kept += 1;

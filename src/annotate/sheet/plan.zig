@@ -265,7 +265,7 @@ fn planRibbons(allocator: Allocator, moves: []const Move, details: []const Detai
     var area: usize = 0;
     var column: ?Move = null;
     for (moves) |move| {
-        const weight = move.width *| move.before.height;
+        const weight = move.columns.width *| move.before.height;
         if (weight > area) {
             area = weight;
             column = move;
@@ -274,7 +274,7 @@ fn planRibbons(allocator: Allocator, moves: []const Move, details: []const Detai
     var count: usize = 0;
     if (pane_layout.arrangement == .side_by_side) if (column) |chosen| {
         for (moves) |move| {
-            if (move.x == chosen.x and move.width == chosen.width and previewMove(move, pane_layout) != null) count += 1;
+            if (std.meta.eql(move.columns, chosen.columns) and previewMove(move, pane_layout) != null) count += 1;
         }
     };
     const planned_ribbons = try allocator.alloc(Ribbon, count);
@@ -282,7 +282,7 @@ fn planRibbons(allocator: Allocator, moves: []const Move, details: []const Detai
     var index: usize = 0;
     if (pane_layout.arrangement == .side_by_side) if (column) |chosen| {
         for (moves) |move| {
-            if (move.x != chosen.x or move.width != chosen.width) continue;
+            if (!std.meta.eql(move.columns, chosen.columns)) continue;
             const drawn = previewMove(move, pane_layout) orelse continue;
             const delta = move.displacement();
             const wedge = wedgeTop(details, move);
@@ -497,7 +497,7 @@ test "plans refuse invalid caller regions, moves and scales before laying out" {
     var fractional = value.Box.fromPixels(1, 1, 4, 4);
     fractional.width += 0.5;
     const many: [value.max_regions + 1]Region = @splat(.{ .number = 1, .after = value.Box.fromPixels(1, 1, 4, 4) });
-    const still: Move = .{ .before = .{ .y = 4, .height = 8 }, .after = .{ .y = 4, .height = 8 }, .x = 0, .width = 40 };
+    const still: Move = .{ .before = .{ .y = 4, .height = 8 }, .after = .{ .y = 4, .height = 8 }, .columns = .{ .x = 0, .width = 40 } };
     try std.testing.expectError(error.TooManyRegions, Plan.init(allocator, pair, .{ .regions = &many }));
     try std.testing.expectError(error.InvalidRegionBox, Plan.init(allocator, pair, .{ .regions = &.{.{ .number = 1, .after = fractional }} }));
     try std.testing.expectError(error.InvalidMove, Plan.init(allocator, pair, .{ .regions = &.{}, .moves = &.{still} }));

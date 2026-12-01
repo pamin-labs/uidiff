@@ -245,8 +245,7 @@ test {
     var row_moves = [_]value.Move{.{
         .before = .{ .y = 56, .height = 32 },
         .after = .{ .y = 74, .height = 32 },
-        .x = 160,
-        .width = 24,
+        .columns = .{ .x = 160, .width = 24 },
     }};
     var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &row_moves);
     const len = apply(&pass, &candidates, candidates.len);
