@@ -61,8 +61,7 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
     const y = rows.y;
     if (rows.against == .element) {
         if (cards.enclosingCard(source, scope.span, scope.lane, y, cards.CardSearch.motion(scope.span, rows.height))) |card| {
-            const box = Box.fromPixels(card.x, card.y, card.width, card.height);
-            collector.addSide(rows.side, box);
+            collector.addSide(rows.side, Box.fromRect(card));
             return;
         }
     }

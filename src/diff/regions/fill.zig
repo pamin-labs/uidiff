@@ -28,7 +28,9 @@ pub const Placement = struct {
         };
     }
 
-    fn place(self: Placement, box: Box) Region {
+    // Translates an extent found in the mask to device pixels on each side.
+    fn place(self: Placement, found: value.PixelRect) Region {
+        const box = Box.fromPixels(self.left + found.x, found.y, found.width, found.height);
         return switch (self.rows) {
             .paired => |rows| .{ .before = translated(box, rows.before), .after = translated(box, rows.after) },
             .before => |y| .{ .before = translated(box, y) },
@@ -139,9 +141,7 @@ pub fn group(collector: *Collector, change_mask: Mask, seeds: []u32, at: Placeme
             extent.includeRun(columns.first, columns.last + 1, index / change_mask.width);
         }
         // The start cell is changed, so its run is included.
-        const found = extent.rect().?;
-        const box = Box.fromPixels(at.left + found.x, found.y, found.width, found.height);
-        if (collector.addPixels(at.place(box), count)) {
+        if (collector.addPixels(at.place(extent.rect().?), count)) {
             result = .kept;
         } else if (result == .empty) {
             result = .sparse;
@@ -153,8 +153,7 @@ pub fn group(collector: *Collector, change_mask: Mask, seeds: []u32, at: Placeme
 /// Reports the full extent of one aligned inserted or removed row band.
 pub fn groupElement(collector: *Collector, change_mask: Mask, at: Placement) bool {
     const found = mask.extent(change_mask, collector.min_pixels) orelse return false;
-    const box = Box.fromPixels(at.left + found.x, found.y, found.width, found.height);
-    collector.add(at.place(box));
+    collector.add(at.place(found));
     return true;
 }
 
@@ -233,14 +232,14 @@ test "a serpentine larger than the seed stack is one component" {
 }
 
 test "band placement translates only the sides present in the mask" {
-    const box = Box.fromPixels(4, 2, 5, 3);
+    const found: value.PixelRect = .{ .x = 4, .y = 2, .width = 5, .height = 3 };
     const cases = [_]struct { placement: Placement, before: ?Box, after: ?Box }{
         .{ .placement = .{ .left = 0, .rows = .{ .before = 7 } }, .before = Box.fromPixels(4, 9, 5, 3), .after = null },
         .{ .placement = .{ .left = 0, .rows = .{ .after = 9 } }, .before = null, .after = Box.fromPixels(4, 11, 5, 3) },
         .{ .placement = .{ .left = 0, .rows = .{ .paired = .{ .before = 7, .after = 9 } } }, .before = Box.fromPixels(4, 9, 5, 3), .after = Box.fromPixels(4, 11, 5, 3) },
     };
     for (cases) |item| {
-        const region = item.placement.place(box);
+        const region = item.placement.place(found);
         try std.testing.expectEqual(item.before, region.before);
         try std.testing.expectEqual(item.after, region.after);
     }

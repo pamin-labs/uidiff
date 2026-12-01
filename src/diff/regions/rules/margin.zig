@@ -93,8 +93,7 @@ fn shadeMargin(pair: value.Pair, area: value.PixelRect, extent: usize, edge: Mar
     } else return null;
     if (evidence < collector.min_region_pixels or strongest < shade_mark_residual) return null;
     // Evidence comes only from included runs, so the mark is not empty.
-    const found = mark.rect().?;
-    const box = Box.fromPixels(found.x, found.y, found.width, found.height);
+    const box = Box.fromRect(mark.rect().?);
     return .{ .region = .{ .before = box, .after = box }, .pixels = evidence };
 }
 

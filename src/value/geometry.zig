@@ -42,6 +42,11 @@ pub const Box = struct {
         return .{ .x = @floatFromInt(x), .y = @floatFromInt(y), .width = @floatFromInt(width), .height = @floatFromInt(height) };
     }
 
+    /// Builds a rectangle from a whole-pixel one, the inverse of `wholePixels`.
+    pub fn fromRect(rect: PixelRect) Self {
+        return fromPixels(rect.x, rect.y, rect.width, rect.height);
+    }
+
     /// Returns the exclusive right edge.
     pub fn right(self: Self) f64 {
         return self.x + self.width;
@@ -265,6 +270,7 @@ test "pixel bounds enclose every run with exclusive ends" {
 test "whole pixels truncate each edge" {
     const exact = Box.fromPixels(3, 4, 5, 6);
     try std.testing.expectEqual(PixelRect{ .x = 3, .y = 4, .width = 5, .height = 6 }, exact.wholePixels());
+    try std.testing.expectEqual(exact, Box.fromRect(exact.wholePixels()));
     const fractional: Box = .{ .x = 1.5, .y = 0.25, .width = 2, .height = 1.5 };
     try std.testing.expectEqual(PixelRect{ .x = 1, .y = 0, .width = 2, .height = 1 }, fractional.wholePixels());
 }
