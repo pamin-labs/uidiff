@@ -13,6 +13,8 @@ const Profile = scanlines.Profile;
 
 /// Malformed PNG bytes, a decode past the memory budget, or allocation failure.
 pub const DecodeError = stb.DecodeError;
+// The tests' filter cycle covers every PNG filter.
+const filter_count = std.enums.values(png_format.Filter).len;
 
 /// Decodes the probed dimensions through the scanline decoder within budget_bytes,
 /// or, for input it leaves to stb, through stb within stb's budget.
@@ -109,7 +111,7 @@ test "RGBA8 rows that straddle the in-place inflate steps reconstruct the source
     // Few distinct values keep the stream compressible, as screenshots are.
     for (raw) |*byte| byte.* = 16 * random.uintLessThan(u8, 4);
     var filters: [size.height]u8 = undefined;
-    for (&filters, 0..) |*filter, y| filter.* = @intCast(y % (@backingInt(png_format.Filter.paeth) + 1));
+    for (&filters, 0..) |*filter, y| filter.* = @intCast(y % filter_count);
     streams.filterRows(channels, size.width, &filters, raw, filtered);
     var encoded: Writer.Allocating = .init(allocator);
     defer encoded.deinit();
@@ -304,9 +306,9 @@ test "Gray8 and indexed PNG reconstruct every filter across split IDATs" {
             } else {
                 random.bytes(used);
             }
-            for (0..@backingInt(png_format.Filter.paeth) + 1) |first| {
+            for (0..filter_count) |first| {
                 var filters: [height]u8 = undefined;
-                for (&filters, 0..) |*filter, y| filter.* = @intCast((first + y) % (@backingInt(png_format.Filter.paeth) + 1));
+                for (&filters, 0..) |*filter, y| filter.* = @intCast((first + y) % filter_count);
                 streams.filterRows(1, width, &filters, used, &filtered);
                 rows.clearRetainingCapacity();
                 try streams.writeData(allocator, &rows.writer, filtered[0 .. height * (width + 1)]);
@@ -405,7 +407,7 @@ test "the streaming probe agrees with the PNG header layout" {
 test "fuzz streaming PNG reconstruction" {
     const streams = @import("streams.zig");
     const fuzz_profiles = std.enums.values(Profile);
-    const fuzz_filter_count = @backingInt(png_format.Filter.paeth) + 2; // Five filters and the first invalid byte.
+    const fuzz_filter_count: u8 = filter_count + 1; // Every filter and the first invalid byte.
     const fuzz_split_seed = fuzz_profiles.len * fuzz_filter_count;
     const capture = struct {
         fn fuzzStreamingRows(_: void, smith: *std.testing.Smith) !void {
