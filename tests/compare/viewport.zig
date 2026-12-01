@@ -131,7 +131,7 @@ test "the closing rule of an inset list hides cards pushed past its edge" {
     try std.testing.expectEqual(@as(usize, 1), result.regions.len);
     try std.testing.expect(expect.hasRegion(result.regions, .after, 385, 137, .inserted));
     try std.testing.expectEqual(@as(usize, 1), result.moves.len);
-    try std.testing.expectEqual(@as(usize, 30), result.moves[0].after.y - result.moves[0].before.y);
+    try std.testing.expectEqual(@as(isize, 30), result.moves[0].displacement());
 }
 
 test "a 20,000-row image keeps a 5,000-row insertion near the top" {
@@ -207,7 +207,7 @@ test "insertion above a fixed footer preserves a narrow edit inside the footer" 
     });
     try std.testing.expectEqual(@as(usize, 1), result.moves.len);
     const move = result.moves[0];
-    try std.testing.expectEqual(@as(usize, inserted_rows), move.after.y - move.before.y);
+    try std.testing.expectEqual(@as(isize, inserted_rows), move.displacement());
     // The move ends at the card's last row, not on the backdrop above the footer.
     try std.testing.expectEqual(@as(usize, card_end + inserted_rows), move.after.end());
     try expect.check(after, before, 2, &.{
@@ -400,7 +400,7 @@ test "fixed footers with internal edits clip shifted content" {
             try std.testing.expect(expect.hasRegion(result.regions, .after, 50, y + 10, .inserted));
             try std.testing.expectEqual(@as(usize, 1), result.moves.len);
             const move = result.moves[0];
-            try std.testing.expectEqual(@as(usize, 30), move.after.y - move.before.y);
+            try std.testing.expectEqual(@as(isize, 30), move.displacement());
             try std.testing.expectEqual(@as(usize, 350), move.after.end());
             if (edit) |row| {
                 const expected = Box.fromPixels(26, row - 4, 18, 18);
@@ -424,7 +424,7 @@ test "fixed footers with internal edits clip shifted content" {
         try std.testing.expectEqual(@as(usize, 1), reverse.revealed.len);
         try std.testing.expectEqual(@as(usize, 320), reverse.revealed[0].after.y);
         try std.testing.expectEqual(@as(usize, 1), reverse.moves.len);
-        try std.testing.expectEqual(@as(usize, 30), reverse.moves[0].before.y - reverse.moves[0].after.y);
+        try std.testing.expectEqual(@as(isize, -30), reverse.moves[0].displacement());
     }
 }
 

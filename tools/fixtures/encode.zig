@@ -16,15 +16,16 @@ const Sink = struct {
 /// Encoder, allocation, or output failures.
 pub const EncodeError = error{EncodeFailed} || Writer.Error;
 
-const channels = 4;
+const channels = @sizeOf(uidiff.Pixel);
 const jpeg_quality = 100;
 
-/// Encodes one image to the supplied writer. The source is packed RGBA8.
-pub fn write(allocator: std.mem.Allocator, format: cases.Format, width: c_int, height: c_int, pixels: []const u8, output: *Writer) EncodeError!void {
-    if (width <= 0 or height <= 0) return error.EncodeFailed;
+/// Encodes one valid, nonempty image to the supplied writer.
+pub fn write(allocator: std.mem.Allocator, format: cases.Format, image: uidiff.Image, output: *Writer) EncodeError!void {
+    if (!image.valid() or image.width == 0 or image.height == 0) return error.EncodeFailed;
+    const width = std.math.cast(c_int, image.width) orelse return error.EncodeFailed;
+    const height = std.math.cast(c_int, image.height) orelse return error.EncodeFailed;
     const stride = std.math.mul(c_int, width, channels) catch return error.EncodeFailed;
-    const footprint = std.math.mul(usize, @intCast(stride), @intCast(height)) catch return error.EncodeFailed;
-    if (pixels.len != footprint) return error.EncodeFailed;
+    const pixels = std.mem.sliceAsBytes(image.pixels);
     var sink: Sink = .{ .writer = output };
     switch (format) {
         .png, .jpg => {

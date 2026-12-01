@@ -13,7 +13,7 @@ fn decodeSamples(allocator: std.mem.Allocator) !void {
         defer testing.allocator.free(bytes);
         var decoded = try uidiff.decode(allocator, bytes, uidiff.max_decode_bytes);
         defer decoded.deinit();
-        try testing.expectEqual(uidiff.Size{ .width = fixtures.blank.width * fixtures.scale, .height = fixtures.blank.height * fixtures.scale }, decoded.image.size());
+        try testing.expectEqual(uidiff.Size{ .width = fixtures.blank.deviceWidth(), .height = fixtures.blank.deviceHeight() }, decoded.image.size());
         for (decoded.image.pixels) |pixel| try testing.expectEqual(canvas.white, pixel);
     }
 }
@@ -27,7 +27,7 @@ test "a decode cap below the decoded pixels refuses every format" {
     inline for (comptime std.meta.tags(fixtures.Format)) |format| {
         const bytes = try fixtures.readSample(format);
         defer testing.allocator.free(bytes);
-        const pixels = fixtures.blank.width * fixtures.scale * fixtures.blank.height * fixtures.scale;
+        const pixels = fixtures.blank.deviceWidth() * fixtures.blank.deviceHeight();
         try testing.expectError(error.ImageTooLarge, uidiff.decode(testing.allocator, bytes, pixels * @sizeOf(uidiff.Pixel) - 1));
     }
 }
@@ -87,7 +87,7 @@ test "WebP header rejects dimensions beyond the RGBA8 cap" {
 }
 
 test "file comparison honors the lower decode cap in every format" {
-    const output_bytes = fixtures.blank.width * fixtures.blank.height * fixtures.scale * fixtures.scale * @sizeOf(uidiff.Pixel);
+    const output_bytes = fixtures.blank.deviceWidth() * fixtures.blank.deviceHeight() * @sizeOf(uidiff.Pixel);
     inline for (comptime std.meta.tags(fixtures.Format)) |format| {
         const path = comptime fixtures.blank.path(.before, format);
         var diagnostics: uidiff.Diagnostics = .{};

@@ -40,6 +40,16 @@ pub const Case = struct {
     theme: Theme,
     change: Change = .insert,
 
+    /// Returns the encoded image width in device pixels.
+    pub fn deviceWidth(self: Case) usize {
+        return self.width * scale;
+    }
+
+    /// Returns the encoded image height in device pixels.
+    pub fn deviceHeight(self: Case) usize {
+        return self.height * scale;
+    }
+
     /// Returns one encoded image's path inside the generated directory.
     pub fn file(comptime self: Case, comptime side: Side, comptime format: Format) []const u8 {
         return comptime self.name ++ "/" ++ @tagName(side) ++ "." ++ @tagName(format);
@@ -92,8 +102,11 @@ pub const Claim = struct {
 
 /// Device pixels per logical pixel used in every fixture.
 pub const scale = 2;
+/// Generated data's directory inside tests/, where the test runners embed
+/// files from.
+pub const embedded_directory = "fixtures/images";
 /// Repository directory for generated data.
-pub const directory = "tests/fixtures/images";
+pub const directory = "tests/" ++ embedded_directory;
 
 /// Page insertions, top banners, and changed and identical controls.
 pub const all = [_]Case{

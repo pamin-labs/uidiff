@@ -345,6 +345,16 @@ fn expectDecodes(allocator: Allocator, bytes: []const u8, expected: []const valu
     try std.testing.expectEqualSlices(value.Pixel, expected, decoded);
 }
 
+/// Test helper: a sheet above the strip threshold, patterned so its rows
+/// differ. The caller owns the pixels.
+fn stripImage(allocator: Allocator, alpha: u8) Allocator.Error!Image {
+    const width = 1291;
+    const height = 1633;
+    const pixels = try allocator.alloc(value.Pixel, width * height);
+    for (pixels, 0..) |*pixel, i| pixel.* = .{ @intCast(i % 251), @intCast(i / width % 199), @intCast(i % 149), alpha };
+    return .{ .width = width, .height = height, .pixels = pixels };
+}
+
 test "an encoded image starts with the PNG signature and ends with IEND" {
     const pixels = [_]value.Pixel{ .{ 1, 2, 3, 255 }, .{ 4, 5, 6, 128 } };
     var out: Writer.Allocating = .init(std.testing.allocator);
@@ -457,12 +467,8 @@ test "sheets below the parallel threshold use the serial encoder" {
 
 test "a sheet above the strip threshold has the same bytes with or without an Io" {
     const allocator = std.testing.allocator;
-    const width = 1291;
-    const height = 1633;
-    const pixels = try allocator.alloc(value.Pixel, width * height);
-    defer allocator.free(pixels);
-    for (pixels, 0..) |*pixel, i| pixel.* = .{ @intCast(i % 251), @intCast(i / width % 199), @intCast(i % 149), 255 };
-    const image: Image = .{ .width = width, .height = height, .pixels = pixels };
+    const image = try stripImage(allocator, 255);
+    defer allocator.free(image.pixels);
     var outputs: [2]Writer.Allocating = .{ .init(allocator), .init(allocator) };
     defer for (&outputs) |*output| output.deinit();
     try encodeRows(std.testing.io, allocator, image.size(), BorrowedRows{ .image = image }, &outputs[0].writer);
@@ -472,12 +478,8 @@ test "a sheet above the strip threshold has the same bytes with or without an Io
 
 test "a failing writer stops parallel strips and releases every buffer" {
     const allocator = std.testing.allocator;
-    const width = 1291;
-    const height = 1633;
-    const pixels = try allocator.alloc(value.Pixel, width * height);
-    defer allocator.free(pixels);
-    for (pixels, 0..) |*pixel, i| pixel.* = .{ @intCast(i % 251), @intCast(i / width % 199), @intCast(i % 149), 101 };
-    const image: Image = .{ .width = width, .height = height, .pixels = pixels };
+    const image = try stripImage(allocator, 101);
+    defer allocator.free(image.pixels);
     // Room for the header and part of the first strip only.
     var buffer: [64 * 1024]u8 = undefined;
     var output: Writer = .fixed(&buffer);
@@ -486,20 +488,14 @@ test "a failing writer stops parallel strips and releases every buffer" {
 
 test "overlapped strip compression reconstructs RGBA and RGB rows across worker reuse" {
     const allocator = std.testing.allocator;
-    const width = 1291;
-    const height = 1633;
-    const pixels = try allocator.alloc(value.Pixel, width * height);
-    defer allocator.free(pixels);
-    const image: Image = .{ .width = width, .height = height, .pixels = pixels };
     var output: Writer.Allocating = .init(allocator);
     defer output.deinit();
     for ([_]u8{ 255, 101 }) |alpha| {
-        for (pixels, 0..) |*pixel, i| {
-            pixel.* = .{ @intCast(i % 251), @intCast(i / width % 199), @intCast(i % 149), alpha };
-        }
+        const image = try stripImage(allocator, alpha);
+        defer allocator.free(image.pixels);
         output.clearRetainingCapacity();
         try encodeRows(std.testing.io, allocator, image.size(), BorrowedRows{ .image = image }, &output.writer);
-        try expectDecodes(allocator, output.written(), pixels);
+        try expectDecodes(allocator, output.written(), image.pixels);
     }
 }
 
