@@ -352,18 +352,18 @@ test "exchanging separated cards preserves the removed card height" {
     const after = try canvas.Canvas.init(240, 520);
     defer after.deinit();
     auditPage(before, 8, null, null, 0);
-    const old_y = 8 + 10 * 18;
-    const new_y = 8 + 18;
-    before.fill(8, old_y, 220, 30, .{ 220, 30, 30, 255 });
-    after.copyRows(0, before, 0, new_y);
-    after.fill(8, new_y, 220, 30, .{ 30, 70, 230, 255 });
-    after.copyRows(new_y + 30, before, new_y, old_y);
-    after.copyRows(old_y + 30, before, old_y + 30, 520);
+    const before_y = 8 + 10 * 18;
+    const after_y = 8 + 18;
+    before.fill(8, before_y, 220, 30, .{ 220, 30, 30, 255 });
+    after.copyRows(0, before, 0, after_y);
+    after.fill(8, after_y, 220, 30, .{ 30, 70, 230, 255 });
+    after.copyRows(after_y + 30, before, after_y, before_y);
+    after.copyRows(before_y + 30, before, before_y + 30, 520);
     var result = try expect.compareCanvases(before, after, 1);
     defer result.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 2), result.regions.len);
-    try std.testing.expect(expect.hasRegion(result.regions, .after, 60, new_y + 15, .inserted));
-    try std.testing.expect(expect.hasRegion(result.regions, .before, 60, old_y + 15, .removed));
+    try std.testing.expect(expect.hasRegion(result.regions, .after, 60, after_y + 15, .inserted));
+    try std.testing.expect(expect.hasRegion(result.regions, .before, 60, before_y + 15, .removed));
     for (result.regions) |r| if (r.kind() == .removed) {
         try std.testing.expectEqual(@as(f64, 38), r.before.?.height);
     };
