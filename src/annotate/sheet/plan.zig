@@ -272,31 +272,26 @@ fn planRibbons(allocator: Allocator, moves: []const Move, details: []const Detai
             widest = move;
         }
     }
-    var count: usize = 0;
-    if (pane_layout.arrangement == .side_by_side) if (widest) |chosen| {
-        for (moves) |move| {
-            if (std.meta.eql(move.columns, chosen.columns) and previewMove(move, pane_layout) != null) count += 1;
-        }
-    };
-    const planned_ribbons = try allocator.alloc(Ribbon, count);
+    const planned_ribbons = try allocator.alloc(Ribbon, moves.len);
     errdefer allocator.free(planned_ribbons);
-    var index: usize = 0;
+    var count: usize = 0;
     if (pane_layout.arrangement == .side_by_side) if (widest) |chosen| {
         for (moves) |move| {
             if (!std.meta.eql(move.columns, chosen.columns)) continue;
             const drawn = previewMove(move, pane_layout) orelse continue;
             const delta = move.displacement();
             const wedge = wedgeTop(details, move);
-            planned_ribbons[index] = .{ .move = drawn, .place = null, .wedge_top = if (wedge) |y| pane_layout.toPreview(y) else null, .label = if (delta >= 0)
+            planned_ribbons[count] = .{ .move = drawn, .place = null, .wedge_top = if (wedge) |y| pane_layout.toPreview(y) else null, .label = if (delta >= 0)
                 Text.format(copy.positive_shift_format, .{delta})
             else
                 Text.format(copy.shift_format, .{delta}) };
-            index += 1;
+            count += 1;
         }
     };
-    std.sort.heap(Ribbon, planned_ribbons, {}, earlierRibbonEnd);
-    ribbons.placeLabels(planned_ribbons, pane_layout, panes);
-    return planned_ribbons;
+    const kept = try allocator.realloc(planned_ribbons, count);
+    std.sort.heap(Ribbon, kept, {}, earlierRibbonEnd);
+    ribbons.placeLabels(kept, pane_layout, panes);
+    return kept;
 }
 
 fn planRevealed(allocator: Allocator, revealed: []const value.Revealed, pane: SheetRect, size: Size) Allocator.Error![]SheetRect {
