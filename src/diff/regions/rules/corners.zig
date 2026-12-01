@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const candidate = @import("../candidate.zig");
+const cards = @import("../../cards.zig");
 const device = @import("device.zig");
 const Pass = @import("pass.zig").Pass;
 const scrim = @import("scrim.zig");
@@ -167,10 +168,10 @@ fn inside(image: Image, box: Box) bool {
     return box.right() <= @as(f64, @floatFromInt(image.width)) and box.bottom() <= @as(f64, @floatFromInt(image.height));
 }
 
-fn railTurns(image: Image, corner_box: Box, y: usize, ink: value.Pixel, side: enum { left, right }, exterior: RailEnd) bool {
+fn railTurns(image: Image, corner_box: Box, y: usize, ink: value.Pixel, flank: cards.Flank, exterior: RailEnd) bool {
     const left: usize = device.index(corner_box.x);
     const right: usize = device.index(corner_box.right());
-    const outside = switch (side) {
+    const outside = switch (flank) {
         .left => if (left != 0) left - 1 else return false,
         .right => if (right < image.width) right else return false,
     };
@@ -179,8 +180,8 @@ fn railTurns(image: Image, corner_box: Box, y: usize, ink: value.Pixel, side: en
     if (leg_y == y) return false;
     const leg = image.row(leg_y);
     if (scrim.toneDistance(ink, leg[outside]) < corner_rail_contrast) return false;
-    const start = if (side == .left) left else @max(left, right -| corner_join_reach_px);
-    const end = if (side == .left) @min(right, left + corner_join_reach_px) else right;
+    const start = if (flank == .left) left else @max(left, right -| corner_join_reach_px);
+    const end = if (flank == .left) @min(right, left + corner_join_reach_px) else right;
     for (start..end) |x| {
         for (@min(y, leg_y)..@max(y, leg_y) + 1) |row| {
             if (scrim.toneDistance(image.row(row)[x], ink) > corner_join_rounding) break;

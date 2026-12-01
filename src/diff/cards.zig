@@ -26,6 +26,9 @@ pub const CardSearch = struct {
     }
 };
 
+/// The left or right flank of an outline.
+pub const Flank = enum { left, right };
+
 const Edge = struct { left: usize, right: usize, color: Pixel };
 
 const max_motion_card_search_px = 192;
@@ -96,16 +99,16 @@ pub fn closesRoundedPanel(image: Image, ink: ColumnRange, y: usize, pitch: usize
         followsCorner(image, y, edge.right - 1, edge.color, reach, .right);
 }
 
-noinline fn followsCorner(image: Image, y: usize, start: usize, ink: Pixel, reach: usize, side: enum { left, right }) bool {
+noinline fn followsCorner(image: Image, y: usize, start: usize, ink: Pixel, reach: usize, flank: Flank) bool {
     var traced_dx: usize = 0;
     var gap: usize = 0;
     var vertical: usize = 0;
-    const extent = @min(reach, if (side == .left) start else image.width - 1 - start);
+    const extent = @min(reach, if (flank == .left) start else image.width - 1 - start);
     for (1..reach + 1) |rise| {
         const row = image.row(y - rise);
         const limit = @min(extent, traced_dx + max_corner_step_px * (gap + 1));
         const found = for (traced_dx..limit + 1) |dx| {
-            const x = if (side == .left) start - dx else start + dx;
+            const x = if (flank == .left) start - dx else start + dx;
             if (value.samePixel(row[x], ink)) break dx;
         } else {
             gap += 1;
