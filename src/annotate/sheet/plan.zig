@@ -127,13 +127,13 @@ pub const Plan = struct {
         const focuses = content.focuses;
         errdefer allocator.free(details);
         errdefer allocator.free(focuses);
+        const planned_ribbons = try planRibbons(allocator, moves, details, pane_layout, panes);
+        errdefer allocator.free(planned_ribbons);
         const captions = layoutCaptions(pane_layout, panes, size.width);
-        try placeBadges(allocator, details, focuses, panes, pair, size, pane_layout, captions.bounds, if (moves.len != 0 and pane_layout.arrangement == .side_by_side) .ribbons else .plain);
+        try placeBadges(allocator, details, focuses, panes, pair, size, pane_layout, captions.bounds, if (planned_ribbons.len != 0) .ribbons else .plain);
         if (details.len != 0) size.height = content.end + pane_layout.toSheet(margin) - pane_layout.toSheet(detail_gap);
         try checkSize(size);
 
-        const planned_ribbons = try planRibbons(allocator, moves, details, pane_layout, panes);
-        errdefer allocator.free(planned_ribbons);
         const revealed = try planRevealed(allocator, findings.revealed, panes.get(.after), pair.after.size());
         errdefer allocator.free(revealed);
         var shown: std.EnumSet(Mark) = .empty;
@@ -627,6 +627,27 @@ test "wide removed strips get distinct focus badges and a scaled caption" {
     try std.testing.expect(!first.overlaps(plan.details[1].focusMarks().marks.get(.before).?));
     try std.testing.expect(!second.overlaps(plan.details[0].focusMarks().marks.get(.before).?));
     try std.testing.expect(std.mem.indexOf(u8, plan.focuses[0].captions.get(.before).bytes(), "scaled 35%") != null);
+}
+
+test "a move too small to draw a ribbon leaves the gutter to badges" {
+    const allocator = std.testing.allocator;
+    const size: Size = .{ .width = 1400, .height = 800 };
+    const pixels = try allocator.alloc(value.Pixel, size.width * size.height);
+    defer allocator.free(pixels);
+    @memset(pixels, .{ 45, 67, 85, 255 });
+    const image: Image = .{ .width = size.width, .height = size.height, .pixels = pixels };
+    const pair: value.Pair = .{ .before = image, .after = image };
+    // Rows 35 and 36 share preview row 34 at 1360/1400, so the move has no ribbon.
+    const shift: Move = .{ .before = .{ .y = 35, .height = 200 }, .after = .{ .y = 36, .height = 200 }, .columns = .{ .x = 0, .width = size.width } };
+    const regions = [_]Region{.{ .number = 1, .before = .fromPixels(1395, 500, 5, 10) }};
+    var plain = try Plan.init(allocator, pair, .{ .regions = &regions });
+    defer plain.deinit(allocator);
+    var moved = try Plan.init(allocator, pair, .{ .regions = &regions, .moves = &.{shift} });
+    defer moved.deinit(allocator);
+    try std.testing.expectEqual(@as(usize, 0), moved.ribbons.len);
+    const badge = moved.details[0].badges.get(.before).position().?;
+    try std.testing.expect(badge.x >= moved.panes.get(.before).right() and badge.right() <= moved.panes.get(.after).x);
+    try std.testing.expectEqual(plain.details[0].badges.get(.before).position().?, badge);
 }
 
 test "focus badges use space outside a crop when available" {
