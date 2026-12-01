@@ -15,7 +15,7 @@ pub const Line = struct {
     pixels: []Pixel,
     y: usize,
 
-    /// Draws a span clipped to this row.
+    /// Draws the columns from first to end, clipped to this row.
     pub fn fill(self: Line, first: usize, end: usize, color: Pixel) void {
         const a = @min(first, self.pixels.len);
         const b = @min(end, self.pixels.len);
@@ -24,14 +24,14 @@ pub const Line = struct {
 
     /// Draws one row of a rounded rectangle.
     pub fn rounded(self: Line, rect: SheetRect, radius: usize, color: Pixel) void {
-        const span = roundSpan(rect, radius, self.y) orelse return;
-        self.fill(span.x, span.end(), color);
+        const columns = roundedColumns(rect, radius, self.y) orelse return;
+        self.fill(columns.x, columns.end(), color);
     }
 
     /// Draws one row of a rounded outline.
     pub fn stroke(self: Line, rect: SheetRect, radius: usize, thickness: usize, color: Pixel) void {
-        const outer = roundSpan(rect, radius, self.y) orelse return;
-        if (roundSpan(rect.inset(thickness), radius -| thickness, self.y)) |inner| {
+        const outer = roundedColumns(rect, radius, self.y) orelse return;
+        if (roundedColumns(rect.inset(thickness), radius -| thickness, self.y)) |inner| {
             self.fill(outer.x, inner.x, color);
             self.fill(inner.end(), outer.end(), color);
         } else self.fill(outer.x, outer.end(), color);
@@ -68,7 +68,7 @@ pub const Line = struct {
         const height = @max(1, ink_height * size / em);
         const top = inner.y + (inner.height - height) / 2;
         if (self.y < top or self.y - top >= height) return;
-        const span = roundSpan(inner, inner.width / 2, self.y) orelse return;
+        const columns = roundedColumns(inner, inner.width / 2, self.y) orelse return;
         const start = inner.x + (inner.width - ink_width * size / em) / 2;
         var pen: usize = 0;
         for (number) |digit| {
@@ -80,7 +80,7 @@ pub const Line = struct {
             const baseline = top + height;
             if (self.y < baseline - glyph_height or first == end) continue;
             const gy = (self.y - (baseline - glyph_height)) * g.height / glyph_height;
-            self.glyphRow(g, gy, .fitted, first, end - first, g.width, span, color);
+            self.glyphRow(g, gy, .fitted, first, end - first, g.width, columns, color);
         }
     }
 
@@ -104,7 +104,7 @@ pub const Line = struct {
 };
 
 /// Finds the covered sheet columns of a rounded rectangle on one row.
-pub noinline fn roundSpan(rect: SheetRect, radius: usize, y: usize) ?SheetColumnRange {
+pub noinline fn roundedColumns(rect: SheetRect, radius: usize, y: usize) ?SheetColumnRange {
     if (!rect.containsRow(y) or rect.width == 0) return null;
     const r = @min(radius, rect.width / 2, rect.height / 2);
     const distance = @min(y - rect.y, rect.bottom() - 1 - y);

@@ -12,7 +12,7 @@ const SheetRect = value.SheetRect;
 const PaneLayout = geometry.PaneLayout;
 const BaseUnit = geometry.BaseUnit;
 const Line = canvas.Line;
-const roundSpan = canvas.roundSpan;
+const roundedColumns = canvas.roundedColumns;
 const Badge = @import("../detail.zig").Badge;
 const white = palette.white;
 const Mark = palette.Mark;
@@ -63,13 +63,13 @@ pub noinline fn drawBadge(line: Line, bounds: SheetRect, mark: Mark, number: []c
 }
 
 fn drawLeader(line: Line, mark: SheetRect, badge_box: SheetRect, color: Pixel) void {
-    if (routing.Leader.init(mark, badge_box).span(mark, line.y)) |span| line.fill(span.x, span.end(), color);
+    if (routing.Leader.init(mark, badge_box).columns(mark, line.y)) |columns| line.fill(columns.x, columns.end(), color);
 }
 
 fn strokeOutside(line: Line, frame: SheetRect, radius: usize, thickness: usize, color: Pixel, protected: SheetRect) void {
     if (!protected.containsRow(line.y)) return line.stroke(frame, radius, thickness, color);
-    const outer = roundSpan(frame, radius, line.y) orelse return;
-    const inner = roundSpan(frame.inset(thickness), radius -| thickness, line.y) orelse value.SheetColumnRange{ .x = protected.x, .width = protected.width };
+    const outer = roundedColumns(frame, radius, line.y) orelse return;
+    const inner = roundedColumns(frame.inset(thickness), radius -| thickness, line.y) orelse value.SheetColumnRange{ .x = protected.x, .width = protected.width };
     line.fill(outer.x, @min(inner.x, protected.x, outer.end()), color);
     line.fill(@max(inner.end(), protected.right(), outer.x), outer.end(), color);
 }

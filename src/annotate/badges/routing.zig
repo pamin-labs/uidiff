@@ -8,7 +8,7 @@ const geometry = @import("../geometry.zig");
 const canvas = drawing.canvas;
 const palette = drawing.palette;
 const SheetRect = value.SheetRect;
-const roundSpan = canvas.roundSpan;
+const roundedColumns = canvas.roundedColumns;
 const Badge = @import("../detail.zig").Badge;
 const Pixel = value.Pixel;
 const Image = value.Image;
@@ -36,8 +36,8 @@ pub const Leader = struct {
         };
     }
 
-    /// Returns the leader stroke on a sheet row outside the marked pixels.
-    pub fn span(self: Leader, mark: SheetRect, y: usize) ?value.SheetColumnRange {
+    /// Returns the leader's columns on a sheet row outside the marked pixels.
+    pub fn columns(self: Leader, mark: SheetRect, y: usize) ?value.SheetColumnRange {
         if (y < self.first_y or y > self.last_y) return null;
         const dx = @max(self.top_x, self.bottom_x) - @min(self.top_x, self.bottom_x);
         const dy = self.last_y - self.first_y;
@@ -46,7 +46,7 @@ pub const Leader = struct {
         var left = if (self.top_x <= self.bottom_x) self.top_x + start else self.top_x - end;
         var right = 1 + if (self.top_x <= self.bottom_x) self.top_x + end else self.top_x - start;
         if (mark.containsRow(y)) {
-            // A span reaches the mark from only one side.
+            // The leader reaches the mark from only one side.
             if (left < mark.x) right = @min(right, mark.x) else left = @max(left, mark.right());
         }
         return if (left < right) .{ .x = left, .width = right - left } else null;
@@ -123,8 +123,8 @@ fn badgeOnPaint(image: Image, crop: Crop, badge_box: SheetRect) bool {
     var remaining: usize = max_leader_samples;
     var background: ?Pixel = null;
     for (badge_box.y..badge_box.bottom()) |y| {
-        const span = roundSpan(badge_box, badge_box.width / 2, y) orelse continue;
-        const row: SheetRect = .{ .x = span.x, .y = y, .width = span.width, .height = 1 };
+        const columns = roundedColumns(badge_box, badge_box.width / 2, y) orelse continue;
+        const row: SheetRect = .{ .x = columns.x, .y = y, .width = columns.width, .height = 1 };
         if (paintClearance(image, crop, row, &remaining, &background) != .clear) return false;
     }
     return true;
@@ -138,14 +138,14 @@ fn leaderClearance(mark: SheetRect, badge_box: SheetRect, image: Image, crop: Cr
     // A diagonal needs room beside it to stay visually clear of other rows.
     const padding: usize = if (leader.top_x != leader.bottom_x and leader.first_y != leader.last_y) diagonal_clearance else 0;
     for (leader.first_y..leader.last_y + 1) |y| {
-        const span = leader.span(mark, y) orelse continue;
-        const line: SheetRect = .{ .x = span.x, .y = y, .width = span.width, .height = 1 };
+        const columns = leader.columns(mark, y) orelse continue;
+        const line: SheetRect = .{ .x = columns.x, .y = y, .width = columns.width, .height = 1 };
         obstructed = obstructed or overlapsAny(line, obstacles);
         if (!line.overlaps(crop.target)) continue;
-        var start = span.x -| padding;
-        var end = span.end() + padding;
+        var start = columns.x -| padding;
+        var end = columns.end() + padding;
         if (mark.containsRow(y)) {
-            if (span.x < mark.x) end = @min(end, mark.x) else start = @max(start, mark.right());
+            if (columns.x < mark.x) end = @min(end, mark.x) else start = @max(start, mark.right());
         }
         const top = @max(y -| padding, crop.target.y);
         const bottom = @min(y + padding + 1, crop.target.bottom());
