@@ -9,7 +9,6 @@ const Box = uidiff.Box;
 const Pixel = uidiff.Pixel;
 const Kind = uidiff.Kind;
 const region_padding = uidiff.region_padding;
-const min_region_pixels = canvas.block_size * canvas.block_size;
 
 fn sidebarPage() !canvas.Canvas {
     const before = try canvas.Canvas.init(320, 400);
@@ -106,7 +105,7 @@ test "a blank sidebar group keeps a new mark stationary beside inserted cards" {
         try std.testing.expect(expect.hasRegion(result.regions, .after, mark_x + 4, mark_y + 6, .changed));
         try std.testing.expect(expect.hasRegion(result.regions, .after, 560, 150, .inserted));
         try std.testing.expectEqual(@as(usize, 1), result.moves.len);
-        try std.testing.expectEqual(@as(usize, 40), result.moves[0].after.y - result.moves[0].before.y);
+        try std.testing.expectEqual(@as(isize, 40), result.moves[0].displacement());
         try std.testing.expect(result.moves[0].columns.x >= 180);
         try std.testing.expect(result.moves[0].columns.width >= 380);
     }
@@ -243,10 +242,10 @@ test "sparse marks and real extensions survive independent column alignment" {
         var result = try expect.compareCanvases(before, after, 1);
         defer result.deinit(std.testing.allocator);
         try std.testing.expect(expect.hasRegion(result.regions, .after, 120, 50, .inserted));
-        try std.testing.expectEqual(m[2] * m[3] >= min_region_pixels, expect.hasRegion(result.regions, .after, m[0], m[1], .inserted));
+        try std.testing.expectEqual(m[2] * m[3] >= canvas.min_region_pixels, expect.hasRegion(result.regions, .after, m[0], m[1], .inserted));
         var reverse = try expect.compareCanvases(after, before, 1);
         defer reverse.deinit(std.testing.allocator);
-        try std.testing.expectEqual(m[2] * m[3] >= min_region_pixels, expect.hasRegion(reverse.regions, .before, m[0], m[1], .removed));
+        try std.testing.expectEqual(m[2] * m[3] >= canvas.min_region_pixels, expect.hasRegion(reverse.regions, .before, m[0], m[1], .removed));
         after.fill(m[0], m[1], m[2], m[3], canvas.white);
     }
 }
@@ -307,7 +306,7 @@ test "a moved main column describes its own x span beside a fixed sidebar" {
         try std.testing.expectEqual(@as(usize, 1), result.moves.len);
         try std.testing.expectEqual(@as(usize, 96), result.moves[0].columns.x);
         try std.testing.expectEqual(@as(usize, 217), result.moves[0].columns.width);
-        try std.testing.expectEqual(@as(usize, 40), result.moves[0].after.y - result.moves[0].before.y);
+        try std.testing.expectEqual(@as(isize, 40), result.moves[0].displacement());
     }
 }
 
@@ -327,7 +326,7 @@ test "a compact insertion at the end of a narrow column retains its shift" {
     try std.testing.expectEqual(@as(usize, 1), found.regions.len);
     try std.testing.expectEqual(Kind.inserted, found.regions[0].kind());
     try std.testing.expect(found.moves.len != 0);
-    try std.testing.expectEqual(@as(usize, 20), found.moves[0].after.y - found.moves[0].before.y);
+    try std.testing.expectEqual(@as(isize, 20), found.moves[0].displacement());
 }
 
 test "solid overpaints of repeated lines stay two-sided across column widths" {

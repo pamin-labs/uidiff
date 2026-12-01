@@ -116,16 +116,14 @@ const probe_prefix_bytes = 4096;
 /// max_decode_bytes. The caller owns the result.
 pub fn decode(allocator: Allocator, bytes: []const u8, budget_bytes: usize) DecodeError!Decoded {
     if (bytes.len > max_encoded_bytes) return error.ImageTooLarge;
-    inline for (@typeInfo(@TypeOf(formats)).@"struct".field_names) |name| {
-        const format = @field(formats, name);
-        if (format.matches(bytes)) {
-            const tag: Format = @field(Format, name);
+    switch (try detect(bytes)) {
+        inline else => |tag| {
+            const format = @field(formats, @tagName(tag));
             const probed = try probeFormat(format.probe, bytes, budget_bytes);
             const pixels = try format.decode(allocator, bytes, probed.header, probed.budget_bytes);
             return owned(probed.header.size, pixels, tag);
-        }
+        },
     }
-    return error.UnsupportedImageFormat;
 }
 
 /// Reads a file of at most max_encoded_bytes and decodes it within budget_bytes, the
@@ -150,10 +148,14 @@ fn Probed(comptime probe: anytype) type {
 }
 
 fn probeSize(bytes: []const u8, budget_bytes: usize) DecodeError!Size {
+    switch (try detect(bytes)) {
+        inline else => |tag| return (try probeFormat(@field(formats, @tagName(tag)).probe, bytes, budget_bytes)).header.size,
+    }
+}
+
+fn detect(bytes: []const u8) DecodeError!Format {
     inline for (@typeInfo(@TypeOf(formats)).@"struct".field_names) |name| {
-        if (@field(formats, name).matches(bytes)) {
-            return (try probeFormat(@field(formats, name).probe, bytes, budget_bytes)).header.size;
-        }
+        if (@field(formats, name).matches(bytes)) return @field(Format, name);
     }
     return error.UnsupportedImageFormat;
 }

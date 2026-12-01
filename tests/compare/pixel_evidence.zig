@@ -10,7 +10,6 @@ const Box = uidiff.Box;
 const Image = uidiff.Image;
 const Pixel = uidiff.Pixel;
 const Kind = uidiff.Kind;
-const min_region_pixels = canvas.block_size * canvas.block_size;
 
 fn coverageGlyph(image: canvas.Canvas, phase: i32) void {
     const samples = 8;
@@ -187,7 +186,7 @@ test "noise clusters do not reach the minimum by widening the merge gap" {
     defer before.deinit();
     const after = try canvas.Canvas.init(200, 64);
     defer after.deinit();
-    for (0..10) |i| after.red(6 + i * 20, 20, min_region_pixels - 1, 1, 0);
+    for (0..10) |i| after.red(6 + i * 20, 20, canvas.min_region_pixels - 1, 1, 0);
     try expect.count(before, after, 0);
 }
 
@@ -196,7 +195,7 @@ test "high-contrast specks below the minimum are ignored" {
     defer before.deinit();
     const after = try canvas.Canvas.square();
     defer after.deinit();
-    after.red(10, 10, min_region_pixels - 1, 1, 0);
+    after.red(10, 10, canvas.min_region_pixels - 1, 1, 0);
     try expect.count(before, after, 0);
 }
 

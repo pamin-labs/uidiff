@@ -69,7 +69,7 @@ test "repeated row tops align at the inserted row and keep its columns together"
     defer result.deinit(std.testing.allocator);
     try expect.checkRegions(result.regions, &.{.{ .after = expect.paddedBox(8, 58, 228, 34) }});
     try std.testing.expectEqual(@as(usize, 1), result.moves.len);
-    try std.testing.expectEqual(@as(usize, 48), result.moves[0].after.y - result.moves[0].before.y);
+    try std.testing.expectEqual(@as(isize, 48), result.moves[0].displacement());
 }
 
 test "exact panel shifts outrank repeated stationary paint" {
@@ -94,7 +94,7 @@ test "exact panel shifts outrank repeated stationary paint" {
     try std.testing.expectEqual(@as(usize, 1), result.regions.len);
     try std.testing.expect(expect.hasRegion(result.regions, .after, 150, 112, .inserted));
     try std.testing.expectEqual(@as(usize, 1), result.moves.len);
-    try std.testing.expectEqual(@as(usize, 26), result.moves[0].after.y - result.moves[0].before.y);
+    try std.testing.expectEqual(@as(isize, 26), result.moves[0].displacement());
     try std.testing.expect(result.moves[0].columns.width < before.view.width);
 }
 
@@ -214,13 +214,13 @@ test "one or two displacements in a fixed thread get distinct move ranges" {
         defer found.deinit(std.testing.allocator);
         try std.testing.expectEqual(@as(usize, 2), found.regions.len);
         try std.testing.expectEqual(@as(usize, 2), found.moves.len);
-        try std.testing.expectEqual(@as(usize, 20), found.moves[0].after.y - found.moves[0].before.y);
+        try std.testing.expectEqual(@as(isize, 20), found.moves[0].displacement());
         if (remove) {
             try std.testing.expect(expect.hasRegion(found.regions, .before, 50, 255, .removed));
-            try std.testing.expectEqual(@as(usize, 22), found.moves[1].before.y - found.moves[1].after.y);
+            try std.testing.expectEqual(@as(isize, -22), found.moves[1].displacement());
         } else {
             try std.testing.expect(expect.hasRegion(found.regions, .after, 50, 260, .inserted));
-            try std.testing.expectEqual(@as(usize, 40), found.moves[1].after.y - found.moves[1].before.y);
+            try std.testing.expectEqual(@as(isize, 40), found.moves[1].displacement());
         }
     }
 }

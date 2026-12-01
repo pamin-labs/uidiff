@@ -17,6 +17,9 @@ pub const Claim = cases.Claim;
 pub const scale = cases.scale;
 /// Repository directory for generated data.
 pub const directory = cases.directory;
+/// Generated data's directory inside tests/, where the test runners embed
+/// files from.
+pub const embedded_directory = cases.embedded_directory;
 /// Every generated comparison pair.
 pub const all = cases.all;
 /// Headers that claim more memory than one decode may hold.

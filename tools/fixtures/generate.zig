@@ -22,8 +22,8 @@ const Canvas = struct {
     height: usize,
 
     fn init(allocator: Allocator, spec: cases.Case) Allocator.Error!Canvas {
-        const width = spec.width * cases.scale;
-        const height = spec.height * cases.scale;
+        const width = spec.deviceWidth();
+        const height = spec.deviceHeight();
         return .{ .width = width, .height = height, .pixels = try allocator.alloc(Pixel, width * height) };
     }
 
@@ -350,7 +350,7 @@ fn scaled(rect: Rect) report.Box {
 fn save(io: Io, allocator: Allocator, out: Io.Dir, path: []const u8, format: cases.Format, canvas: Canvas) MainError!void {
     var output = Io.Writer.Allocating.init(allocator);
     defer output.deinit();
-    try encode.write(allocator, format, @intCast(canvas.width), @intCast(canvas.height), std.mem.sliceAsBytes(canvas.pixels), &output.writer);
+    try encode.write(allocator, format, canvas.image(), &output.writer);
     try out.writeFile(io, .{ .sub_path = path, .data = output.written() });
 }
 

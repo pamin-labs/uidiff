@@ -84,6 +84,16 @@ const codec_mode: Optimize = .fast;
 const jpeg_public_config = "#define UIDIFF_JPEG_PUBLIC_CONFIG 1\n#include \"build_config.h\"\n#undef UIDIFF_JPEG_PUBLIC_CONFIG\n";
 const png_compression_level = 2;
 const max_pinned_source_bytes = 256 * 1024;
+/// The dependency names build.zig.zon declares.
+const webp_dependency = "libwebp";
+const stb_dependency = "stb";
+const jpeg_dependency = "libjpeg_turbo";
+const zlib_dependency = "zlib_ng";
+/// The libjpeg-turbo bridge, its header and its build configuration.
+const jpeg_bridge_directory = "src/codec/jpeg";
+/// Keeps the fixture codecs from fusing multiply-adds, whose rounding can
+/// differ from one host's compiler output to another's.
+const fixture_float_flag = "-ffp-contract=off";
 /// Keeps clang's coverage instrumentation out of the C decoders under
 /// `zig build test --fuzz`. Zig 0.17's fuzzer reads one PC per edge counter
 /// from `__sancov_pcs1`, as its own backend writes them; clang writes two
@@ -191,15 +201,15 @@ pub fn linkShippedCodecs(b: *Build, module: *Build.Module, target: Build.Resolve
 
 /// Translates the decoder headers only; the encoders' headers are the fixture generator's.
 pub fn addDecoders(b: *Build, target: Build.ResolvedTarget) Decoders {
-    const webp = b.dependency("libwebp", .{});
-    const stb = b.dependency("stb", .{});
-    const jpeg = b.dependency("libjpeg_turbo", .{});
+    const webp = b.dependency(webp_dependency, .{});
+    const stb = b.dependency(stb_dependency, .{});
+    const jpeg = b.dependency(jpeg_dependency, .{});
     const jpeg_config = b.addWriteFiles();
     _ = jpeg_config.add("jconfig.h", jpeg_public_config);
-    const jpeg_c = b.addTranslateC(.{ .root_source_file = b.path("src/codec/jpeg/bridge.h"), .target = target, .optimize = header_mode });
+    const jpeg_c = b.addTranslateC(.{ .root_source_file = b.path(jpeg_bridge_directory ++ "/bridge.h"), .target = target, .optimize = header_mode });
     jpeg_c.addIncludePath(jpeg_config.getDirectory());
     jpeg_c.addIncludePath(jpeg.path("src"));
-    jpeg_c.addIncludePath(b.path("src/codec/jpeg"));
+    jpeg_c.addIncludePath(b.path(jpeg_bridge_directory));
     const stb_c = b.addTranslateC(.{ .root_source_file = b.path("src/codec/png/stb.h"), .target = target, .optimize = header_mode });
     stb_c.addIncludePath(stb.path(""));
     stb_c.defineCMacro("STBI_NO_STDIO", null);
@@ -218,8 +228,8 @@ pub fn addDecoders(b: *Build, target: Build.ResolvedTarget) Decoders {
 /// Configures the generator's C encoders and returns the fixture codec archive
 /// for the caller to link into its uidiff library.
 pub fn addFixtureCodecs(b: *Build, target: Build.ResolvedTarget, generator: *Build.Module) *Build.Step.Compile {
-    const webp = b.dependency("libwebp", .{});
-    const stb = b.dependency("stb", .{});
+    const webp = b.dependency(webp_dependency, .{});
+    const stb = b.dependency(stb_dependency, .{});
     const stb_write = b.addTranslateC(.{ .root_source_file = stb.path("stb_image_write.h"), .target = target, .optimize = fixture_mode });
     stb_write.defineCMacro("STBI_WRITE_NO_STDIO", null);
     const webp_encode = b.addTranslateC(.{ .root_source_file = webp.path("src/webp/encode.h"), .target = target, .optimize = fixture_mode });
@@ -229,19 +239,19 @@ pub fn addFixtureCodecs(b: *Build, target: Build.ResolvedTarget, generator: *Bui
     generator.addImport("stb_write_c", stb_write.createModule());
     generator.addImport("webp_encode_c", webp_encode.createModule());
     generator.addIncludePath(stb.path(""));
-    generator.addCSourceFile(.{ .file = b.path("tools/fixtures/stb_write.c"), .flags = &.{"-ffp-contract=off"} });
+    generator.addCSourceFile(.{ .file = b.path("tools/fixtures/stb_write.c"), .flags = &.{fixture_float_flag} });
     return archive;
 }
 
 /// Compiles the pinned scalar JPEG encoder for the host fixture generator.
 pub fn jpegFixtureModule(b: *Build, generator: Build.LazyPath) *Build.Module {
-    const jpeg = b.dependency("libjpeg_turbo", .{});
+    const jpeg = b.dependency(jpeg_dependency, .{});
     const config = b.addWriteFiles();
     const header = config.add("jpeg_encoder.h", "#include \"jinclude.h\"\n#include \"jpeglib.h\"\n");
     const c = b.addTranslateC(.{ .root_source_file = header, .target = b.graph.host, .optimize = fixture_mode });
     c.addIncludePath(config.getDirectory());
     c.addIncludePath(jpeg.path("src"));
-    c.addIncludePath(b.path("src/codec/jpeg"));
+    c.addIncludePath(b.path(jpeg_bridge_directory));
     const module = b.createModule(.{
         .root_source_file = generator,
         .target = b.graph.host,
@@ -261,7 +271,7 @@ pub fn jpegFixtureModule(b: *Build, generator: Build.LazyPath) *Build.Module {
         if (!std.mem.startsWith(u8, file, "src/") or !std.mem.endsWith(u8, file, ".c")) std.debug.panic("{s}: pinned JPEG source list contains a non-C entry", .{source.name});
         files.append(b.allocator, file) catch @panic("OOM");
     }
-    module.addCSourceFiles(.{ .root = jpeg.path(""), .files = files.items, .flags = &.{"-ffp-contract=off"} });
+    module.addCSourceFiles(.{ .root = jpeg.path(""), .files = files.items, .flags = &.{fixture_float_flag} });
     return module;
 }
 
@@ -277,10 +287,10 @@ fn addDecoderSources(b: *Build, module: *Build.Module, target: Build.ResolvedTar
     const legacy_flags: []const []const u8 = if (mode != .checked) &.{"-Os"} else &.{};
     addStbDecoder(b, module, target, if (mode == .fixture) &.{} else legacy_flags, x86_simd, mode);
     addJpegDecoder(b, module, target, legacy_flags);
-    const webp = b.dependency("libwebp", .{});
+    const webp = b.dependency(webp_dependency, .{});
     module.addIncludePath(webp.path(""));
     const extra_flags: []const []const u8 = switch (mode) {
-        .fixture => &.{ "-DHAVE_CONFIG_H", "-ffp-contract=off" },
+        .fixture => &.{ "-DHAVE_CONFIG_H", fixture_float_flag },
         // uidiff decodes WebP at full size only, so the rescaler is omitted.
         .checked => &.{ "-DWEBP_REDUCE_CSP", "-DWEBP_REDUCE_SIZE" },
         .shipped, .shipped_lto => &.{ "-DWEBP_REDUCE_CSP", "-DWEBP_REDUCE_SIZE", "-Oz" },
@@ -331,7 +341,7 @@ fn addDecoderSources(b: *Build, module: *Build.Module, target: Build.ResolvedTar
 }
 
 fn addJpegDecoder(b: *Build, module: *Build.Module, target: Build.ResolvedTarget, flags: []const []const u8) void {
-    const jpeg = b.dependency("libjpeg_turbo", .{});
+    const jpeg = b.dependency(jpeg_dependency, .{});
     const neon = target.result.cpu.arch == .aarch64 and
         std.Target.aarch64.featureSetHas(target.result.cpu.features, .neon);
     const files = b.addWriteFiles();
@@ -340,9 +350,9 @@ fn addJpegDecoder(b: *Build, module: *Build.Module, target: Build.ResolvedTarget
         &codec_section_flags,
         &fuzz_coverage_flags,
         flags,
-        &.{ "-DNO_GETENV", "-include", b.root.joinString(b.allocator, "src/codec/jpeg/build_config.h") catch @panic("OOM") },
+        &.{ "-DNO_GETENV", "-include", b.root.joinString(b.allocator, jpeg_bridge_directory ++ "/build_config.h") catch @panic("OOM") },
     }) catch @panic("OOM");
-    module.addCSourceFile(.{ .file = b.path("src/codec/jpeg/bridge.c"), .flags = &(codec_section_flags ++ fuzz_coverage_flags) });
+    module.addCSourceFile(.{ .file = b.path(jpeg_bridge_directory ++ "/bridge.c"), .flags = &(codec_section_flags ++ fuzz_coverage_flags) });
     module.addCSourceFiles(.{ .root = jpeg.path("src"), .flags = vendor_flags, .files = &.{
         "jcomapi.c",            "jdapimin.c",           "jdatasrc.c",           "jdhuff.c",
         "jdinput.c",            "jdmarker.c",           "jdphuff.c",            "jmemmgr.c",
@@ -413,7 +423,7 @@ fn configureJpeg(b: *Build, module: *Build.Module, jpeg: *Build.Dependency, file
     module.addIncludePath(files.getDirectory());
     module.addIncludePath(jpeg.path("src"));
     module.addIncludePath(jpeg.path("simd"));
-    module.addIncludePath(b.path("src/codec/jpeg"));
+    module.addIncludePath(b.path(jpeg_bridge_directory));
 }
 
 fn addJpegNeon(b: *Build, jpeg: *Build.Dependency, files: *Build.Step.WriteFile, module: *Build.Module, flags: []const []const u8) void {
@@ -445,7 +455,7 @@ fn modifiedJpeg(b: *Build, source: []const u8) []const u8 {
 
 fn addStbDecoder(b: *Build, module: *Build.Module, target: Build.ResolvedTarget, legacy_flags: []const []const u8, x86_simd: X86Simd, mode: CodecBuild) void {
     addZlibNg(b, module, target, x86_simd, mode);
-    module.addIncludePath(b.dependency("stb", .{}).path(""));
+    module.addIncludePath(b.dependency(stb_dependency, .{}).path(""));
     module.addIncludePath(b.path("src/codec"));
     module.addCSourceFile(.{
         .file = b.path("src/codec/png/stb.c"),
@@ -457,7 +467,7 @@ fn addStbDecoder(b: *Build, module: *Build.Module, target: Build.ResolvedTarget,
 
 /// zlib-ng's CMake generates three headers; derive them from the pinned sources.
 fn zlibHeaders(b: *Build, target: Build.ResolvedTarget) *Build.Step.WriteFile {
-    const zlib = b.dependency("zlib_ng", .{});
+    const zlib = b.dependency(zlib_dependency, .{});
     const files = b.addWriteFiles();
     var api = readDependencySource(b, zlib, "zlib-ng.h.in");
     api.replaceExactly(b.allocator, "@ZLIB_SYMBOL_PREFIX@", "", 2);
@@ -553,7 +563,7 @@ fn zlibDispatch(b: *Build, zlib: *Build.Dependency) Build.LazyPath {
 
 /// Builds the zlib stream and PNG checksums with the available CPU kernels.
 fn addZlibNg(b: *Build, module: *Build.Module, target: Build.ResolvedTarget, x86_simd: X86Simd, mode: CodecBuild) void {
-    const zlib = b.dependency("zlib_ng", .{});
+    const zlib = b.dependency(zlib_dependency, .{});
     const headers = zlibHeaders(b, target).getDirectory();
     module.addIncludePath(headers);
     module.addIncludePath(zlib.path(""));

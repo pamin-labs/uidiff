@@ -166,16 +166,25 @@ test "8-bit grayscale decodes to opaque RGBA and releases partial allocations" {
 }
 
 test "only complete 8-bit Huffman frame headers are accepted" {
-    var header = "\xff\xd8\xff\xc2\x00\x0b\x08\x00\x01\x00\x02\x01\x01\x11\x00".*;
+    const jpeg = @import("../testing/jpeg.zig");
+    var header = jpeg.soi ++ jpeg.startOfFrame(.progressive, 2, 1);
     try std.testing.expectEqual(Size{ .width = 2, .height = 1 }, (try probe(&header)).size);
     try std.testing.expectError(error.InvalidImage, probe(header[0 .. header.len - 1]));
     header[6] = 12;
     try std.testing.expectError(error.InvalidImage, probe(&header));
     header[6] = sample_precision;
     const supported = header;
-    for ([_]u8{ 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf }) |marker| {
-        header[3] = marker;
-        try std.testing.expectError(error.InvalidImage, probe(&(header ++ supported[2..].*)));
+    const refused = [_][2]u8{
+        .{ lossless_frame, lossless_frame },
+        .{ differential_frame_first, differential_frame_last },
+        .{ arithmetic_frame_first, arithmetic_frame_last },
+        .{ differential_arithmetic_frame_first, differential_arithmetic_frame_last },
+    };
+    for (refused) |markers| {
+        for (markers[0]..markers[1] + 1) |marker| {
+            header[3] = @intCast(marker);
+            try std.testing.expectError(error.InvalidImage, probe(&(header ++ supported[2..].*)));
+        }
     }
 }
 
