@@ -4,6 +4,8 @@ const std = @import("std");
 /// Frame markers used by the baseline and progressive fixtures.
 pub const Frame = enum(u8) { baseline = 0xc0, progressive = 0xc2 };
 
+/// Start-of-image marker.
+pub const soi = "\xff\xd8".*;
 /// End-of-image marker.
 pub const eoi = "\xff\xd9".*;
 /// A single grayscale block with one Huffman code each for DC zero and EOB.
@@ -19,9 +21,17 @@ const progressive_header = frame(.progressive);
 pub fn frame(kind: Frame) [124]u8 {
     const quantization: [64]u8 = @splat(1);
     const huffman_tail: [16]u8 = @splat(0);
-    return "\xff\xd8\xff\xdb\x00\x43\x00".* ++ quantization ++
-        [_]u8{ 0xff, @backingInt(kind) } ++ "\x00\x0b\x08\x00\x01\x00\x01\x01\x01\x11\x00".* ++
+    return soi ++ "\xff\xdb\x00\x43\x00".* ++ quantization ++ startOfFrame(kind, 1, 1) ++
         "\xff\xc4\x00\x26\x00\x01".* ++ huffman_tail ++ "\x10\x01".* ++ huffman_tail;
+}
+
+/// A start-of-frame segment for one 8-bit grayscale component of the given
+/// size, sampled 1×1 with quantization table 0.
+pub fn startOfFrame(kind: Frame, width: u16, height: u16) [13]u8 {
+    var segment = [_]u8{ 0xff, @backingInt(kind), 0x00, 0x0b, 0x08, 0, 0, 0, 0, 0x01, 0x01, 0x11, 0x00 };
+    std.mem.writeInt(u16, segment[5..7], height, .big);
+    std.mem.writeInt(u16, segment[7..9], width, .big);
+    return segment;
 }
 
 /// A 1×1 progressive frame whose scans each send one bit plane of one zero
