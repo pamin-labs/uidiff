@@ -9,17 +9,17 @@ pub fn hasDisplacedContent(anchors: []const band.Match, before: band.Keys, after
     for (anchors) |anchor| {
         if (anchor.displacement() == 0) continue;
         var left_source = false;
-        var reached_destination = false;
+        var reached_target = false;
         for (0..anchor.height) |row| {
-            const old = anchor.before + row;
-            const new = anchor.after + row;
-            if (before[old] != after[new]) continue;
+            const before_y = anchor.before + row;
+            const after_y = anchor.after + row;
+            if (before[before_y] != after[after_y]) continue;
             // A repeat left in place is equally good evidence for a local
             // edit. The two ends of a moved solid run can differ on
             // different rows when their ranges overlap.
-            left_source = left_source or before[old] != after[old];
-            reached_destination = reached_destination or before[new] != after[new];
-            if (left_source and reached_destination) return true;
+            left_source = left_source or before[before_y] != after[before_y];
+            reached_target = reached_target or before[after_y] != after[after_y];
+            if (left_source and reached_target) return true;
         }
     }
     return false;
@@ -62,23 +62,23 @@ pub fn extend(content: []band.Match, count: *usize, m: band.Match) void {
 }
 
 /// Aligns the foreground keys and restores their original row indices.
-pub fn alignContent(before: band.Keys, after: band.Keys, old_background: ?u64, new_background: ?u64, explained: usize, frontier: []search.Diagonal, raw: []band.Match, filtered: []u64) ?[]const band.Match {
-    const before_keys = selectContent(before, old_background, new_background, filtered[0..before.len]);
-    const after_keys = selectContent(after, old_background, new_background, filtered[before.len..]);
+pub fn alignContent(before: band.Keys, after: band.Keys, before_background: ?u64, after_background: ?u64, explained: usize, frontier: []search.Diagonal, raw: []band.Match, filtered: []u64) ?[]const band.Match {
+    const before_keys = selectContent(before, before_background, after_background, filtered[0..before.len]);
+    const after_keys = selectContent(after, before_background, after_background, filtered[before.len..]);
     if (@min(before_keys.len, after_keys.len) <= explained) return null;
 
     const problem = search.Problem.init(before_keys, after_keys);
     const edits = problem.distance(search.editBudget(@max(before_keys.len, after_keys.len)), frontier) orelse return null;
     if ((before_keys.len + after_keys.len - edits) / 2 <= explained) return null;
     const matches = problem.matches(edits, frontier, raw) orelse return null;
-    restoreRows(before, old_background, new_background, raw[0..matches.len], .before);
-    restoreRows(after, old_background, new_background, raw[0..matches.len], .after);
+    restoreRows(before, before_background, after_background, raw[0..matches.len], .before);
+    restoreRows(after, before_background, after_background, raw[0..matches.len], .after);
     return matches;
 }
 
 /// Reports whether a row key differs from both images’ background keys.
-pub fn isContent(key: u64, old_background: ?u64, new_background: ?u64) bool {
-    return key != old_background and key != new_background;
+pub fn isContent(key: u64, before_background: ?u64, after_background: ?u64) bool {
+    return key != before_background and key != after_background;
 }
 
 /// Finds the most frequent row key in the supplied image.
@@ -97,22 +97,22 @@ pub fn background(counts: *std.AutoHashMapUnmanaged(u64, usize), rows: band.Keys
     return key;
 }
 
-fn selectContent(input: band.Keys, old_background: ?u64, new_background: ?u64, output: []u64) band.Keys {
+fn selectContent(input: band.Keys, before_background: ?u64, after_background: ?u64, output: []u64) band.Keys {
     var len: usize = 0;
     for (input) |key| {
-        if (!isContent(key, old_background, new_background)) continue;
+        if (!isContent(key, before_background, after_background)) continue;
         output[len] = key;
         len += 1;
     }
     return output[0..len];
 }
 
-fn restoreRows(input: band.Keys, old_background: ?u64, new_background: ?u64, matches: []band.Match, comptime field: enum { before, after }) void {
+fn restoreRows(input: band.Keys, before_background: ?u64, after_background: ?u64, matches: []band.Match, comptime field: enum { before, after }) void {
     var selected: usize = 0;
     var next: usize = 0;
     for (input, 0..) |key, row| {
         if (next == matches.len) break;
-        if (!isContent(key, old_background, new_background)) continue;
+        if (!isContent(key, before_background, after_background)) continue;
         if (@field(matches[next], @tagName(field)) == selected) {
             @field(matches[next], @tagName(field)) = row;
             next += 1;

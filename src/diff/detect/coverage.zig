@@ -1,5 +1,5 @@
 //! Coverage that anti-aliasing redistributes around an edge: clearing it from
-//! moved rows and recognising it on rows that stayed.
+//! moved rows and recognizing it on rows that stayed.
 const std = @import("std");
 const value = @import("../../value.zig");
 const mask = @import("../mask.zig");
@@ -62,27 +62,27 @@ pub fn edgeContrast(a: SampledRaster, x: usize, y: usize) i32 {
 /// Reports whether the change at (x, y) only redistributes coverage within
 /// its neighborhood in both images, for rows that did not move.
 pub fn stationaryCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize) bool {
-    const old_x = a.x + x;
-    const old_y = a.y + y;
+    const image_x = a.x + x;
+    const image_y = a.y + y;
     const pair: value.Pair = .{ .before = a.image, .after = b.image };
-    const around: Neighborhood = .init(old_x, old_y, moved_radius_px, pair.common());
+    const around: Neighborhood = .init(image_x, image_y, moved_radius_px, pair.common());
     const origin_x = around.x.first;
     const origin_y = around.y.first;
     const width = around.x.len();
     const height = around.y.len();
     const before = SampledRaster.init(.{ .image = a.image, .x = origin_x, .y = origin_y, .width = width, .height = height });
     const after = SampledRaster.init(.{ .image = b.image, .x = origin_x, .y = origin_y, .width = width, .height = height });
-    return redistributedCoverage(before, after, old_x - origin_x, old_y - origin_y);
+    return redistributedCoverage(before, after, image_x - origin_x, image_y - origin_y);
 }
 
-fn recoloredStroke(old: []const Pixel, new: []const Pixel, x: usize) ?value.ColumnRange {
-    const before = old[x];
-    const after = new[x];
-    if (!value.bothOpaque(before, after) or distance.channelDelta(before, after) <= distance.faint_speck_delta) return null;
+fn recoloredStroke(before_row: []const Pixel, after_row: []const Pixel, x: usize) ?value.ColumnRange {
+    const old = before_row[x];
+    const new = after_row[x];
+    if (!value.bothOpaque(old, new) or distance.channelDelta(old, new) <= distance.faint_speck_delta) return null;
     var left = x;
-    while (left > 0 and value.samePixel(old[left - 1], before) and value.samePixel(new[left - 1], after)) left -= 1;
+    while (left > 0 and value.samePixel(before_row[left - 1], old) and value.samePixel(after_row[left - 1], new)) left -= 1;
     var right = x + 1;
-    while (right < old.len and value.samePixel(old[right], before) and value.samePixel(new[right], after)) right += 1;
+    while (right < before_row.len and value.samePixel(before_row[right], old) and value.samePixel(after_row[right], new)) right += 1;
     return if (right - left >= min_recolored_stroke_px) .{ .x = left, .width = right - left } else null;
 }
 
@@ -91,8 +91,8 @@ fn redistributedCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize)
     const new = b.at(x, y);
     if (!value.bothOpaque(old, new)) return false;
 
-    const highest_delta = distance.channelDelta(old, new);
-    if (highest_delta * divisor > @max(edgeContrast(a, x, y), edgeContrast(b, x, y)) or
+    const delta_max = distance.channelDelta(old, new);
+    if (delta_max * divisor > @max(edgeContrast(a, x, y), edgeContrast(b, x, y)) or
         !coverageEdge(a, x, y, old) or !coverageEdge(b, x, y, new)) return false;
 
     const around: Neighborhood = .init(x, y, moved_radius_px, .{ .width = a.width, .height = a.height });
@@ -137,7 +137,7 @@ fn redistributedCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize)
             channel_index = c;
         }
     }
-    if (highest_delta * divisor > max_contrast) return false;
+    if (delta_max * divisor > max_contrast) return false;
     return coverageBlend(old, dark, light, channel_index, max_contrast) and coverageBlend(new, dark, light, channel_index, max_contrast);
 }
 
@@ -173,14 +173,14 @@ test "moved coverage clears a balanced edge redraw and keeps a stroke weight edi
     const ink: Pixel = .{ 64, 64, 64, 255 };
     const lower: Pixel = .{ 124, 124, 124, 255 };
     const higher: Pixel = .{ 164, 164, 164, 255 };
-    var old: [width * height]Pixel = @splat(background);
-    for (0..height) |row| old[row * width + edge_x ..][0..3].* = .{ lower, ink, higher };
-    const a: Raster = .{ .image = .{ .width = width, .height = height, .pixels = &old }, .x = 0, .y = 0, .width = width, .height = height };
+    var before_pixels: [width * height]Pixel = @splat(background);
+    for (0..height) |row| before_pixels[row * width + edge_x ..][0..3].* = .{ lower, ink, higher };
+    const a: Raster = .{ .image = .{ .width = width, .height = height, .pixels = &before_pixels }, .x = 0, .y = 0, .width = width, .height = height };
     for ([_]Pixel{ lower, higher }, [_]mask.Cell{ .clear, .changed }) |right_edge, expected| {
-        var new = old;
-        for (0..height) |row| new[row * width + edge_x ..][0..3].* = .{ higher, ink, right_edge };
+        var after_pixels = before_pixels;
+        for (0..height) |row| after_pixels[row * width + edge_x ..][0..3].* = .{ higher, ink, right_edge };
         var b = a;
-        b.image.pixels = &new;
+        b.image.pixels = &after_pixels;
         var cells: [width * height]mask.Cell = @splat(.clear);
         cells[left] = .changed;
         cells[right] = if (value.samePixel(higher, right_edge)) .clear else .changed;

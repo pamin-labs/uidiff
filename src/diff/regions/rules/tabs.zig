@@ -2,7 +2,7 @@
 
 const std = @import("std");
 const candidate = @import("../candidate.zig");
-const bounds = @import("bounds.zig");
+const device = @import("device.zig");
 const Pass = @import("pass.zig").Pass;
 const scrim = @import("scrim.zig");
 const value = @import("../../../value.zig");
@@ -41,14 +41,14 @@ fn boxAbove(_: void, a: Box, b: Box) bool {
 }
 
 fn indicatorTransfer(pair: value.Pair, a: Box, b: Box) ?value.Pixel {
-    const ax: usize = bounds.deviceIndex(a.x + a.width / 2);
-    const bx: usize = bounds.deviceIndex(b.x + b.width / 2);
-    const y: usize = bounds.deviceIndex(a.y + a.height / 2);
+    const ax: usize = device.index(a.x + a.width / 2);
+    const bx: usize = device.index(b.x + b.width / 2);
+    const y: usize = device.index(a.y + a.height / 2);
     const old_indicator = pair.before.row(y)[ax];
     const new_indicator = pair.after.row(y)[ax];
     if (value.samePixel(old_indicator, new_indicator) or !value.samePixel(old_indicator, pair.after.row(y)[bx]) or
         !value.samePixel(new_indicator, pair.before.row(y)[bx])) return null;
-    const gap: usize = bounds.deviceIndex((a.right() + b.x) / 2);
+    const gap: usize = device.index((a.right() + b.x) / 2);
     const background = pair.before.row(y)[gap];
     if (!value.samePixel(background, pair.after.row(y)[gap]) or
         (!value.samePixel(background, old_indicator) and !value.samePixel(background, new_indicator))) return null;
@@ -64,12 +64,12 @@ fn labelTransfer(pair: value.Pair, label: Box, a: Box, b: Box, background: value
 }
 
 fn labelInk(image: Image, label: Box, indicator: Box, background: value.Pixel) value.Pixel {
-    const x: usize = bounds.deviceIndex(@max(indicator.x, label.x));
-    const right: usize = bounds.deviceIndex(@min(indicator.right(), label.right()));
+    const x: usize = device.index(@max(indicator.x, label.x));
+    const right: usize = device.index(@min(indicator.right(), label.right()));
     var ink = background;
     var contrast: f32 = 0;
     if (x >= right) return ink;
-    for (@as(usize, bounds.deviceIndex(label.y))..@as(usize, bounds.deviceIndex(label.bottom()))) |y| {
+    for (@as(usize, device.index(label.y))..@as(usize, device.index(label.bottom()))) |y| {
         for (image.row(y)[x..right]) |p| {
             const distance = scrim.toneDistance(p, background);
             if (distance > contrast) {

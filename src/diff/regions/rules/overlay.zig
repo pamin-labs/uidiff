@@ -1,7 +1,7 @@
 //! Recognizes full-viewport scrims and their opaque panels.
 
 const std = @import("std");
-const bounds = @import("bounds.zig");
+const device = @import("device.zig");
 const scrim = @import("scrim.zig");
 const value = @import("../../../value.zig");
 const Box = value.Box;
@@ -11,9 +11,9 @@ const Region = value.Region;
 // enough contrast to distinguish a scrim from a replacement solid color.
 const min_scrim_extent_px = 24;
 
-const scrim_sample_pitch = 4;
+const scrim_sample_pitch_px = 4;
 
-const scrim_fit_pitch = 8;
+const scrim_fit_pitch_px = 8;
 
 const scrim_fit_margin_divisor = 4;
 
@@ -36,10 +36,10 @@ const scrim_window_contrast = 12.0;
 pub fn classify(region: *Region, pair: value.Pair, scale: value.Scale) void {
     if (pair.before.width != pair.after.width or pair.before.height != pair.after.height) return;
     const viewport = Box.fromPixels(0, 0, pair.before.width, pair.before.height);
-    const old = region.before orelse return;
-    const new = region.after orelse return;
-    if (!std.meta.eql(old, viewport) or !std.meta.eql(new, viewport)) return;
-    const radius: usize = bounds.deviceIndex(@min(scale.toDevice(scrim_shadow_radius), max_scrim_shadow_radius_px));
+    const before_box = region.before orelse return;
+    const after_box = region.after orelse return;
+    if (!std.meta.eql(before_box, viewport) or !std.meta.eql(after_box, viewport)) return;
+    const radius: usize = device.index(@min(scale.toDevice(scrim_shadow_radius), max_scrim_shadow_radius_px));
     if (overlaid(pair, radius)) region.before = null else if (overlaid(value.reversePair(pair), radius)) region.after = null;
 }
 
@@ -49,17 +49,17 @@ fn checkScrimShadow(pair: value.Pair, panel: value.PixelRect, radius: usize, sha
     const right = panel.right();
     const bottom = panel.bottom();
     var y: usize = 0;
-    while (true) : (y = @min(y + scrim_sample_pitch, last_y)) {
-        const old = pair.before.row(y);
-        const new = pair.after.row(y);
+    while (true) : (y = @min(y + scrim_sample_pitch_px, last_y)) {
+        const before_row = pair.before.row(y);
+        const after_row = pair.after.row(y);
         const in_panel_rows = y >= panel.y and y < bottom;
         var x: usize = 0;
-        while (true) : (x = @min(x + scrim_sample_pitch, last_x)) {
+        while (true) : (x = @min(x + scrim_sample_pitch_px, last_x)) {
             const inside = in_panel_rows and x >= panel.x and x < right;
             if (!inside) {
-                const matches = shade.matches(old[x], new[x]);
+                const matches = shade.matches(before_row[x], after_row[x]);
                 if (!matches and (y < panel.y -| radius or y >= bottom + radius or
-                    x < panel.x -| radius or x >= right + radius or !shade.shadow(old[x], new[x]))) return false;
+                    x < panel.x -| radius or x >= right + radius or !shade.shadow(before_row[x], after_row[x]))) return false;
             }
             if (x == last_x) break;
         }
@@ -119,12 +119,12 @@ noinline fn fitScrim(pair: value.Pair) ?scrim.Scrim {
     var dark_overlay: Channels = undefined;
     const margin = pair.before.height / scrim_fit_margin_divisor;
     var y: usize = 0;
-    while (y < pair.before.height) : (y += scrim_fit_pitch) {
+    while (y < pair.before.height) : (y += scrim_fit_pitch_px) {
         if (y >= margin and y < pair.before.height - margin) continue;
         const source = pair.before.row(y);
         const dimmed = pair.after.row(y);
         var x: usize = 0;
-        while (x < pair.before.width) : (x += scrim_fit_pitch) {
+        while (x < pair.before.width) : (x += scrim_fit_pitch_px) {
             const a: Channels = source[x];
             const b: Channels = dimmed[x];
             if (!value.bothOpaque(a, b)) return null;

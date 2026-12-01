@@ -2,7 +2,7 @@
 
 const std = @import("std");
 const candidate = @import("../candidate.zig");
-const bounds = @import("bounds.zig");
+const device = @import("device.zig");
 const Pass = @import("pass.zig").Pass;
 const text_lines = @import("text_lines.zig");
 const value = @import("../../../value.zig");
@@ -84,36 +84,36 @@ pub noinline fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize)
 }
 
 noinline fn commonCard(a: Region, b: Region, pair: value.Pair, scale: value.Scale) ?Box {
-    const p = a.before orelse return null;
-    const q = b.before orelse return null;
-    const r = a.after orelse return null;
-    const s = b.after orelse return null;
-    if (!std.meta.eql(p, r) or !std.meta.eql(q, s)) return null;
-    const overlap = @min(p.right(), q.right()) - @max(p.x, q.x);
-    const gap_px = @max(p.y, q.y) - @min(p.bottom(), q.bottom());
+    const before_a = a.before orelse return null;
+    const before_b = b.before orelse return null;
+    const after_a = a.after orelse return null;
+    const after_b = b.after orelse return null;
+    if (!std.meta.eql(before_a, after_a) or !std.meta.eql(before_b, after_b)) return null;
+    const overlap = @min(before_a.right(), before_b.right()) - @max(before_a.x, before_b.x);
+    const gap_px = @max(before_a.y, before_b.y) - @min(before_a.bottom(), before_b.bottom());
     if (overlap <= 0 or gap_px < 0 or gap_px > scale.toDevice(stack_gap)) return null;
-    const ink = Box.unite(p, q).?;
+    const ink = Box.unite(before_a, before_b).?;
     const max_height = scale.toDevice(compact_card_height);
     const max_width = scale.toDevice(compact_card_width);
     if (ink.height >= max_height or ink.width >= max_width) return null;
-    const ink_columns: value.ColumnRange = .{ .x = bounds.deviceIndex(ink.x), .width = bounds.deviceIndex(ink.width) };
-    const y: usize = bounds.deviceIndex(ink.y);
+    const ink_columns: value.ColumnRange = .{ .x = device.index(ink.x), .width = device.index(ink.width) };
+    const y: usize = device.index(ink.y);
     const search = cards.CardSearch.compact(ink_columns, max_height, scale.toDevice(card_corner_reach));
-    const old_card = cards.enclosingCard(pair.before, ink_columns, .{ .x = 0, .width = pair.before.width }, y, search) orelse return null;
-    if (old_card.bottom() < @as(usize, bounds.deviceIndex(ink.bottom())) or
-        @as(f64, @floatFromInt(old_card.width)) > max_width) return null;
-    const new_card = cards.enclosingCard(pair.after, ink_columns, .{ .x = 0, .width = pair.after.width }, y, search) orelse return null;
-    if (!std.meta.eql(old_card, new_card)) return null;
-    return Box.fromPixels(old_card.x, old_card.y, old_card.width, old_card.height);
+    const before_card = cards.enclosingCard(pair.before, ink_columns, .{ .x = 0, .width = pair.before.width }, y, search) orelse return null;
+    if (before_card.bottom() < @as(usize, device.index(ink.bottom())) or
+        @as(f64, @floatFromInt(before_card.width)) > max_width) return null;
+    const after_card = cards.enclosingCard(pair.after, ink_columns, .{ .x = 0, .width = pair.after.width }, y, search) orelse return null;
+    if (!std.meta.eql(before_card, after_card)) return null;
+    return Box.fromPixels(before_card.x, before_card.y, before_card.width, before_card.height);
 }
 
 fn removeCardParts(boxes: []candidate.Candidate, card: usize, cover: Box) usize {
     var len: usize = 0;
     for (boxes, 0..) |part, index| {
         if (index != card) {
-            if (part.region.before) |old| if (part.region.after) |new| {
-                const same_position = std.meta.eql(old, new);
-                if (same_position and cover.overlap(old) == old.width * old.height) continue;
+            if (part.region.before) |before_box| if (part.region.after) |after_box| {
+                const same_position = std.meta.eql(before_box, after_box);
+                if (same_position and cover.overlap(before_box) == before_box.width * before_box.height) continue;
             };
         }
         boxes[len] = part;
@@ -125,21 +125,21 @@ fn removeCardParts(boxes: []candidate.Candidate, card: usize, cover: Box) usize 
 fn stacked(a: Region, b: Region, pair: value.Pair, max_gap_px: f64) bool {
     if ((a.before == null) != (b.before == null) or (a.after == null) != (b.after == null)) return false;
     if (a.before != null and a.after != null) return false;
-    const p = a.before orelse a.after orelse return false;
-    const q = b.before orelse b.after orelse return false;
+    const box_a = a.before orelse a.after orelse return false;
+    const box_b = b.before orelse b.after orelse return false;
     const image = if (a.before != null) pair.before else pair.after;
-    const shared = @min(p.right(), q.right()) - @max(p.x, q.x);
-    if (shared < stack_overlap * @min(p.width, q.width)) return false;
-    const upper, const lower = if (p.y <= q.y) .{ p, q } else .{ q, p };
+    const shared = @min(box_a.right(), box_b.right()) - @max(box_a.x, box_b.x);
+    if (shared < stack_overlap * @min(box_a.width, box_b.width)) return false;
+    const upper, const lower = if (box_a.y <= box_b.y) .{ box_a, box_b } else .{ box_b, box_a };
     const gap_px = lower.y - upper.bottom();
     if (gap_px > max_gap_px) return false;
     if (gap_px <= 0) return true;
     // The collector has already bounded these whole pixel boxes to their image.
-    const left: usize = bounds.deviceIndex(@min(p.x, q.x));
-    const right: usize = bounds.deviceIndex(@max(p.right(), q.right()));
+    const left: usize = device.index(@min(box_a.x, box_b.x));
+    const right: usize = device.index(@max(box_a.right(), box_b.right()));
     // Edge coverage can finish one row beyond the component bounds.
-    const first: usize = bounds.deviceIndex(upper.bottom() + 1);
-    const end: usize = bounds.deviceIndex(@max(upper.bottom() + 1, lower.y - 1));
+    const first: usize = device.index(upper.bottom() + 1);
+    const end: usize = device.index(@max(upper.bottom() + 1, lower.y - 1));
     for (first..end) |y| {
         const row = image.row(y)[left..right];
         for (row[1..]) |p_ink| {
@@ -152,27 +152,27 @@ fn stacked(a: Region, b: Region, pair: value.Pair, max_gap_px: f64) bool {
 }
 
 noinline fn shiftedSideways(a: Region, b: Region, pair: value.Pair) bool {
-    const p = a.before orelse return false;
-    const q = b.before orelse return false;
-    const pa = a.after orelse return false;
-    const qa = b.after orelse return false;
-    if (@abs(p.y - q.y) > 1 or @abs(p.bottom() - q.bottom()) > 1 or p.y != pa.y or q.y != qa.y) return false;
+    const before_a = a.before orelse return false;
+    const before_b = b.before orelse return false;
+    const after_a = a.after orelse return false;
+    const after_b = b.after orelse return false;
+    if (@abs(before_a.y - before_b.y) > 1 or @abs(before_a.bottom() - before_b.bottom()) > 1 or before_a.y != after_a.y or before_b.y != after_b.y) return false;
     // The collector has already bounded these whole pixel boxes to their image.
-    const left: usize = bounds.deviceIndex(@min(p.x, q.x));
-    const right: usize = bounds.deviceIndex(@min(@max(p.right(), q.right()), @as(f64, @floatFromInt(pair.common().width))));
-    const top: usize = bounds.deviceIndex(@min(p.y, q.y));
-    const height: usize = bounds.deviceIndex(@max(p.bottom(), q.bottom()) - @as(f64, @floatFromInt(top)));
+    const left: usize = device.index(@min(before_a.x, before_b.x));
+    const right: usize = device.index(@min(@max(before_a.right(), before_b.right()), @as(f64, @floatFromInt(pair.common().width))));
+    const top: usize = device.index(@min(before_a.y, before_b.y));
+    const height: usize = device.index(@max(before_a.bottom(), before_b.bottom()) - @as(f64, @floatFromInt(top)));
     if (right <= left + 2 or height == 0 or top + height > pair.common().height) return false;
-    const reach: usize = bounds.deviceIndex(@min(max_sideways_shift_px, @max(p.width, q.width)));
+    const reach: usize = device.index(@min(max_sideways_shift_px, @max(before_a.width, before_b.width)));
     const count: usize = @min(shift_samples, height);
     for (1..reach + 1) |distance| {
         for ([_]bool{ false, true }) |rightward| {
             const start = if (rightward) @max(left, distance) else left;
             const end = if (rightward) right else @min(right, pair.before.width -| distance);
             if (start >= end) continue;
-            const from = if (rightward) left -| distance else left + distance;
+            const source = if (rightward) left -| distance else left + distance;
             const stride: usize = 1 + (end - start - 1) / shift_columns;
-            const middle = shiftEvidence(pair.before.row(top + height / 2), pair.after.row(top + height / 2), start, end, from, stride);
+            const middle = shiftEvidence(pair.before.row(top + height / 2), pair.after.row(top + height / 2), start, end, source, stride);
             if (2 * middle.explained < middle.changed or middle.same == 0) continue;
             var seen: usize = 0;
             var same: usize = 0;
@@ -180,7 +180,7 @@ noinline fn shiftedSideways(a: Region, b: Region, pair: value.Pair) bool {
             var explained: usize = 0;
             for (0..count) |i| {
                 const y = top + (2 * i + 1) * height / (2 * count);
-                const row = shiftEvidence(pair.before.row(y), pair.after.row(y), start, end, from, stride);
+                const row = shiftEvidence(pair.before.row(y), pair.after.row(y), start, end, source, stride);
                 seen += 1 + (end - start - 1) / stride;
                 same += row.same;
                 changed += row.changed;
@@ -192,10 +192,10 @@ noinline fn shiftedSideways(a: Region, b: Region, pair: value.Pair) bool {
     return false;
 }
 
-noinline fn shiftEvidence(old: []const value.Pixel, new: []const value.Pixel, start: usize, end: usize, from: usize, stride: usize) struct { changed: usize, explained: usize, same: usize } {
-    const original = old[start..end];
-    const shifted = old[from..][0..original.len];
-    const current = new[start..end];
+noinline fn shiftEvidence(before_row: []const value.Pixel, after_row: []const value.Pixel, start: usize, end: usize, source: usize, stride: usize) struct { changed: usize, explained: usize, same: usize } {
+    const original = before_row[start..end];
+    const shifted = before_row[source..][0..original.len];
+    const current = after_row[start..end];
     var same: usize = 0;
     var changed: usize = 0;
     var explained: usize = 0;

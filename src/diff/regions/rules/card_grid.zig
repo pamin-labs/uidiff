@@ -2,7 +2,7 @@
 
 const std = @import("std");
 const candidate = @import("../candidate.zig");
-const bounds = @import("bounds.zig");
+const device = @import("device.zig");
 const Pass = @import("pass.zig").Pass;
 const value = @import("../../../value.zig");
 const pixel = @import("../../pixel.zig");
@@ -45,13 +45,13 @@ fn pairCardGrid(boxes: []candidate.Candidate, pass: *const Pass) void {
         top = @min(top, slot.y);
         bottom = @max(bottom, slot.bottom());
     }
-    const old_to_left = shiftedGrid(pair, row, bounds.deviceIndex(top), bounds.deviceIndex(bottom));
-    if (!old_to_left and !shiftedGrid(value.reversePair(pair), row, bounds.deviceIndex(top), bounds.deviceIndex(bottom))) return;
+    const before_to_left = shiftedGrid(pair, row, device.index(top), device.index(bottom));
+    if (!before_to_left and !shiftedGrid(value.reversePair(pair), row, device.index(top), device.index(bottom))) return;
     // Each translated slot has an exact counterpart. The only unpaired
     // slot is the card at the start of the row, in either direction.
-    boxes[0].region = if (old_to_left) .{ .before = first } else .{ .after = first };
-    for (boxes[1..], row[1..], row[0 .. row.len - 1]) |*entry, from, to| {
-        entry.region = if (old_to_left) .{ .before = from, .after = to } else .{ .before = to, .after = from };
+    boxes[0].region = if (before_to_left) .{ .before = first } else .{ .after = first };
+    for (boxes[1..], row[1..], row[0 .. row.len - 1]) |*entry, source, target| {
+        entry.region = if (before_to_left) .{ .before = source, .after = target } else .{ .before = target, .after = source };
     }
 }
 
@@ -60,17 +60,17 @@ fn boxLeftOf(_: void, a: Box, b: Box) bool {
 }
 
 fn shiftedGrid(pair: value.Pair, slots: []const Box, top: usize, bottom: usize) bool {
-    const width: usize = bounds.deviceIndex(slots[0].width);
-    const last: usize = bounds.deviceIndex(slots[slots.len - 1].x);
+    const width: usize = device.index(slots[0].width);
+    const last: usize = device.index(slots[slots.len - 1].x);
     const background = pair.after.row(top)[last];
     for (top..bottom) |y| {
         for (pair.after.rowRun(y, .{ .x = last, .width = width })) |p| if (!value.samePixel(p, background)) return false;
     }
-    for (slots[1..], slots[0 .. slots.len - 1]) |old, new| {
-        const from: usize = bounds.deviceIndex(old.x);
-        const to: usize = bounds.deviceIndex(new.x);
+    for (slots[1..], slots[0 .. slots.len - 1]) |before_slot, after_slot| {
+        const source: usize = device.index(before_slot.x);
+        const target: usize = device.index(after_slot.x);
         for (top..bottom) |y| {
-            if (!pixel.sameRun(pair.before.rowRun(y, .{ .x = from, .width = width }), pair.after.rowRun(y, .{ .x = to, .width = width }))) return false;
+            if (!pixel.sameRun(pair.before.rowRun(y, .{ .x = source, .width = width }), pair.after.rowRun(y, .{ .x = target, .width = width }))) return false;
         }
     }
     return true;

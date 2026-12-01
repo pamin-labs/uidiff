@@ -80,20 +80,20 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
                 if (!grouped or found.before.?.height == 1) collector.add(found);
             };
         }
-        const old_tail = band.before + paired;
-        const new_tail = band.after + paired;
+        const before_tail = band.before + paired;
+        const after_tail = band.after + paired;
         unpaired.collect(collector, scope, scratch, .{
             .side = .before,
-            .y = old_tail,
+            .y = before_tail,
             .height = band.removed - paired,
             .against = unpairedAgainst(scope, band, grouped, .before),
-            .opposite = new_tail,
+            .opposite = after_tail,
         });
         if (band.mode == .revealed) {
             const count = band.inserted - paired;
-            if (knownPaint(after, new_tail, count, scope.span)) continue;
+            if (knownPaint(after, after_tail, count, scope.span)) continue;
             try unpaired.revealed(allocator, revealed, scope, scratch, .{
-                .y = new_tail,
+                .y = after_tail,
                 .height = count,
                 .background = after.row(band.mode.revealed),
                 .gap_px = collector.merge_gap_px,
@@ -103,24 +103,24 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
         }
         unpaired.collect(collector, scope, scratch, .{
             .side = .after,
-            .y = new_tail,
+            .y = after_tail,
             .height = band.inserted - paired,
             .against = unpairedAgainst(scope, band, grouped, .after),
         });
     }
     if (aligned == null and extension != 0) {
-        const tall = scope.pair.taller();
+        const taller_side = scope.pair.taller();
         switch (scope.part) {
             .group => {
-                const short = scope.pair.get(tall.other());
+                const shorter = scope.pair.get(taller_side.other());
                 unpaired.collect(collector, scope, scratch, .{
-                    .side = tall,
+                    .side = taller_side,
                     .y = common,
                     .height = extension,
-                    .against = .{ .backdrop = short.row(common - 1) },
+                    .against = .{ .backdrop = shorter.row(common - 1) },
                 });
             },
-            .whole => collector.addSide(tall, Box.fromPixels(scope.lane.x, common, scope.lane.width, extension)),
+            .whole => collector.addSide(taller_side, Box.fromPixels(scope.lane.x, common, scope.lane.width, extension)),
         }
     }
 }
@@ -163,18 +163,18 @@ fn findReplacement(collector: *const Collector, scope: Scope, band: rows.Band) ?
     // replacement. Include enough context to recover a split component.
     const top = @min(replacement_context_rows, band.before, band.after);
     const bottom = @min(replacement_context_rows, scope.pair.before.height - band.before - rows_replaced, scope.pair.after.height - band.after - rows_replaced);
-    const first_old = band.before - top;
-    const first_new = band.after - top;
+    const first_before = band.before - top;
+    const first_after = band.after - top;
     const height = top + rows_replaced + bottom;
     var changed: value.PixelBounds = .empty;
     var pixels_changed: usize = 0;
     var inside = false;
     for (0..height) |y| {
-        const before = scope.pair.before.rowRun(first_old + y, scope.span);
-        const after = scope.pair.after.rowRun(first_new + y, scope.span);
+        const before = scope.pair.before.rowRun(first_before + y, scope.span);
+        const after = scope.pair.after.rowRun(first_after + y, scope.span);
         if (pixel.sameRun(before, after)) continue;
         for (before, after, 0..) |old, new, x| {
-            if (!detect.aboveThreshold(old, new, detect.checkerboardIndex(scope.pair.before, left + x, first_old + y))) continue;
+            if (!detect.aboveThreshold(old, new, detect.checkerboardIndex(scope.pair.before, left + x, first_before + y))) continue;
             inside = inside or (y >= top and y < top + rows_replaced);
             pixels_changed += 1;
             changed.includeRun(x, x + 1, y);
@@ -184,8 +184,8 @@ fn findReplacement(collector: *const Collector, scope: Scope, band: rows.Band) ?
     // Inside means at least one changed pixel was included.
     const found = changed.rect().?;
     return .{
-        .before = Box.fromPixels(left + found.x, first_old + found.y, found.width, found.height),
-        .after = Box.fromPixels(left + found.x, first_new + found.y, found.width, found.height),
+        .before = Box.fromPixels(left + found.x, first_before + found.y, found.width, found.height),
+        .after = Box.fromPixels(left + found.x, first_after + found.y, found.width, found.height),
     };
 }
 
@@ -229,8 +229,8 @@ fn appendCollisions(scope: Scope, aligned: rows.Aligned, gap: rows.Band, out: []
     var first: ?usize = null;
     var end: usize = 0;
     for (0..gap.removed) |row| {
-        const pair: rows.Band = .{ .before = gap.before + row, .after = gap.after + row, .removed = 1, .inserted = 1 };
-        if (aligned.before[pair.before] != aligned.after[pair.after] or sameBandPixels(scope, pair)) continue;
+        const row_band: rows.Band = .{ .before = gap.before + row, .after = gap.after + row, .removed = 1, .inserted = 1 };
+        if (aligned.before[row_band.before] != aligned.after[row_band.after] or sameBandPixels(scope, row_band)) continue;
         if (first == null) first = row;
         end = row + 1;
     }
@@ -504,11 +504,11 @@ test "a taller button excludes unchanged card borders on unpaired rows" {
     const retained = collector.retain();
     try std.testing.expectEqual(@as(usize, 1), retained.count);
     const region = retained.buffer[0].region;
-    const old = region.before.?;
-    const new = region.after.?;
-    try std.testing.expect(new.bottom() > old.bottom());
-    try std.testing.expect(new.x > 25 and new.right() < 320);
-    try std.testing.expect(new.right() >= 162);
+    const before_box = region.before.?;
+    const after_box = region.after.?;
+    try std.testing.expect(after_box.bottom() > before_box.bottom());
+    try std.testing.expect(after_box.x > 25 and after_box.right() < 320);
+    try std.testing.expect(after_box.right() >= 162);
 }
 
 test {

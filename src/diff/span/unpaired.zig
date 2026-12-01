@@ -152,34 +152,34 @@ pub fn revealed(allocator: std.mem.Allocator, list: *std.ArrayList(value.Reveale
 /// A resized edit can leave an unpaired tail against an unchanged background.
 /// Compares the tail against that background's row when the paint matches
 /// across both images, including any vertical border, else as plain rows.
-pub fn sharedBackdrop(scope: Scope, old_y: usize, new_y: usize) Against {
-    if (old_y >= scope.pair.before.height or new_y >= scope.pair.after.height) return .plain;
+pub fn sharedBackdrop(scope: Scope, before_y: usize, after_y: usize) Against {
+    if (before_y >= scope.pair.before.height or after_y >= scope.pair.after.height) return .plain;
     const span = scope.span;
-    const new = scope.pair.after.rowRun(new_y, span);
+    const after_row = scope.pair.after.rowRun(after_y, span);
     // The ordinary gap comparison already handles flat paint. Reuse a row
     // across the edit when both sides of the span show the same card edge.
-    const edge = new[0];
-    const fill = new[new.len / 2];
-    if (value.samePixel(edge, fill) or !value.samePixel(edge, new[new.len - 1])) return .plain;
+    const edge = after_row[0];
+    const fill = after_row[after_row.len / 2];
+    if (value.samePixel(edge, fill) or !value.samePixel(edge, after_row[after_row.len - 1])) return .plain;
     var border: usize = 1;
-    while (value.samePixel(edge, new[border])) : (border += 1) {}
-    for (new[new.len - border ..]) |p| if (!value.samePixel(p, edge)) return .plain;
-    for (new[border .. new.len - border]) |p| if (!value.samePixel(p, fill)) return .plain;
-    if (!pixel.sameRun(scope.pair.before.rowRun(old_y, span), new)) return .plain;
-    return .{ .backdrop = scope.pair.after.row(new_y) };
+    while (value.samePixel(edge, after_row[border])) : (border += 1) {}
+    for (after_row[after_row.len - border ..]) |p| if (!value.samePixel(p, edge)) return .plain;
+    for (after_row[border .. after_row.len - border]) |p| if (!value.samePixel(p, fill)) return .plain;
+    if (!pixel.sameRun(scope.pair.before.rowRun(before_y, span), after_row)) return .plain;
+    return .{ .backdrop = scope.pair.after.row(after_y) };
 }
 
 fn clearRow(cells: []const mask.Cell, width: usize, y: usize) bool {
     return mask.nextCell(cells[y * width ..][0..width], 0, .changed) == null;
 }
 
-fn unchangedBlank(scope: Scope, bounds: value.ColumnRange, y: usize, opposite: usize, rows: usize) bool {
+fn unchangedBlank(scope: Scope, bounds: value.ColumnRange, y: usize, opposite: usize, height: usize) bool {
     if (opposite >= scope.pair.after.height) return true;
     const expected = scope.pair.before.rowRun(y, bounds);
-    var end = y + rows;
+    var end = y + height;
     while (end < scope.pair.before.height and pixel.sameRun(scope.pair.before.rowRun(end, bounds), expected)) end += 1;
-    if (end == scope.pair.before.height) return hasEqualRun(expected, scope.pair.after, bounds, y, opposite, rows);
-    if (end == y + rows and fixedLowerEdge(scope, bounds, expected, y, end)) return true;
+    if (end == scope.pair.before.height) return hasEqualRun(expected, scope.pair.after, bounds, y, opposite, height);
+    if (end == y + height and fixedLowerEdge(scope, bounds, expected, y, end)) return true;
 
     var first = y;
     while (first > 0 and pixel.sameRun(scope.pair.before.rowRun(first - 1, bounds), expected)) first -= 1;
@@ -209,10 +209,10 @@ fn fixedUpperBar(scope: Scope, bounds: value.ColumnRange, paint: []const Pixel, 
     const right = left + bounds.width - 1;
     const bar = scope.pair.before.row(first - 1)[left];
     for (0..first) |y| {
-        const a = scope.pair.before.row(y);
-        const z = scope.pair.after.row(y);
-        if (!value.samePixel(a[left], bar) or !value.samePixel(a[right], bar) or
-            !value.samePixel(z[left], bar) or !value.samePixel(z[right], bar)) return false;
+        const before_row = scope.pair.before.row(y);
+        const after_row = scope.pair.after.row(y);
+        if (!value.samePixel(before_row[left], bar) or !value.samePixel(before_row[right], bar) or
+            !value.samePixel(after_row[left], bar) or !value.samePixel(after_row[right], bar)) return false;
     }
     return true;
 }
