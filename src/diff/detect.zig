@@ -45,7 +45,7 @@ pub const clearMovedCoverage = coverage.clearMovedCoverage;
 /// threshold, or ones that only differ.
 const Classifier = enum { past_threshold, differing };
 const LaneBits = @Int(.unsigned, lanes);
-/// One vector step of pixels; pixel.zig's blocks are 16 pixels.
+/// One vector step of pixels, unlike pixel.zig's blocks.
 const LanePixels = [lanes]Pixel;
 const LaneCells = [lanes]mask.Cell;
 const ColorLanes = @Vector(lanes, f32);
