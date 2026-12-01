@@ -48,15 +48,11 @@ pub const RenderError = Allocator.Error || Image.Invalid || value.Findings.Check
 
 const Captions = struct { size: usize, bounds: geometry.SideRects };
 
+/// A line of text: its left column, the sheet rows it covers and its size.
 const Label = struct {
     x: usize,
-    y: usize,
+    rows: value.SheetRowRange,
     size: usize,
-    height: usize,
-
-    pub fn containsRow(self: Label, y: usize) bool {
-        return y >= self.y and y - self.y < self.height;
-    }
 };
 
 const LegendEntry = struct {
@@ -118,13 +114,14 @@ pub const Plan = struct {
         const slot = pane_layout.toSheet(max_crop_width);
         const after_detail_x = detail_x + slot + pane_layout.toSheet(crop_gap);
         if (regions.len != 0) size.width = @max(size.width, after_detail_x + slot + pane_layout.toSheet(margin));
+        const detail_columns: std.EnumArray(value.Side, usize) = .init(.{ .before = detail_x, .after = after_detail_x });
         const content = try planDetails(allocator, pair, regions, .{
             .pane_layout = pane_layout,
             .scale = findings.scale,
             .panes = panes,
             .top = pane_end + pane_layout.toSheet(detail_header),
             .slot = slot,
-            .x = .init(.{ .before = detail_x, .after = after_detail_x }),
+            .x = detail_columns,
         });
         const details = content.details;
         const focuses = content.focuses;
@@ -153,7 +150,7 @@ pub const Plan = struct {
             .panes = panes,
             .pane_end = pane_end,
             .detail_slot_width = slot,
-            .detail_x = .init(.{ .before = detail_x, .after = after_detail_x }),
+            .detail_x = detail_columns,
             .captions = captions,
             .labels = layoutLabels(pane_layout, panes.get(.before).x, pane_end, shown),
             .heading = layoutHeading(regions.len, moves),
@@ -239,7 +236,7 @@ fn planDetails(allocator: Allocator, pair: value.Pair, regions: []const Region, 
             .side_by_side => close_ups: {
                 const crops = cropPair(pair, .init(.{ .before = before_box, .after = after_box }), placement.x, top, slot, pane_layout, placement.scale);
                 const height = @max(pane_layout.toSheet(min_slot_height), if (crops.get(.before)) |crop| framedHeight(crop, pane_layout) else 0, if (crops.get(.after)) |crop| framedHeight(crop, pane_layout) else 0);
-                const close_ups: CloseUps = .{ .crops = crops, .top = top, .height = height };
+                const close_ups: CloseUps = .{ .crops = crops, .rows = .{ .y = top, .height = height } };
                 top = try geometry.sheetAdd(top, height + pane_layout.toSheet(detail_gap));
                 break :close_ups .{ .side_by_side = close_ups };
             },
@@ -271,31 +268,26 @@ fn planRibbons(allocator: Allocator, moves: []const Move, details: []const Detai
             widest = move;
         }
     }
-    var count: usize = 0;
-    if (pane_layout.arrangement == .side_by_side) if (widest) |chosen| {
-        for (moves) |move| {
-            if (std.meta.eql(move.columns, chosen.columns) and previewMove(move, pane_layout) != null) count += 1;
-        }
-    };
-    const planned_ribbons = try allocator.alloc(Ribbon, count);
+    const planned_ribbons = try allocator.alloc(Ribbon, moves.len);
     errdefer allocator.free(planned_ribbons);
-    var index: usize = 0;
+    var count: usize = 0;
     if (pane_layout.arrangement == .side_by_side) if (widest) |chosen| {
         for (moves) |move| {
             if (!std.meta.eql(move.columns, chosen.columns)) continue;
             const drawn = previewMove(move, pane_layout) orelse continue;
             const delta = move.displacement();
             const wedge = wedgeTop(details, move);
-            planned_ribbons[index] = .{ .move = drawn, .place = null, .wedge_top = if (wedge) |y| pane_layout.toPreview(y) else null, .label = if (delta >= 0)
+            planned_ribbons[count] = .{ .move = drawn, .place = null, .wedge_top = if (wedge) |y| pane_layout.toPreview(y) else null, .label = if (delta >= 0)
                 Text.format(copy.positive_shift_format, .{delta})
             else
                 Text.format(copy.shift_format, .{delta}) };
-            index += 1;
+            count += 1;
         }
     };
-    std.sort.heap(Ribbon, planned_ribbons, {}, earlierRibbonEnd);
-    ribbons.placeLabels(planned_ribbons, pane_layout, panes);
-    return planned_ribbons;
+    const kept = try allocator.realloc(planned_ribbons, count);
+    std.sort.heap(Ribbon, kept, {}, earlierRibbonEnd);
+    ribbons.placeLabels(kept, pane_layout, panes);
+    return kept;
 }
 
 fn planRevealed(allocator: Allocator, revealed: []const value.Revealed, pane: SheetRect, size: Size) Allocator.Error![]SheetRect {
@@ -348,7 +340,7 @@ fn layoutLabels(pane_layout: PaneLayout, left: usize, pane_end: usize, shown: st
 }
 
 fn buildLabel(x: usize, y: usize, size: usize, face: text.Face) Label {
-    return .{ .x = x, .y = y, .size = size, .height = face.height(size) };
+    return .{ .x = x, .rows = .{ .y = y, .height = face.height(size) }, .size = size };
 }
 
 fn layoutCaptions(pane_layout: PaneLayout, panes: geometry.SideRects, width: usize) Captions {
@@ -431,7 +423,7 @@ test "a top change in a thin preview can use the beside lane" {
     defer plan.deinit(allocator);
     const edit = plan.details[0].marks.get(.before).?;
     const badge = plan.details[0].badges.get(.before).position().?;
-    try std.testing.expect(badge.y + badge.height > edit.y and badge.y < edit.bottom());
+    try std.testing.expect(badge.bottom() > edit.y and badge.y < edit.bottom());
 }
 
 test "two stacked badges stay level with their own marks" {
@@ -479,7 +471,7 @@ test {
     defer plan.deinit(allocator);
     const region_detail = plan.details[0];
     const overview = region_detail.badges.get(.after).position().?;
-    const focus_badge = region_detail.view.panoramic.badges.get(.after).position().?;
+    const focus_badge = region_detail.focusMarks().badges.get(.after).position().?;
     const pane_layout = PaneLayout.init(image.size(), image.size());
     try std.testing.expectEqual(overviewDiameter(pane_layout), overview.width);
     try std.testing.expectEqual(@as(usize, 59), focus_badge.width);
@@ -599,8 +591,8 @@ test "panoramic sheets use bounded overviews and merge overlapping focus crops" 
     try std.testing.expectEqual(@as(usize, geometry.overview_width), plan.panes.get(.before).width);
     try std.testing.expectEqual(@as(usize, 0), plan.panes.get(.after).x - plan.panes.get(.before).x);
     try std.testing.expectEqual(@as(usize, overview_caption_gap), plan.panes.get(.after).y - plan.panes.get(.before).bottom());
-    try std.testing.expectEqual(plan.details[0].view.panoramic.focus, plan.details[1].view.panoramic.focus);
-    try std.testing.expect(plan.details[2].view.panoramic.focus != plan.details[0].view.panoramic.focus);
+    try std.testing.expectEqual(plan.details[0].focusMarks().focus, plan.details[1].focusMarks().focus);
+    try std.testing.expect(plan.details[2].focusMarks().focus != plan.details[0].focusMarks().focus);
     const first = plan.focuses[0];
     const before = first.crops.get(.before).?;
     const after = first.crops.get(.after).?;
@@ -613,8 +605,9 @@ test "panoramic sheets use bounded overviews and merge overlapping focus crops" 
     try std.testing.expectEqual(@as(usize, geometry.focus_slot_width), shrunk.target.width);
     try std.testing.expect(shrunk.target.height < shrunk.source.height);
     for (plan.details) |region_detail| {
+        const shown = region_detail.focusMarks();
         if (region_detail.badges.get(.after).position()) |b| try std.testing.expect(!b.overlaps(region_detail.marks.get(.after).?));
-        if (region_detail.view.panoramic.badges.get(.after).position()) |b| try std.testing.expect(!b.overlaps(region_detail.view.panoramic.marks.get(.after).?));
+        if (shown.badges.get(.after).position()) |b| try std.testing.expect(!b.overlaps(shown.marks.get(.after).?));
     }
 }
 
@@ -632,11 +625,11 @@ test "wide removed strips get distinct focus badges and a scaled caption" {
     };
     var plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &regions });
     defer plan.deinit(allocator);
-    const first = plan.details[0].view.panoramic.badges.get(.before).position().?;
-    const second = plan.details[1].view.panoramic.badges.get(.before).position().?;
+    const first = plan.details[0].focusMarks().badges.get(.before).position().?;
+    const second = plan.details[1].focusMarks().badges.get(.before).position().?;
     try std.testing.expect(!first.overlaps(second));
-    try std.testing.expect(!first.overlaps(plan.details[1].view.panoramic.marks.get(.before).?));
-    try std.testing.expect(!second.overlaps(plan.details[0].view.panoramic.marks.get(.before).?));
+    try std.testing.expect(!first.overlaps(plan.details[1].focusMarks().marks.get(.before).?));
+    try std.testing.expect(!second.overlaps(plan.details[0].focusMarks().marks.get(.before).?));
     try std.testing.expect(std.mem.indexOf(u8, plan.focuses[0].captions.get(.before).bytes(), "scaled 35%") != null);
 }
 
@@ -651,5 +644,5 @@ test "focus badges use space outside a crop when available" {
     const box = value.Box.fromPixels(1588, 460, 8, 6);
     var plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{.{ .number = 1, .before = box, .after = box }} });
     defer plan.deinit(allocator);
-    try std.testing.expect(!plan.details[0].view.panoramic.badges.get(.before).position().?.overlaps(plan.focuses[0].crops.get(.before).?.target));
+    try std.testing.expect(!plan.details[0].focusMarks().badges.get(.before).position().?.overlaps(plan.focuses[0].crops.get(.before).?.target));
 }

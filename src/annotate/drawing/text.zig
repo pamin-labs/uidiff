@@ -9,12 +9,13 @@ pub const Face = enum {
 
     /// Returns the row height for the requested font size.
     pub fn height(self: Face, size: usize) usize {
-        return ((if (self == .bold) @as(usize, bold_height) else regular_height) * size + self.em() - 1) / self.em();
+        const metrics = faces.get(self);
+        return @divCeil(metrics.height * size, metrics.em);
     }
 
     /// The rasterized font's native size.
     pub fn em(self: Face) usize {
-        return if (self == .bold) bold_em else regular_em;
+        return faces.get(self).em;
     }
 };
 
@@ -84,6 +85,14 @@ const ParsedFace = struct {
     coverage: []const u8,
 };
 
+/// One face's native size and row height, in atlas pixels, and its glyphs.
+const Metrics = struct {
+    em: usize,
+    height: usize,
+    glyphs: *const ParsedFace,
+};
+
+// scripts/generate-font.py reads these four and the ASCII bounds by name.
 const regular_em = 24;
 const regular_height = 32;
 const bold_em = 34;
@@ -106,13 +115,23 @@ const regular_atlas = ascii[atlas_header_bytes..][0..regular_bytes];
 const bold_atlas = ascii[atlas_header_bytes + regular_bytes ..];
 const regular_glyphs = parseFace(regular_atlas);
 const bold_glyphs = parseFace(bold_atlas);
+const faces: std.EnumArray(Face, Metrics) = .init(.{
+    .regular = .{ .em = regular_em, .height = regular_height, .glyphs = &regular_glyphs },
+    .bold = .{ .em = bold_em, .height = bold_height, .glyphs = &bold_glyphs },
+});
 
 /// Measures a sheet label at the requested font size.
 pub fn textWidth(face: Face, size: usize, label: []const u8) usize {
-    const em = face.em();
     var width: usize = 0;
-    for (label) |c| width += (@as(usize, glyph(face, c).advance) * size + em / 2) / em;
+    for (label) |c| width += advanceWidth(face, glyph(face, c), size);
     return width;
+}
+
+/// Returns how far a glyph moves the pen at the requested font size, rounded
+/// to the nearest sheet pixel, so measured and drawn labels agree.
+pub fn advanceWidth(face: Face, g: Glyph, size: usize) usize {
+    const em = face.em();
+    return (@as(usize, g.advance) * size + em / 2) / em;
 }
 
 /// Returns the metrics and coverage of a built-in sheet glyph.
@@ -123,7 +142,7 @@ pub fn glyph(face: Face, c: u8) Glyph {
 
 fn findGlyph(face: Face, c: u8) ?Glyph {
     if (c < ascii_first or c > ascii_last) return null;
-    const parsed = if (face == .bold) &bold_glyphs else &regular_glyphs;
+    const parsed = faces.get(face).glyphs;
     const entry = parsed.entries[c - ascii_first];
     if (entry.advance == 0) return null;
     return .{

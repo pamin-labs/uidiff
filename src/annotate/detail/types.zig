@@ -25,11 +25,10 @@ pub const Badge = union(enum) {
     }
 };
 
-/// A detail row's paired close-up crops and its vertical extent.
+/// A detail row's paired close-up crops and the sheet rows it covers.
 pub const CloseUps = struct {
     crops: std.EnumArray(value.Side, ?Crop),
-    top: usize,
-    height: usize,
+    rows: value.SheetRowRange,
 };
 
 /// A region's marks and badges on the focus window that shows it.
@@ -59,6 +58,22 @@ pub const Detail = struct {
     /// Returns how the sheet marks this detail's region.
     pub fn mark(self: *const Detail) Mark {
         return .of(self.region.kind());
+    }
+
+    /// Returns the detail's own row of close-ups. Asserts a side-by-side sheet.
+    pub fn closeUps(self: *const Detail) *const CloseUps {
+        return &self.view.side_by_side;
+    }
+
+    /// Returns the detail's marks on its focus window. Asserts a panoramic sheet.
+    pub fn focusMarks(self: *const Detail) *const FocusMarks {
+        return &self.view.panoramic;
+    }
+
+    /// Returns the detail's marks on its focus window for planning to fill
+    /// in. Asserts a panoramic sheet.
+    pub fn focusMarksPtr(self: *Detail) *FocusMarks {
+        return &self.view.panoramic;
     }
 };
 
