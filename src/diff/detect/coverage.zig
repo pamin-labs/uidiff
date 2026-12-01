@@ -1,5 +1,5 @@
 //! Coverage that anti-aliasing redistributes around an edge: clearing it from
-//! moved rows and recognising it on rows that stayed.
+//! moved rows and recognizing it on rows that stayed.
 const std = @import("std");
 const value = @import("../../value.zig");
 const mask = @import("../mask.zig");
