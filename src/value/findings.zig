@@ -46,11 +46,10 @@ pub const Move = struct {
     pub fn check(self: Move, sizes: Sizes) CheckError!void {
         if (self.before.height == 0 or self.before.height != self.after.height or self.before.y == self.after.y) return error.InvalidMove;
         const width = @min(sizes.get(.before).width, sizes.get(.after).width);
-        if (self.columns.width == 0 or self.columns.x > width or self.columns.width > width - self.columns.x) return error.InvalidMove;
+        if (self.columns.width == 0 or !fitsIn(self.columns.x, self.columns.width, width)) return error.InvalidMove;
         inline for (.{ .before, .after }) |side| {
             const rows = @field(self, @tagName(side));
-            const height = sizes.get(side).height;
-            if (rows.y > height or rows.height > height - rows.y) return error.InvalidMove;
+            if (!fitsIn(rows.y, rows.height, sizes.get(side).height)) return error.InvalidMove;
         }
     }
 };
@@ -70,8 +69,7 @@ pub const Revealed = struct {
         const size = sizes.get(.after);
         const box = self.after;
         if (box.width == 0 or box.height == 0) return error.InvalidRevealed;
-        if (box.x > size.width or box.width > size.width - box.x) return error.InvalidRevealed;
-        if (box.y > size.height or box.height > size.height - box.y) return error.InvalidRevealed;
+        if (!fitsIn(box.x, box.width, size.width) or !fitsIn(box.y, box.height, size.height)) return error.InvalidRevealed;
     }
 };
 
@@ -152,6 +150,12 @@ fn fits(box: Box, size: Size) bool {
     const height: f64 = @floatFromInt(@min(size.height, max_extent));
     return @reduce(.And, edges >= zero) and @reduce(.And, @floor(edges) == edges) and
         box.width > 0 and box.height > 0 and box.right() <= width and box.bottom() <= height;
+}
+
+/// Whether the half-open interval from first spanning extent lies within
+/// zero to limit, checked without overflow.
+fn fitsIn(first: usize, extent: usize, limit: usize) bool {
+    return first <= limit and extent <= limit - first;
 }
 
 test "a move's displacement is signed and its shift absolute" {
