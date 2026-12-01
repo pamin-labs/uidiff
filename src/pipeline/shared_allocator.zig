@@ -1,4 +1,4 @@
-//! An allocator the decode worker and its caller share, serialised by a mutex.
+//! An allocator the decode worker and its caller share, serialized by a mutex.
 const std = @import("std");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;

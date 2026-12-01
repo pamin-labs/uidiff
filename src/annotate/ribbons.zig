@@ -328,7 +328,7 @@ test "a label beside a short ribbon stays off the wedge side and inside the gutt
     }
 }
 
-test "a label beside a ribbon keeps the centred row when the leading edge already clears it" {
+test "a label beside a ribbon keeps the centered row when the leading edge already clears it" {
     const width, const box = try testLabelBox(800, 9);
     const delta = 1000;
     const height = box.height;
