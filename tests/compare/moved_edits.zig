@@ -8,7 +8,6 @@ const canvas = uidiff_testing.canvas;
 const Pixel = uidiff.Pixel;
 const Kind = uidiff.Kind;
 const region_padding = uidiff.region_padding;
-const min_region_pixels = canvas.block_size * canvas.block_size;
 
 fn expectEditAt(before: canvas.Canvas, after: canvas.Canvas, x: usize, y: usize, max_box_width: usize) !void {
     var result = try expect.compareCanvases(before, after, 1);
@@ -115,7 +114,7 @@ test "edited moved lines still report narrow changes when matching nearby stroke
                 for (y..y + size[1]) |row| {
                     for (base.row(row)[150..][0..size[0]]) |pixel| hits += @intFromBool(!std.meta.eql(pixel, tone));
                 }
-                if (hits < min_region_pixels) continue;
+                if (hits < canvas.min_region_pixels) continue;
                 after.fill(150, y, size[0], size[1], tone);
                 var result = try expect.compareCanvases(before, after, 1);
                 defer result.deinit(std.testing.allocator);
