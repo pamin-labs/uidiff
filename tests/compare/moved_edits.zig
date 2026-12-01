@@ -10,7 +10,7 @@ const Kind = uidiff.Kind;
 const region_padding = uidiff.region_padding;
 
 fn expectEditAt(before: canvas.Canvas, after: canvas.Canvas, x: usize, y: usize, max_box_width: usize) !void {
-    var result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, .one);
     defer result.deinit(std.testing.allocator);
     for (result.regions) |region| {
         const box = region.after orelse continue;
@@ -116,7 +116,7 @@ test "edited moved lines still report narrow changes when matching nearby stroke
                 }
                 if (hits < canvas.min_region_pixels) continue;
                 after.fill(150, y, size[0], size[1], tone);
-                var result = try expect.compareCanvases(before, after, 1);
+                var result = try expect.compareCanvases(before, after, .one);
                 defer result.deinit(std.testing.allocator);
                 const banner_kind: ?Kind = if (size[0] == 3 and size[1] == 6) .inserted else null;
                 try std.testing.expect(expect.hasRegion(result.regions, .after, 30, 50, banner_kind));
@@ -143,7 +143,7 @@ test "edited moved lines still report narrow changes when matching nearby stroke
     defer after.deinit();
     after.fill(10, 44, 200, 50, .{ 200, 220, 240, 255 });
     after.fill(29, 110, 3, 6, canvas.inkShade(30, 4));
-    var edit = try expect.compareCanvases(before, after, 1);
+    var edit = try expect.compareCanvases(before, after, .one);
     defer edit.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 2), edit.regions.len);
     try std.testing.expect(expect.hasRegion(edit.regions, .after, 30, 112, .changed));
@@ -160,7 +160,7 @@ test "thickened or recolored underlines on moved text stay local" {
         defer after.deinit();
         after.fill(10, 44, 200, 20, .{ 200, 220, 240, 255 });
         if (y != 0) after.fill(40, y, 120, 1, canvas.inkShade(tone, 4));
-        var result = try expect.compareCanvases(before, after, 1);
+        var result = try expect.compareCanvases(before, after, .one);
         defer result.deinit(std.testing.allocator);
         if (y == 0) {
             try std.testing.expectEqual(@as(usize, 1), result.regions.len);
@@ -190,7 +190,7 @@ test "thicker strokes through repeating text survive temporary row shifts" {
                 before.fill(20, y, 200, 1, canvas.inkShade(tone, 4));
                 @memcpy(after.pixels, before.pixels);
                 after.fill(20, y + 1, 200, extra, canvas.inkShade(tone, 4));
-                var result = try expect.compareCanvases(before, after, 1);
+                var result = try expect.compareCanvases(before, after, .one);
                 defer result.deinit(std.testing.allocator);
                 if (result.regions.len == 0) {
                     std.debug.print("Missed tone {d} thickened by {d} at row {d}\n", .{ tone, extra, y });
@@ -219,7 +219,7 @@ test "a light stem edit stays visible beside touching dark text" {
         const y = target + shift;
         switch (edit) {
             .control => {
-                var result = try expect.compareCanvases(before, after, 1);
+                var result = try expect.compareCanvases(before, after, .one);
                 defer result.deinit(std.testing.allocator);
                 try std.testing.expectEqual(@as(usize, 1), result.regions.len);
                 try std.testing.expect(expect.hasRegion(result.regions, .after, 110, 22, .inserted));
@@ -259,7 +259,7 @@ test "repeated table rows keep recolored or deleted cells after a shift" {
         after.fill(10, 64, 200, 30, .{ 200, 220, 240, 255 });
         for ([_]Pixel{ .{ 90, 90, 160, 255 }, canvas.white }) |color| {
             after.fill(120, 248, 40, 6, color);
-            var result = try expect.compareCanvases(before, after, 1);
+            var result = try expect.compareCanvases(before, after, .one);
             defer result.deinit(std.testing.allocator);
             try std.testing.expect(expect.hasRegion(result.regions, .after, 140, 250, .changed));
             if (growth == 0) {
@@ -283,7 +283,7 @@ test "anchor boundaries and translucent edits remain visible on moved rows" {
         defer after.deinit();
         after.fill(10, 44, 200, 50, .{ 200, 220, 240, 255 });
         after.fill(60, y, 3, 3, canvas.inkShade(30, 4));
-        var result = try expect.compareCanvases(before, after, 1);
+        var result = try expect.compareCanvases(before, after, .one);
         defer result.deinit(std.testing.allocator);
         try std.testing.expect(expect.hasRegion(result.regions, .after, 61, y + 1, null));
     }
@@ -297,7 +297,7 @@ test "anchor boundaries and translucent edits remain visible on moved rows" {
     after.fill(0, 40, 200, 30, .{ 255, 255, 255, 0 });
     after.fill(10, 44, 180, 20, .{ 200, 220, 240, 255 });
     after.fill(100, 200, 4, 4, .{ 255, 0, 0, 120 });
-    var result = try expect.compareCanvases(transparent, after, 1);
+    var result = try expect.compareCanvases(transparent, after, .one);
     defer result.deinit(std.testing.allocator);
     try std.testing.expect(expect.hasRegion(result.regions, .after, 101, 201, null));
 }
@@ -319,7 +319,7 @@ test "redrawn status pills in stationary rows cannot borrow each other's offset"
         before.fill(255, y + 9, 18, 5, canvas.inkShade(60, 4));
         after.fill(255, y + 9, 18, 5, canvas.inkShade(60, 4));
     }
-    var result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, .one);
     defer result.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 2), result.regions.len);
     for (result.regions) |region| try std.testing.expectEqual(Kind.changed, region.kind());

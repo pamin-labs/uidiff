@@ -65,7 +65,7 @@ test "repeated row tops align at the inserted row and keep its columns together"
     after.line(76, 156, 70, 123, 40);
     after.fill(224, 70, 12, 12, canvas.inkShade(123, 4));
 
-    var result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, .one);
     defer result.deinit(std.testing.allocator);
     try expect.checkRegions(result.regions, &.{.{ .after = expect.paddedBox(8, 58, 228, 34) }});
     try std.testing.expectEqual(@as(usize, 1), result.moves.len);
@@ -89,7 +89,7 @@ test "exact panel shifts outrank repeated stationary paint" {
     after.fill(100, 110, 94, 4, canvas.inkShade(130, 4));
     after.copyColumns(136, before, 110, 216, 80, 256);
 
-    var result = try expect.compareCanvases(before, after, 2);
+    var result = try expect.compareCanvases(before, after, .{ .factor = 2 });
     defer result.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 1), result.regions.len);
     try std.testing.expect(expect.hasRegion(result.regions, .after, 150, 112, .inserted));
@@ -104,7 +104,7 @@ test "an inserted row against repeated background is one-sided" {
     const after = try canvas.Canvas.init(64, 65);
     defer after.deinit();
     after.red(0, 24, 20, 1, 0);
-    try expect.check(before, after, 1, &.{.{ .after = Box.fromPixels(0, 24 - region_padding, 20 + region_padding, 1 + 2 * region_padding) }});
+    try expect.check(before, after, .one, &.{.{ .after = Box.fromPixels(0, 24 - region_padding, 20 + region_padding, 1 + 2 * region_padding) }});
 }
 
 test "two-pixel vertical shift boxes the edited word and lists any revealed content" {
@@ -120,8 +120,8 @@ test "two-pixel vertical shift boxes the edited word and lists any revealed cont
     after.red(32, 22, 3, 4, 0);
     const before_box = expect.paddedBox(32, 20, 3, 4);
     const after_box = expect.paddedBox(32, 22, 3, 4);
-    try expect.check(before, after, 1, &.{.{ .before = before_box, .after = after_box }});
-    try expect.checkFindings(after, before, 1, .{
+    try expect.check(before, after, .one, &.{.{ .before = before_box, .after = after_box }});
+    try expect.checkFindings(after, before, .one, .{
         .regions = &.{.{ .before = after_box, .after = before_box }},
         .revealed = &.{.{ .after = .{ .x = 30, .y = 62, .width = 11, .height = 2 } }},
     });
@@ -136,7 +136,7 @@ test "solid eight-row band between distinct backgrounds gets a full-width box" {
     const after = try before.insert(40, 8, 8);
     defer after.deinit();
     after.red(0, 40, 80, 8, 130);
-    try expect.check(before, after, 1, &.{.{ .after = Box.fromPixels(0, 40 - region_padding, 80, 8 + 2 * region_padding) }});
+    try expect.check(before, after, .one, &.{.{ .after = Box.fromPixels(0, 40 - region_padding, 80, 8 + 2 * region_padding) }});
 }
 
 test "unrelated tall shots beyond the budget compare by position" {
@@ -149,7 +149,7 @@ test "unrelated tall shots beyond the budget compare by position" {
         shot.red(55, y, 10, 6, 0);
         shot.red(x, y + 6, 4, 6000 - y - 6, 0);
     }
-    var result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, .one);
     defer result.deinit(std.testing.allocator);
     const marker = expect.paddedBox(55, 100, 10, 8);
     for (result.regions) |region| {
@@ -183,7 +183,7 @@ test "swapped and repeated lines remain visible between shifted anchors" {
         after.fill(10, 44, 200, 20, .{ 200, 220, 240, 255 });
         after.copyRows(232, before, if (swap) 216 else 34, if (swap) 225 else 43);
         if (swap) after.copyRows(246, before, 202, 211);
-        var result = try expect.compareCanvases(before, after, 1);
+        var result = try expect.compareCanvases(before, after, .one);
         defer result.deinit(std.testing.allocator);
         try std.testing.expect(expect.hasRegion(result.regions, .after, 120, 236, null));
         if (swap) try std.testing.expect(expect.hasRegion(result.regions, .after, 120, 250, null));
@@ -210,7 +210,7 @@ test "one or two displacements in a fixed thread get distinct move ranges" {
             after.copyRows(270, before, 230, 310);
         }
         after.copyRows(350, before, 350, 400);
-        var found = try expect.compareCanvases(before, after, 1);
+        var found = try expect.compareCanvases(before, after, .one);
         defer found.deinit(std.testing.allocator);
         try std.testing.expectEqual(@as(usize, 2), found.regions.len);
         try std.testing.expectEqual(@as(usize, 2), found.moves.len);
@@ -238,7 +238,7 @@ test "overpainting repeated lines does not create a row movement" {
                 const top = 20 + step * 10;
                 @memcpy(after.pixels, before.pixels);
                 after.fill(52, top, width, height, .{ 185, 25, 40, 255 });
-                var result = try expect.compareCanvases(before, after, 1);
+                var result = try expect.compareCanvases(before, after, .one);
                 defer result.deinit(std.testing.allocator);
                 errdefer std.debug.print("overpaint y={d} width={d} height={d}\n", .{ top, width, height });
                 try std.testing.expectEqual(@as(usize, 1), result.regions.len);
@@ -269,7 +269,7 @@ test "distant overpaints on repeated lines stay positional" {
             after.fill(50, 50, 41, 41, paint);
             after.fill(width - 100, height - 100, 91, 91, paint);
             after.fill(width / 2, y, size, size, paint);
-            var result = try expect.compareCanvases(before, after, 1);
+            var result = try expect.compareCanvases(before, after, .one);
             defer result.deinit(std.testing.allocator);
             try std.testing.expectEqual(@as(usize, 3), result.regions.len);
             try std.testing.expectEqual(@as(usize, 0), result.moves.len);
@@ -293,7 +293,7 @@ test "an exact periodic repeat chooses the stationary reading" {
     while (y + 9 <= after.view.height) : (y += 14) after.line(8, 192, y, 3, 30);
     after.fill(28, 176, 3, 6, canvas.inkShade(30, 4));
 
-    var result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, .one);
     defer result.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 0), result.moves.len);
     try std.testing.expect(expect.hasRegion(result.regions, .after, 29, 178, .changed));
@@ -325,7 +325,7 @@ test "balanced insertion and deletion detect every visible loss in both directio
                     if (chrome) auditChrome(after);
                     const observable = !std.mem.eql(u8, std.mem.sliceAsBytes(after.pixels), std.mem.sliceAsBytes(clipped.pixels));
                     for ([_]bool{ false, true }) |reverse| {
-                        var result = try expect.compareCanvases(if (reverse) after else before, if (reverse) before else after, 1);
+                        var result = try expect.compareCanvases(if (reverse) after else before, if (reverse) before else after, .one);
                         defer result.deinit(std.testing.allocator);
                         if (!observable) continue; // The two possible edits produce the same captured pixels.
                         errdefer std.debug.print("height={d}, chrome={}, insert={d}, delete={d}, rows_count={d}, reverse={}\n", .{ height, chrome, insert_at, delete_at, rows_count, reverse });
@@ -359,7 +359,7 @@ test "exchanging separated cards preserves the removed card height" {
     after.fill(8, after_y, 220, 30, .{ 30, 70, 230, 255 });
     after.copyRows(after_y + 30, before, after_y, before_y);
     after.copyRows(before_y + 30, before, before_y + 30, 520);
-    var result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, .one);
     defer result.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 2), result.regions.len);
     try std.testing.expect(expect.hasRegion(result.regions, .after, 60, after_y + 15, .inserted));
@@ -382,7 +382,7 @@ test "overpainting repetitive wide pages stays positional" {
         }
         @memcpy(after.pixels, before.pixels);
         after.fill(width / 2, height / 2, 100, 100, .{ 255, 0, 0, 255 });
-        var found = try expect.compareCanvases(before, after, 1);
+        var found = try expect.compareCanvases(before, after, .one);
         defer found.deinit(std.testing.allocator);
         try std.testing.expectEqual(@as(usize, 1), found.regions.len);
         try std.testing.expectEqual(@as(usize, 0), found.moves.len);

@@ -11,7 +11,7 @@ test "replacement regions suppress enclosed and sub-line displacement" {
     defer after.deinit();
     before.fill(10, 20, 50, 34, canvas.inkShade(32, 4));
     after.fill(10, 20, 50, 34, canvas.inkShade(72, 4));
-    var result = try expect.compareCanvases(before, after, 1);
+    var result = try expect.compareCanvases(before, after, .one);
     defer result.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 1), result.regions.len);
     try std.testing.expectEqual(@as(usize, 0), result.moves.len);

@@ -97,7 +97,7 @@ test "thin aliased diagonals, dotted lines and crosses survive grouping" {
                 break :cross expect.paddedBox(120, 120, 7, 7);
             },
         };
-        try expect.check(before, after, 1, &.{.{ .before = box, .after = box }});
+        try expect.check(before, after, .one, &.{.{ .before = box, .after = box }});
     }
 }
 
@@ -119,7 +119,7 @@ test "weak edge recolors need cardinal support before sample.diagonal grouping" 
     before.fill(36, 16, 4, 1, canvas.inkShade(120, 4));
     after.fill(36, 16, 4, 1, canvas.inkShade(128, 4));
     const box = expect.paddedBox(36, 16, 4, 1);
-    try expect.check(before, after, 1, &.{.{ .before = box, .after = box }});
+    try expect.check(before, after, .one, &.{.{ .before = box, .after = box }});
 }
 
 test "isolated low-amplitude specks stay below the reporting minimum" {
@@ -172,7 +172,7 @@ test "recoloring diags, dots, stems and crosses preserves thin aliased marks" {
                     after.row(pos[1])[56 - i] = new;
                 }
             }
-            var result = try expect.compareCanvases(before, after, 1);
+            var result = try expect.compareCanvases(before, after, .one);
             defer result.deinit(std.testing.allocator);
             try std.testing.expectEqual(@as(usize, 1), result.regions.len);
             try std.testing.expect(expect.hasRegion(result.regions, .after, 50, 50, .changed));
@@ -222,13 +222,13 @@ test "subpixel glyph coverage changes preserve borders and pale recolors" {
     @memset(after.pixels, background);
     coverageGlyph(before, 0);
     coverageGlyph(after, 1);
-    try expect.check(before, after, 2, &.{});
+    try expect.check(before, after, .{ .factor = 2 }, &.{});
 
     before.fill(4, 43, 14, 1, canvas.inkShade(180, 4));
     after.fill(4, 43, 14, 2, canvas.inkShade(180, 4));
     before.fill(52, 43, 10, 8, .{ 235, 236, 233, 255 });
     after.fill(52, 43, 10, 8, .{ 232, 231, 228, 255 });
-    var result = try expect.compareCanvases(before, after, 2);
+    var result = try expect.compareCanvases(before, after, .{ .factor = 2 });
     defer result.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 2), result.regions.len);
     try std.testing.expect(expect.hasRegion(result.regions, .after, 8, 44, .changed));
@@ -250,7 +250,7 @@ test "one changed pixel is reported consistently in small rasters" {
         const after = try canvas.Canvas.init(size[0], size[1]);
         defer after.deinit();
         after.fill(size[0] - 1, size[1] - 1, 1, 1, .{ 255, 0, 0, 255 });
-        var found = try expect.compareCanvases(before, after, 1);
+        var found = try expect.compareCanvases(before, after, .one);
         defer found.deinit(std.testing.allocator);
         try std.testing.expectEqual(@as(usize, 1), found.regions.len);
         try std.testing.expectEqual(Kind.changed, found.regions[0].kind());
