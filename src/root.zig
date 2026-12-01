@@ -111,7 +111,7 @@ pub const compareFiles = pipeline.compareFiles;
 
 /// Padding added around each reported box, in CSS pixels, before conversion
 /// to device pixels and clipping to the corresponding image.
-pub const region_padding = diff.padding.count();
+pub const region_padding = diff.padding.px();
 
 /// The file pipeline's steps, which only the uidiff command sees; they are
 /// not part of the library's API, and the published module leaves this empty.

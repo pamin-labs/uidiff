@@ -39,7 +39,7 @@ pub fn classify(region: *Region, pair: value.Pair, scale: value.Scale) void {
     const old = region.before orelse return;
     const new = region.after orelse return;
     if (!std.meta.eql(old, viewport) or !std.meta.eql(new, viewport)) return;
-    const radius: usize = bounds.deviceIndex(@min(scale.devicePixels(scrim_shadow_radius), max_scrim_shadow_radius_px));
+    const radius: usize = bounds.deviceIndex(@min(scale.toDevice(scrim_shadow_radius), max_scrim_shadow_radius_px));
     if (overlaid(pair, radius)) region.before = null else if (overlaid(value.reversePair(pair), radius)) region.after = null;
 }
 

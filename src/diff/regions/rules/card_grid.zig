@@ -34,8 +34,8 @@ fn pairCardGrid(boxes: []candidate.Candidate, pass: *const Pass) void {
     const first = row[0];
     const pitch = row[1].x - first.x;
     const gutter = pitch - first.width;
-    const min_extent = scale.devicePixels(min_grid_card_extent);
-    if (gutter <= 0 or gutter > scale.devicePixels(max_grid_gutter) or first.width < min_extent) return;
+    const min_extent = scale.toDevice(min_grid_card_extent);
+    if (gutter <= 0 or gutter > scale.toDevice(max_grid_gutter) or first.width < min_extent) return;
     const slack = pass.padding_px;
     var top = first.y;
     var bottom = first.bottom();
@@ -64,13 +64,13 @@ fn shiftedGrid(pair: value.Pair, slots: []const Box, top: usize, bottom: usize) 
     const last: usize = bounds.deviceIndex(slots[slots.len - 1].x);
     const background = pair.after.row(top)[last];
     for (top..bottom) |y| {
-        for (pair.after.rowSegment(y, last, width)) |p| if (!value.samePixel(p, background)) return false;
+        for (pair.after.rowRun(y, last, width)) |p| if (!value.samePixel(p, background)) return false;
     }
     for (slots[1..], slots[0 .. slots.len - 1]) |old, new| {
         const from: usize = bounds.deviceIndex(old.x);
         const to: usize = bounds.deviceIndex(new.x);
         for (top..bottom) |y| {
-            if (!pixel.sameRun(pair.before.rowSegment(y, from, width), pair.after.rowSegment(y, to, width))) return false;
+            if (!pixel.sameRun(pair.before.rowRun(y, from, width), pair.after.rowRun(y, to, width))) return false;
         }
     }
     return true;

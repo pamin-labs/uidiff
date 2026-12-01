@@ -128,7 +128,7 @@ pub fn keys(source: Image, left: usize, width: usize, output: []u64) void {
     for (output, 0..) |*key, y| key.* = rowKey(source.rowBytes(y, left, width));
 }
 
-/// Hashes one row segment into a 64-bit key that alignment compares only for
+/// Hashes one row run into a 64-bit key that alignment compares only for
 /// equality, so the hash may differ by target: AES rounds where the target CPU
 /// has the Armv8 AES instructions, Wyhash elsewhere. Equal bytes give equal
 /// keys. Different keys for different rows are likely, not guaranteed: on a

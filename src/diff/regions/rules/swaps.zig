@@ -25,7 +25,7 @@ fn mergeSwap(boxes: []candidate.Candidate, moves: []const value.Move, pair: valu
     if (pair.before.width != pair.after.width or pair.before.height != pair.after.height) return null;
     if (moves.len == 1 and boxes.len == 2) return reciprocalMove(boxes, moves[0], pair);
     if (moves.len != 0 or boxes.len < 3 or boxes.len > value.max_regions) return null;
-    return positionalSwap(boxes, pair, scale.devicePixels(max_swap_pitch));
+    return positionalSwap(boxes, pair, scale.toDevice(max_swap_pitch));
 }
 
 fn reciprocalMove(boxes: []candidate.Candidate, move: value.Move, pair: value.Pair) ?usize {

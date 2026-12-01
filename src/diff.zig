@@ -83,7 +83,7 @@ pub fn compareChecked(allocator: Allocator, pair: value.Pair, options: Checked) 
     const width = combined.width;
     const height = combined.height;
     const max_gap_px: f64 = @floatFromInt(@max(width, height));
-    const gap_px = @min(options.scale.devicePixels(regions.merge_gap), max_gap_px);
+    const gap_px = @min(options.scale.toDevice(regions.merge_gap), max_gap_px);
     const limits: Limits = .{
         .scroll_px = regions.scrollLimit(options.scale, max_gap_px),
         .local_px = regions.localLimit(gap_px, max_gap_px),

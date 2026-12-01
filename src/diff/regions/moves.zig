@@ -18,13 +18,13 @@ const scroll_shift = value.CssPx.init(2);
 /// longer than the canvas, so clamping and truncating decides each one as
 /// the exact device-pixel distance would.
 pub fn scrollLimit(scale: Scale, max_px: f64) usize {
-    return @intFromFloat(@min(max_px, scale.devicePixels(scroll_shift)));
+    return @intFromFloat(@min(max_px, scale.toDevice(scroll_shift)));
 }
 
 /// Compacts moves to visible runs outside the reported edits, each edit
 /// widened by padding_px device pixels.
 pub fn keepMoves(moves: []value.Move, edits: []const Region, scale: value.Scale, padding_px: f64, scroll_limit_px: usize) usize {
-    const minimum = scale.devicePixels(min_move_height);
+    const minimum = scale.toDevice(min_move_height);
     const slack = padding_px;
     var len: usize = 0;
     for (moves) |move| {
@@ -46,7 +46,7 @@ pub fn keepMoves(moves: []value.Move, edits: []const Region, scale: value.Scale,
 /// containment are judged on the untrimmed move. Asserts each move has rows
 /// and equal heights on both sides.
 pub fn trimBlankTails(moves: []value.Move, pair: value.Pair, scale: Scale) void {
-    const shortest = scale.devicePixels(min_move_height);
+    const shortest = scale.toDevice(min_move_height);
     for (moves) |*move| {
         const tail = blankTail(move.*, pair);
         if (@as(f64, @floatFromInt(tail)) < shortest) continue;
@@ -120,14 +120,14 @@ test {
         .{ .before = .{ .y = 49, .height = 12 }, .after = .{ .y = 50, .height = 12 }, .x = 10, .width = 50 },
         .{ .before = .{ .y = 4, .height = 125 }, .after = .{ .y = 6, .height = 125 }, .x = 10, .width = 50 },
     };
-    try std.testing.expectEqual(@as(usize, 3), keepMoves(&moves, &edits, .one, Scale.one.devicePixels(padding), scrollLimit(.one, std.math.inf(f64))));
+    try std.testing.expectEqual(@as(usize, 3), keepMoves(&moves, &edits, .one, Scale.one.toDevice(padding), scrollLimit(.one, std.math.inf(f64))));
     try std.testing.expectEqual(@as(usize, 62), moves[0].before.y);
     try std.testing.expectEqual(@as(usize, 80), moves[1].x);
 }
 
 test "a move ends at its last content row, not on the backdrop below it" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const shortest: usize = @intFromFloat(Scale.one.devicePixels(min_move_height));
+    const shortest: usize = @intFromFloat(Scale.one.toDevice(min_move_height));
     const before = try canvas.Canvas.init(64, 64);
     defer before.deinit();
     const after = try canvas.Canvas.init(64, 80);
@@ -157,7 +157,7 @@ test "a move keeps content cut off at its bottom" {
 
 test "a divider thinner than a move at a move's bottom stays in the move" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const shortest: usize = @intFromFloat(Scale.one.devicePixels(min_move_height));
+    const shortest: usize = @intFromFloat(Scale.one.toDevice(min_move_height));
     const before = try canvas.Canvas.init(64, 64);
     defer before.deinit();
     const after = try canvas.Canvas.init(64, 80);
@@ -175,7 +175,7 @@ test "a divider thinner than a move at a move's bottom stays in the move" {
 
 test "a band of one color the page beside the move does not show stays in the move" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const shortest: usize = @intFromFloat(Scale.one.devicePixels(min_move_height));
+    const shortest: usize = @intFromFloat(Scale.one.toDevice(min_move_height));
     const before = try canvas.Canvas.init(64, 64);
     defer before.deinit();
     const after = try canvas.Canvas.init(64, 80);
@@ -194,7 +194,7 @@ test "a band of one color the page beside the move does not show stays in the mo
 
 test "a blank tail stays when the page beside one side's bottom row differs" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const shortest: usize = @intFromFloat(Scale.one.devicePixels(min_move_height));
+    const shortest: usize = @intFromFloat(Scale.one.toDevice(min_move_height));
     const height = 4 + shortest + 1;
     const card = value.Move{ .before = .{ .y = 10, .height = height }, .after = .{ .y = 26, .height = height }, .x = 8, .width = 48 };
     // Each case marks one pixel beside one side's bottom row: the before
@@ -218,7 +218,7 @@ test "a blank tail stays when the page beside one side's bottom row differs" {
 
 test "a blank tail ends where either side shows content" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const shortest: usize = @intFromFloat(Scale.one.devicePixels(min_move_height));
+    const shortest: usize = @intFromFloat(Scale.one.toDevice(min_move_height));
     const before = try canvas.Canvas.init(64, 64);
     defer before.deinit();
     const after = try canvas.Canvas.init(64, 80);

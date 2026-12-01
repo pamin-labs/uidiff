@@ -17,7 +17,7 @@ pub const ColumnRange = struct {
         std.debug.assert(y < image.height);
         std.debug.assert(self.x <= image.width);
         std.debug.assert(self.width <= image.width - self.x);
-        return image.rowSegment(y, self.x, self.width);
+        return image.rowRun(y, self.x, self.width);
     }
 };
 
