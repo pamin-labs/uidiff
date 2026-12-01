@@ -47,6 +47,7 @@ const source_tests = [_][]const u8{ "tests/source/layers.zig", "tests/source/ord
 /// The name of src/testing/required.zig's test, which every required test
 /// run selects and which skips itself when it counts a filter's matches.
 const required_selection = "required test selection";
+/// Shared description of the test-x86-fallback step and its non-x86 failure.
 const x86_fallback_description = "Check PNG dictionary wrapping without AVX2";
 
 /// Configures the installed binary and verification steps.

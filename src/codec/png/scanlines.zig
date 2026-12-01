@@ -309,7 +309,7 @@ fn collectChunks(bytes: []const u8, profile: Profile, palette: *[max_palette_ent
     return null;
 }
 
-// Reads a chunk tag as one integer, so a switch matches it.
+/// Reads a chunk tag as one integer, so a switch matches it.
 fn tag(name: *const [4]u8) u32 {
     return @bitCast(name.*);
 }
