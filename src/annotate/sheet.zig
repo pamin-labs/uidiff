@@ -30,7 +30,7 @@ const focus_caption_height = geometry.focus_caption_height;
 const focusColumn = geometry.focusColumn;
 const containsRow = geometry.containsRow;
 const Pane = geometry.Pane;
-const roundSpan = canvas.roundSpan;
+const roundedColumns = canvas.roundedColumns;
 const drawDetail = detail.drawDetail;
 const drawCrop = detail.drawCrop;
 const focusHeaderReach = badges.focusHeaderReach;
@@ -265,25 +265,25 @@ noinline fn drawPane(line: Line, pane: *const Pane, rect: value.SheetRect, pane_
         pane.copy(rect.height, line.y - y, 0, line.pixels[x..right]);
         return;
     }
-    const visible = roundSpan(rect, radius, line.y);
-    if (visible) |span| {
-        line.fill(x, span[0], page);
-        line.fill(span[1], rect.right(), page);
+    const visible = roundedColumns(rect, radius, line.y);
+    if (visible) |columns| {
+        line.fill(x, columns.x, page);
+        line.fill(columns.end(), rect.right(), page);
     } else line.fill(x, rect.right(), page);
 
     // Layer short bands of softening shadow while leaving the pane interior
     // to its source copy. The extra drawing only touches the perimeter.
     for (pane_shadow_spreads, palette.pane_shadow) |spread, tone| {
         const shadow = paneShadow(rect, spread, pane_layout);
-        if (roundSpan(shadow, radius + pane_layout.toSheet(spread), line.y)) |span| {
+        if (roundedColumns(shadow, radius + pane_layout.toSheet(spread), line.y)) |columns| {
             if (visible) |inside| {
-                line.fill(span[0], @min(inside[0], span[1]), tone);
-                line.fill(@max(inside[1], span[0]), span[1], tone);
-            } else line.fill(span[0], span[1], tone);
+                line.fill(columns.x, @min(inside.x, columns.end()), tone);
+                line.fill(@max(inside.end(), columns.x), columns.end(), tone);
+            } else line.fill(columns.x, columns.end(), tone);
         }
     }
-    if (visible) |span| {
-        pane.copy(rect.height, line.y - y, span[0] - x, line.pixels[span[0]..span[1]]);
+    if (visible) |columns| {
+        pane.copy(rect.height, line.y - y, columns.x - x, line.pixels[columns.x..columns.end()]);
     }
 }
 

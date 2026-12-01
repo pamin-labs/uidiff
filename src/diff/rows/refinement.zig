@@ -15,6 +15,9 @@ const PixelSamples = struct {
 };
 
 const PixelBand = struct { before_y: usize, after_y: usize, height: usize, shift: usize };
+/// What a band's samples compare: each pixel's color, or whether it shows ink
+/// over the backdrop row.
+const Sampling = union(enum) { color, silhouette: []const value.Pixel };
 
 const color_sample_columns = 96;
 
@@ -87,7 +90,7 @@ fn prefersGrowthOffset(sample: band.Sample, row_band: band.Band, growth: usize) 
         .after_y = row_band.after,
         .height = row_band.removed,
         .shift = growth,
-    }, &.{});
+    });
     return totals.positional >= min_sample_support and
         recolor.paintDensity(totals.shifted, totals.positional) != .gt;
 }
@@ -170,17 +173,20 @@ fn shapeKeepsShift(sample: band.Sample, scroll_px: usize, gap: band.Band) bool {
     const opposite = taller.rowRun(taller_y - 1, sample.columns);
     if (!pixel.sameRun(backdrop, opposite)) return false;
 
-    const totals = sampleBand(.silhouette, .{ .before = shorter, .after = taller }, sample.columns, .{
+    const totals = sampleBand(.{ .silhouette = backdrop }, .{ .before = shorter, .after = taller }, sample.columns, .{
         .before_y = shorter_y,
         .after_y = taller_y,
         .height = height,
         .shift = shift,
-    }, backdrop);
+    });
     return totals.appearance >= min_sample_support and totals.positional >= min_sample_support and totals.shifted == 0;
 }
 
-fn sampleBand(comptime mode: enum { color, silhouette }, pair: value.Pair, sample_columns: value.ColumnRange, pixel_band: PixelBand, backdrop: []const value.Pixel) PixelSamples {
-    const columns_target = if (mode == .color) color_sample_columns else silhouette_sample_columns;
+fn sampleBand(sampling: Sampling, pair: value.Pair, sample_columns: value.ColumnRange, pixel_band: PixelBand) PixelSamples {
+    const columns_target: usize = switch (sampling) {
+        .color => color_sample_columns,
+        .silhouette => silhouette_sample_columns,
+    };
     const x_step = @max(1, sample_columns.width / columns_target);
     const y_step = @max(1, pixel_band.height / sample_rows);
     var totals: PixelSamples = .{};
@@ -191,14 +197,17 @@ fn sampleBand(comptime mode: enum { color, silhouette }, pair: value.Pair, sampl
         const moved = pair.after.rowRun(pixel_band.after_y + pixel_band.shift + y, sample_columns);
         var x: usize = 0;
         while (x < sample_columns.width) : (x += x_step) {
-            if (mode == .color) {
-                totals.positional += @intFromBool(!value.samePixel(before_row[x], same[x]));
-                totals.shifted += @intFromBool(!value.samePixel(before_row[x], moved[x]));
-            } else {
-                const ink = !value.samePixel(before_row[x], backdrop[x]);
-                totals.appearance += @intFromBool(ink);
-                totals.positional += @intFromBool(ink != !value.samePixel(same[x], backdrop[x]));
-                totals.shifted += @intFromBool(ink != !value.samePixel(moved[x], backdrop[x]));
+            switch (sampling) {
+                .color => {
+                    totals.positional += @intFromBool(!value.samePixel(before_row[x], same[x]));
+                    totals.shifted += @intFromBool(!value.samePixel(before_row[x], moved[x]));
+                },
+                .silhouette => |backdrop| {
+                    const ink = !value.samePixel(before_row[x], backdrop[x]);
+                    totals.appearance += @intFromBool(ink);
+                    totals.positional += @intFromBool(ink != !value.samePixel(same[x], backdrop[x]));
+                    totals.shifted += @intFromBool(ink != !value.samePixel(moved[x], backdrop[x]));
+                },
             }
         }
     }

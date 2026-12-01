@@ -21,11 +21,10 @@ const min_recolored_stroke_px = 9;
 pub fn clearMovedCoverage(before: Raster, after: Raster, y: usize, cells: []mask.Cell) void {
     const a = SampledRaster.init(before);
     const b = SampledRaster.init(after);
-    var start: usize = 0;
-    while (mask.nextCell(cells, start, .changed)) |index| {
+    var changed: mask.Cells = .{ .cells = cells, .state = .changed };
+    while (changed.next()) |index| {
         const x = index % a.width;
         const row_y = y + index / a.width;
-        start = index + 1;
         if (redistributedCoverage(a, b, x, row_y)) {
             cells[index] = .clear;
         } else if (recoloredStroke(a.row(row_y), b.row(row_y), x)) |stroke| {
@@ -33,7 +32,7 @@ pub fn clearMovedCoverage(before: Raster, after: Raster, y: usize, cells: []mask
             // interrupted in the mask where it crosses nearby glyphs.
             const row_start = index - x;
             @memset(cells[row_start + stroke.x ..][0..stroke.width], .changed);
-            start = row_start + stroke.end();
+            changed.skipTo(row_start + stroke.end());
         }
     }
 }

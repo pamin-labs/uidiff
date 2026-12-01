@@ -71,13 +71,13 @@ pub const Answers = struct {
 
     /// Compares a loaded request's pair and writes its report to the report buffer.
     fn compare(self: *Answers, job: *Job) RequestError!Status {
-        switch (job.outcome) {
+        const loaded = switch (job.outcome) {
             // The loop loads every request before answering it.
             .pending => unreachable,
             .failed => |err| return err,
-            .loaded => {},
-        }
-        var result = try job.loaded.compare(&job.diagnostics);
+            .loaded => |*loaded| loaded,
+        };
+        var result = try loaded.compare(&job.diagnostics);
         defer result.deinit(self.allocator);
         uidiff.report.write(result.findings(), result.canvas(), &self.report.writer) catch |err| switch (err) {
             // The report buffer fails only when it cannot grow.

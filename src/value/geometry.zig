@@ -143,17 +143,9 @@ pub const Sizes = std.EnumArray(Side, Size);
 
 /// One column range in device pixels: the half-open columns from x to
 /// x + width.
-pub const ColumnRange = struct {
-    /// First column in the range.
-    x: usize,
-    /// Number of columns in the half-open range.
-    width: usize,
-
-    /// Returns the exclusive end column.
-    pub fn end(self: ColumnRange) usize {
-        return self.x + self.width;
-    }
-};
+pub const ColumnRange = PixelColumns(.device);
+/// One column range in sheet pixels.
+pub const SheetColumnRange = PixelColumns(.sheet);
 
 /// One aligned row range in device pixels.
 pub const RowRange = PixelRows(.device);
@@ -170,6 +162,20 @@ pub const max_extent = 2 * (max_pixels / 4096);
 /// downward. Asserts both rows fit isize, as rows within max_extent do.
 pub fn displacement(before: usize, after: usize) isize {
     return @as(isize, @intCast(after)) - @as(isize, @intCast(before));
+}
+
+fn PixelColumns(comptime _: PixelSpace) type {
+    return struct {
+        /// First column in the range.
+        x: usize,
+        /// Number of columns in the half-open range.
+        width: usize,
+
+        /// Returns the exclusive end column.
+        pub fn end(self: @This()) usize {
+            return self.x + self.width;
+        }
+    };
 }
 
 fn PixelRows(comptime _: PixelSpace) type {

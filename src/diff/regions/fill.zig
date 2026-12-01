@@ -128,10 +128,9 @@ pub fn group(collector: *Collector, change_mask: Mask, seeds: []u32, at: Placeme
     if (at.stationary()) discardUnsupported(change_mask, collector.min_pixels);
     var result: GroupResult = .empty;
     var fill: Fill = .{ .mask = change_mask, .seeds = seeds };
-    var next: usize = 0;
+    var changed: mask.Cells = .{ .cells = change_mask.cells, .state = .changed };
     // Between fills a cell is zero or changed, never queued.
-    while (mask.nextCell(change_mask.cells, next, .changed)) |start| {
-        next = start + 1;
+    while (changed.next()) |start| {
         fill.push(start);
         var count: usize = 0;
         var extent: value.PixelBounds = .empty;
@@ -160,9 +159,8 @@ pub fn groupElement(collector: *Collector, change_mask: Mask, at: Placement) boo
 fn discardUnsupported(change_mask: Mask, minimum: usize) void {
     std.debug.assert(minimum > 0);
     std.debug.assert(minimum <= min_region_pixels);
-    var start: usize = 0;
-    while (mask.nextCell(change_mask.cells, start, .needs_support)) |index| {
-        start = index + 1;
+    var unsupported: mask.Cells = .{ .cells = change_mask.cells, .state = .needs_support };
+    while (unsupported.next()) |index| {
         var seen: [min_region_pixels]usize = undefined;
         seen[0] = index;
         var len: usize = 1;
