@@ -84,15 +84,15 @@ pub noinline fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize)
 }
 
 noinline fn commonCard(a: Region, b: Region, pair: value.Pair, scale: value.Scale) ?Box {
-    const p = a.before orelse return null;
-    const q = b.before orelse return null;
-    const r = a.after orelse return null;
-    const s = b.after orelse return null;
-    if (!std.meta.eql(p, r) or !std.meta.eql(q, s)) return null;
-    const overlap = @min(p.right(), q.right()) - @max(p.x, q.x);
-    const gap_px = @max(p.y, q.y) - @min(p.bottom(), q.bottom());
+    const before_a = a.before orelse return null;
+    const before_b = b.before orelse return null;
+    const after_a = a.after orelse return null;
+    const after_b = b.after orelse return null;
+    if (!std.meta.eql(before_a, after_a) or !std.meta.eql(before_b, after_b)) return null;
+    const overlap = @min(before_a.right(), before_b.right()) - @max(before_a.x, before_b.x);
+    const gap_px = @max(before_a.y, before_b.y) - @min(before_a.bottom(), before_b.bottom());
     if (overlap <= 0 or gap_px < 0 or gap_px > scale.toDevice(stack_gap)) return null;
-    const ink = Box.unite(p, q).?;
+    const ink = Box.unite(before_a, before_b).?;
     const max_height = scale.toDevice(compact_card_height);
     const max_width = scale.toDevice(compact_card_width);
     if (ink.height >= max_height or ink.width >= max_width) return null;
@@ -125,18 +125,18 @@ fn removeCardParts(boxes: []candidate.Candidate, card: usize, cover: Box) usize 
 fn stacked(a: Region, b: Region, pair: value.Pair, max_gap_px: f64) bool {
     if ((a.before == null) != (b.before == null) or (a.after == null) != (b.after == null)) return false;
     if (a.before != null and a.after != null) return false;
-    const p = a.before orelse a.after orelse return false;
-    const q = b.before orelse b.after orelse return false;
+    const box_a = a.before orelse a.after orelse return false;
+    const box_b = b.before orelse b.after orelse return false;
     const image = if (a.before != null) pair.before else pair.after;
-    const shared = @min(p.right(), q.right()) - @max(p.x, q.x);
-    if (shared < stack_overlap * @min(p.width, q.width)) return false;
-    const upper, const lower = if (p.y <= q.y) .{ p, q } else .{ q, p };
+    const shared = @min(box_a.right(), box_b.right()) - @max(box_a.x, box_b.x);
+    if (shared < stack_overlap * @min(box_a.width, box_b.width)) return false;
+    const upper, const lower = if (box_a.y <= box_b.y) .{ box_a, box_b } else .{ box_b, box_a };
     const gap_px = lower.y - upper.bottom();
     if (gap_px > max_gap_px) return false;
     if (gap_px <= 0) return true;
     // The collector has already bounded these whole pixel boxes to their image.
-    const left: usize = bounds.deviceIndex(@min(p.x, q.x));
-    const right: usize = bounds.deviceIndex(@max(p.right(), q.right()));
+    const left: usize = bounds.deviceIndex(@min(box_a.x, box_b.x));
+    const right: usize = bounds.deviceIndex(@max(box_a.right(), box_b.right()));
     // Edge coverage can finish one row beyond the component bounds.
     const first: usize = bounds.deviceIndex(upper.bottom() + 1);
     const end: usize = bounds.deviceIndex(@max(upper.bottom() + 1, lower.y - 1));
@@ -152,18 +152,18 @@ fn stacked(a: Region, b: Region, pair: value.Pair, max_gap_px: f64) bool {
 }
 
 noinline fn shiftedSideways(a: Region, b: Region, pair: value.Pair) bool {
-    const p = a.before orelse return false;
-    const q = b.before orelse return false;
-    const pa = a.after orelse return false;
-    const qa = b.after orelse return false;
-    if (@abs(p.y - q.y) > 1 or @abs(p.bottom() - q.bottom()) > 1 or p.y != pa.y or q.y != qa.y) return false;
+    const before_a = a.before orelse return false;
+    const before_b = b.before orelse return false;
+    const after_a = a.after orelse return false;
+    const after_b = b.after orelse return false;
+    if (@abs(before_a.y - before_b.y) > 1 or @abs(before_a.bottom() - before_b.bottom()) > 1 or before_a.y != after_a.y or before_b.y != after_b.y) return false;
     // The collector has already bounded these whole pixel boxes to their image.
-    const left: usize = bounds.deviceIndex(@min(p.x, q.x));
-    const right: usize = bounds.deviceIndex(@min(@max(p.right(), q.right()), @as(f64, @floatFromInt(pair.common().width))));
-    const top: usize = bounds.deviceIndex(@min(p.y, q.y));
-    const height: usize = bounds.deviceIndex(@max(p.bottom(), q.bottom()) - @as(f64, @floatFromInt(top)));
+    const left: usize = bounds.deviceIndex(@min(before_a.x, before_b.x));
+    const right: usize = bounds.deviceIndex(@min(@max(before_a.right(), before_b.right()), @as(f64, @floatFromInt(pair.common().width))));
+    const top: usize = bounds.deviceIndex(@min(before_a.y, before_b.y));
+    const height: usize = bounds.deviceIndex(@max(before_a.bottom(), before_b.bottom()) - @as(f64, @floatFromInt(top)));
     if (right <= left + 2 or height == 0 or top + height > pair.common().height) return false;
-    const reach: usize = bounds.deviceIndex(@min(max_sideways_shift_px, @max(p.width, q.width)));
+    const reach: usize = bounds.deviceIndex(@min(max_sideways_shift_px, @max(before_a.width, before_b.width)));
     const count: usize = @min(shift_samples, height);
     for (1..reach + 1) |distance| {
         for ([_]bool{ false, true }) |rightward| {

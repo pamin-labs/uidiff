@@ -209,10 +209,10 @@ fn fixedUpperBar(scope: Scope, bounds: value.ColumnRange, paint: []const Pixel, 
     const right = left + bounds.width - 1;
     const bar = scope.pair.before.row(first - 1)[left];
     for (0..first) |y| {
-        const a = scope.pair.before.row(y);
-        const z = scope.pair.after.row(y);
-        if (!value.samePixel(a[left], bar) or !value.samePixel(a[right], bar) or
-            !value.samePixel(z[left], bar) or !value.samePixel(z[right], bar)) return false;
+        const before_row = scope.pair.before.row(y);
+        const after_row = scope.pair.after.row(y);
+        if (!value.samePixel(before_row[left], bar) or !value.samePixel(before_row[right], bar) or
+            !value.samePixel(after_row[left], bar) or !value.samePixel(after_row[right], bar)) return false;
     }
     return true;
 }
