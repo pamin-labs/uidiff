@@ -370,7 +370,7 @@ test "close-up bounds extend outward to nearby blank rows" {
     const pane_layout = PaneLayout.init(image.size(), image.size());
     const cut = cropBounds(image, .{ .x = 18, .y = 38, .width = 12, .height = 8 }, pane_layout.toSheet(max_crop_width), .one);
     try std.testing.expectEqual(@as(usize, 9), cut.y);
-    try std.testing.expectEqual(@as(usize, 74), cut.y + cut.height);
+    try std.testing.expectEqual(@as(usize, 74), cut.bottom());
 }
 test "a narrow close-up keeps the complete labels above and beside an edit" {
     const painters = @import("uidiff_test_canvas").Painters(Image);

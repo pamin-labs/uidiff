@@ -105,10 +105,10 @@ pub const Line = struct {
 pub noinline fn roundSpan(rect: SheetRect, radius: usize, y: usize) ?[2]usize {
     if (!rect.containsRow(y) or rect.width == 0) return null;
     const r = @min(radius, rect.width / 2, rect.height / 2);
-    const distance = @min(y - rect.y, rect.y + rect.height - 1 - y);
+    const distance = @min(y - rect.y, rect.bottom() - 1 - y);
     const dy = r -| distance;
     const cut = if (dy == 0) 0 else r - @as(usize, @intFromFloat(@sqrt(@as(f64, @floatFromInt(r * r - dy * dy)))));
-    return .{ rect.x + cut, rect.x + rect.width - cut };
+    return .{ rect.x + cut, rect.right() - cut };
 }
 
 test {

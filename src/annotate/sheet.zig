@@ -249,8 +249,8 @@ noinline fn drawPane(line: Line, pane: *const Pane, x: usize, y: usize, pane_lay
     const rect = paneRect(x, y, pane.dimensions);
     const radius = pane_layout.toSheet(pane_radius);
     const reach = pane_layout.toSheet(pane_shadow_corner_reach);
-    if (line.y >= y + radius + reach and line.y + radius + reach < y + rect.height) {
-        const right = x + rect.width;
+    if (line.y >= y + radius + reach and line.y + radius + reach < rect.bottom()) {
+        const right = rect.right();
         var outer = pane_layout.toSheet(pane_shadow_spreads[0]);
         for (pane_shadow_spreads[1..] ++ [_]BaseUnit{.init(0)}, palette.pane_shadow) |inset, tone| {
             const inner = pane_layout.toSheet(inset);
@@ -264,8 +264,8 @@ noinline fn drawPane(line: Line, pane: *const Pane, x: usize, y: usize, pane_lay
     const visible = roundSpan(rect, radius, line.y);
     if (visible) |span| {
         line.fill(x, span[0], page);
-        line.fill(span[1], x + rect.width, page);
-    } else line.fill(x, x + rect.width, page);
+        line.fill(span[1], rect.right(), page);
+    } else line.fill(x, rect.right(), page);
 
     // Layer short bands of softening shadow while leaving the pane interior
     // to its source copy. The extra drawing only touches the perimeter.

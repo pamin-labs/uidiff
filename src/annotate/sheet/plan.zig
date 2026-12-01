@@ -431,7 +431,7 @@ test "a top change in a thin preview can use the beside lane" {
     defer plan.deinit(allocator);
     const edit = plan.details[0].marks.get(.before).?;
     const badge = plan.details[0].badges.get(.before).position().?;
-    try std.testing.expect(badge.y + badge.height > edit.y and badge.y < edit.bottom());
+    try std.testing.expect(badge.bottom() > edit.y and badge.y < edit.bottom());
 }
 
 test "two stacked badges stay level with their own marks" {

@@ -45,7 +45,7 @@ pub noinline fn drawMark(line: Line, box: ?SheetRect, route: Badge, mark: Mark, 
 pub noinline fn drawFrame(line: Line, rect: SheetRect, mark: Mark, pane_layout: PaneLayout) void {
     const width = 2;
     const frame = rect.outset(frame_outset);
-    if (line.y < frame.y -| halo or line.y >= frame.y + frame.height + halo) return;
+    if (line.y < frame.y -| halo or line.y >= frame.bottom() + halo) return;
     const r = pane_layout.toSheet(frame_radius);
     strokeOutside(line, frame.outset(halo), r + halo, halo, white, rect);
     strokeOutside(line, frame, r, width, mark.tint(), rect);
@@ -69,9 +69,9 @@ fn drawLeader(line: Line, mark: SheetRect, badge_box: SheetRect, color: Pixel) v
 fn strokeOutside(line: Line, frame: SheetRect, radius: usize, thickness: usize, color: Pixel, protected: SheetRect) void {
     if (!protected.containsRow(line.y)) return line.stroke(frame, radius, thickness, color);
     const outer = roundSpan(frame, radius, line.y) orelse return;
-    const inner = roundSpan(frame.inset(thickness), radius -| thickness, line.y) orelse .{ protected.x, protected.x + protected.width };
+    const inner = roundSpan(frame.inset(thickness), radius -| thickness, line.y) orelse .{ protected.x, protected.right() };
     line.fill(outer[0], @min(inner[0], protected.x, outer[1]), color);
-    line.fill(@max(inner[1], protected.x + protected.width, outer[0]), outer[1], color);
+    line.fill(@max(inner[1], protected.right(), outer[0]), outer[1], color);
 }
 
 test "a distant badge gets a leader outside the marked pixels" {
