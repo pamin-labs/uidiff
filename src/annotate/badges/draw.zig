@@ -30,7 +30,7 @@ const halo = 2;
 /// Corner radius of a mark's frame.
 const frame_radius: BaseUnit = .init(6);
 
-/// Rows a mark's frame and halo paint beyond its rectangle on each side.
+/// Rows a mark's frame and halo reach beyond its rectangle on each side.
 pub const mark_overhang = frame_outset + halo;
 
 /// Draws the outward halo and assigned badge on one sheet row.
@@ -38,7 +38,7 @@ pub noinline fn drawMark(line: Line, box: ?SheetRect, route: Badge, mark: Mark, 
     const rect = box orelse return;
     if (route == .linked) drawLeader(line, rect, route.linked, mark.tint());
     drawFrame(line, rect, mark, pane_layout);
-    if (route.position()) |where| badge(line, where, mark, number.bytes(), pane_layout);
+    if (route.position()) |where| drawBadge(line, where, mark, number.bytes(), pane_layout);
 }
 
 /// Draws the tinted frame and its white halo around a mark on one sheet row.
@@ -52,7 +52,7 @@ pub noinline fn drawFrame(line: Line, rect: SheetRect, mark: Mark, pane_layout: 
 }
 
 /// Draws the visible row of a numbered badge.
-pub noinline fn badge(line: Line, bounds: SheetRect, mark: Mark, number: []const u8, pane_layout: PaneLayout) void {
+pub noinline fn drawBadge(line: Line, bounds: SheetRect, mark: Mark, number: []const u8, pane_layout: PaneLayout) void {
     if (!bounds.containsRow(line.y)) return;
     const outer = bounds.width / 2;
     const ring = @min(pane_layout.toSheet(badge_ring), outer / 3);

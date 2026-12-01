@@ -34,7 +34,7 @@ const roundSpan = canvas.roundSpan;
 const drawDetail = detail.drawDetail;
 const drawCrop = detail.drawCrop;
 const focusHeaderReach = badges.focusHeaderReach;
-const badge = badges.badge;
+const drawBadge = badges.drawBadge;
 const drawMark = badges.drawMark;
 const drawFrame = badges.drawFrame;
 const mark_overhang = badges.mark_overhang;
@@ -156,7 +156,7 @@ pub const Rows = struct {
                 const close_ups = &region_detail.view.side_by_side;
                 if (y < close_ups.top or y >= close_ups.top + close_ups.height) continue;
                 const diameter = labels.detail_badge;
-                badge(line, .{ .x = left_x, .y = close_ups.top, .width = diameter, .height = diameter }, region_detail.mark(), region_detail.number.bytes(), pane_layout);
+                drawBadge(line, .{ .x = left_x, .y = close_ups.top, .width = diameter, .height = diameter }, region_detail.mark(), region_detail.number.bytes(), pane_layout);
                 line.text(labels.detail_kind_x, close_ups.top + labels.detail_kind_offset, region_detail.mark().name(), .regular, labels.body_size, secondary);
                 for (&close_ups.crops.values, &sheet_plan.sources.values, &sheet_plan.detail_x.values) |crop, *source, x| {
                     drawDetail(line, crop, source.image, x, sheet_plan.detail_slot_width, close_ups.top, close_ups.height, region_detail.mark(), pane_layout);
@@ -268,7 +268,7 @@ noinline fn drawPane(line: Line, pane: *const Pane, x: usize, y: usize, pane_lay
     } else line.fill(x, x + rect.width, page);
 
     // Layer short bands of softening shadow while leaving the pane interior
-    // to its source copy. The extra painting only touches the perimeter.
+    // to its source copy. The extra drawing only touches the perimeter.
     for (pane_shadow_spreads, palette.pane_shadow) |spread, tone| {
         const shadow = paneShadow(rect, spread, pane_layout);
         if (roundSpan(shadow, radius + pane_layout.toSheet(spread), line.y)) |span| {

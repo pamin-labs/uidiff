@@ -1,4 +1,4 @@
-//! Crop context, scaling, and pane painting.
+//! Crop context, scaling, and drawing close-ups on sheet rows.
 const std = @import("std");
 const drawing = @import("../drawing.zig");
 const copy = drawing.copy;

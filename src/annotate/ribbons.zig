@@ -56,7 +56,7 @@ pub fn previewMove(move: Move, pane_layout: PaneLayout) ?PreviewMove {
     };
 }
 
-/// Orders ribbons by the last sheet row they may paint.
+/// Orders ribbons by the last sheet row they may draw.
 pub fn earlierRibbonEnd(_: void, a: Ribbon, b: Ribbon) bool {
     return ribbonEnd(a) < ribbonEnd(b);
 }

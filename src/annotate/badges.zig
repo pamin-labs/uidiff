@@ -1,9 +1,9 @@
-//! Plans badge placement and exposes the corresponding sheet painting.
+//! Plans badge placement and exposes the drawing of badges on sheet rows.
 
 const std = @import("std");
 const drawing = @import("drawing.zig");
 const routing = @import("badges/routing.zig");
-const paint = @import("badges/paint.zig");
+const draw = @import("badges/draw.zig");
 const value = @import("../value.zig");
 const placement = @import("badges/placement.zig");
 const geometry = @import("geometry.zig");
@@ -20,10 +20,10 @@ const Allocator = std.mem.Allocator;
 const Image = value.Image;
 const Crop = geometry.Crop;
 
-pub const drawMark = paint.drawMark;
-pub const drawFrame = paint.drawFrame;
-pub const mark_overhang = paint.mark_overhang;
-pub const badge = paint.badge;
+pub const drawMark = draw.drawMark;
+pub const drawFrame = draw.drawFrame;
+pub const mark_overhang = draw.mark_overhang;
+pub const drawBadge = draw.drawBadge;
 
 /// Whether the gutter carries an alignment ribbon.
 pub const Gutter = enum { plain, ribbons };
@@ -194,7 +194,7 @@ fn placeFocus(details: []Detail, storage: []SheetRect, image: Image, crop: Crop,
 /// A badge's outside diameter: its inner radius and ring on either side of
 /// a center pixel.
 fn outerDiameter(radius: BaseUnit, pane_layout: PaneLayout) usize {
-    return 2 * pane_layout.toSheet(radius.plus(paint.badge_ring)) + 1;
+    return 2 * pane_layout.toSheet(radius.plus(draw.badge_ring)) + 1;
 }
 
 test {
@@ -239,7 +239,7 @@ test "badge digits preserve native bold bitmap coverage" {
         const y = (diameter - g.height) / 2;
         for (0..g.height) |gy| {
             @memset(storage, page);
-            badge(.{ .pixels = storage, .y = y + gy }, bounds, .changed, &.{digit}, pane_layout);
+            drawBadge(.{ .pixels = storage, .y = y + gy }, bounds, .changed, &.{digit}, pane_layout);
             for (0..g.width) |gx| {
                 const alpha: u16 = g.alpha(gx, gy);
                 for (0..3) |channel| {
