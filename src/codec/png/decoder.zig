@@ -280,7 +280,7 @@ test "Scanline decoding leaves gray-alpha, packed indices, wide samples and inte
 test "Gray8 and indexed PNG reconstruct every filter across split IDATs" {
     const streams = @import("streams.zig");
     const allocator = std.testing.allocator;
-    var prng: std.Random.DefaultPrng = .init(42);
+    var prng: std.Random.DefaultPrng = .init(std.testing.random_seed);
     const random = prng.random();
     // Place every filter both at the top edge and below a previous row.
     const height = 7;
