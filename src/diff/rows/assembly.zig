@@ -42,8 +42,8 @@ pub fn buildBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anch
         {
             if (replacementEnd(content[i + 1 .. count], before_y, after_y, replacement_limit)) |skip| {
                 const next = content[i + 1 + skip];
-                const length = next.before - before_y;
-                band.append(bands, &len, .{ .before = before_y, .after = after_y, .removed = length, .inserted = length, .mode = .replacement });
+                const height = next.before - before_y;
+                band.append(bands, &len, .{ .before = before_y, .after = after_y, .removed = height, .inserted = height, .mode = .replacement });
                 before_y = next.before;
                 after_y = next.after;
                 i += skip;

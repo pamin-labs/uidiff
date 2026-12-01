@@ -173,13 +173,13 @@ fn clearRow(cells: []const mask.Cell, width: usize, y: usize) bool {
     return mask.nextCell(cells[y * width ..][0..width], 0, .changed) == null;
 }
 
-fn unchangedBlank(scope: Scope, bounds: value.ColumnRange, y: usize, opposite: usize, rows: usize) bool {
+fn unchangedBlank(scope: Scope, bounds: value.ColumnRange, y: usize, opposite: usize, height: usize) bool {
     if (opposite >= scope.pair.after.height) return true;
     const expected = scope.pair.before.rowRun(y, bounds);
-    var end = y + rows;
+    var end = y + height;
     while (end < scope.pair.before.height and pixel.sameRun(scope.pair.before.rowRun(end, bounds), expected)) end += 1;
-    if (end == scope.pair.before.height) return hasEqualRun(expected, scope.pair.after, bounds, y, opposite, rows);
-    if (end == y + rows and fixedLowerEdge(scope, bounds, expected, y, end)) return true;
+    if (end == scope.pair.before.height) return hasEqualRun(expected, scope.pair.after, bounds, y, opposite, height);
+    if (end == y + height and fixedLowerEdge(scope, bounds, expected, y, end)) return true;
 
     var first = y;
     while (first > 0 and pixel.sameRun(scope.pair.before.rowRun(first - 1, bounds), expected)) first -= 1;

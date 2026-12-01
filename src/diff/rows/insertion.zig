@@ -40,27 +40,27 @@ pub fn panelInsertion(before: band.Keys, after: band.Keys, first: usize, bounds:
         candidate = start + 1;
         const shift = start - first;
         const available = after.len - start;
-        const length = std.mem.indexOfDiff(u64, before[first..][0..available], after[start..]) orelse available;
-        const edge = start + length;
-        if (edge < last or length < shift or edge == after.len) continue;
+        const height = std.mem.indexOfDiff(u64, before[first..][0..available], after[start..]) orelse available;
+        const edge = start + height;
+        if (edge < last or height < shift or edge == after.len) continue;
 
         // A fixed closing rule explains displaced content falling behind
         // the frame. Without that rule, require the lost tail to be paint.
         const inset = sample.columns;
         const closed_panel = edge == last and cards.closesRoundedPanel(image, inset, edge, shift);
         if (!closed_panel) {
-            if (length < 2 * shift or before[edge - shift - 1] != before[edge - shift] or
+            if (height < 2 * shift or before[edge - shift - 1] != before[edge - shift] or
                 !columns.blankBand(image, edge - shift, shift, sample.columns)) continue;
         }
         var moved_rows: usize = 0;
-        for (before[first..][0..length], before[start..edge]) |source, stationary| {
+        for (before[first..][0..height], before[start..edge]) |source, stationary| {
             moved_rows += @intFromBool(source != stationary);
             if (moved_rows >= min_panel_evidence) break;
         }
         if (moved_rows < min_panel_evidence) continue;
         bands[0] = .{ .before = 0, .after = 0, .removed = first, .inserted = first, .mode = .hash_match };
         bands[1] = .{ .before = first, .after = first, .removed = 0, .inserted = shift, .mode = if (closed_panel) .element else .regular };
-        bands[2] = .{ .before = first, .after = start, .removed = length, .inserted = length, .mode = .hash_match };
+        bands[2] = .{ .before = first, .after = start, .removed = height, .inserted = height, .mode = .hash_match };
         bands[3] = .{ .before = edge, .after = edge, .removed = after.len - edge, .inserted = after.len - edge, .mode = .hash_match };
         return bands[0..4];
     }

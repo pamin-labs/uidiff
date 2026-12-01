@@ -20,15 +20,15 @@ const footer_edge_divisor = 2;
 // can be an item after a deletion, even close to the bottom of the image.
 const max_inset_stripe_rows = 32;
 
-/// Reports whether row y of an image rows tall lies where footer chrome may begin.
-pub fn inFooterZone(y: usize, rows: usize) bool {
-    return y >= rows - rows / footer_zone_divisor;
+/// Reports whether row y of an image height rows tall lies where footer chrome may begin.
+pub fn inFooterZone(y: usize, height: usize) bool {
+    return y >= height - height / footer_zone_divisor;
 }
 
-/// Reports whether row y of an image rows tall lies where a fixed header's
+/// Reports whether row y of an image height rows tall lies where a fixed header's
 /// leading scroll may begin.
-pub fn inHeaderZone(y: usize, rows: usize) bool {
-    return y < rows / header_zone_divisor;
+pub fn inHeaderZone(y: usize, height: usize) bool {
+    return y < height / header_zone_divisor;
 }
 
 /// Finds the first stationary footer anchor, or the end of the anchor list.
