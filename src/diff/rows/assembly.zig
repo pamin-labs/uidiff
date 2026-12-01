@@ -6,12 +6,13 @@ const search = @import("search.zig");
 const chrome = @import("chrome.zig");
 const refinement = @import("refinement.zig");
 const pixel = @import("../pixel.zig");
+const Backgrounds = @import("anchors.zig").Backgrounds;
 
 const Anchors = struct {
     rows: []const band.Match,
     footer: usize,
     first_displacement: isize,
-    background: [2]?u64,
+    backgrounds: Backgrounds,
 };
 
 // A small re-pairing can be caused by repeated rows inside one stroke.
@@ -27,7 +28,7 @@ pub fn buildBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anch
     const content = anchors.rows;
     const footer = anchors.footer;
     const first_displacement = anchors.first_displacement;
-    const before_background, const after_background = anchors.background;
+    const backgrounds = anchors.backgrounds;
     const count = content.len;
     const viewport = before.len == after.len;
     const limit = bounds.scroll_px;
@@ -76,7 +77,7 @@ pub fn buildBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anch
             });
         } else if (viewport and (leading or end or i == footer)) {
             var visible = paired;
-            if (!leading and before_y < after_y and !chrome.hasVisibleStripe(before, before_background, bounds, before_y, paired)) {
+            if (!leading and before_y < after_y and !chrome.hasVisibleStripe(before, backgrounds.before, bounds, before_y, paired)) {
                 // Some stationary footer rows share the body's backdrop.
                 // They remain stationary even when the first anchor is lower.
                 const edge = band.changedEnd(before, after, after_y, m.after);
@@ -97,7 +98,7 @@ pub fn buildBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anch
             if ((end or i == footer) and added > paired) {
                 // A blank tail of paint already shown is dropped by the span's
                 // compare, which owns that rule; every tail is revealed here.
-                reveal(bands, &len, after[0..m.after], before_y + paired, after_y + paired, after_background);
+                reveal(bands, &len, after[0..m.after], before_y + paired, after_y + paired, backgrounds.after);
             }
         } else {
             const first_band = len;
@@ -114,7 +115,7 @@ pub fn buildBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anch
             band.append(bands, &len, .{ .before = before_y, .after = after_y, .removed = m.before - before_y, .inserted = m.after - after_y });
             if (shift != 0) {
                 const inserted = added > removed;
-                chrome.tagSpacing(bands[first_band..len], if (inserted) after else before, if (inserted) after_background else before_background, if (inserted) .after else .before);
+                chrome.tagSpacing(bands[first_band..len], if (inserted) after else before, if (inserted) backgrounds.after else backgrounds.before, if (inserted) .after else .before);
             }
         }
         // Same-offset matches span any edits between their first and last row.
@@ -224,7 +225,7 @@ test "fixed-header scroll reveals its tail, blank or new paint" {
             .rows = &matches,
             .footer = matches.len,
             .first_displacement = 0,
-            .background = .{ a[header], b[header] },
+            .backgrounds = .{ .before = a[header], .after = b[header] },
         }, &frontier, &raw, &bands);
         try std.testing.expectEqual(@as(usize, 4), result.len);
         for (result[0..3]) |row_band| try std.testing.expectEqual(row_band.removed, row_band.inserted);

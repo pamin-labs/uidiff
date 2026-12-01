@@ -18,9 +18,9 @@ const Scope = @import("../scope.zig").Scope;
 
 /// Rows on each side of a replacement that may hold part of a split edit.
 const replacement_context_rows = 4;
-/// The limits of a test scene at scale 1 with a 4 px merging gap, for tests
-/// that build a Scope by hand.
-const test_limits: Limits = .{
+/// The limits of a test scene at scale 1 with a 4 px merging gap, for the
+/// span unit's tests that build a Scope by hand.
+pub const test_limits: Limits = .{
     .scroll_px = regions.scrollLimit(.one, std.math.inf(f64)),
     .local_px = regions.localLimit(4, 20),
 };
@@ -60,8 +60,7 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
         if (paired != 0) {
             const moved = band.before != band.after;
             const context: usize = if (moved) detect.moved_coverage_radius_px else 0;
-            const top = @min(context, band.before, band.after);
-            const bottom = @min(context, before.height - band.before - paired, after.height - band.after - paired);
+            const top, const bottom = bandContext(scope.pair, band, paired, context);
             const raster_rows = paired + top + bottom;
             const a: Raster = .{ .image = before, .x = left, .y = band.before - top, .width = width, .height = raster_rows };
             const b: Raster = .{ .image = after, .x = left, .y = band.after - top, .width = width, .height = raster_rows };
@@ -160,8 +159,7 @@ fn findReplacement(collector: *const Collector, scope: Scope, band: rows.Band) ?
     const left = scope.span.x;
     // Equal-displacement anchors can include edited rows alongside the
     // replacement. Include enough context to recover a split component.
-    const top = @min(replacement_context_rows, band.before, band.after);
-    const bottom = @min(replacement_context_rows, scope.pair.before.height - band.before - rows_replaced, scope.pair.after.height - band.after - rows_replaced);
+    const top, const bottom = bandContext(scope.pair, band, rows_replaced, replacement_context_rows);
     const first_before = band.before - top;
     const first_after = band.after - top;
     const height = top + rows_replaced + bottom;
@@ -238,11 +236,19 @@ fn appendCollisions(scope: Scope, aligned: rows.Aligned, gap: rows.Band, out: []
     len.* += 1;
 }
 
+// The rows read above and below a band's first `paired` rows: at most
+// `context` on each, as far as both images reach.
+fn bandContext(pair: value.Pair, band: rows.Band, paired: usize, context: usize) struct { usize, usize } {
+    const top = @min(context, band.before, band.after);
+    const bottom = @min(context, pair.before.height - band.before - paired, pair.after.height - band.after - paired);
+    return .{ top, bottom };
+}
+
 fn sameSpacing(scope: Scope, band: rows.Band, background_y: usize) bool {
     const side: value.Side = if (band.inserted != 0) .after else .before;
     const image = scope.pair.get(side);
-    const first = if (side == .after) band.after else band.before;
-    return pixel.sameRows(image, first, band.removed + band.inserted, scope.span, image.rowRun(background_y, scope.span));
+    const spacing = band.rows(side);
+    return pixel.sameRows(image, spacing.y, spacing.height, scope.span, image.rowRun(background_y, scope.span));
 }
 
 fn sameBandPixels(scope: Scope, band: rows.Band) bool {

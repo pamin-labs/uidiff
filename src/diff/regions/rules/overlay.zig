@@ -4,7 +4,6 @@ const std = @import("std");
 const device = @import("device.zig");
 const scrim = @import("scrim.zig");
 const value = @import("../../../value.zig");
-const Box = value.Box;
 const Region = value.Region;
 
 // Samples around the viewport imply a shared backdrop only when there is
@@ -34,8 +33,7 @@ const scrim_window_contrast = 12.0;
 /// Assigns the affected side when a translucent backdrop and a new opaque
 /// panel explain a full-viewport change.
 pub fn classify(region: *Region, pair: value.Pair, scale: value.Scale) void {
-    if (pair.before.width != pair.after.width or pair.before.height != pair.after.height) return;
-    const viewport = Box.fromPixels(0, 0, pair.before.width, pair.before.height);
+    const viewport = device.viewport(pair) orelse return;
     const before_box = region.before orelse return;
     const after_box = region.after orelse return;
     if (!std.meta.eql(before_box, viewport) or !std.meta.eql(after_box, viewport)) return;

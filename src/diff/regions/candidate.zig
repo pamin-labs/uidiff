@@ -16,10 +16,15 @@ pub const padding = value.CssPx.init(4);
 
 /// Merges two candidates and removes the second from the active slice.
 pub fn merge(boxes: []Candidate, len: usize, i: usize, j: usize) usize {
-    boxes[i].region.before = Box.unite(boxes[i].region.before, boxes[j].region.before);
-    boxes[i].region.after = Box.unite(boxes[i].region.after, boxes[j].region.after);
+    unite(&boxes[i].region, boxes[j].region);
     std.mem.copyForwards(Candidate, boxes[j .. len - 1], boxes[j + 1 .. len]);
     return len - 1;
+}
+
+/// Grows the target region to enclose the source region on each side.
+pub fn unite(target: *Region, source: Region) void {
+    target.before = Box.unite(target.before, source.before);
+    target.after = Box.unite(target.after, source.after);
 }
 
 /// Replaces the candidates with one two-sided box.

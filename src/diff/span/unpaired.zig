@@ -11,8 +11,8 @@ const Collector = regions.Collector;
 const Image = value.Image;
 const Pixel = value.Pixel;
 const Raster = detect.Raster;
-const Limits = @import("../scope.zig").Limits;
 const Scope = @import("../scope.zig").Scope;
+const test_limits = @import("bands.zig").test_limits;
 
 /// What rows aligned to a gap are compared against.
 pub const Against = union(enum) {
@@ -51,12 +51,6 @@ pub const RevealedRows = struct {
 };
 
 const min_bar_rows = 2;
-/// The limits of a test scene at scale 1 with a 4 px merging gap, for tests
-/// that build a Scope by hand.
-const test_limits: Limits = .{
-    .scroll_px = regions.scrollLimit(.one, std.math.inf(f64)),
-    .local_px = regions.localLimit(4, 20),
-};
 
 /// Collects changes for rows aligned to a gap.
 pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows: Rows) void {
@@ -67,8 +61,7 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
     const y = rows.y;
     if (rows.against == .element) {
         if (cards.enclosingCard(source, scope.span, scope.lane, y, cards.CardSearch.motion(scope.span, rows.height))) |card| {
-            const box = Box.fromPixels(card.x, card.y, card.width, card.height);
-            collector.addSide(rows.side, box);
+            collector.addSide(rows.side, Box.fromRect(card));
             return;
         }
     }

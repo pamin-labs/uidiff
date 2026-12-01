@@ -22,7 +22,7 @@ pub fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize) usize {
 }
 
 fn mergeSwap(boxes: []candidate.Candidate, moves: []const value.Move, pair: value.Pair, scale: value.Scale) ?usize {
-    if (pair.before.width != pair.after.width or pair.before.height != pair.after.height) return null;
+    if (!device.sameSize(pair)) return null;
     if (moves.len == 1 and boxes.len == 2) return reciprocalMove(boxes, moves[0], pair);
     if (moves.len != 0 or boxes.len < 3 or boxes.len > value.max_regions) return null;
     return positionalSwap(boxes, pair, scale.toDevice(max_swap_pitch));
@@ -42,7 +42,7 @@ fn reciprocalMove(boxes: []candidate.Candidate, move: value.Move, pair: value.Pa
     const right: usize = @max(move.columns.end(), @as(usize, device.index(@max(removed.right(), inserted.right()))));
     const upper = @min(move.before.y, move.after.y);
     const cover = Box.fromPixels(x, upper, right - x, 2 * pitch);
-    if (cover.overlap(removed) != removed.width * removed.height or cover.overlap(inserted) != inserted.width * inserted.height) return null;
+    if (!cover.contains(removed) or !cover.contains(inserted)) return null;
     if (right > pair.before.width or upper + 2 * pitch > pair.before.height or !exchangedRows(pair, cover, pitch, pitch)) return null;
     return candidate.collapse(boxes, cover);
 }

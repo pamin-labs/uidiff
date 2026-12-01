@@ -42,6 +42,11 @@ pub const Box = struct {
         return .{ .x = @floatFromInt(x), .y = @floatFromInt(y), .width = @floatFromInt(width), .height = @floatFromInt(height) };
     }
 
+    /// Builds a rectangle from a whole-pixel one, the inverse of `wholePixels`.
+    pub fn fromRect(rect: PixelRect) Self {
+        return fromPixels(rect.x, rect.y, rect.width, rect.height);
+    }
+
     /// Returns the exclusive right edge.
     pub fn right(self: Self) f64 {
         return self.x + self.width;
@@ -50,6 +55,11 @@ pub const Box = struct {
     /// Returns the exclusive bottom edge.
     pub fn bottom(self: Self) f64 {
         return self.y + self.height;
+    }
+
+    /// Reports whether `other` lies inside this box, edges included.
+    pub fn contains(self: Self, other: Self) bool {
+        return other.x >= self.x and other.y >= self.y and other.right() <= self.right() and other.bottom() <= self.bottom();
     }
 
     /// Returns the intersection area in square pixels.
@@ -260,8 +270,17 @@ test "pixel bounds enclose every run with exclusive ends" {
 test "whole pixels truncate each edge" {
     const exact = Box.fromPixels(3, 4, 5, 6);
     try std.testing.expectEqual(PixelRect{ .x = 3, .y = 4, .width = 5, .height = 6 }, exact.wholePixels());
+    try std.testing.expectEqual(exact, Box.fromRect(exact.wholePixels()));
     const fractional: Box = .{ .x = 1.5, .y = 0.25, .width = 2, .height = 1.5 };
     try std.testing.expectEqual(PixelRect{ .x = 1, .y = 0, .width = 2, .height = 1 }, fractional.wholePixels());
+}
+
+test "a box contains another only when every edge lies inside it" {
+    const cover = Box.fromPixels(2, 3, 10, 8);
+    try std.testing.expect(cover.contains(cover));
+    try std.testing.expect(cover.contains(Box.fromPixels(4, 5, 2, 2)));
+    try std.testing.expect(!cover.contains(Box.fromPixels(1, 5, 2, 2)));
+    try std.testing.expect(!cover.contains(Box.fromPixels(4, 5, 9, 2)));
 }
 
 test "displacement is after minus before" {

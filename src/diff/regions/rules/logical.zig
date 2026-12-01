@@ -104,7 +104,7 @@ noinline fn commonCard(a: Region, b: Region, pair: value.Pair, scale: value.Scal
         @as(f64, @floatFromInt(before_card.width)) > max_width) return null;
     const after_card = cards.enclosingCard(pair.after, ink_columns, .{ .x = 0, .width = pair.after.width }, y, search) orelse return null;
     if (!std.meta.eql(before_card, after_card)) return null;
-    return Box.fromPixels(before_card.x, before_card.y, before_card.width, before_card.height);
+    return Box.fromRect(before_card);
 }
 
 fn removeCardParts(boxes: []candidate.Candidate, card: usize, cover: Box) usize {
@@ -113,7 +113,7 @@ fn removeCardParts(boxes: []candidate.Candidate, card: usize, cover: Box) usize 
         if (index != card) {
             if (part.region.before) |before_box| if (part.region.after) |after_box| {
                 const same_position = std.meta.eql(before_box, after_box);
-                if (same_position and cover.overlap(before_box) == before_box.width * before_box.height) continue;
+                if (same_position and cover.contains(before_box)) continue;
             };
         }
         boxes[len] = part;
