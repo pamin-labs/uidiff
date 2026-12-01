@@ -26,9 +26,15 @@ pub const Profile = enum(u8) {
         }
     }
 
-    pub fn samplesPerPixel(self: Profile) usize {
+    /// The PNG color type this profile decodes.
+    pub fn color(self: Profile) format.Color {
         // Every profile's value is a color type's, as the block above asserts.
-        return @as(format.Color, @fromBackingInt(@backingInt(self))).samples();
+        return @fromBackingInt(@backingInt(self));
+    }
+
+    /// Samples per pixel in a scanline of this profile.
+    pub fn samples(self: Profile) usize {
+        return self.color().samples();
     }
 };
 

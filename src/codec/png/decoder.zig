@@ -124,7 +124,7 @@ test "RGBA8 accepts every legal IDAT split and refuses short, long and corrupt s
     const streams = @import("streams.zig");
     const allocator = std.testing.allocator;
     const size: value.Size = .{ .width = 3, .height = 2 };
-    const row_bytes = 1 + size.width * comptime Profile.rgba.samplesPerPixel();
+    const row_bytes = 1 + size.width * comptime Profile.rgba.samples();
     var filtered: [size.height * row_bytes + 1]u8 = undefined;
     for (&filtered, 0..) |*byte, i| byte.* = if (i % row_bytes == 0) @backingInt(png_format.Filter.paeth) else @intCast(i * 29 % 256);
     const exact = filtered[0 .. size.height * row_bytes];
@@ -177,7 +177,7 @@ test "scanline decoding needs only its own memory and stb keeps its worst-case b
     const streams = @import("streams.zig");
     const allocator = std.testing.allocator;
     const size: value.Size = .{ .width = 64, .height = 64 };
-    const row_bytes = 1 + size.width * comptime Profile.rgb.samplesPerPixel();
+    const row_bytes = 1 + size.width * comptime Profile.rgb.samples();
     var filtered: [size.height * row_bytes]u8 = undefined;
     for (&filtered, 0..) |*byte, i| byte.* = if (i % row_bytes == 0) @backingInt(png_format.Filter.none) else @intCast(i * 37 % 256);
     var encoded: Writer.Allocating = .init(allocator);
@@ -313,7 +313,7 @@ test "Gray8 and indexed PNG reconstruct every filter across split IDATs" {
                 const payload = streams.firstIdat(rows.written());
 
                 png.clearRetainingCapacity();
-                try streams.writeHeader(&png.writer, size, @fromBackingInt(@backingInt(profile)));
+                try streams.writeHeader(&png.writer, size, profile.color());
                 if (profile == .indexed) {
                     try zlib.chunk(&png.writer, png_format.plte_type, colors[0 .. palette_len * 3]);
                     if (first % 2 == 0) try zlib.chunk(&png.writer, png_format.trns_type, alphas[0..palette_len]);
@@ -345,7 +345,7 @@ test "Gray8 color keys and invalid palette indices preserve fallback behaviour" 
     for (cases, 0..) |case, i| {
         var png: Writer.Allocating = .init(allocator);
         defer png.deinit();
-        try streams.writeHeader(&png.writer, size, @fromBackingInt(@backingInt(case.profile)));
+        try streams.writeHeader(&png.writer, size, case.profile.color());
         if (case.palette.len != 0) try zlib.chunk(&png.writer, png_format.plte_type, case.palette);
         try zlib.chunk(&png.writer, png_format.trns_type, case.alpha);
         try streams.writeData(allocator, &png.writer, &.{ 0, case.sample });
@@ -418,7 +418,7 @@ test "fuzz streaming PNG reconstruction" {
             const width = smith.valueRangeAtMost(u8, 1, max_width);
             const height = smith.valueRangeAtMost(u8, 1, max_height);
             const size: value.Size = .{ .width = width, .height = height };
-            const channels = profile.samplesPerPixel();
+            const channels = profile.samples();
             var rows: [max_height * (1 + max_width * 4)]u8 = undefined;
             const row_bytes = 1 + size.width * channels;
             const valid = rows[0 .. size.height * row_bytes];
@@ -432,7 +432,7 @@ test "fuzz streaming PNG reconstruction" {
             };
             var output: Writer.Allocating = .init(allocator);
             defer output.deinit();
-            try streams.writeHeader(&output.writer, size, @fromBackingInt(@backingInt(profile)));
+            try streams.writeHeader(&output.writer, size, profile.color());
             switch (profile) {
                 .indexed => {
                     // Every reconstructed byte must name a defined palette entry.
