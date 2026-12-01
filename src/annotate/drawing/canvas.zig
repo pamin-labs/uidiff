@@ -14,9 +14,9 @@ pub const Line = struct {
     y: usize,
 
     /// Draws a span clipped to this row.
-    pub fn fill(self: Line, first: usize, last: usize, color: Pixel) void {
+    pub fn fill(self: Line, first: usize, end: usize, color: Pixel) void {
         const a = @min(first, self.pixels.len);
-        const b = @min(last, self.pixels.len);
+        const b = @min(end, self.pixels.len);
         if (a < b) @memset(self.pixels[a..b], color);
     }
 
