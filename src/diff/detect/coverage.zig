@@ -33,7 +33,7 @@ pub fn clearMovedCoverage(before: Raster, after: Raster, y: usize, cells: []mask
             // interrupted in the mask where it crosses nearby glyphs.
             const row_start = index - x;
             @memset(cells[row_start + stroke.x ..][0..stroke.width], .changed);
-            start = row_start + stroke.x + stroke.width;
+            start = row_start + stroke.end();
         }
     }
 }

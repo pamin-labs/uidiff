@@ -66,9 +66,9 @@ fn insideEdit(move: value.Move, edits: []const Region, slack: f64, short_shift: 
 
 fn containsMove(box: Box, rows: value.RowRange, move: value.Move, slack: f64, short_shift: bool) bool {
     const top: f64 = @floatFromInt(rows.y);
-    const bottom: f64 = @floatFromInt(rows.y + rows.height);
+    const bottom: f64 = @floatFromInt(rows.end());
     const left: f64 = @floatFromInt(move.columns.x);
-    const right: f64 = @floatFromInt(move.columns.x + move.columns.width);
+    const right: f64 = @floatFromInt(move.columns.end());
     if (left >= box.right() or right <= box.x) return false;
     // Sub-scroll offsets at an edited edge can extend into the next
     // alignment band. The edit still explains their overlapping rows.
@@ -83,8 +83,8 @@ fn blankTail(move: value.Move, pair: value.Pair) usize {
     std.debug.assert(move.before.height > 0);
     std.debug.assert(move.before.height == move.after.height);
     const move_columns = move.columns;
-    const before_end = move.before.y + move.before.height;
-    const after_end = move.after.y + move.after.height;
+    const before_end = move.before.end();
+    const after_end = move.after.end();
     if (!pixel.blankBand(pair.before, before_end - 1, 1, move_columns)) return 0;
     const backdrop = pair.before.rowRun(before_end - 1, move_columns);
     if (!besideShows(pair.before, before_end - 1, move_columns, backdrop[0]) or
@@ -102,7 +102,7 @@ fn blankTail(move: value.Move, pair: value.Pair) usize {
 // move does not share is content, such as a band drawn across a card.
 fn besideShows(image: value.Image, y: usize, move_columns: value.ColumnRange, color: value.Pixel) bool {
     const row = image.row(y);
-    const right = move_columns.x + move_columns.width;
+    const right = move_columns.end();
     if (move_columns.x > 0 and !value.samePixel(row[move_columns.x - 1], color)) return false;
     return right == image.width or value.samePixel(row[right], color);
 }

@@ -59,7 +59,7 @@ pub fn partition(pair: value.Pair, bounds: ColumnRange, stationary: []bool) Part
     for (0..common) |y| {
         setChanged(stationary, pair.before.rowRun(y, bounds), pair.after.rowRun(y, bounds));
         if ((y + 1) % gutter_check_rows == 0 and !hasGutter(stationary)) {
-            return .{ .left = bounds.x, .stationary = &.{}, .extent = bounds.x + bounds.width };
+            return .{ .left = bounds.x, .stationary = &.{}, .extent = bounds.end() };
         }
     }
     const taller = pair.get(pair.taller());
