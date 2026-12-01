@@ -136,7 +136,7 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
     }
     if (before.len + after.len - 2 * shared > budget) return null;
     counts.clearRetainingCapacity();
-    const after_background = anchors.background(counts, after);
+    const backgrounds: anchors.Backgrounds = .{ .before = before_background, .after = anchors.background(counts, after) };
 
     const frontier_len = search.frontierLen(search.editBudget(before.len + after.len));
     const frontier = try value.reserveUnfilled(search.Diagonal, allocator, &workspace.frontier, frontier_len);
@@ -147,7 +147,7 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
         // A local overwrite still has same-position ink below it. A change
         // reaching the end of the column can be an insertion and clipping.
         for (before[edit.end..], after[edit.end..], edit.end..) |before_key, after_key, y| {
-            if (before_key == after_key and anchors.isContent(before_key, before_background, after_background)) {
+            if (before_key == after_key and backgrounds.isContent(before_key)) {
                 const image = bounds.sample.pair.before;
                 if (chrome.inFooterZone(y, before.len) and pixel.blankBand(image, y, 1, .{ .x = 0, .width = image.width })) break;
                 if (edit.cost <= distance + 2 * edit.limit) return null;
@@ -162,7 +162,7 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
     const interior = equal.len != 0 and (equal[equal.len - 1].before != equal.len - 1 or equal[equal.len - 1].after != equal.len - 1);
     var count: usize = 0;
     for (equal) |m| {
-        if (!anchors.isContent(before[m.before], before_background, after_background)) continue;
+        if (!backgrounds.isContent(before[m.before])) continue;
         content_rows += 1;
         anchors.extend(content, &count, m);
     }
@@ -176,7 +176,7 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
         var explained: usize = 0;
         var ambiguous = false;
         for (before[before_start..][0..rows], after[after_start..][0..rows]) |before_key, after_key| {
-            if (before_key != after_key or !anchors.isContent(before_key, before_background, after_background)) continue;
+            if (before_key != after_key or !backgrounds.isContent(before_key)) continue;
             explained += 1;
             if (!ambiguous) ambiguous = (counts.get(before_key) orelse 0) > 1;
         }
@@ -185,7 +185,7 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
         // background at the expense of content. Check the content-only path
         // before using the shortcut to compare everything at that offset.
         const alternative = if (ambiguous)
-            anchors.alignContent(before, after, before_background, after_background, @max(content_rows, explained), frontier, raw, filtered)
+            anchors.alignContent(before, after, backgrounds, @max(content_rows, explained), frontier, raw, filtered)
         else
             null;
         if (alternative) |matches| {
@@ -195,7 +195,7 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
         } else if (count == 1 and explained >= content_rows) {
             var len: usize = 0;
             band.append(bands, &len, .{ .before = before_start, .after = after_start, .removed = rows, .inserted = rows });
-            if (first_displacement < 0) assembly.reveal(bands, &len, after, before.len, rows, after_background);
+            if (first_displacement < 0) assembly.reveal(bands, &len, after, before.len, rows, backgrounds.after);
             return bands[0..len];
         }
     }
@@ -207,7 +207,7 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
 
     var footer = count;
     if (viewport and count >= 2) {
-        footer = chrome.footerStart(content[0..count], before, after, before_background, after_background, bounds);
+        footer = chrome.footerStart(content[0..count], before, after, backgrounds, bounds);
         if (footer < count) {
             // Footer edits can break the stationary run into several matches.
             // Compare the entire footer by position, including those edits.
@@ -231,7 +231,7 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
         .rows = content[0..count],
         .footer = footer,
         .first_displacement = first_displacement,
-        .background = .{ before_background, after_background },
+        .backgrounds = backgrounds,
     }, frontier, raw, bands);
 }
 
