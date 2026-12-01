@@ -271,14 +271,14 @@ test "a gap can replace every row without losing surrounding anchors" {
 test "a two-row alias does not hide a thirty-row scroll through periodic content" {
     const height = 140;
     const period = 28;
-    const scroll = 30;
-    var page: [height + scroll]u64 = @splat(0);
+    const scroll_rows = 30;
+    var page: [height + scroll_rows]u64 = @splat(0);
     for (0..page.len) |y| {
         if (y % period == 0) page[y] = 1;
     }
     for ([_]usize{ 46, 67, 89, 98, 110 }, 2..) |y, marker| page[y] = marker;
     const before = page[0..height];
-    const after = page[scroll..];
+    const after = page[scroll_rows..];
     var storage: [2 * height + 1]band.Band = undefined;
     var filtered: [2 * height]u64 = undefined;
     var workspace: Workspace = .{};
@@ -296,7 +296,7 @@ test "a two-row alias does not hide a thirty-row scroll through periodic content
     const revealed = bands[bands.len - 1];
     try std.testing.expectEqual(@as(usize, 0), revealed.removed);
     try std.testing.expectEqual(@as(usize, height), revealed.after + revealed.inserted);
-    try std.testing.expect(revealed.after <= height - scroll);
+    try std.testing.expect(revealed.after <= height - scroll_rows);
 }
 
 test "inserting and deleting above a divider preserves the deletion" {

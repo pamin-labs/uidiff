@@ -188,7 +188,7 @@ test "fixed-header scroll reveals its tail, blank or new paint" {
     const height = 120;
     const header = 10;
     const body = 20;
-    const scroll = 6;
+    const scroll_rows = 6;
     const backdrop = canvas.white;
     var before_rows: [height][width]value.Pixel = @splat(@splat(backdrop));
     var after_rows = before_rows;
@@ -199,7 +199,7 @@ test "fixed-header scroll reveals its tail, blank or new paint" {
     for (before_rows[body..], body..) |*row, y| {
         for (row[4..36]) |*ink| ink.* = .{ @intCast(y), 90, 40, 255 };
     }
-    @memcpy(after_rows[body - scroll .. height - scroll], before_rows[body..]);
+    @memcpy(after_rows[body - scroll_rows .. height - scroll_rows], before_rows[body..]);
     const before_pixels = std.mem.bytesAsSlice(value.Pixel, std.mem.asBytes(&before_rows));
     const after_pixels = std.mem.bytesAsSlice(value.Pixel, std.mem.asBytes(&after_rows));
     const original: value.Image = .{ .width = width, .height = height, .pixels = before_pixels };
@@ -209,13 +209,13 @@ test "fixed-header scroll reveals its tail, blank or new paint" {
     band.keys(original, .{ .x = 0, .width = width }, &a);
     const matches = [_]band.Match{
         .{ .before = 0, .after = 0, .height = header },
-        .{ .before = body, .after = body - scroll, .height = height - body },
+        .{ .before = body, .after = body - scroll_rows, .height = height - body },
     };
     var bands: [2 * height + 1]band.Band = undefined;
     var frontier: [search.frontierLen(height)]search.Diagonal = undefined;
     var raw: [height]band.Match = undefined;
     for ([_]bool{ false, true }) |has_content| {
-        if (has_content) for (after_rows[height - scroll ..]) |*row| {
+        if (has_content) for (after_rows[height - scroll_rows ..]) |*row| {
             @memset(row[4..36], .{ 112, 96, 60, 255 });
         };
         band.keys(scrolled, .{ .x = 0, .width = width }, &b);
@@ -227,9 +227,9 @@ test "fixed-header scroll reveals its tail, blank or new paint" {
         }, &frontier, &raw, &bands);
         try std.testing.expectEqual(@as(usize, 4), result.len);
         for (result[0..3]) |row_band| try std.testing.expectEqual(row_band.removed, row_band.inserted);
-        try std.testing.expectEqual(@as(usize, scroll), result[2].before - result[2].after);
-        try std.testing.expectEqual(@as(usize, height - scroll), result[3].after);
-        try std.testing.expectEqual(@as(usize, scroll), result[3].inserted);
+        try std.testing.expectEqual(@as(usize, scroll_rows), result[2].before - result[2].after);
+        try std.testing.expectEqual(@as(usize, height - scroll_rows), result[3].after);
+        try std.testing.expectEqual(@as(usize, scroll_rows), result[3].inserted);
         try std.testing.expect(result[3].mode == .revealed);
     }
 }
