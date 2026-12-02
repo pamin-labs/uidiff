@@ -240,13 +240,11 @@ fn drawnBefore(earlier: []const Ribbon, rows: value.SheetRowRange) bool {
 
 // The index of the first ribbon, in end order, that ends below row y.
 fn firstEndingAfter(ribbons: []const Ribbon, y: usize) usize {
-    var lo: usize = 0;
-    var hi = ribbons.len;
-    while (lo < hi) {
-        const mid = lo + (hi - lo) / 2;
-        if (ribbonEnd(ribbons[mid]) <= y) lo = mid + 1 else hi = mid;
-    }
-    return lo;
+    return std.sort.partitionPoint(Ribbon, ribbons, y, endsBy);
+}
+
+fn endsBy(y: usize, ribbon: Ribbon) bool {
+    return ribbonEnd(ribbon) <= y;
 }
 
 fn ribbonStart(ribbon: Ribbon) usize {
