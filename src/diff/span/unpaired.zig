@@ -198,7 +198,7 @@ fn fixedUpperBar(scope: Scope, bounds: value.ColumnRange, paint: []const Pixel, 
     // A viewport bar reaches the top. Check its paint at both margins so
     // icons and lettering can interrupt the interior of the bar.
     const left = bounds.x;
-    const right = left + bounds.width - 1;
+    const right = bounds.end() - 1;
     const bar = scope.pair.before.row(first - 1)[left];
     for (0..first) |y| {
         const before_row = scope.pair.before.row(y);

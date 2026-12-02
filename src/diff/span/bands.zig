@@ -143,8 +143,8 @@ fn unpairedAgainst(scope: Scope, band: rows.Band, grouped: bool, side: value.Sid
     return switch (band.mode) {
         .element => .element,
         .regular => if (!grouped) .plain else switch (side) {
-            .before => if (band.removed > paired) unpaired.sharedBackdrop(scope, band.before + band.removed, band.after + paired) else .plain,
-            .after => if (band.inserted > paired) unpaired.sharedBackdrop(scope, band.before + paired, band.after + band.inserted) else .plain,
+            .before => if (band.removed > paired) unpaired.sharedBackdrop(scope, band.rows(.before).end(), band.after + paired) else .plain,
+            .after => if (band.inserted > paired) unpaired.sharedBackdrop(scope, band.before + paired, band.rows(.after).end()) else .plain,
         },
         .hash_match, .replacement, .spacing, .revealed => .plain,
     };
