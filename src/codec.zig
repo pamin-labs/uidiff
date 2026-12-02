@@ -29,7 +29,7 @@ comptime {
     _ = memory;
     for (@typeInfo(@TypeOf(formats)).@"struct".field_names) |name| {
         const format = @field(formats, name);
-        for (.{ "matches", "probe", "decode" }) |decl| {
+        for (.{ "matches", "probe", "decode", "DecodeError" }) |decl| {
             if (!@hasDecl(format, decl)) @compileError(name ++ " codec must declare " ++ decl);
         }
     }
