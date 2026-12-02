@@ -40,19 +40,19 @@ pub noinline fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize)
     if (count <= 1) return count;
     const boxes = storage[0..count];
     const pair, const scale = .{ pass.pair, pass.scale };
-    var len = boxes.len;
+    var kept = boxes.len;
     const line_height_px = pass.line_height_px;
     const max_rail = scale.toDevice(max_corner_rail);
-    if (len == 2 and croppedCorners(boxes, pair, line_height_px, pass.padding_px, max_rail)) return candidate.merge(boxes, len, 0, 1);
+    if (kept == 2 and croppedCorners(boxes, pair, line_height_px, pass.padding_px, max_rail)) return candidate.merge(boxes, kept, 0, 1);
     var i: usize = 0;
-    while (i + outline_corners <= len) : (i += 1) {
+    while (i + outline_corners <= kept) : (i += 1) {
         const first = corner(boxes[i].region, line_height_px) orelse continue;
-        if (outlineCorners(boxes[i + 1 .. len], pair, first, line_height_px, max_rail)) |others| {
+        if (outlineCorners(boxes[i + 1 .. kept], pair, first, line_height_px, max_rail)) |others| {
             // The indexes are relative to the suffix and sorted largest first.
-            for (others) |j| len = candidate.merge(boxes, len, i, i + 1 + j);
+            for (others) |j| kept = candidate.merge(boxes, kept, i, i + 1 + j);
         }
     }
-    return len;
+    return kept;
 }
 
 fn corner(region: Region, line_height_px: f64) ?Box {
