@@ -14,11 +14,11 @@ pub const max_panel_shift_rows = 512;
 const max_panel_candidates = 8;
 
 /// Matches a compact insertion when the rest of the column shifts exactly.
-pub fn compactInsertion(before: band.Keys, after: band.Keys, limit: usize, bands: []band.Band) ?[]band.Band {
+pub fn compactInsertion(before: band.Keys, after: band.Keys, scroll_px: usize, bands: []band.Band) ?[]band.Band {
     if (before.len != after.len) return null;
     const problem = search.Problem.init(before, after);
     if (problem.before.len < 2) return null;
-    const aligned = clippedInsertion(problem, limit, bands) orelse return null;
+    const aligned = clippedInsertion(problem, scroll_px, bands) orelse return null;
     const gap = aligned[1];
     if (std.mem.allEqual(u64, after[gap.after .. gap.after + gap.inserted], after[after.len - 1])) return null;
     return aligned;
@@ -70,7 +70,7 @@ pub fn panelInsertion(before: band.Keys, after: band.Keys, first: usize, bounds:
 /// Aligns an inserted band followed by a byte-exact shifted tail.
 // A single insertion followed by an exact shifted tail needs no Myers
 // frontier. Use the first distinct row as the candidate shift's anchor.
-pub fn clippedInsertion(problem: search.Problem, limit: usize, bands: []band.Band) ?[]band.Band {
+pub fn clippedInsertion(problem: search.Problem, scroll_px: usize, bands: []band.Band) ?[]band.Band {
     const before_keys = problem.before;
     const after_keys = problem.after;
     const marker = for (before_keys[1..], 1..) |key, y| {
@@ -79,7 +79,7 @@ pub fn clippedInsertion(problem: search.Problem, limit: usize, bands: []band.Ban
     const at = std.mem.indexOfScalarPos(u64, after_keys, marker + 1, before_keys[marker]) orelse return null;
     const shift = at - marker;
     const budget = search.editBudget(before_keys.len + problem.prefix);
-    if (shift <= limit or shift > budget / 2 or !std.mem.eql(u64, before_keys[0 .. before_keys.len - shift], after_keys[shift..])) return null;
+    if (shift <= scroll_px or shift > budget / 2 or !std.mem.eql(u64, before_keys[0 .. before_keys.len - shift], after_keys[shift..])) return null;
     const prefix = problem.prefix;
     bands[0] = .{ .before = 0, .after = 0, .removed = prefix, .inserted = prefix, .mode = .hash_match };
     bands[1] = .{ .before = prefix, .after = prefix, .removed = 0, .inserted = shift };

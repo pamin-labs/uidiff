@@ -153,7 +153,7 @@ fn insetStripe(row_keys: band.Keys, background_key: ?u64, image: Image, start: u
     return false;
 }
 
-fn stationaryFooter(before: band.Keys, after: band.Keys, start: usize, backgrounds: *const anchors.Backgrounds, limit: usize) bool {
+fn stationaryFooter(before: band.Keys, after: band.Keys, start: usize, backgrounds: *const anchors.Backgrounds, scroll_px: usize) bool {
     if (std.mem.eql(u64, before[start..], after[start..])) return true;
     // A button or label can change inside an otherwise fixed footer.
     // Require a stationary run of content beyond its last changed row.
@@ -164,7 +164,7 @@ fn stationaryFooter(before: band.Keys, after: band.Keys, start: usize, backgroun
         if (before[y] != after[y]) break;
         if (backgrounds.isContent(before[y])) matched += 1;
     }
-    return matched > 2 * limit;
+    return matched > 2 * scroll_px;
 }
 
 test {

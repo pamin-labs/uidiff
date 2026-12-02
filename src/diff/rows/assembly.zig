@@ -31,17 +31,17 @@ pub fn buildBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anch
     const backgrounds = anchors.backgrounds;
     const count = content.len;
     const viewport = before.len == after.len;
-    const limit = bounds.scroll_px;
-    const replacement_limit = @min(refinement.max_replacement_rows, bounds.replacement_px);
+    const scroll_px = bounds.scroll_px;
+    const replacement_rows = @min(refinement.max_replacement_rows, bounds.replacement_px);
     var len: usize = 0;
     var before_y: usize = 0;
     var after_y: usize = 0;
     var i: usize = 0;
     while (i <= count) : (i += 1) {
         if (i != 0 and i + 1 < count and (before_y != after_y or viewport) and
-            shortDetour(content[i], before_y, after_y, limit))
+            shortDetour(content[i], before_y, after_y, scroll_px))
         {
-            if (replacementEnd(content[i + 1 .. count], before_y, after_y, replacement_limit)) |skip| {
+            if (replacementEnd(content[i + 1 .. count], before_y, after_y, replacement_rows)) |skip| {
                 const next = content[i + 1 + skip];
                 const height = next.before - before_y;
                 band.append(bands, &len, .{ .before = before_y, .after = after_y, .removed = height, .inserted = height, .mode = .replacement });
@@ -57,15 +57,15 @@ pub fn buildBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anch
         const added = m.after - after_y;
         const paired = @min(removed, added);
         const shift = @max(removed, added) - paired;
-        const under_header = i == 1 and first_displacement == 0 and shift <= limit and
+        const under_header = i == 1 and first_displacement == 0 and shift <= scroll_px and
             (paired < shift or !std.mem.eql(u64, before[before_y..][0..shift], after[after_y..][0..shift]));
         const blank_leading = viewport and i == 1 and first_displacement == 0 and before_y == after_y and
-            removed > added and shift <= leading_scroll_multiplier * limit and
+            removed > added and shift <= leading_scroll_multiplier * scroll_px and
             chrome.inHeaderZone(before_y, before.len) and chrome.scrollPersists(content[0..footer], i) and
             chrome.fixedHeaderPadding(bounds, before_y, m.before);
         // A leading scroll remains in the displacement until the viewport
         // ends. A later insertion can add to that displacement.
-        const leading = blank_leading or (viewport and (i == 0 and shift <= limit or under_header) and
+        const leading = blank_leading or (viewport and (i == 0 and shift <= scroll_px or under_header) and
             chrome.scrollPersists(content[0..footer], i));
         if (removed == added) {
             band.append(bands, &len, .{
@@ -73,7 +73,7 @@ pub fn buildBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anch
                 .after = after_y,
                 .removed = removed,
                 .inserted = added,
-                .mode = if (i != 0 and !end and (before_y != after_y or viewport) and removed <= replacement_limit) .replacement else .regular,
+                .mode = if (i != 0 and !end and (before_y != after_y or viewport) and removed <= replacement_rows) .replacement else .regular,
             });
         } else if (viewport and (leading or end or i == footer)) {
             var visible = paired;
@@ -161,22 +161,22 @@ fn sameLanding(before: band.Keys, after: band.Keys, sample: *const band.Sample, 
         pixel.sameRun(sample.pair.before.rowRun(before_y, sample.columns), sample.pair.after.rowRun(after_y, sample.columns));
 }
 
-fn shortDetour(next: band.Match, before_y: usize, after_y: usize, limit: usize) bool {
+fn shortDetour(next: band.Match, before_y: usize, after_y: usize, scroll_px: usize) bool {
     const removed = next.before - before_y;
     const inserted = next.after - after_y;
     const shift = @max(removed, inserted) - @min(removed, inserted);
     // A returned shift can still be a real insertion and deletion.
     // Fold only shifts small enough to be alternate matches for one stroke.
-    return shift != 0 and (before_y != after_y or shift <= @max(min_detour_rows, detour_scroll_multiplier * limit));
+    return shift != 0 and (before_y != after_y or shift <= @max(min_detour_rows, detour_scroll_multiplier * scroll_px));
 }
 
 // A brief detour through repeated rows can change the alignment's displacement
 // more than once. Compare the covered rows together if the shift resumes.
-fn replacementEnd(anchors: []const band.Match, before_y: usize, after_y: usize, limit: usize) ?usize {
+fn replacementEnd(anchors: []const band.Match, before_y: usize, after_y: usize, replacement_rows: usize) ?usize {
     for (anchors, 0..) |anchor, i| {
         const removed = anchor.before - before_y;
         const inserted = anchor.after - after_y;
-        if (@max(removed, inserted) > limit) break;
+        if (@max(removed, inserted) > replacement_rows) break;
         if (removed == inserted) return i;
     }
     return null;
