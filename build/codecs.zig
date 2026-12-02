@@ -106,6 +106,8 @@ const fuzz_coverage_flags = [_][]const u8{"-fno-sanitize-coverage=inline-8bit-co
 /// Lets the linker drop unused entry points from the C decoder objects, and
 /// keeps their symbols out of the binary's export table.
 const codec_section_flags = [_][]const u8{ "-ffunction-sections", "-fdata-sections", "-fvisibility=hidden" };
+// uidiff decodes WebP at full size only, so the rescaler is omitted.
+const webp_reduced_flags = [_][]const u8{ "-DWEBP_REDUCE_CSP", "-DWEBP_REDUCE_SIZE" };
 
 const webp_common = [_][]const u8{
     "src/dsp/alpha_processing.c",
@@ -292,9 +294,8 @@ fn addDecoderSources(b: *Build, module: *Build.Module, target: Build.ResolvedTar
     module.addIncludePath(webp.path(""));
     const extra_flags: []const []const u8 = switch (mode) {
         .fixture => &.{ "-DHAVE_CONFIG_H", fixture_float_flag },
-        // uidiff decodes WebP at full size only, so the rescaler is omitted.
-        .checked => &.{ "-DWEBP_REDUCE_CSP", "-DWEBP_REDUCE_SIZE" },
-        .shipped, .shipped_lto => &.{ "-DWEBP_REDUCE_CSP", "-DWEBP_REDUCE_SIZE", "-Oz" },
+        .checked => &webp_reduced_flags,
+        .shipped, .shipped_lto => &(webp_reduced_flags ++ [_][]const u8{"-Oz"}),
     };
     const webp_flags = webpFlags(b, extra_flags);
     const source: []const []const u8 = if (mode == .fixture)
