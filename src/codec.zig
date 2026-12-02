@@ -20,8 +20,13 @@ pub const EncodeError = png.EncodeError;
 /// The largest encoded input file or byte stream accepted, in bytes.
 pub const max_encoded_bytes = value.max_encoded_bytes;
 
-/// The encoded format identified by the decoder.
-pub const Format = std.meta.FieldEnum(@TypeOf(formats));
+/// The encoded format identified by the decoder. It is non-exhaustive
+/// because a release may add a format: a switch over it needs a `_` or
+/// `else` prong.
+pub const Format = format: {
+    const names = std.meta.fieldNames(@TypeOf(formats));
+    break :format @Enum(u8, .nonexhaustive, names, &std.simd.iota(u8, names.len));
+};
 
 // The memory module exports the allocation hooks the C codecs call, so it is
 // analyzed in every build that links the decoders, decoding or not.
@@ -123,6 +128,8 @@ pub fn decode(allocator: Allocator, bytes: []const u8, budget_bytes: usize) Deco
             const pixels = try format.decode(allocator, bytes, probed.header, probed.budget_bytes);
             return owned(probed.header.size, pixels, tag);
         },
+        // detect returns only named formats.
+        _ => return error.UnsupportedImageFormat,
     }
 }
 
@@ -150,6 +157,8 @@ fn Probed(comptime probe: anytype) type {
 fn probeSize(bytes: []const u8, budget_bytes: usize) DecodeError!Size {
     switch (try detect(bytes)) {
         inline else => |tag| return (try probeFormat(@field(formats, @tagName(tag)).probe, bytes, budget_bytes)).header.size,
+        // detect returns only named formats.
+        _ => return error.UnsupportedImageFormat,
     }
 }
 

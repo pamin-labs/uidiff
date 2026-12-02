@@ -9,7 +9,7 @@ const Box = uidiff.Box;
 const Kind = uidiff.Kind;
 const region_padding = uidiff.region_padding;
 const max_regions = uidiff.max_regions;
-const test_gap = 12;
+const region_merge_gap = uidiff.region_merge_gap;
 
 test "one line of text joins its changed runs across word space" {
     var before = try canvas.Canvas.init(120, 100);
@@ -86,8 +86,8 @@ test "nearby blocks merge across the allowed gap" {
     var after = try canvas.Canvas.square();
     defer after.deinit();
     after.block(10, 10);
-    after.block(10 + canvas.block_size + test_gap, 10);
-    const b = expect.paddedBox(10, 10, 2 * canvas.block_size + test_gap, canvas.block_size);
+    after.block(10 + canvas.block_size + region_merge_gap, 10);
+    const b = expect.paddedBox(10, 10, 2 * canvas.block_size + region_merge_gap, canvas.block_size);
     try expect.check(before, after, .one, &.{.{ .before = b, .after = b }});
 }
 
@@ -96,7 +96,7 @@ test "merging joins a chain of nearby blocks" {
     defer before.deinit();
     var after = try canvas.Canvas.square();
     defer after.deinit();
-    for (0..3) |i| after.block(10 + i * (canvas.block_size + test_gap), 10);
+    for (0..3) |i| after.block(10 + i * (canvas.block_size + region_merge_gap), 10);
     try expect.count(before, after, 1);
 }
 
@@ -108,7 +108,7 @@ test "shot scale joins paragraph glyphs but leaves a separate button" {
     defer after.deinit();
     const size = canvas.block_size * scale;
     const start = 10 * scale;
-    const step = size + test_gap * scale;
+    const step = size + region_merge_gap * scale;
     for (0..2) |row| for (0..4) |column| after.red(start + column * step, start + row * step, size, size, 0);
     after.red(start, start + step + size + 16 * scale, 30 * scale, size, 0);
     var result = try expect.compareCanvases(before, after, .{ .factor = scale });
@@ -119,7 +119,7 @@ test "shot scale joins paragraph glyphs but leaves a separate button" {
 }
 
 test "scattered changes are coalesced to at most max_regions regions" {
-    const spacing = test_gap * 4;
+    const spacing = region_merge_gap * 4;
     const side = max_regions + 1;
     const size = (side + 1) * spacing;
     var before = try canvas.Canvas.init(size, size);

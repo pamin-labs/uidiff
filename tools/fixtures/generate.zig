@@ -368,6 +368,12 @@ test "moves must match the drawn block's columns and cover its ink" {
     for (invalid) |move| try std.testing.expectError(error.UnexpectedMoves, checkMoves(&.{move}, shift, block));
 }
 
+test "the fixtures' Side has uidiff.Side's names in its order" {
+    const expected: []const [:0]const u8 = std.meta.fieldNames(uidiff.Side);
+    const actual: []const [:0]const u8 = std.meta.fieldNames(cases.Side);
+    try std.testing.expectEqualDeep(expected, actual);
+}
+
 test {
     std.testing.refAllDecls(@This());
     std.testing.refAllDecls(encode);
