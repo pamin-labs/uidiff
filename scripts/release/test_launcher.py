@@ -11,8 +11,9 @@ from tempfile import TemporaryDirectory
 import zipfile
 
 from package import (
-    CHECKSUMS, DOWNLOADS, FORMULA_ASSET, INSTALLERS, NOTICES, NPM_PACKAGE, PROGRAM, ROOT,
-    TARGETS, VERSION_PATTERN, digest, finalize, mirror, with_version, npm_packages, pack, version,
+    CHECKSUMS, DOWNLOADS, FORMULA_ASSET, INSTALLERS, LATEST, LAUNCHER, NOTICES, NPM_PACKAGE, PROGRAM, ROOT,
+    TARGETS, VERSION_PATTERN, digest, finalize, mirror, tag_path, tagged_dir, with_version, npm_packages, pack,
+    version,
 )
 
 
@@ -77,7 +78,7 @@ def check_assets(release, release_version):
     for target in TARGETS:
         archive = release / target.archive(release_version)
         if target.os != "windows":
-            assert f'url "{DOWNLOADS}/download/v{release_version}/{archive.name}"' in content
+            assert f'url "{DOWNLOADS}/{tag_path(release_version)}/{archive.name}"' in content
             assert f'sha256 "{digest(archive)}"' in content
         if target.os == "windows":
             with zipfile.ZipFile(archive) as bundle:
@@ -91,9 +92,9 @@ def check_assets(release, release_version):
 def check_mirror(release, release_version, temp):
     stable, pre = temp / "mirror-stable", temp / "mirror-pre"
     mirror(release_version, release, stable)
-    tagged = stable / "download" / f"v{release_version}"
+    tagged = tagged_dir(release_version, stable)
     assert sorted(p.name for p in tagged.iterdir()) == sorted(p.name for p in release.iterdir())
-    assert (stable / "latest/download" / CHECKSUMS).read_bytes() == (release / CHECKSUMS).read_bytes()
+    assert (stable / LATEST / CHECKSUMS).read_bytes() == (release / CHECKSUMS).read_bytes()
     for installer in INSTALLERS:
         assert (stable / installer).read_bytes() == (ROOT / installer).read_bytes()
     mirror(f"{release_version}-rc.1", release, pre)
@@ -141,11 +142,11 @@ def main():
         publish_order = npm_packages(release_version, release, packages)
         assert publish_order == [*(packages / target.npm_name for target in TARGETS), packages / NPM_PACKAGE]
 
-        launcher = packages / NPM_PACKAGE / "uidiff.cjs"
+        launcher = packages / NPM_PACKAGE / LAUNCHER
         manifest = json.loads(launcher.with_name("package.json").read_text())
         assert manifest["optionalDependencies"] == {target.npm_name: release_version for target in TARGETS}
         assert manifest["name"] == NPM_PACKAGE
-        assert manifest["bin"] == {"uidiff": "uidiff.cjs"}
+        assert manifest["bin"] == {PROGRAM: LAUNCHER}
         assert (launcher.parent / "README.md").read_bytes() == (ROOT / "README.md").read_bytes()
         assert manifest["uidiffNative"] == {target.npm_platform: target.npm_name for target in TARGETS}
         assert f"npm install --save-dev {NPM_PACKAGE}" in (ROOT / "README.md").read_text()

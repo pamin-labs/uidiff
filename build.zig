@@ -37,6 +37,7 @@ const max_cli_bytes = 1_200_000;
 const cli_name = "uidiff";
 const cli_source = "src/cli.zig";
 const size_source = "tools/size.zig";
+const bench_source = "bench/main.zig";
 const fuzz_directory = "tests/fuzz";
 const styled_sheet_fuzz_source = fuzz_directory ++ "/sheet.zig";
 // The self-hosted x86_64 backend used by Debug on Linux does not emit the
@@ -47,7 +48,9 @@ const source_tests = [_][]const u8{ "tests/source/layers.zig", "tests/source/ord
 /// The name of src/testing/required.zig's test, which every required test
 /// run selects and which skips itself when it counts a filter's matches.
 const required_selection = "required test selection";
-/// Shared description of the test-x86-fallback step and its non-x86 failure.
+/// The PNG fallback step's name, shared by its x86_64 gate and its non-x86 failure.
+const x86_fallback_step = "test-x86-fallback";
+/// The PNG fallback step's description, shared like its name.
 const x86_fallback_description = "Check PNG dictionary wrapping without AVX2";
 
 /// Configures the installed binary and verification steps.
@@ -274,7 +277,7 @@ fn addTests(b: *Build, checked: CheckedBuild, install_cli: *Build.Step.InstallAr
         step.dependOn(&run.step);
     }
     step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = b.createModule(.{
-        .root_source_file = b.path("bench/main.zig"),
+        .root_source_file = b.path(bench_source),
         .target = target,
         .optimize = optimize,
         .imports = &.{.{ .name = "uidiff", .module = uidiff }},
@@ -342,15 +345,15 @@ fn addPngTestGates(b: *Build, target: Build.ResolvedTarget, optimize: Optimize, 
     const rows = addCheckedLibrary(b, target, optimize, decoders, .shipped);
     addRequiredTest(b, rows, "test-png-rows", "Check the RGB8 and RGBA8 streaming row paths", &.{ "RGB8", "RGBA8" });
     if (target.result.cpu.arch != .x86_64) {
-        b.step("test-x86-fallback", x86_fallback_description)
-            .dependOn(&b.addFail("test-x86-fallback requires an x86_64 target").step);
+        b.step(x86_fallback_step, x86_fallback_description)
+            .dependOn(&b.addFail(x86_fallback_step ++ " requires an x86_64 target").step);
         return;
     }
     var query = target.query;
     query.cpu_model = .baseline;
     const baseline = b.resolveTargetQuery(query);
     const fallback = addCheckedLibrary(b, baseline, optimize, codecs.addDecoders(b, baseline), .shipped);
-    addRequiredTest(b, fallback, "test-x86-fallback", x86_fallback_description, &.{"streaming PNG matches procedural RGBA across dictionary wraps"});
+    addRequiredTest(b, fallback, x86_fallback_step, x86_fallback_description, &.{"streaming PNG matches procedural RGBA across dictionary wraps"});
 }
 
 /// Runs the library tests whose names contain any of the filters, and fails
@@ -397,7 +400,7 @@ fn addBenchmark(b: *Build, target: Build.ResolvedTarget, optimize: Optimize, uid
     const bench = b.addExecutable(.{
         .name = "uidiff-bench",
         .root_module = b.createModule(.{
-            .root_source_file = b.path("bench/main.zig"),
+            .root_source_file = b.path(bench_source),
             .target = target,
             .optimize = optimize,
             .strip = optimize != .debug,

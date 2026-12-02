@@ -106,6 +106,9 @@ const fuzz_coverage_flags = [_][]const u8{"-fno-sanitize-coverage=inline-8bit-co
 /// Lets the linker drop unused entry points from the C decoder objects, and
 /// keeps their symbols out of the binary's export table.
 const codec_section_flags = [_][]const u8{ "-ffunction-sections", "-fdata-sections", "-fvisibility=hidden" };
+/// Drops WebP's rarer output colorspaces and its rescaler, since uidiff decodes
+/// WebP to RGBA at full size only.
+const webp_reduced_flags = [_][]const u8{ "-DWEBP_REDUCE_CSP", "-DWEBP_REDUCE_SIZE" };
 
 const webp_common = [_][]const u8{
     "src/dsp/alpha_processing.c",
@@ -285,15 +288,15 @@ fn addDecoderSources(b: *Build, module: *Build.Module, target: Build.ResolvedTar
     // Keep the screenshot path throughput-oriented and compact the other
     // codecs in the shipped binary. Checked builds keep their normal mode.
     const legacy_flags: []const []const u8 = if (mode != .checked) &.{"-Os"} else &.{};
-    addStbDecoder(b, module, target, if (mode == .fixture) &.{} else legacy_flags, x86_simd, mode);
+    addZlibNg(b, module, target, x86_simd, mode);
+    addStbDecoder(b, module, if (mode == .fixture) &.{} else legacy_flags);
     addJpegDecoder(b, module, target, legacy_flags);
     const webp = b.dependency(webp_dependency, .{});
     module.addIncludePath(webp.path(""));
     const extra_flags: []const []const u8 = switch (mode) {
         .fixture => &.{ "-DHAVE_CONFIG_H", fixture_float_flag },
-        // uidiff decodes WebP at full size only, so the rescaler is omitted.
-        .checked => &.{ "-DWEBP_REDUCE_CSP", "-DWEBP_REDUCE_SIZE" },
-        .shipped, .shipped_lto => &.{ "-DWEBP_REDUCE_CSP", "-DWEBP_REDUCE_SIZE", "-Oz" },
+        .checked => &webp_reduced_flags,
+        .shipped, .shipped_lto => &(webp_reduced_flags ++ [_][]const u8{"-Oz"}),
     };
     const webp_flags = webpFlags(b, extra_flags);
     const source: []const []const u8 = if (mode == .fixture)
@@ -453,8 +456,7 @@ fn modifiedJpeg(b: *Build, source: []const u8) []const u8 {
     return b.fmt("/* Copyright (c) 2026 uidiff contributors. Build-time adaptation for uidiff. */\n{s}", .{source});
 }
 
-fn addStbDecoder(b: *Build, module: *Build.Module, target: Build.ResolvedTarget, legacy_flags: []const []const u8, x86_simd: X86Simd, mode: CodecBuild) void {
-    addZlibNg(b, module, target, x86_simd, mode);
+fn addStbDecoder(b: *Build, module: *Build.Module, legacy_flags: []const []const u8) void {
     module.addIncludePath(b.dependency(stb_dependency, .{}).path(""));
     module.addIncludePath(b.path("src/codec"));
     module.addCSourceFile(.{

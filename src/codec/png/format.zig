@@ -106,6 +106,10 @@ pub const idat_type = "IDAT";
 pub const iend_type = "IEND";
 /// The palette chunk tag.
 pub const plte_type = "PLTE";
+/// A PLTE entry is one red, green and blue byte.
+pub const palette_entry_bytes = 3;
+/// An 8-bit sample indexes at most this many palette entries.
+pub const max_palette_entries = 256;
 /// The transparency chunk tag.
 pub const trns_type = "tRNS";
 /// The animation control chunk tag, which marks an APNG.
