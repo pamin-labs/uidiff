@@ -62,7 +62,7 @@ test "eight-step token color and grey block or stroke changes are detected" {
     }
 }
 
-test "one-pixel sideways shift of an anti-aliased sample.diagonal is ignored" {
+test "one-pixel sideways shift of an anti-aliased diagonal is ignored" {
     var before = try canvas.diagonal(0);
     defer before.deinit();
     var after = try canvas.diagonal(1);
@@ -101,7 +101,7 @@ test "thin aliased diagonals, dotted lines and crosses survive grouping" {
     }
 }
 
-test "weak edge recolors need cardinal support before sample.diagonal grouping" {
+test "weak edge recolors need cardinal support before diagonal grouping" {
     var before = try canvas.Canvas.square();
     defer before.deinit();
     var after = try canvas.Canvas.square();
@@ -147,7 +147,7 @@ test "isolated low-amplitude specks stay below the reporting minimum" {
     }
 }
 
-test "recoloring diags, dots, stems and crosses preserves thin aliased marks" {
+test "recoloring diagonals, dots, stems and crosses preserves thin aliased marks" {
     var before = try canvas.Canvas.init(200, 200);
     defer before.deinit();
     var after = try canvas.Canvas.init(200, 200);

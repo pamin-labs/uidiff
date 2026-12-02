@@ -12,7 +12,7 @@ const Pixel = uidiff.Pixel;
 const Kind = uidiff.Kind;
 const region_padding = uidiff.region_padding;
 
-fn auditPage(image: canvas.Canvas, first_row: usize, insertion: ?usize, deletion: ?usize, rows_count: usize) void {
+fn listPage(image: canvas.Canvas, first_row: usize, insertion: ?usize, deletion: ?usize, rows_count: usize) void {
     @memset(image.pixels, canvas.white);
     const height = image.view.height;
     var y = first_row;
@@ -28,7 +28,7 @@ fn auditPage(image: canvas.Canvas, first_row: usize, insertion: ?usize, deletion
     }
 }
 
-fn auditChrome(image: canvas.Canvas) void {
+fn fixedChrome(image: canvas.Canvas) void {
     const height = image.view.height;
     image.fill(0, 0, 240, 41, .{ 220, 220, 235, 255 });
     image.fill(0, height - 50, 240, 50, .{ 235, 225, 220, 255 });
@@ -51,12 +51,12 @@ test "middle insertions box only new content with and without image growth" {
 test "repeated row tops align at the inserted row and keep its columns together" {
     var before = try canvas.Canvas.init(260, 240);
     defer before.deinit();
-    for (0..4) |i_row| {
-        const y = 10 + 48 * i_row;
+    for (0..4) |index| {
+        const y = 10 + 48 * index;
         before.fill(8, y, 28, 34, canvas.inkShade(80, 4));
         before.fill(76, y, 100, 12, canvas.inkShade(220, 4));
-        before.line(77, 169, y + 12, i_row, 40);
-        before.fill(224, y + 12, 12, 12, canvas.inkShade(60 + @as(u8, @intCast(21 * i_row)), 4));
+        before.line(77, 169, y + 12, index, 40);
+        before.fill(224, y + 12, 12, 12, canvas.inkShade(60 + @as(u8, @intCast(21 * index)), 4));
     }
     var after = try before.insert(58, 48, 48);
     defer after.deinit();
@@ -312,17 +312,17 @@ test "balanced insertion and deletion detect every visible loss in both directio
         var clipped = try canvas.Canvas.init(240, height);
         defer clipped.deinit();
         const first_row: usize = if (chrome) 44 else 8;
-        auditPage(before, first_row, null, null, 0);
-        if (chrome) auditChrome(before);
+        listPage(before, first_row, null, null, 0);
+        if (chrome) fixedChrome(before);
         for ([_]usize{ 1, 3, 6 }) |insert_at| {
             for (1..4) |rows_count| {
-                auditPage(clipped, first_row, insert_at, null, rows_count);
-                if (chrome) auditChrome(clipped);
+                listPage(clipped, first_row, insert_at, null, rows_count);
+                if (chrome) fixedChrome(clipped);
                 for (insert_at + 1..20) |delete_at| {
                     const y = first_row + 18 * delete_at;
                     if (y + 18 * rows_count > height - (if (chrome) @as(usize, 50) else 0)) continue;
-                    auditPage(after, first_row, insert_at, delete_at, rows_count);
-                    if (chrome) auditChrome(after);
+                    listPage(after, first_row, insert_at, delete_at, rows_count);
+                    if (chrome) fixedChrome(after);
                     const observable = !std.mem.eql(u8, std.mem.sliceAsBytes(after.pixels), std.mem.sliceAsBytes(clipped.pixels));
                     for ([_]bool{ false, true }) |reverse| {
                         var result = try expect.compareCanvases(if (reverse) after else before, if (reverse) before else after, .one);
@@ -351,7 +351,7 @@ test "exchanging separated cards preserves the removed card height" {
     defer before.deinit();
     var after = try canvas.Canvas.init(240, 520);
     defer after.deinit();
-    auditPage(before, 8, null, null, 0);
+    listPage(before, 8, null, null, 0);
     const before_y = 8 + 10 * 18;
     const after_y = 8 + 18;
     before.fill(8, before_y, 220, 30, .{ 220, 30, 30, 255 });
