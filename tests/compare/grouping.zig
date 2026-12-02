@@ -118,7 +118,7 @@ test "shot scale joins paragraph glyphs but leaves a separate button" {
     try std.testing.expectEqual(@as(f64, step + size + 2 * region_padding * scale), result.regions[0].after.?.height);
 }
 
-test "scattered changes are coalesced to at most eight regions" {
+test "scattered changes are coalesced to at most max_regions regions" {
     const spacing = test_gap * 4;
     const side = max_regions + 1;
     const size = (side + 1) * spacing;

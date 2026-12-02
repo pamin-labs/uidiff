@@ -39,7 +39,7 @@ pub const Evidence = struct {
     /// been gathered: the collector merges stored boxes in place, so its
     /// header restores only a collection that held none.
     pub fn snapshot(self: Evidence) Snapshot {
-        std.debug.assert(self.collector.len == 0);
+        std.debug.assert(self.collector.count == 0);
         std.debug.assert(self.moves.items.len == 0);
         std.debug.assert(self.revealed.items.len == 0);
         return .{ .collector = self.collector };
@@ -63,7 +63,7 @@ test "restore drops what was gathered since the snapshot" {
     try evidence.moves.append(allocator, std.mem.zeroes(value.Move));
     try evidence.revealed.append(allocator, std.mem.zeroes(value.Revealed));
     evidence.restore(saved);
-    try std.testing.expectEqual(@as(usize, 0), evidence.collector.len);
+    try std.testing.expectEqual(@as(usize, 0), evidence.collector.count);
     try std.testing.expectEqual(@as(usize, 0), evidence.moves.items.len);
     try std.testing.expectEqual(@as(usize, 0), evidence.revealed.items.len);
     _ = evidence.snapshot();

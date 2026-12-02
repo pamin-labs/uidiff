@@ -18,16 +18,16 @@ const min_recolored_stroke_px = 9;
 
 /// Removes local redistributions of coverage from aligned moved rows.
 /// Retains the full extent of a uniform stroke recolor with a flagged pixel.
-pub fn clearMovedCoverage(before: Raster, after: Raster, y: usize, cells: []mask.Cell) void {
-    const a = SampledRaster.init(before);
-    const b = SampledRaster.init(after);
+pub fn clearMovedCoverage(before_raster: Raster, after_raster: Raster, y: usize, cells: []mask.Cell) void {
+    const before = SampledRaster.init(before_raster);
+    const after = SampledRaster.init(after_raster);
     var changed: mask.Cells = .{ .cells = cells, .state = .changed };
     while (changed.next()) |index| {
-        const x = index % a.width;
-        const row_y = y + index / a.width;
-        if (redistributedCoverage(a, b, x, row_y)) {
+        const x = index % before.width;
+        const row_y = y + index / before.width;
+        if (redistributedCoverage(before, after, x, row_y)) {
             cells[index] = .clear;
-        } else if (recoloredStroke(a.row(row_y), b.row(row_y), x)) |stroke| {
+        } else if (recoloredStroke(before.row(row_y), after.row(row_y), x)) |stroke| {
             // A uniform color change along an aliased stroke can be
             // interrupted in the mask where it crosses nearby glyphs.
             const row_start = index - x;

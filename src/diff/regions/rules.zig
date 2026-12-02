@@ -29,12 +29,12 @@ const stages = .{ swaps, corners, logical, tabs, card_grid, margin };
 /// Asserts count is within storage.
 pub fn apply(pass: *Pass, storage: []Candidate, count: usize) usize {
     std.debug.assert(count <= storage.len);
-    var len = count;
+    var kept = count;
     inline for (stages) |stage| {
         if (!@hasDecl(stage, "apply")) @compileError(@typeName(stage) ++ " declares no apply");
-        len = stage.apply(pass, storage, len);
+        kept = stage.apply(pass, storage, kept);
     }
-    return len;
+    return kept;
 }
 
 test {

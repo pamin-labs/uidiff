@@ -75,13 +75,13 @@ fn overlaid(pair: value.Pair, radius: usize) bool {
 fn panelBounds(pair: value.Pair, shade: scrim.Scrim) ?value.PixelRect {
     const y = pair.before.height / 2;
     const center = pair.before.width / 2;
-    const a = pair.before.row(y);
-    const b = pair.after.row(y);
-    const panel = b[center];
+    const before_row = pair.before.row(y);
+    const after_row = pair.after.row(y);
+    const panel = after_row[center];
     const inset = pair.before.width / panel_center_inset_divisor;
     const center_samples = [_]usize{ center - inset, center, center + inset };
     for (center_samples) |x| {
-        if (!value.samePixel(panel, b[x]) or shade.residual(a[x], b[x]) < scrim_window_contrast) return null;
+        if (!value.samePixel(panel, after_row[x]) or shade.residual(before_row[x], after_row[x]) < scrim_window_contrast) return null;
     }
     const origin = y * pair.before.width + center;
     const stride: isize = @intCast(pair.before.width);
@@ -123,13 +123,13 @@ noinline fn fitScrim(pair: value.Pair) ?scrim.Scrim {
         const dimmed = pair.after.row(y);
         var x: usize = 0;
         while (x < pair.before.width) : (x += scrim_fit_pitch_px) {
-            const a: Channels = source[x];
-            const b: Channels = dimmed[x];
-            if (!value.bothOpaque(a, b)) return null;
-            bright_overlay = @select(u8, a >= brightest, b, bright_overlay);
-            dark_overlay = @select(u8, a <= darkest, b, dark_overlay);
-            brightest = @max(a, brightest);
-            darkest = @min(a, darkest);
+            const old: Channels = source[x];
+            const new: Channels = dimmed[x];
+            if (!value.bothOpaque(old, new)) return null;
+            bright_overlay = @select(u8, old >= brightest, new, bright_overlay);
+            dark_overlay = @select(u8, old <= darkest, new, dark_overlay);
+            brightest = @max(old, brightest);
+            darkest = @min(old, darkest);
         }
     }
     const contrast = brightest - darkest;
@@ -141,9 +141,9 @@ noinline fn fitScrim(pair: value.Pair) ?scrim.Scrim {
     if (range < scrim_min_contrast or highs[signal] <= lows[signal] or highs[signal] >= peaks[signal]) return null;
     const transmission = @as(f32, @floatFromInt(highs[signal] - lows[signal])) / @as(f32, @floatFromInt(range));
     if (transmission < scrim_min_transmission or transmission > scrim_max_transmission) return null;
-    const a = pair.before.pixels[0];
-    const b = pair.after.pixels[0];
-    const base = scrim.tone(b) - scrim.tone(a) * @as(@Vector(3, f32), @splat(transmission));
+    const old = pair.before.pixels[0];
+    const new = pair.after.pixels[0];
+    const base = scrim.tone(new) - scrim.tone(old) * @as(@Vector(3, f32), @splat(transmission));
     if (@reduce(.Min, base) < -scrim.rounding or
         @reduce(.Max, base) > 255 * (1 - transmission) + scrim.rounding) return null;
     return .{ .transmission = transmission, .base = base };

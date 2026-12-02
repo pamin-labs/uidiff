@@ -33,7 +33,7 @@ pub const group = fill.group;
 /// Reports the full extent of one aligned inserted or removed row band.
 pub const groupElement = fill.groupElement;
 /// Resolves collected evidence into owned, numbered regions and updates the retained moves.
-pub fn resolve(allocator: Allocator, collector: *Collector, movement: *std.ArrayList(value.Move), pair: value.Pair, scale: value.Scale, scroll_limit_px: usize) Allocator.Error![]value.Region {
+pub fn resolve(allocator: Allocator, collector: *Collector, movement: *std.ArrayList(value.Move), pair: value.Pair, scale: value.Scale, scroll_px: usize) Allocator.Error![]value.Region {
     const retained = collector.retain();
     const storage = retained.buffer;
     var pass = rules.Pass.init(pair, scale, movement.items);
@@ -42,7 +42,7 @@ pub fn resolve(allocator: Allocator, collector: *Collector, movement: *std.Array
     if (pass.moves.len == 0) movement.clearRetainingCapacity();
     const out = try allocator.alloc(value.Region, count);
     for (out, storage[0..count]) |*region, box| region.* = box.region;
-    if (movement.items.len != 0) movement.shrinkRetainingCapacity(moves.keepMoves(movement.items, out, scale, pass.padding_px, scroll_limit_px));
+    if (movement.items.len != 0) movement.shrinkRetainingCapacity(moves.keepMoves(movement.items, out, scale, pass.padding_px, scroll_px));
     moves.trimBlankTails(movement.items, pair, scale);
     if (out.len == 1 and movement.items.len == 0) rules.classifyOverlay(&out[0], pair, scale);
     ordering.number(out, pair.before.size(), pair.after.size(), pass.padding_px);

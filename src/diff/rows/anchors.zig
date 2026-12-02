@@ -42,12 +42,12 @@ pub fn hasDisplacedContent(anchors: []const band.Match, before: band.Keys, after
 // Once a run fixes the insertion's displacement, rows below the old
 // viewport edge cannot anchor its remaining visible tail. A repeat there
 // would otherwise pull the alignment back down and turn clipping into removal.
-pub fn visibleAnchors(content: []const band.Match, before: band.Keys, after: band.Keys, after_end: usize, limit: usize) usize {
+pub fn visibleAnchors(content: []const band.Match, before: band.Keys, after: band.Keys, after_end: usize, scroll_px: usize) usize {
     if (content.len < 2) return content.len;
     for (content[0 .. content.len - 1], content[1..], 1..) |m, next, kept| {
         if (m.after <= m.before) continue;
         const shift = m.after - m.before;
-        if (shift <= limit or next.before < after_end - shift) continue;
+        if (shift <= scroll_px or next.before < after_end - shift) continue;
         if (next.displacement() == 0) {
             // A stationary tail can establish that a deletion cancelled
             // the shift before the edge. A repeat already explained by
@@ -55,9 +55,9 @@ pub fn visibleAnchors(content: []const band.Match, before: band.Keys, after: ban
             var different: usize = 0;
             for (next.after..next.after + next.height) |y| {
                 different += @intFromBool(before[y - shift] != after[y]);
-                if (different > limit) break;
+                if (different > scroll_px) break;
             }
-            if (different > limit) continue;
+            if (different > scroll_px) continue;
         }
         return kept;
     }
