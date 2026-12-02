@@ -52,9 +52,9 @@ fn placeWithin(mark: SheetRect, bounds: SheetRect, diameter: usize, obstacles: [
                 const along = std.math.clamp(point, low, high);
                 considerAcross(mark, bounds, diameter, axis, along, at, obstacles, &best);
             }
-            for (obstacles) |b| {
-                const start, const end = extent(b, axis);
-                considerAcross(mark, bounds, diameter, axis, start - d - gap, at, obstacles, &best);
+            for (obstacles) |obstacle| {
+                const first, const end = extent(obstacle, axis);
+                considerAcross(mark, bounds, diameter, axis, first - d - gap, at, obstacles, &best);
                 considerAcross(mark, bounds, diameter, axis, end + gap, at, obstacles, &best);
             }
         }
@@ -74,8 +74,8 @@ fn placeWithin(mark: SheetRect, bounds: SheetRect, diameter: usize, obstacles: [
 
 fn axisEdge(obstacles: []const SheetRect, i: usize, min: isize, max: isize, diameter: isize, axis: Axis) isize {
     if (i < 2) return if (i == 0) min else max;
-    const start, const end = extent(obstacles[(i - 2) / 2], axis);
-    return std.math.clamp(if (i % 2 == 0) start - diameter else end, min, max);
+    const first, const end = extent(obstacles[(i - 2) / 2], axis);
+    return std.math.clamp(if (i % 2 == 0) first - diameter else end, min, max);
 }
 
 fn considerAcross(mark: SheetRect, bounds: SheetRect, diameter: usize, axis: Axis, along: isize, at: isize, obstacles: []const SheetRect, best: *Search) void {
@@ -89,8 +89,8 @@ fn considerAcross(mark: SheetRect, bounds: SheetRect, diameter: usize, axis: Axi
 // A rectangle's extent along an axis, signed for probes past its edges. The
 // casts hold for sheet coordinates, as placeWithin's comment says.
 fn extent(rect: SheetRect, axis: Axis) [2]isize {
-    const start, const end = axis.extent(rect);
-    return .{ @intCast(start), @intCast(end) };
+    const first, const end = axis.extent(rect);
+    return .{ @intCast(first), @intCast(end) };
 }
 
 fn consider(mark: SheetRect, bounds: SheetRect, diameter: usize, x: isize, y: isize, obstacles: []const SheetRect, best: *Search) void {

@@ -150,10 +150,10 @@ pub fn Painters(comptime Image: type) type {
 
         /// Paints an antialiased diagonal at the given horizontal offset.
         pub fn diagonal(shift: usize) Allocator.Error!Canvas {
-            const png = try Canvas.square();
+            const page = try Canvas.square();
             const samples = 8;
-            for (0..png.view.height) |y| {
-                for (png.row(y), 0..) |*pixel, x| {
+            for (0..page.view.height) |y| {
+                for (page.row(y), 0..) |*pixel, x| {
                     var covered: usize = 0;
                     for (0..samples) |sy| {
                         for (0..samples) |sx| {
@@ -167,15 +167,15 @@ pub fn Painters(comptime Image: type) type {
                     pixel.* = .{ grey, grey, grey, 255 };
                 }
             }
-            return png;
+            return page;
         }
 
-        /// Paints distinct repeating bands in the selected column span.
-        pub fn paintBands(canvas: Canvas, x: usize, width: usize) void {
+        /// Paints distinct repeating bands in the selected columns.
+        pub fn paintBands(page: Canvas, x: usize, width: usize) void {
             var top: usize = 0;
-            while (top + 7 <= canvas.view.height) : (top += 7) {
+            while (top + 7 <= page.view.height) : (top += 7) {
                 const band = top / 7;
-                canvas.red(x + ((band * 7) % (width - 6)), top, 6, 5, @intCast(band % 200));
+                page.red(x + ((band * 7) % (width - 6)), top, 6, 5, @intCast(band % 200));
             }
         }
 
@@ -184,10 +184,10 @@ pub fn Painters(comptime Image: type) type {
             var before = try Canvas.init(480, 164);
             errdefer before.deinit();
             const after = try Canvas.init(480, 164);
-            for ([_]Canvas{ before, after }) |image| {
+            for ([_]Canvas{ before, after }) |page| {
                 for ([_]usize{ 20, 254 }) |left| {
-                    image.fill(left, 20, 198, 112, inkShade(120, 4));
-                    image.fill(left + 2, 22, 194, 108, inkShade(240, 4));
+                    page.fill(left, 20, 198, 112, inkShade(120, 4));
+                    page.fill(left + 2, 22, 194, 108, inkShade(240, 4));
                 }
             }
             for ([_]usize{ 52, 286 }) |left| {
@@ -200,23 +200,23 @@ pub fn Painters(comptime Image: type) type {
         }
 
         /// Paints the edge and label of a single card.
-        pub fn paintCard(canvas: Canvas, x: usize, y: usize, width: usize, height: usize, seed: usize) void {
+        pub fn paintCard(page: Canvas, x: usize, y: usize, width: usize, height: usize, seed: usize) void {
             const edge: Pixel = .{ 180, 183, 189, 255 };
-            const visible = @min(height, canvas.view.height - y);
-            canvas.fill(x, y, width, 1, edge);
-            if (visible == height) canvas.fill(x, y + height - 1, width, 1, edge);
-            canvas.fill(x, y, 1, visible, edge);
-            canvas.fill(x + width - 1, y, 1, visible, edge);
-            if (visible >= 17) canvas.line(x + 12, x + 86, y + 8, seed, 40);
+            const visible = @min(height, page.view.height - y);
+            page.fill(x, y, width, 1, edge);
+            if (visible == height) page.fill(x, y + height - 1, width, 1, edge);
+            page.fill(x, y, 1, visible, edge);
+            page.fill(x + width - 1, y, 1, visible, edge);
+            if (visible >= 17) page.line(x + 12, x + 86, y + 8, seed, 40);
         }
 
         /// Paints one pixel per row key in a one-column image, so its rows
         /// differ exactly where the keys do, for an alignment sample beside
         /// hand-written keys. Asserts each key fits the red channel.
         pub fn keyRows(row_keys: []const u64) Allocator.Error!Canvas {
-            const canvas = try Canvas.init(1, row_keys.len);
-            for (canvas.pixels, row_keys) |*pixel, key| pixel.* = .{ @intCast(key), 0, 0, 255 };
-            return canvas;
+            const page = try Canvas.init(1, row_keys.len);
+            for (page.pixels, row_keys) |*pixel, key| pixel.* = .{ @intCast(key), 0, 0, 255 };
+            return page;
         }
 
         fn int(n: usize) isize {
