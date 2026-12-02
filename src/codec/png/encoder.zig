@@ -13,15 +13,19 @@ const Image = value.Image;
 /// Allocation, invalid image or output failures while encoding.
 pub const EncodeError = zlib.CompressError || Image.Invalid;
 
+/// The row source encodeRows reads for encode: rows borrowed from an image.
 const BorrowedRows = struct {
     image: Image,
 
+    /// Rows stay readable for the whole encode, so none is copied.
     pub const staged = false;
 
+    /// Whether every pixel of the image has alpha 255.
     pub fn isOpaque(self: BorrowedRows) bool {
         return self.image.isOpaque();
     }
 
+    /// Row y of the image; scratch is unused.
     pub fn row(self: BorrowedRows, y: usize, _: []value.Pixel) []const value.Pixel {
         return self.image.row(y);
     }
@@ -209,7 +213,8 @@ fn encodeStrips(io: ?Io, allocator: Allocator, size: value.Size, source: anytype
 }
 
 fn unfilledWords(bytes: usize) usize {
-    return std.math.divCeil(usize, bytes, @sizeOf(u32)) catch unreachable;
+    // The divisor is a nonzero constant, so the division cannot fail.
+    return @divCeil(bytes, @sizeOf(u32));
 }
 
 /// Writes row's filtered bytes, 3 or 4 per pixel, into out and returns the

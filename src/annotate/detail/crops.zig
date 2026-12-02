@@ -29,10 +29,14 @@ pub const Zoom = struct {
     numerator: usize,
     denominator: usize = 1,
 
+    /// Lowers the zoom, never raises it, so source scaled by it is no larger
+    /// than slot on either axis, before apply's one-pixel minimum.
     pub fn fit(self: Zoom, source: PixelRect, slot: value.Size) Zoom {
         return self.limitedBy(slot.width, source.width).limitedBy(slot.height, source.height);
     }
 
+    /// Places source, scaled by the zoom and at least one pixel per axis, at
+    /// x and y on the sheet.
     pub fn apply(self: Zoom, source: PixelRect, x: usize, y: usize) Crop {
         return .{
             .source = source,

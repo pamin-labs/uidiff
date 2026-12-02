@@ -77,6 +77,8 @@ pub const Sheet = struct {
 pub const Rows = struct {
     plan: plan.Plan,
 
+    /// Marks this source as staged for encodeRows: row draws into the
+    /// scratch it is handed, so the encoder supplies and buffers that scratch.
     pub const staged = true;
 
     /// Lays out the sheet before drawing any rows.
@@ -230,7 +232,8 @@ pub fn render(allocator: Allocator, pair: value.Pair, findings: value.Findings) 
     defer rows.deinit(allocator);
     const size = rows.size();
     // Rows.row draws every pixel of the row it is given, so the storage
-    // is not filled first.
+    // is not filled first. Plan.init refuses a size whose pixelCount is
+    // null (checkSize), so the unwrap holds.
     const pixels = try value.allocUnfilled(Pixel, allocator, size.pixelCount().?);
     for (0..size.height) |y| _ = rows.row(y, pixels[y * size.width ..][0..size.width]);
     return .{ .pixels = pixels, .width = size.width, .height = size.height };
