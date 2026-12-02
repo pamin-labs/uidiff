@@ -61,14 +61,14 @@ fn corner(region: Region, limit: f64) ?Box {
 }
 
 fn outlineCorners(boxes: []const candidate.Candidate, pair: value.Pair, top: Box, limit: f64, max_rail: f64) ?[3]usize {
-    for (boxes, 0..) |tr, j| {
-        const right = corner(tr.region, limit) orelse continue;
+    for (boxes, 0..) |right_candidate, j| {
+        const right = corner(right_candidate.region, limit) orelse continue;
         if (right.x <= top.right() or !sameRange(top.y, top.bottom(), right.y, right.bottom())) continue;
-        for (boxes, 0..) |bl, k| {
-            const bottom = corner(bl.region, limit) orelse continue;
+        for (boxes, 0..) |bottom_candidate, k| {
+            const bottom = corner(bottom_candidate.region, limit) orelse continue;
             if (bottom.y <= top.bottom() or !sameRange(top.x, top.right(), bottom.x, bottom.right())) continue;
-            for (boxes, 0..) |br, l| {
-                const lower_right = corner(br.region, limit) orelse continue;
+            for (boxes, 0..) |lower_right_candidate, l| {
+                const lower_right = corner(lower_right_candidate.region, limit) orelse continue;
                 if (!sameRange(bottom.y, bottom.bottom(), lower_right.y, lower_right.bottom()) or
                     !sameRange(right.x, right.right(), lower_right.x, lower_right.right())) continue;
                 if (!tracedOutline(pair, top, right, bottom, lower_right, max_rail)) continue;
@@ -190,8 +190,8 @@ fn railTurns(image: Image, corner_box: Box, y: usize, ink: value.Pixel, flank: c
     return false;
 }
 
-fn sameRange(a: f64, b: f64, c: f64, d: f64) bool {
-    return @min(b, d) - @max(a, c) >= corner_overlap * @max(b - a, d - c);
+fn sameRange(first_a: f64, end_a: f64, first_b: f64, end_b: f64) bool {
+    return @min(end_a, end_b) - @max(first_a, first_b) >= corner_overlap * @max(end_a - first_a, end_b - first_b);
 }
 
 fn hasInk(row: []const value.Pixel, ink: value.Pixel) bool {
