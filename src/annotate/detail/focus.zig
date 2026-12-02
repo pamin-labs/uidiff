@@ -17,7 +17,9 @@ const Text = text.Text;
 const Crop = geometry.Crop;
 const Zoom = crops.Zoom;
 const Detail = @import("types.zig").Detail;
-const Size = value.Size;
+const Image = value.Image;
+const CssPx = value.CssPx;
+const Scale = value.Scale;
 
 /// A grouped pair of source windows and their planned sheet crops.
 pub const Focus = struct {
@@ -29,20 +31,27 @@ pub const Focus = struct {
     rows: value.SheetRowRange = .{ .y = 0, .height = 0 },
 };
 
-const horizontal_context = 200;
-const vertical_context = 120;
-const full_height_limit = 480;
+// Measured in CSS pixels like a close-up's context, so a denser capture keeps
+// the same content around a region.
+const horizontal_context = CssPx.init(200);
+const vertical_context = CssPx.init(120);
+/// A capture at most this tall is shown whole.
+const full_height_limit = CssPx.init(480);
 /// Least height of a focus row's crop area, kept when neither side shows a crop.
 const min_focus_height = 32;
 
-/// Finds a source window with context around a reported region.
-pub fn focusWindow(box: ?PixelRect, size: Size) ?PixelRect {
+/// Finds a source window with CSS-pixel context around a reported region in
+/// a capture at scale.
+pub fn focusWindow(box: ?PixelRect, image: Image, scale: Scale) ?PixelRect {
     const source = box orelse return null;
-    const x = source.x -| horizontal_context;
-    const y = if (size.height <= full_height_limit) 0 else source.y -| vertical_context;
-    if (x >= size.width or y >= size.height) return null;
-    const bottom = if (size.height <= full_height_limit) size.height else @min(size.height, source.bottom() + vertical_context);
-    return .{ .x = x, .y = y, .width = @min(size.width, source.right() + horizontal_context) - x, .height = bottom - y };
+    const horizontal = crops.toWholeDevice(scale, horizontal_context, image);
+    const vertical = crops.toWholeDevice(scale, vertical_context, image);
+    const whole = image.height <= crops.toWholeDevice(scale, full_height_limit, image);
+    const x = source.x -| horizontal;
+    const y = if (whole) 0 else source.y -| vertical;
+    if (x >= image.width or y >= image.height) return null;
+    const bottom = if (whole) image.height else @min(image.height, source.bottom() + vertical);
+    return .{ .x = x, .y = y, .width = @min(image.width, source.right() + horizontal) - x, .height = bottom - y };
 }
 
 /// Groups overlapping source windows and lays out the focus rows. Asserts
@@ -116,9 +125,22 @@ fn windowsOverlap(a: std.EnumArray(value.Side, ?PixelRect), b: std.EnumArray(val
 }
 
 test "a tall source keeps vertical context above and below its box" {
-    const tall = focusWindow(.{ .x = 240, .y = 250, .width = 10, .height = 20 }, .{ .width = 1500, .height = 600 }).?;
+    // focusWindow reads only the image's dimensions.
+    const tall = focusWindow(.{ .x = 240, .y = 250, .width = 10, .height = 20 }, .{ .width = 1500, .height = 600, .pixels = &.{} }, .one).?;
     try std.testing.expectEqual(@as(usize, 130), tall.y);
     try std.testing.expectEqual(@as(usize, 260), tall.height);
+}
+
+test "a denser capture keeps the same CSS context around a region" {
+    const box: PixelRect = .{ .x = 300, .y = 400, .width = 10, .height = 20 };
+    const css = focusWindow(box, .{ .width = 1500, .height = 1000, .pixels = &.{} }, .one).?;
+    const dense = focusWindow(.{ .x = 600, .y = 800, .width = 20, .height = 40 }, .{ .width = 3000, .height = 2000, .pixels = &.{} }, .{ .factor = 2 }).?;
+    try std.testing.expectEqual(PixelRect{ .x = 2 * css.x, .y = 2 * css.y, .width = 2 * css.width, .height = 2 * css.height }, dense);
+    // A 2x capture 800 device pixels tall is 400 CSS pixels tall, so it is
+    // shown whole as a 1x one would be.
+    const short = focusWindow(box, .{ .width = 1500, .height = 800, .pixels = &.{} }, .{ .factor = 2 }).?;
+    try std.testing.expectEqual(@as(usize, 0), short.y);
+    try std.testing.expectEqual(@as(usize, 800), short.height);
 }
 
 test {
