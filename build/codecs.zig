@@ -285,7 +285,8 @@ fn addDecoderSources(b: *Build, module: *Build.Module, target: Build.ResolvedTar
     // Keep the screenshot path throughput-oriented and compact the other
     // codecs in the shipped binary. Checked builds keep their normal mode.
     const legacy_flags: []const []const u8 = if (mode != .checked) &.{"-Os"} else &.{};
-    addStbDecoder(b, module, target, if (mode == .fixture) &.{} else legacy_flags, x86_simd, mode);
+    addZlibNg(b, module, target, x86_simd, mode);
+    addStbDecoder(b, module, if (mode == .fixture) &.{} else legacy_flags);
     addJpegDecoder(b, module, target, legacy_flags);
     const webp = b.dependency(webp_dependency, .{});
     module.addIncludePath(webp.path(""));
@@ -453,8 +454,7 @@ fn modifiedJpeg(b: *Build, source: []const u8) []const u8 {
     return b.fmt("/* Copyright (c) 2026 uidiff contributors. Build-time adaptation for uidiff. */\n{s}", .{source});
 }
 
-fn addStbDecoder(b: *Build, module: *Build.Module, target: Build.ResolvedTarget, legacy_flags: []const []const u8, x86_simd: X86Simd, mode: CodecBuild) void {
-    addZlibNg(b, module, target, x86_simd, mode);
+fn addStbDecoder(b: *Build, module: *Build.Module, legacy_flags: []const []const u8) void {
     module.addIncludePath(b.dependency(stb_dependency, .{}).path(""));
     module.addIncludePath(b.path("src/codec"));
     module.addCSourceFile(.{
