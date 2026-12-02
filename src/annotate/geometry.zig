@@ -8,23 +8,9 @@ const Allocator = std.mem.Allocator;
 
 const PixelRect = value.PixelRect;
 const SheetRect = value.SheetRect;
+const Axis = value.Axis;
 /// Sheet rectangles indexed by source side.
 pub const SideRects = std.EnumArray(value.Side, SheetRect);
-
-/// The index a search or probe moves along: a column (x) or a row (y).
-pub const Axis = enum {
-    row,
-    column,
-
-    /// Returns a sheet rectangle's first coordinate and exclusive end along
-    /// this axis.
-    pub fn extent(axis: Axis, rect: SheetRect) [2]usize {
-        return switch (axis) {
-            .column => .{ rect.x, rect.right() },
-            .row => .{ rect.y, rect.bottom() },
-        };
-    }
-};
 
 /// Maps a rectangle of source pixels to a rectangle on the sheet.
 pub const Crop = struct {

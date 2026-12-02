@@ -13,7 +13,7 @@ const Badge = @import("../detail.zig").Badge;
 const Pixel = value.Pixel;
 const Image = value.Image;
 const Crop = geometry.Crop;
-const Axis = geometry.Axis;
+const Axis = value.Axis;
 
 /// Sheet-space endpoints of the visible connection to a mark: the upper one
 /// at (upper_x, upper_y), the lower at (lower_x, lower_y).

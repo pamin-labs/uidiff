@@ -50,6 +50,8 @@ pub const Kind = findings.Kind;
 pub const Region = findings.Region;
 /// Selects the source image for a region or annotation.
 pub const Side = geometry.Side;
+/// The index a search or probe moves along: a column or a row.
+pub const Axis = geometry.Axis;
 /// One column range in device pixels.
 pub const ColumnRange = geometry.ColumnRange;
 /// One aligned row range in device pixels.

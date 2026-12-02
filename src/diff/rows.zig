@@ -99,18 +99,7 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
     if (@min(main.before.len, main.after.len) == 0) return null;
     const viewport = before.len == after.len;
     if (viewport and main.prefix != 0) {
-        if (recolor.positionalPaintBands(before, after, main.prefix, bounds, bands)) |aligned| return aligned;
-        if (insertion.panelInsertion(before, after, main.prefix, bounds, bands)) |aligned| return aligned;
-        var reversed = bounds;
-        const reversed_sample: band.Sample = .{ .pair = value.reversePair(bounds.sample.pair), .columns = bounds.sample.columns };
-        reversed.sample = &reversed_sample;
-        if (insertion.panelInsertion(after, before, main.prefix, reversed, bands)) |aligned| {
-            for (aligned) |*row_band| {
-                std.mem.swap(usize, &row_band.before, &row_band.after);
-                std.mem.swap(usize, &row_band.removed, &row_band.inserted);
-            }
-            return aligned;
-        }
+        if (shortcutBands(before, after, main.prefix, bounds, bands)) |aligned| return aligned;
     }
     const positional = if (viewport)
         recolor.localEditCost(before, after, main.prefix, bounds)
@@ -121,51 +110,22 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
     }
     const overlap = @min(before.len, after.len);
     const raw = try value.reserveUnfilled(band.Match, allocator, &workspace.raw, overlap);
-    // Both key slices come from validated image heights, which fit u32.
     const budget = search.editBudget(@max(before.len, after.len));
     const counts = &workspace.frequencies;
-    counts.clearRetainingCapacity();
-    try counts.ensureTotalCapacity(allocator, @intCast(@max(before.len, after.len)));
-    const before_background = anchors.background(counts, before);
-    var shared: usize = 0;
-    for (after) |row| {
-        const count = counts.getPtr(row) orelse continue;
-        if (count.* == 0) continue;
-        count.* -= 1;
-        shared += 1;
-    }
-    if (before.len + after.len - 2 * shared > budget) return null;
-    counts.clearRetainingCapacity();
-    const backgrounds: anchors.Backgrounds = .{ .before = before_background, .after = anchors.background(counts, after) };
+    const backgrounds = try sharedBackgrounds(allocator, counts, before, after, budget) orelse return null;
 
     const frontier_len = search.frontierLen(search.editBudget(before.len + after.len));
     const frontier = try value.reserveUnfilled(search.Diagonal, allocator, &workspace.frontier, frontier_len);
     const distance = main.distance(budget, frontier) orelse return null;
-    // A local edit's two-sided cost competes with a motion path plus the
-    // penalty for leaving the alignment and returning to it.
     if (positional) |edit| {
-        // A local overwrite still has same-position ink below it. A change
-        // reaching the end of the column can be an insertion and clipping.
-        for (before[edit.end..], after[edit.end..], edit.end..) |before_key, after_key, y| {
-            if (before_key == after_key and backgrounds.isContent(before_key)) {
-                const image = bounds.sample.pair.before;
-                if (chrome.inFooterZone(y, before.len) and pixel.blankBand(image, y, 1, .{ .x = 0, .width = image.width })) break;
-                if (edit.cost <= distance + 2 * edit.replacement_rows) return null;
-                break;
-            }
-        }
+        if (localEditWins(edit, before, after, &backgrounds, bounds.sample.pair.before, distance)) return null;
     }
     const equal = main.matches(distance, frontier, raw) orelse return null;
     const content = try value.reserveUnfilled(band.Match, allocator, &workspace.content, equal.len);
 
-    var content_rows: usize = 0;
     const interior = equal.len != 0 and (equal[equal.len - 1].before != equal.len - 1 or equal[equal.len - 1].after != equal.len - 1);
-    var count: usize = 0;
-    for (equal) |m| {
-        if (!backgrounds.isContent(before[m.before])) continue;
-        content_rows += 1;
-        anchors.extend(content, &count, m);
-    }
+    const found = contentAnchors(equal, before, &backgrounds, content);
+    var count = found.count;
 
     var first_displacement = if (count > 0) content[0].displacement() else 0;
     if (viewport and first_displacement != 0 and @abs(first_displacement) <= scroll_px) {
@@ -173,26 +133,20 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
         const before_start = if (first_displacement < 0) skip else 0;
         const after_start = if (first_displacement > 0) skip else 0;
         const rows = overlap - skip;
-        var explained: usize = 0;
-        var ambiguous = false;
-        for (before[before_start..][0..rows], after[after_start..][0..rows]) |before_key, after_key| {
-            if (before_key != after_key or !backgrounds.isContent(before_key)) continue;
-            explained += 1;
-            if (!ambiguous) ambiguous = (counts.get(before_key) orelse 0) > 1;
-        }
+        const support = shiftSupport(before[before_start..][0..rows], after[after_start..][0..rows], &backgrounds, counts);
 
         // A short, mostly repeated shift can win Myers' row count by matching
         // background at the expense of content. Check the content-only path
         // before using the shortcut to compare everything at that offset.
-        const alternative = if (ambiguous)
-            anchors.alignContent(before, after, &backgrounds, @max(content_rows, explained), frontier, raw, filtered)
+        const alternative = if (support.ambiguous)
+            anchors.alignContent(before, after, &backgrounds, @max(found.content_rows, support.explained), frontier, raw, filtered)
         else
             null;
         if (alternative) |matches| {
             count = 0;
             for (matches) |m| anchors.extend(content, &count, m);
             first_displacement = content[0].displacement();
-        } else if (count == 1 and explained >= content_rows) {
+        } else if (count == 1 and support.explained >= found.content_rows) {
             var len: usize = 0;
             band.append(bands, &len, .{ .before = before_start, .after = after_start, .removed = rows, .inserted = rows });
             if (first_displacement < 0) assembly.reveal(bands, &len, after, before.len, rows, backgrounds.after);
@@ -207,25 +161,9 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
 
     var footer = count;
     if (viewport and count >= 2) {
-        footer = chrome.footerStart(content[0..count], before, after, &backgrounds, bounds);
-        if (footer < count) {
-            // Footer edits can break the stationary run into several matches.
-            // Compare the entire footer by position, including those edits.
-            content[footer].height = before.len - content[footer].before;
-            count = footer + 1;
-        }
-
-        const after_end = if (footer == count) after.len else content[footer].after;
-        const kept = anchors.visibleAnchors(content[0..footer], before, after, after_end, scroll_px);
-        if (kept < footer) {
-            if (footer < count) {
-                content[kept] = content[footer];
-                count = kept + 1;
-            } else {
-                count = kept;
-            }
-            footer = kept;
-        }
+        const trimmed = trimFooter(content[0..count], before, after, &backgrounds, bounds);
+        count = trimmed.count;
+        footer = trimmed.footer;
     }
     return assembly.buildBands(before, after, bounds, .{
         .rows = content[0..count],
@@ -233,6 +171,113 @@ fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds:
         .first_displacement = first_displacement,
         .backgrounds = backgrounds,
     }, frontier, raw, bands);
+}
+
+// The shortcuts a same-height column with an unchanged top tries before any
+// search: positional paint, then a panel inserted into either image.
+fn shortcutBands(before: band.Keys, after: band.Keys, prefix: usize, bounds: band.Bounds, bands: []band.Band) ?[]band.Band {
+    if (recolor.positionalPaintBands(before, after, prefix, bounds, bands)) |aligned| return aligned;
+    if (insertion.panelInsertion(before, after, prefix, bounds, bands)) |aligned| return aligned;
+    var reversed = bounds;
+    const reversed_sample: band.Sample = .{ .pair = value.reversePair(bounds.sample.pair), .columns = bounds.sample.columns };
+    reversed.sample = &reversed_sample;
+    const aligned = insertion.panelInsertion(after, before, prefix, reversed, bands) orelse return null;
+    for (aligned) |*row_band| {
+        std.mem.swap(usize, &row_band.before, &row_band.after);
+        std.mem.swap(usize, &row_band.removed, &row_band.inserted);
+    }
+    return aligned;
+}
+
+// Returns both images' background keys, or null when more than budget rows
+// of the two images have no equal row on the other side. Leaves counts
+// holding the after image's key frequencies.
+fn sharedBackgrounds(allocator: Allocator, counts: *std.AutoHashMapUnmanaged(u64, usize), before: band.Keys, after: band.Keys, budget: usize) Allocator.Error!?anchors.Backgrounds {
+    counts.clearRetainingCapacity();
+    // Both key slices come from validated image heights, which fit u32.
+    try counts.ensureTotalCapacity(allocator, @intCast(@max(before.len, after.len)));
+    const before_background = anchors.background(counts, before);
+    var shared: usize = 0;
+    for (after) |row| {
+        const count = counts.getPtr(row) orelse continue;
+        if (count.* == 0) continue;
+        count.* -= 1;
+        shared += 1;
+    }
+    if (before.len + after.len - 2 * shared > budget) return null;
+    counts.clearRetainingCapacity();
+    return .{ .before = before_background, .after = anchors.background(counts, after) };
+}
+
+// A local edit's two-sided cost competes with a motion path of distance
+// edits plus the penalty for leaving the alignment and returning to it. A
+// local overwrite still has same-position ink below it; a change reaching
+// the end of the column, or whose first such row is a blank footer row of
+// the before image, can be an insertion and clipping, so the edit does not
+// win.
+fn localEditWins(edit: recolor.LocalEdit, before: band.Keys, after: band.Keys, backgrounds: *const anchors.Backgrounds, image: Image, distance: usize) bool {
+    for (before[edit.end..], after[edit.end..], edit.end..) |before_key, after_key, y| {
+        if (before_key != after_key or !backgrounds.isContent(before_key)) continue;
+        if (chrome.inFooterZone(y, before.len) and pixel.blankBand(image, y, 1, .{ .x = 0, .width = image.width })) return false;
+        return edit.cost <= distance + 2 * edit.replacement_rows;
+    }
+    return false;
+}
+
+// Joins the matched rows that show content into anchors in content, and
+// counts those rows.
+fn contentAnchors(equal: []const band.Match, before: band.Keys, backgrounds: *const anchors.Backgrounds, content: []band.Match) struct { count: usize, content_rows: usize } {
+    var content_rows: usize = 0;
+    var count: usize = 0;
+    for (equal) |m| {
+        if (!backgrounds.isContent(before[m.before])) continue;
+        content_rows += 1;
+        anchors.extend(content, &count, m);
+    }
+    return .{ .count = count, .content_rows = content_rows };
+}
+
+// Counts the rows a shift pairs that hold equal content keys, and reports
+// whether any of those keys shows more than once in the after image, as
+// counts holds its frequencies.
+fn shiftSupport(before_rows: band.Keys, after_rows: band.Keys, backgrounds: *const anchors.Backgrounds, counts: *const std.AutoHashMapUnmanaged(u64, usize)) struct { explained: usize, ambiguous: bool } {
+    var explained: usize = 0;
+    var ambiguous = false;
+    for (before_rows, after_rows) |before_key, after_key| {
+        if (before_key != after_key or !backgrounds.isContent(before_key)) continue;
+        explained += 1;
+        if (!ambiguous) ambiguous = (counts.get(before_key) orelse 0) > 1;
+    }
+    return .{ .explained = explained, .ambiguous = ambiguous };
+}
+
+// Compares a stationary footer by position and keeps only the anchors above
+// it that remain visible after viewport clipping. Returns the anchors kept
+// and the index of the footer's anchor, which equals the count when there is
+// none. Asserts at least two anchors.
+fn trimFooter(content: []band.Match, before: band.Keys, after: band.Keys, backgrounds: *const anchors.Backgrounds, bounds: band.Bounds) struct { count: usize, footer: usize } {
+    std.debug.assert(content.len >= 2);
+    var count = content.len;
+    var footer = chrome.footerStart(content, before, after, backgrounds, bounds);
+    if (footer < count) {
+        // Footer edits can break the stationary run into several matches.
+        // Compare the entire footer by position, including those edits.
+        content[footer].height = before.len - content[footer].before;
+        count = footer + 1;
+    }
+
+    const after_end = if (footer == count) after.len else content[footer].after;
+    const kept = anchors.visibleAnchors(content[0..footer], before, after, after_end, bounds.scroll_px);
+    if (kept < footer) {
+        if (footer < count) {
+            content[kept] = content[footer];
+            count = kept + 1;
+        } else {
+            count = kept;
+        }
+        footer = kept;
+    }
+    return .{ .count = count, .footer = footer };
 }
 
 test "a gap can replace every row without losing surrounding anchors" {

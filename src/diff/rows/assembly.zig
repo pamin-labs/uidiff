@@ -6,6 +6,7 @@ const search = @import("search.zig");
 const chrome = @import("chrome.zig");
 const refinement = @import("refinement.zig");
 const pixel = @import("../pixel.zig");
+const value = @import("../../value.zig");
 const Backgrounds = @import("anchors.zig").Backgrounds;
 
 const Anchors = struct {
@@ -114,8 +115,9 @@ pub fn buildBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anch
             }
             band.append(bands, &len, .{ .before = before_y, .after = after_y, .removed = m.before - before_y, .inserted = m.after - after_y });
             if (shift != 0) {
-                const inserted = added > removed;
-                chrome.tagSpacing(bands[first_band..len], if (inserted) after else before, if (inserted) backgrounds.after else backgrounds.before, if (inserted) .after else .before);
+                const side: value.Side = if (added > removed) .after else .before;
+                const row_keys: band.KeyPair = .{ .before = before, .after = after };
+                chrome.tagSpacing(bands[first_band..len], row_keys.get(side), backgrounds.get(side), side);
             }
         }
         // Same-offset matches span any edits between their first and last row.
@@ -183,7 +185,6 @@ fn replacementEnd(anchors: []const band.Match, before_y: usize, after_y: usize, 
 }
 
 test "fixed-header scroll reveals its tail, blank or new paint" {
-    const value = @import("../../value.zig");
     const row_key = @import("row_key.zig");
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
     const width = 40;
@@ -237,7 +238,6 @@ test "fixed-header scroll reveals its tail, blank or new paint" {
 }
 
 test "a footer trim's removal reaches dropped rows whose keys alone match" {
-    const value = @import("../../value.zig");
     const width = 4;
     const height = 8;
     const blank: value.Pixel = .{ 255, 255, 255, 255 };

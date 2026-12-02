@@ -60,6 +60,20 @@ pub const Match = struct {
 /// Borrowed row hashes in image order.
 pub const Keys = []const u64;
 
+/// Both images' row keys.
+pub const KeyPair = struct {
+    before: Keys,
+    after: Keys,
+
+    /// Returns the row keys of the selected side.
+    pub fn get(self: KeyPair, side: value.Side) Keys {
+        return switch (side) {
+            .before => self.before,
+            .after => self.after,
+        };
+    }
+};
+
 /// Bands from row alignment, and the row keys of both images they pair rows by.
 pub const Aligned = struct {
     bands: []const Band,

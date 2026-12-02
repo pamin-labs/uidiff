@@ -12,13 +12,12 @@ const Box = value.Box;
 const Region = value.Region;
 const Image = value.Image;
 
-/// Selects the horizontal or vertical coordinate order.
-const RailAxis = enum { horizontal, vertical };
-
 /// Selects the start or end edge along an axis.
 const RailEnd = enum { start, end };
 
-const RailDirection = struct { axis: RailAxis, exterior: RailEnd };
+/// A rail runs along `axis` between two corners; `exterior` is the side of
+/// the rail, across that axis, where the outline's outside lies.
+const RailDirection = struct { axis: value.Axis, exterior: RailEnd };
 
 /// A complete rectangular outline has a mark at each of its corners.
 const outline_corners = 4;
@@ -89,14 +88,14 @@ fn croppedCorners(boxes: []const candidate.Candidate, pair: value.Pair, line_hei
     const height: f64 = @floatFromInt(pair.before.height);
     if (height - @min(left.bottom(), right.bottom()) > clip_slack or
         !sameRange(left.y, left.bottom(), right.y, right.bottom())) return false;
-    return rail(pair, left, right, .{ .axis = .horizontal, .exterior = .start }, max_rail);
+    return rail(pair, left, right, .{ .axis = .column, .exterior = .start }, max_rail);
 }
 
 fn tracedOutline(pair: value.Pair, top: Box, right: Box, bottom: Box, lower_right: Box, max_rail: f64) bool {
-    if (rail(pair, top, right, .{ .axis = .horizontal, .exterior = .start }, max_rail) and
-        rail(pair, bottom, lower_right, .{ .axis = .horizontal, .exterior = .end }, max_rail) and
-        rail(pair, top, bottom, .{ .axis = .vertical, .exterior = .start }, max_rail) and
-        rail(pair, right, lower_right, .{ .axis = .vertical, .exterior = .end }, max_rail)) return true;
+    if (rail(pair, top, right, .{ .axis = .column, .exterior = .start }, max_rail) and
+        rail(pair, bottom, lower_right, .{ .axis = .column, .exterior = .end }, max_rail) and
+        rail(pair, top, bottom, .{ .axis = .row, .exterior = .start }, max_rail) and
+        rail(pair, right, lower_right, .{ .axis = .row, .exterior = .end }, max_rail)) return true;
 
     // Collector boxes use whole non-negative coordinates within the source image.
     const mid_x: usize = device.index((top.right() + right.x) / 2);
@@ -127,17 +126,23 @@ fn rail(pair: value.Pair, start: Box, end: Box, direction: RailDirection, max_ra
     // The rail lies between the two corners. Collector boxes come from the
     // before image, which holds them; the after image may be smaller.
     if (!inside(pair.after, start) or !inside(pair.after, end)) return false;
-    const horizontal = direction.axis == .horizontal;
-    const rail_start = device.index(if (horizontal) start.right() else start.bottom());
-    const rail_end = device.index(if (horizontal) end.x else end.y);
+    const along = direction.axis;
+    const across = along.other();
+    const rail_start = device.index(along.extent(start)[1]);
+    const rail_end = device.index(along.extent(end)[0]);
     if (rail_start >= rail_end or @as(f64, @floatFromInt(rail_end - rail_start)) > max_rail) return false;
-    const first = device.index(if (horizontal) @max(start.y, end.y) else @max(start.x, end.x));
-    const last = device.index(if (horizontal) @min(start.bottom(), end.bottom()) else @min(start.right(), end.right()));
+    const start_first, const start_end = across.extent(start);
+    const end_first, const end_end = across.extent(end);
+    const first = device.index(@max(start_first, end_first));
+    const last = device.index(@min(start_end, end_end));
     if (first >= last) return false;
-    const extent = if (horizontal) pair.before.height else pair.before.width;
+    const line_count = switch (across) {
+        .row => pair.before.height,
+        .column => pair.before.width,
+    };
     const outside = switch (direction.exterior) {
         .start => if (first != 0) first - 1 else return false,
-        .end => if (last < extent) last else return false,
+        .end => if (last < line_count) last else return false,
     };
     for (first..last) |line| {
         for (rail_start..rail_end) |x| {
@@ -145,7 +150,7 @@ fn rail(pair: value.Pair, start: Box, end: Box, direction: RailDirection, max_ra
             if (!value.samePixel(ink, railPixel(pair.after, direction.axis, line, x)) or
                 scrim.toneDistance(ink, railPixel(pair.before, direction.axis, outside, x)) < corner_rail_contrast) break;
         } else {
-            if (!horizontal) return true;
+            if (along == .row) return true;
             const before_row = pair.before.row(line);
             if ((railTurns(pair.before, start, line, before_row[rail_start], .left, direction.exterior) and
                 railTurns(pair.before, end, line, before_row[rail_end - 1], .right, direction.exterior)) or
@@ -157,10 +162,10 @@ fn rail(pair: value.Pair, start: Box, end: Box, direction: RailDirection, max_ra
 }
 
 /// The pixel at position x along a rail on the given line of an axis.
-fn railPixel(image: Image, axis: RailAxis, line: usize, x: usize) value.Pixel {
+fn railPixel(image: Image, axis: value.Axis, line: usize, x: usize) value.Pixel {
     return switch (axis) {
-        .horizontal => image.row(line)[x],
-        .vertical => image.row(x)[line],
+        .column => image.row(line)[x],
+        .row => image.row(x)[line],
     };
 }
 

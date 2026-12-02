@@ -18,7 +18,6 @@ const Focus = detail.Focus;
 const focus_slot_width = geometry.focus_slot_width;
 const Allocator = std.mem.Allocator;
 const Image = value.Image;
-const Crop = geometry.Crop;
 
 pub const drawMark = draw.drawMark;
 pub const drawFrame = draw.drawFrame;
@@ -27,6 +26,15 @@ pub const drawBadge = draw.drawBadge;
 
 /// Whether the gutter carries an alignment ribbon.
 pub const Gutter = enum { plain, ribbons };
+
+/// The sheet layout overview badges are placed in.
+pub const OverviewLayout = struct {
+    panes: geometry.SideRects,
+    size: value.Size,
+    captions: geometry.SideRects,
+    gutter: Gutter,
+    pane_layout: PaneLayout,
+};
 
 const badge_radius: BaseUnit = .init(26);
 
@@ -65,24 +73,22 @@ pub fn thinPaneClearance(panes: geometry.SideRects, pane_layout: PaneLayout) usi
 }
 
 /// Assigns non-overlapping overview and focus badge positions.
-pub fn placeBadges(allocator: Allocator, details: []Detail, focuses: []const Focus, panes: geometry.SideRects, pair: value.Pair, size: value.Size, pane_layout: PaneLayout, captions: geometry.SideRects, gutter: Gutter) Allocator.Error!void {
+pub fn placeBadges(allocator: Allocator, details: []Detail, focuses: []const Focus, pair: value.Pair, layout: *const OverviewLayout) Allocator.Error!void {
     if (details.len == 0) return;
-    const storage = try allocator.alloc(SheetRect, 4 * details.len + panes.values.len);
+    const storage = try allocator.alloc(SheetRect, 4 * details.len + layout.panes.values.len);
     defer allocator.free(storage);
-    placeOverview(details, storage, panes, pair, size, pane_layout, captions, gutter);
-    for (focuses, 0..) |focus, group| {
-        for (focus.crops.values, std.enums.values(value.Side)) |side_crop, side| {
-            if (side_crop) |crop| placeFocus(details, storage, pair.get(side), crop, side, group, textWidth(.regular, text.caption_size, focus.captions.get(side).bytes()) + text.caption_padding, focus.rows.end(), pane_layout);
-        }
+    placeOverview(details, storage, pair, layout);
+    for (focuses, 0..) |*focus, group| {
+        for (std.enums.values(value.Side)) |side| placeFocus(details, storage, pair.get(side), focus, side, group, layout.pane_layout);
     }
 }
 
-fn placeOverview(details: []Detail, storage: []SheetRect, panes: geometry.SideRects, pair: value.Pair, size: value.Size, pane_layout: PaneLayout, captions: geometry.SideRects, gutter: Gutter) void {
-    const diameter = overviewDiameter(pane_layout);
-    const reach = overviewReach(pane_layout);
-    const clearance = thinPaneClearance(panes, pane_layout);
+fn placeOverview(details: []Detail, storage: []SheetRect, pair: value.Pair, layout: *const OverviewLayout) void {
+    const diameter = overviewDiameter(layout.pane_layout);
+    const reach = overviewReach(layout.pane_layout);
+    const clearance = thinPaneClearance(layout.panes, layout.pane_layout);
     var len: usize = 0;
-    for (captions.values) |caption| {
+    for (layout.captions.values) |caption| {
         storage[len] = caption;
         len += 1;
     }
@@ -92,13 +98,13 @@ fn placeOverview(details: []Detail, storage: []SheetRect, panes: geometry.SideRe
             len += 1;
         };
     }
-    for (panes.values, std.enums.values(value.Side)) |pane, side| {
+    for (layout.panes.values, std.enums.values(value.Side)) |pane, side| {
         const image = pair.get(side);
-        const left_edge = @min(pane.x, clearance + if (pane_layout.arrangement == .side_by_side and side == .after) panes.get(.before).right() else 0);
-        const right_edge = @max(pane.right(), (if (pane_layout.arrangement == .side_by_side and side == .before) panes.get(.after).x else size.width) -| clearance);
+        const left_edge = @min(pane.x, clearance + if (layout.pane_layout.arrangement == .side_by_side and side == .after) layout.panes.get(.before).right() else 0);
+        const right_edge = @max(pane.right(), (if (layout.pane_layout.arrangement == .side_by_side and side == .before) layout.panes.get(.after).x else layout.size.width) -| clearance);
         const inner_left = pane.x -| clearance;
         const inner_right = @min(right_edge, pane.right() + clearance);
-        const lower_edge = if (pane_layout.arrangement == .panoramic and side == .before) panes.get(.after).y - reach else @max(panes.get(.before).bottom(), panes.get(.after).bottom());
+        const lower_edge = if (layout.pane_layout.arrangement == .panoramic and side == .before) layout.panes.get(.after).y - reach else @max(layout.panes.get(.before).bottom(), layout.panes.get(.after).bottom());
         const outside: [4]SheetRect = .{
             .{ .x = left_edge, .y = pane.y - reach, .width = right_edge - left_edge, .height = reach },
             .{ .x = inner_right, .y = pane.y, .width = right_edge - inner_right, .height = pane.height },
@@ -108,7 +114,7 @@ fn placeOverview(details: []Detail, storage: []SheetRect, panes: geometry.SideRe
         for (details) |*region_detail| {
             const mark = region_detail.marks.get(side) orelse continue;
             const used = storage[0..len];
-            const lanes = switch (gutter) {
+            const lanes = switch (layout.gutter) {
                 .plain => outside[1..3],
                 .ribbons => if (side == .before) outside[2..3] else outside[1..2],
             };
@@ -159,8 +165,12 @@ fn nearestOutside(mark: SheetRect, bounds: []const SheetRect, diameter: usize, o
     return best;
 }
 
-fn placeFocus(details: []Detail, storage: []SheetRect, image: Image, crop: Crop, side: value.Side, group: usize, caption_width: usize, row_bottom: usize, pane_layout: PaneLayout) void {
+// Places the badges of focus window `group` on one side, if it shows that side.
+fn placeFocus(details: []Detail, storage: []SheetRect, image: Image, focus: *const Focus, side: value.Side, group: usize, pane_layout: PaneLayout) void {
+    const crop = focus.crops.get(side) orelse return;
     const pane = crop.target;
+    const caption_width = textWidth(.regular, text.caption_size, focus.captions.get(side).bytes()) + text.caption_padding;
+    const row_bottom = focus.rows.end();
     const diameter = badgeDiameter(pane_layout);
     const reach = focusHeaderReach(pane_layout);
     storage[0] = SheetRect{ .x = pane.x, .y = pane.y -| reach, .width = caption_width, .height = reach };
