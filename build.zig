@@ -200,7 +200,7 @@ fn addTests(b: *Build, checked: CheckedBuild, install_cli: *Build.Step.InstallAr
     const uidiff = addCheckedLibrary(b, target, optimize, decoders, x86_simd);
     const fixtures_module = b.createModule(.{ .root_source_file = b.path("tests/fixtures.zig"), .target = target, .optimize = optimize });
     const uidiff_testing = addTestingModule(b, uidiff);
-    _ = addE2e(b, target, optimize, uidiff, uidiff_testing, fixtures_module, decoders.png_format, install_cli, version);
+    addE2e(b, target, optimize, uidiff, uidiff_testing, fixtures_module, decoders.png_format, install_cli, version);
     const filter = b.option([]const u8, "test-filter", "Run only the library's unit tests that match");
     const step = b.step("test", "Run unit, layer, order, fixture and fuzz-corpus tests");
     const filters = if (filter) |pattern| b.allocator.dupe([]const u8, &.{pattern}) catch @panic("OOM") else &.{};
@@ -364,7 +364,7 @@ fn addRequiredTest(b: *Build, library: *Build.Module, name: []const u8, descript
     b.step(name, description).dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = library, .filters = filters })).step);
 }
 
-fn addE2e(b: *Build, target: Build.ResolvedTarget, optimize: Optimize, uidiff: *Build.Module, uidiff_testing: *Build.Module, fixtures_module: *Build.Module, png_format: *Build.Module, install_cli: *Build.Step.InstallArtifact, version: []const u8) *Build.Step {
+fn addE2e(b: *Build, target: Build.ResolvedTarget, optimize: Optimize, uidiff: *Build.Module, uidiff_testing: *Build.Module, fixtures_module: *Build.Module, png_format: *Build.Module, install_cli: *Build.Step.InstallArtifact, version: []const u8) void {
     const options = b.addOptions();
     options.addOptionPathUntracked("executable", .{ .relative = .{ .base = .install_bin, .sub_path = install_cli.artifact.out_filename } });
     options.addOption([]const u8, "usage", @embedFile("src/cli/syntax/usage.txt"));
@@ -386,9 +386,7 @@ fn addE2e(b: *Build, target: Build.ResolvedTarget, optimize: Optimize, uidiff: *
     const run = b.addRunArtifact(runner);
     run.has_side_effects = true;
     run.step.dependOn(&install_cli.step);
-    const step = b.step("e2e", "Run the installed uidiff CLI on screenshot pairs and error cases");
-    step.dependOn(&run.step);
-    return step;
+    b.step("e2e", "Run the installed uidiff CLI on screenshot pairs and error cases").dependOn(&run.step);
 }
 
 fn addBenchmark(b: *Build, target: Build.ResolvedTarget, optimize: Optimize, uidiff: *Build.Module) void {
