@@ -21,7 +21,8 @@ pub const EncodeError = png.EncodeError;
 pub const max_encoded_bytes = value.max_encoded_bytes;
 
 /// The encoded format identified by the decoder. It is non-exhaustive
-/// because a release may add a format: a switch over it needs a `_` prong.
+/// because a release may add a format: a switch over it needs a `_` or
+/// `else` prong.
 pub const Format = format: {
     const names = std.meta.fieldNames(@TypeOf(formats));
     break :format @Enum(u8, .nonexhaustive, names, &std.simd.iota(u8, names.len));
