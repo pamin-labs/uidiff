@@ -30,10 +30,10 @@ pub const Leader = struct {
         const mark_x = std.math.clamp(badge_x, mark.x, mark.right() - 1);
         const mark_y = std.math.clamp(badge_y, mark.y, mark.bottom() - 1);
         return .{
-            .upper_x = if (badge_y < mark_y) badge_x else mark_x,
             .upper_y = @min(badge_y, mark_y),
-            .lower_x = if (badge_y < mark_y) mark_x else badge_x,
             .lower_y = @max(badge_y, mark_y),
+            .upper_x = if (badge_y < mark_y) badge_x else mark_x,
+            .lower_x = if (badge_y < mark_y) mark_x else badge_x,
         };
     }
 
