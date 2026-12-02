@@ -111,9 +111,9 @@ pub fn wedgeTop(details: []const Detail, move: Move) ?usize {
     const y1: f64 = @floatFromInt(high);
     for (details) |region_detail| {
         if (region_detail.region.kind() != kind) continue;
-        if (region_detail.region.boxOn(side)) |b| {
-            if (b.y >= 0 and b.y <= y1 and b.bottom() >= y0) {
-                return @max(low -| (high - low), @min(low, @as(usize, @intFromFloat(b.y))));
+        if (region_detail.region.boxOn(side)) |box| {
+            if (box.y >= 0 and box.y <= y1 and box.bottom() >= y0) {
+                return @max(low -| (high - low), @min(low, @as(usize, @intFromFloat(box.y))));
             }
         }
     }
@@ -147,19 +147,19 @@ pub fn drawGutter(line: Line, y: usize, pane_layout: PaneLayout, panes: geometry
     const width = gutterWidth(panes);
     line.fill(x, x + width, stationary);
     for (ribbons[firstEndingAfter(ribbons, y)..]) |ribbon| {
-        const m = ribbon.move;
-        const low = m.first();
+        const move = ribbon.move;
+        const low = move.first();
         if (y < ribbonStart(ribbon) or y >= ribbonEnd(ribbon)) continue;
         // A move down inserts rows on the after side; one up removes them.
-        const wedge = if (m.down()) insert_band else remove_band;
-        const shift = m.shift();
+        const wedge = if (move.down()) insert_band else remove_band;
+        const shift = move.shift();
         if (y >= low) {
             const local = y - low;
             const right = edgeColumn(local + 1, shift, width);
-            fillGutter(line, x, m.gutterColumns(edgeColumn((local + 1) -| m.before.height, shift, width), right, width), moved_band);
-            if (ribbon.wedge_top != null) fillGutter(line, x, m.gutterColumns(right, width, width), wedge);
+            fillGutter(line, x, move.gutterColumns(edgeColumn((local + 1) -| move.before.height, shift, width), right, width), moved_band);
+            if (ribbon.wedge_top != null) fillGutter(line, x, move.gutterColumns(right, width, width), wedge);
         } else if (ribbon.wedge_top) |top| {
-            fillGutter(line, x, m.gutterColumns(edgeColumn(low - y, low - top, width), width, width), wedge);
+            fillGutter(line, x, move.gutterColumns(edgeColumn(low - y, low - top, width), width, width), wedge);
         }
         if (ribbon.place) |place| {
             const rows = place.rows;

@@ -125,8 +125,8 @@ fn badgeOnPaint(image: Image, crop: Crop, badge_box: SheetRect) bool {
     var background: ?Pixel = null;
     for (badge_box.y..badge_box.bottom()) |y| {
         const columns = roundedColumns(badge_box, badge_box.width / 2, y) orelse continue;
-        const row: SheetRect = .{ .x = columns.x, .y = y, .width = columns.width, .height = 1 };
-        if (paintClearance(image, crop, row, &remaining, &background) != .clear) return false;
+        const row_rect: SheetRect = .{ .x = columns.x, .y = y, .width = columns.width, .height = 1 };
+        if (paintClearance(image, crop, row_rect, &remaining, &background) != .clear) return false;
     }
     return true;
 }
@@ -140,9 +140,9 @@ fn leaderClearance(mark: SheetRect, badge_box: SheetRect, image: Image, crop: Cr
     const padding: usize = if (leader.top_x != leader.bottom_x and leader.top_y != leader.bottom_y) diagonal_clearance else 0;
     for (leader.top_y..leader.bottom_y + 1) |y| {
         const columns = leader.columns(mark, y) orelse continue;
-        const line: SheetRect = .{ .x = columns.x, .y = y, .width = columns.width, .height = 1 };
-        obstructed = obstructed or overlapsAny(line, obstacles);
-        if (!line.overlaps(crop.target)) continue;
+        const row_rect: SheetRect = .{ .x = columns.x, .y = y, .width = columns.width, .height = 1 };
+        obstructed = obstructed or overlapsAny(row_rect, obstacles);
+        if (!row_rect.overlaps(crop.target)) continue;
         var first = columns.x -| padding;
         var end = columns.end() + padding;
         if (mark.containsRow(y)) {
