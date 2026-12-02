@@ -96,7 +96,7 @@ pub fn alignKeys(allocator: Allocator, scope: Scope, before_keys: []const u64, a
 fn matchBands(allocator: Allocator, before: band.Keys, after: band.Keys, bounds: band.Bounds, bands: []band.Band, filtered: []u64, workspace: *Workspace) Allocator.Error!?[]band.Band {
     const limit = bounds.scroll_px;
     const main = search.Problem.init(before, after);
-    if (@min(main.a.len, main.b.len) == 0) return null;
+    if (@min(main.before.len, main.after.len) == 0) return null;
     const viewport = before.len == after.len;
     if (viewport and main.prefix != 0) {
         if (recolor.positionalPaintBands(before, after, main.prefix, bounds, bands)) |aligned| return aligned;
@@ -323,19 +323,19 @@ test "inserting and deleting above a divider preserves the deletion" {
             pixels[y][83] = rule;
         }
     }
-    const a: value.Image = .{ .width = width, .height = height, .pixels = std.mem.bytesAsSlice(value.Pixel, std.mem.asBytes(&before_rows)) };
-    const b: value.Image = .{ .width = width, .height = height, .pixels = std.mem.bytesAsSlice(value.Pixel, std.mem.asBytes(&after_rows)) };
-    const bounds: band.Bounds = .{ .scroll_px = 2, .replacement_px = 24, .sample = &.{ .pair = .{ .before = a, .after = b }, .columns = .{ .x = 24, .width = 48 } } };
-    var before: [height]u64 = undefined;
-    var after: [height]u64 = undefined;
-    keys(a, bounds.sample.columns, &before);
-    keys(b, bounds.sample.columns, &after);
+    const before_image: value.Image = .{ .width = width, .height = height, .pixels = std.mem.bytesAsSlice(value.Pixel, std.mem.asBytes(&before_rows)) };
+    const after_image: value.Image = .{ .width = width, .height = height, .pixels = std.mem.bytesAsSlice(value.Pixel, std.mem.asBytes(&after_rows)) };
+    const bounds: band.Bounds = .{ .scroll_px = 2, .replacement_px = 24, .sample = &.{ .pair = .{ .before = before_image, .after = after_image }, .columns = .{ .x = 24, .width = 48 } } };
+    var before_keys: [height]u64 = undefined;
+    var after_keys: [height]u64 = undefined;
+    keys(before_image, bounds.sample.columns, &before_keys);
+    keys(after_image, bounds.sample.columns, &after_keys);
     var bands: [2 * height + 1]band.Band = undefined;
-    try std.testing.expect(insertion.panelInsertion(&before, &after, first, bounds, &bands) == null);
+    try std.testing.expect(insertion.panelInsertion(&before_keys, &after_keys, first, bounds, &bands) == null);
     var workspace: Workspace = .{};
     defer workspace.deinit(std.testing.allocator);
     var filtered: [2 * height]u64 = undefined;
-    const aligned = (try matchBands(std.testing.allocator, &before, &after, bounds, &bands, &filtered, &workspace)) orelse return error.TestUnexpectedResult;
+    const aligned = (try matchBands(std.testing.allocator, &before_keys, &after_keys, bounds, &bands, &filtered, &workspace)) orelse return error.TestUnexpectedResult;
     var removed: usize = 0;
     var inserted: usize = 0;
     for (aligned) |row_band| {

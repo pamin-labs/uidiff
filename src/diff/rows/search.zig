@@ -13,28 +13,28 @@ const SearchResult = struct { edits: usize, middle: Coordinate };
 
 /// A pair of key sequences with their common prefix removed.
 pub const Problem = struct {
-    a: band.Keys,
-    b: band.Keys,
+    before: band.Keys,
+    after: band.Keys,
     prefix: usize,
 
     /// Removes the common prefix before starting alignment.
     pub fn init(before: band.Keys, after: band.Keys) Problem {
         var prefix: usize = 0;
         while (prefix < @min(before.len, after.len) and before[prefix] == after[prefix]) : (prefix += 1) {}
-        return .{ .a = before[prefix..], .b = after[prefix..], .prefix = prefix };
+        return .{ .before = before[prefix..], .after = after[prefix..], .prefix = prefix };
     }
 
     /// Returns the minimum bounded edit distance.
     pub fn distance(self: Problem, budget: usize, frontier: []Diagonal) ?usize {
-        const delta = @max(self.a.len, self.b.len) - @min(self.a.len, self.b.len);
-        if (@min(self.a.len, self.b.len) == 0) return delta;
+        const delta = @max(self.before.len, self.after.len) - @min(self.before.len, self.after.len);
+        if (@min(self.before.len, self.after.len) == 0) return delta;
         if (delta != 0 and self.oneDirection(null, 0, 0)) return delta;
-        return (search(false, self.a, self.b, budget, 0, frontier) orelse return null).edits;
+        return (search(false, self.before, self.after, budget, 0, frontier) orelse return null).edits;
     }
 
     /// Writes the exact row matches for a known edit distance.
     pub fn matches(self: Problem, edits: usize, frontier: []Diagonal, out: []band.Match) ?[]const band.Match {
-        const len = self.prefix + (self.a.len + self.b.len - edits) / 2;
+        const len = self.prefix + (self.before.len + self.after.len - edits) / 2;
         if (!self.recover(edits, frontier, out[0..len], 0, 0)) return null;
         return out[0..len];
     }
@@ -45,7 +45,7 @@ pub const Problem = struct {
         if (tail.len == 0) return true;
         const tail_before_y = before_y + self.prefix;
         const tail_after_y = after_y + self.prefix;
-        const delta = @max(self.a.len, self.b.len) - @min(self.a.len, self.b.len);
+        const delta = @max(self.before.len, self.after.len) - @min(self.before.len, self.after.len);
         if (edits == delta) return self.oneDirection(tail, tail_before_y, tail_after_y);
 
         // Carry the chosen path's middle coordinate on each diagonal. Split at
@@ -53,19 +53,19 @@ pub const Problem = struct {
         // ceil(edits / 2) edits, and one edit always takes the base case.
         std.debug.assert(edits <= max_edits);
         const half = edits / 2;
-        const result = search(true, self.a, self.b, edits, half, frontier) orelse return false;
+        const result = search(true, self.before, self.after, edits, half, frontier) orelse return false;
         const x: usize = result.middle.x;
         const y: usize = result.middle.y;
         // Each edit advances one coordinate, and each equal row advances both.
         const first_len = (x + y - half) / 2;
-        return Problem.init(self.a[0..x], self.b[0..y]).recover(half, frontier, tail[0..first_len], tail_before_y, tail_after_y) and
-            Problem.init(self.a[x..], self.b[y..]).recover(edits - half, frontier, tail[first_len..], tail_before_y + x, tail_after_y + y);
+        return Problem.init(self.before[0..x], self.after[0..y]).recover(half, frontier, tail[0..first_len], tail_before_y, tail_after_y) and
+            Problem.init(self.before[x..], self.after[y..]).recover(edits - half, frontier, tail[first_len..], tail_before_y + x, tail_after_y + y);
     }
 
     fn oneDirection(self: Problem, out: ?[]band.Match, before_y: usize, after_y: usize) bool {
-        const insertions = self.a.len < self.b.len;
-        const shorter = if (insertions) self.a else self.b;
-        const longer = if (insertions) self.b else self.a;
+        const insertions = self.before.len < self.after.len;
+        const shorter = if (insertions) self.before else self.after;
+        const longer = if (insertions) self.after else self.before;
         var j: usize = 0;
         for (longer, 0..) |key, i| {
             if (j == shorter.len) break;

@@ -103,7 +103,7 @@ pub fn buildBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anch
         } else {
             const first_band = len;
             const problem = search.Problem.init(before[before_y..m.before], after[after_y..m.after]);
-            const edits = problem.distance(search.editBudget(problem.a.len + problem.b.len), frontier);
+            const edits = problem.distance(search.editBudget(problem.before.len + problem.after.len), frontier);
             const gap = if (edits) |found| problem.matches(found, frontier, raw) orelse &.{} else &.{};
             for (gap) |row| {
                 const match_before_y = m.before - removed + row.before;
@@ -206,9 +206,9 @@ test "fixed-header scroll reveals its tail, blank or new paint" {
     const after_pixels = std.mem.bytesAsSlice(value.Pixel, std.mem.asBytes(&after_rows));
     const original: value.Image = .{ .width = width, .height = height, .pixels = before_pixels };
     const scrolled: value.Image = .{ .width = width, .height = height, .pixels = after_pixels };
-    var a: [height]u64 = undefined;
-    var b: [height]u64 = undefined;
-    row_key.keys(original, .{ .x = 0, .width = width }, &a);
+    var before_keys: [height]u64 = undefined;
+    var after_keys: [height]u64 = undefined;
+    row_key.keys(original, .{ .x = 0, .width = width }, &before_keys);
     const matches = [_]band.Match{
         .{ .before = 0, .after = 0, .height = header },
         .{ .before = body, .after = body - scroll_rows, .height = height - body },
@@ -220,12 +220,12 @@ test "fixed-header scroll reveals its tail, blank or new paint" {
         if (has_content) for (after_rows[height - scroll_rows ..]) |*row| {
             @memset(row[4..36], .{ 112, 96, 60, 255 });
         };
-        row_key.keys(scrolled, .{ .x = 0, .width = width }, &b);
-        const result = buildBands(&a, &b, .{ .scroll_px = 2, .replacement_px = 24, .sample = &.{ .pair = .{ .before = original, .after = scrolled }, .columns = .{ .x = 0, .width = width } } }, .{
+        row_key.keys(scrolled, .{ .x = 0, .width = width }, &after_keys);
+        const result = buildBands(&before_keys, &after_keys, .{ .scroll_px = 2, .replacement_px = 24, .sample = &.{ .pair = .{ .before = original, .after = scrolled }, .columns = .{ .x = 0, .width = width } } }, .{
             .rows = &matches,
             .footer = matches.len,
             .first_displacement = 0,
-            .backgrounds = .{ .before = a[header], .after = b[header] },
+            .backgrounds = .{ .before = before_keys[header], .after = after_keys[header] },
         }, &frontier, &raw, &bands);
         try std.testing.expectEqual(@as(usize, 4), result.len);
         for (result[0..3]) |row_band| try std.testing.expectEqual(row_band.removed, row_band.inserted);

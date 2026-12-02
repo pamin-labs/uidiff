@@ -65,10 +65,10 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
             return;
         }
     }
-    const a: Raster = .{ .image = source, .x = left, .y = y, .width = width, .height = rows.height };
-    var b = a.marginBackdrop();
+    const raster: Raster = .{ .image = source, .x = left, .y = y, .width = width, .height = rows.height };
+    var backdrop = raster.marginBackdrop();
     switch (rows.against) {
-        .backdrop => |row| b = a.rowBackdrop(row),
+        .backdrop => |row| backdrop = raster.rowBackdrop(row),
         .plain, .element => if (y > 0 and y + rows.height < source.height) {
             const above = source.rowRun(y - 1, scope.span);
             const below = source.rowRun(y + rows.height, scope.span);
@@ -76,7 +76,7 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
             if (pixel.sameRun(above, below) or
                 (rows.against == .element and pixel.sameRun(above, last)))
             {
-                b = a.rowBackdrop(source.row(y - 1));
+                backdrop = raster.rowBackdrop(source.row(y - 1));
             }
         },
     }
@@ -85,7 +85,7 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
         .left = left,
         .rows = if (rows.side == .before) .{ .before = y } else .{ .after = y },
     };
-    if (detect.writeMask(a, b, 0, rows.height, mask_cells)) {
+    if (detect.writeMask(raster, backdrop, 0, rows.height, mask_cells)) {
         const cells: mask.Mask = .{ .cells = mask_cells, .width = width };
         if (rows.against == .element) {
             if (regions.groupElement(collector, cells, at)) return;
@@ -115,9 +115,9 @@ pub fn revealed(allocator: std.mem.Allocator, list: *std.ArrayList(value.Reveale
     const count = rows.height;
     if (count == 0) return;
     const width = scope.span.width;
-    const a: Raster = .{ .image = scope.pair.after, .x = scope.span.x, .y = y, .width = width, .height = count };
+    const raster: Raster = .{ .image = scope.pair.after, .x = scope.span.x, .y = y, .width = width, .height = count };
     const cells = scratch.cells[0 .. width * count];
-    if (!detect.writeMask(a, a.rowBackdrop(rows.background), 0, count, cells)) return;
+    if (!detect.writeMask(raster, raster.rowBackdrop(rows.background), 0, count, cells)) return;
     var top: usize = 0;
     while (top < count) {
         while (top < count and clearRow(cells, width, top)) top += 1;

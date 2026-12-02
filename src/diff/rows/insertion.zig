@@ -17,7 +17,7 @@ const max_panel_candidates = 8;
 pub fn compactInsertion(before: band.Keys, after: band.Keys, limit: usize, bands: []band.Band) ?[]band.Band {
     if (before.len != after.len) return null;
     const problem = search.Problem.init(before, after);
-    if (problem.a.len < 2) return null;
+    if (problem.before.len < 2) return null;
     const aligned = clippedInsertion(problem, limit, bands) orelse return null;
     const gap = aligned[1];
     if (std.mem.allEqual(u64, after[gap.after .. gap.after + gap.inserted], after[after.len - 1])) return null;
@@ -71,8 +71,8 @@ pub fn panelInsertion(before: band.Keys, after: band.Keys, first: usize, bounds:
 // A single insertion followed by an exact shifted tail needs no Myers
 // frontier. Use the first distinct row as the candidate shift's anchor.
 pub fn clippedInsertion(problem: search.Problem, limit: usize, bands: []band.Band) ?[]band.Band {
-    const before_keys = problem.a;
-    const after_keys = problem.b;
+    const before_keys = problem.before;
+    const after_keys = problem.after;
     const marker = for (before_keys[1..], 1..) |key, y| {
         if (key != before_keys[0]) break y;
     } else return null;
