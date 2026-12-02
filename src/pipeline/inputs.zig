@@ -37,11 +37,11 @@ pub const LoadError = codec.ReadError || codec.DecodeError;
 /// Opens both inputs once, for the sheet's preflight and the decode. With a
 /// sheet, checks its destination and both headers before any pixels are read.
 pub fn open(io: Io, allocator: Allocator, paths: Paths, budget_bytes: usize, diagnostics: *Diagnostics) OpenError!Opened {
-    if (paths.sheet) |path| {
+    if (paths.sheet) |sheet_path| {
         // An empty path names no file, so diagnostics stays null.
-        if (path.len == 0) return error.EmptySheetPath;
-        diagnostics.path = path;
-        try destination.check(io, .cwd(), paths, path);
+        if (sheet_path.len == 0) return error.EmptySheetPath;
+        diagnostics.path = sheet_path;
+        try destination.check(io, .cwd(), paths, sheet_path);
     }
     diagnostics.path = paths.before;
     const before = try codec.FileInput.open(io, paths.before);
