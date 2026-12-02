@@ -220,20 +220,20 @@ pub fn toWholeDevice(scale: Scale, distance: CssPx, image: Image) usize {
 }
 
 fn cropRow(crop: Crop, image: Image, y: usize, output: []Pixel) void {
-    const first_y = crop.source.y + y * crop.source.height / crop.target.height;
+    const first_y = crop.sourceAt(.row, y);
     if (crop.source.width <= crop.target.width and crop.source.height <= crop.target.height) {
         const source = image.rowRun(first_y, .{ .x = crop.source.x, .width = crop.source.width });
         if (source.len == output.len) {
             @memcpy(output, source);
         } else {
-            for (output, 0..) |*pixel, x| pixel.* = source[x * source.len / output.len];
+            for (output, 0..) |*pixel, x| pixel.* = source[geometry.sampleAt(x, source.len, output.len)];
         }
         return;
     }
-    const end_y = @max(first_y + 1, crop.source.y + (y + 1) * crop.source.height / crop.target.height);
+    const end_y = @max(first_y + 1, crop.sourceAt(.row, y + 1));
     var first_x = crop.source.x;
     for (output, 0..) |*pixel, x| {
-        const edge_x = crop.source.x + (x + 1) * crop.source.width / crop.target.width;
+        const edge_x = crop.sourceAt(.column, x + 1);
         const end_x = @max(first_x + 1, edge_x);
         var totals: @Vector(4, u32) = @splat(0);
         for (first_y..end_y) |source_y| {
