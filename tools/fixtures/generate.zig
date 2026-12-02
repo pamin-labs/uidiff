@@ -11,11 +11,11 @@ const report = uidiff.report;
 const Pixel = uidiff.Pixel;
 const Palette = struct { background: u8, chrome: u8, field: u8, ink: u8, highlight: u8 };
 /// A rectangle in logical pixels.
-const Rect = struct { x: usize, y: usize, width: usize, height: usize };
+const LogicalRect = struct { x: usize, y: usize, width: usize, height: usize };
 /// The block a settings case moves, in device pixels: the inserted card's
 /// columns, the before rows that shift, and the rows of those holding ink.
 /// The comparison may trim blank rows at either end, never ink.
-const MovedBlock = struct { x: usize, width: usize, top: usize, end: usize, ink_top: usize, ink_end: usize };
+const MovedBlock = struct { x: usize, width: usize, first: usize, end: usize, ink_first: usize, ink_end: usize };
 const Canvas = struct {
     pixels: []Pixel,
     width: usize,
@@ -41,11 +41,11 @@ const Canvas = struct {
         }
     }
 
-    fn paint(self: Canvas, rect: Rect, tone: u8) void {
+    fn paint(self: Canvas, rect: LogicalRect, tone: u8) void {
         self.paintColor(rect, gray(tone));
     }
 
-    fn paintColor(self: Canvas, rect: Rect, color: Pixel) void {
+    fn paintColor(self: Canvas, rect: LogicalRect, color: Pixel) void {
         const scale = cases.scale;
         const x = rect.x * scale;
         const width = rect.width * scale;
@@ -53,17 +53,17 @@ const Canvas = struct {
             @memset(self.pixels[y * self.width + x ..][0..width], color);
     }
 
-    /// Measures the block of rows top..end within columns, whose rows not
+    /// Measures the block of rows first..end within columns, whose rows not
     /// filled with the background hold ink.
-    fn movedBlock(self: Canvas, columns: Rect, top: usize, end: usize, background: u8) MovedBlock {
+    fn movedBlock(self: Canvas, columns: LogicalRect, first: usize, end: usize, background: u8) MovedBlock {
         const scale = cases.scale;
         const x = columns.x * scale;
         const width = columns.width * scale;
-        var block: MovedBlock = .{ .x = x, .width = width, .top = top * scale, .end = end * scale, .ink_top = end * scale, .ink_end = top * scale };
-        for (block.top..block.end) |y| {
+        var block: MovedBlock = .{ .x = x, .width = width, .first = first * scale, .end = end * scale, .ink_first = end * scale, .ink_end = first * scale };
+        for (block.first..block.end) |y| {
             for (self.pixels[y * self.width + x ..][0..width]) |pixel| {
                 if (std.meta.eql(pixel, gray(background))) continue;
-                block.ink_top = @min(block.ink_top, y);
+                block.ink_first = @min(block.ink_first, y);
                 block.ink_end = y + 1;
                 break;
             }
@@ -89,15 +89,15 @@ const input_width = 128;
 const input_height = 16;
 const input_offset = 24;
 const banner_height = 40;
-const page_icon: Rect = .{ .x = 16, .y = 16, .width = 24, .height = 16 };
+const page_icon: LogicalRect = .{ .x = 16, .y = 16, .width = 24, .height = 16 };
 const settings_shift = 304; // Keep the JPEG pair on an 8-device-pixel block boundary.
 const footer_height = 32;
 const repeated_height = 8;
 const heading_height = 12;
 const scroll_rows = 40 / cases.scale;
 const red: Pixel = .{ 224, 0, 0, 255 };
-const banner_text: Rect = .{ .x = 16, .y = 12, .width = 96, .height = 8 };
-const banner_field: Rect = .{ .x = 16, .y = 24, .width = 64, .height = 4 };
+const banner_text: LogicalRect = .{ .x = 16, .y = 12, .width = 96, .height = 8 };
+const banner_field: LogicalRect = .{ .x = 16, .y = 24, .width = 64, .height = 4 };
 const sixteen_bits = 16;
 
 /// Writes the fixture set into the directory named by the only argument.
@@ -120,9 +120,9 @@ fn generate(io: Io, allocator: Allocator, out: Io.Dir, comptime spec: cases.Case
         .light => .{ .background = 248, .chrome = 218, .field = 196, .ink = 80, .highlight = 104 },
         .dark => .{ .background = 28, .chrome = 50, .field = 65, .ink = 183, .highlight = 156 },
     };
-    const edit: Rect = .{ .x = spec.sidebar + margin, .y = first_row + input_offset, .width = input_width, .height = input_height };
+    const edit: LogicalRect = .{ .x = spec.sidebar + margin, .y = first_row + input_offset, .width = input_width, .height = input_height };
     const settings = spec.change == .column_insert or spec.change == .moved_heading;
-    const inserted: Rect = .{
+    const inserted: LogicalRect = .{
         .x = spec.sidebar + margin,
         .y = insert_y,
         .width = align4(spec.width - spec.sidebar - margin * 2),
@@ -142,7 +142,7 @@ fn generate(io: Io, allocator: Allocator, out: Io.Dir, comptime spec: cases.Case
     const heading_x = spec.sidebar + margin + 304;
     const heading_y = cutoff -| 32;
     if (spec.change == .moved_heading) paintHeading(base, heading_x, heading_y, palette, .before);
-    const label: Rect = .{ .x = spec.sidebar + margin, .y = cutoff -| 16, .width = 72, .height = repeated_height };
+    const label: LogicalRect = .{ .x = spec.sidebar + margin, .y = cutoff -| 16, .width = 72, .height = repeated_height };
     if (spec.change == .repeated_tail) {
         base.paint(.{ .x = spec.sidebar, .y = cutoff - 32, .width = spec.width - spec.sidebar, .height = inserted.height + 32 }, palette.background);
         base.paint(.{ .x = label.x + 104, .y = cutoff - 28, .width = 64, .height = 8 }, palette.ink);
@@ -156,7 +156,7 @@ fn generate(io: Io, allocator: Allocator, out: Io.Dir, comptime spec: cases.Case
         base.paint(.{ .x = spec.sidebar + margin, .y = footer + 8, .width = 64, .height = 8 }, palette.ink);
         base.paint(.{ .x = spec.sidebar + 88, .y = footer - 24, .width = 80, .height = 16 }, palette.ink);
     }
-    const revealed: Rect = .{ .x = spec.sidebar + margin, .y = spec.height - 16, .width = 24, .height = 8 };
+    const revealed: LogicalRect = .{ .x = spec.sidebar + margin, .y = spec.height - 16, .width = 24, .height = 8 };
     @memcpy(edited.pixels, base.pixels);
     switch (spec.change) {
         .identical => {},
@@ -317,7 +317,7 @@ fn checkMoves(moves: []const report.Move, shift: ?isize, block: ?MovedBlock) err
     const drawn = block orelse return;
     const end = move.before.y + move.before.height;
     if (move.x != drawn.x or move.width != drawn.width) return error.UnexpectedMoves;
-    if (move.before.y < drawn.top or move.before.y > drawn.ink_top or end < drawn.ink_end or end > drawn.end) return error.UnexpectedMoves;
+    if (move.before.y < drawn.first or move.before.y > drawn.ink_first or end < drawn.ink_end or end > drawn.end) return error.UnexpectedMoves;
 }
 
 fn gray(tone: u8) Pixel {
@@ -328,7 +328,7 @@ fn align4(n: usize) usize {
     return n / 4 * 4;
 }
 
-fn unite(a: Rect, b: Rect) Rect {
+fn unite(a: LogicalRect, b: LogicalRect) LogicalRect {
     const x = @min(a.x, b.x);
     const y = @min(a.y, b.y);
     return .{ .x = x, .y = y, .width = @max(a.x + a.width, b.x + b.width) - x, .height = @max(a.y + a.height, b.y + b.height) - y };
@@ -336,13 +336,13 @@ fn unite(a: Rect, b: Rect) Rect {
 
 /// Pads a rectangle the way the comparison does. Every drawn change is at
 /// least the padding away from the image edges, so no clipping applies.
-fn padded(rect: Rect) report.Box {
+fn padded(rect: LogicalRect) report.Box {
     const space = uidiff.region_padding;
     return scaled(.{ .x = rect.x - space, .y = rect.y - space, .width = rect.width + 2 * space, .height = rect.height + 2 * space });
 }
 
 /// Converts a drawn rectangle to device pixels.
-fn scaled(rect: Rect) report.Box {
+fn scaled(rect: LogicalRect) report.Box {
     const scale = cases.scale;
     return .{ .x = rect.x * scale, .y = rect.y * scale, .width = rect.width * scale, .height = rect.height * scale };
 }
@@ -355,7 +355,7 @@ fn save(io: Io, allocator: Allocator, out: Io.Dir, path: []const u8, format: cas
 }
 
 test "moves must match the drawn block's columns and cover its ink" {
-    const block: MovedBlock = .{ .x = 40, .width = 100, .top = 20, .end = 120, .ink_top = 28, .ink_end = 112 };
+    const block: MovedBlock = .{ .x = 40, .width = 100, .first = 20, .end = 120, .ink_first = 28, .ink_end = 112 };
     const shift = 10;
     const valid: report.Move = .{ .before = .{ .y = 24, .height = 92 }, .after = .{ .y = 24 + shift * cases.scale, .height = 92 }, .x = 40, .width = 100 };
     try checkMoves(&.{valid}, shift, block);
