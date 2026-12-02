@@ -18,11 +18,15 @@ const Scope = @import("../scope.zig").Scope;
 
 /// Rows on each side of a replacement that may hold part of a split edit.
 const replacement_context_rows = 4;
-/// The limits of a test scene at scale 1 with a 4 px merging gap, for the
-/// span unit's tests that build a Scope by hand.
+/// The merging gap of a test scene at scale 1, and the gap at which every
+/// box on a side merges.
+const test_gap_px = 4;
+const test_max_gap_px = 20;
+/// The limits of a test scene at scale 1 with a `test_gap_px` merging gap,
+/// for the span unit's tests that build a Scope by hand.
 pub const test_limits: Limits = .{
     .scroll_px = regions.scrollLimit(.one, std.math.inf(f64)),
-    .local_px = regions.localLimit(4, 20),
+    .local_px = regions.localLimit(test_gap_px, test_max_gap_px),
 };
 
 /// Compares the scope's rows band by band: each paired band by its pixels,
@@ -312,7 +316,7 @@ fn CollisionScene(comptime width: usize, comptime before_height: usize, comptime
             const before_keys = self.keys[0..before_height];
             const after_keys = self.keys[before_height..];
             var storage: [value.max_regions]regions.Candidate = undefined;
-            var collector: Collector = .{ .boxes = &storage, .gap_px = 4, .merge_gap_px = 4, .max_gap_px = 20 };
+            var collector: Collector = .{ .boxes = &storage, .gap_px = test_gap_px, .merge_gap_px = test_gap_px, .max_gap_px = test_max_gap_px };
             const aligned = (try rows.alignKeys(allocator, scope, before_keys, after_keys, &bands, &filtered, &alignment)) orelse return error.NoAlignment;
             var workspace: Workspace = .{};
             defer workspace.deinit(allocator);
@@ -493,7 +497,7 @@ test "a taller button excludes unchanged card borders on unpaired rows" {
     const span: value.ColumnRange = .{ .x = 24, .width = 298 };
     const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .limits = test_limits, .lane = span, .part = .whole };
     var storage: [value.max_regions]regions.Candidate = undefined;
-    var collector: Collector = .{ .boxes = &storage, .gap_px = 4, .merge_gap_px = 4, .max_gap_px = 20 };
+    var collector: Collector = .{ .boxes = &storage, .gap_px = test_gap_px, .merge_gap_px = test_gap_px, .max_gap_px = test_max_gap_px };
     var workspace: Workspace = .{};
     defer workspace.deinit(allocator);
     var bands = [_]rows.Band{.{ .before = 107, .after = 107, .removed = 26, .inserted = 40 }};
