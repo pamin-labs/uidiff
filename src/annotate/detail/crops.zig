@@ -211,6 +211,14 @@ pub fn drawCrop(line: Line, crop: Crop, image: Image) void {
     cropRow(crop, image, line.y - crop.target.y, output);
 }
 
+/// Converts a CSS distance into whole device pixels, truncated as the
+/// comparison's thresholds are, at least one and at most the image's longer
+/// side, beyond which no distance in the image matters.
+pub fn toWholeDevice(scale: Scale, distance: CssPx, image: Image) usize {
+    const longest: f64 = @floatFromInt(@max(image.width, image.height));
+    return @max(1, @as(usize, @intFromFloat(@min(scale.toDevice(distance), longest))));
+}
+
 fn cropRow(crop: Crop, image: Image, y: usize, output: []Pixel) void {
     const first_y = crop.source.y + y * crop.source.height / crop.target.height;
     if (crop.source.width <= crop.target.width and crop.source.height <= crop.target.height) {
@@ -307,14 +315,6 @@ fn cropBounds(image: Image, box: PixelRect, slot: usize, scale: Scale) PixelRect
     // makes the whole crop smaller to read.
     const search = if (box.width >= slot) wide_crop_context else context_search;
     return growContext(image, source, box, .init(scale, search, image));
-}
-
-/// Converts a CSS distance into whole device pixels, truncated as the
-/// comparison's thresholds are, at least one and at most the image's longer
-/// side, beyond which no search reaches.
-fn toWholeDevice(scale: Scale, distance: CssPx, image: Image) usize {
-    const longest: f64 = @floatFromInt(@max(image.width, image.height));
-    return @max(1, @as(usize, @intFromFloat(@min(scale.toDevice(distance), longest))));
 }
 
 fn singleCrop(image: Image, box: PixelRect, slot: usize, pane_layout: PaneLayout) Crop {

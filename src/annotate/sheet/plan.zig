@@ -241,7 +241,7 @@ fn planDetails(allocator: Allocator, pair: value.Pair, regions: []const Region, 
                 break :close_ups .{ .side_by_side = close_ups };
             },
             .panoramic => shown: {
-                focuses[index] = .{ .windows = .init(.{ .before = focusWindow(before_box orelse after_box, pair.before.size()), .after = focusWindow(after_box orelse before_box, pair.after.size()) }) };
+                focuses[index] = .{ .windows = .init(.{ .before = focusWindow(before_box orelse after_box, pair.before, placement.scale), .after = focusWindow(after_box orelse before_box, pair.after, placement.scale) }) };
                 break :shown .{ .panoramic = .{ .focus = index } };
             },
         };
