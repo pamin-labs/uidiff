@@ -15,36 +15,37 @@ const Image = value.Image;
 const Crop = geometry.Crop;
 const Axis = geometry.Axis;
 
-/// Sheet-space endpoints of the visible connection to a mark.
+/// Sheet-space endpoints of the visible connection to a mark: the upper one
+/// at (top_x, top_y), the lower at (bottom_x, bottom_y).
 pub const Leader = struct {
-    first_y: usize,
-    last_y: usize,
+    top_y: usize,
+    bottom_y: usize,
     top_x: usize,
     bottom_x: usize,
 
     /// Finds the badge and mark endpoints.
     pub fn init(mark: SheetRect, badge_box: SheetRect) Leader {
-        const a_x = badge_box.x + badge_box.width / 2;
-        const a_y = badge_box.y + badge_box.height / 2;
-        const b_x = std.math.clamp(a_x, mark.x, mark.right() - 1);
-        const b_y = std.math.clamp(a_y, mark.y, mark.bottom() - 1);
+        const badge_x = badge_box.x + badge_box.width / 2;
+        const badge_y = badge_box.y + badge_box.height / 2;
+        const mark_x = std.math.clamp(badge_x, mark.x, mark.right() - 1);
+        const mark_y = std.math.clamp(badge_y, mark.y, mark.bottom() - 1);
         return .{
-            .first_y = @min(a_y, b_y),
-            .last_y = @max(a_y, b_y),
-            .top_x = if (a_y < b_y) a_x else b_x,
-            .bottom_x = if (a_y < b_y) b_x else a_x,
+            .top_x = if (badge_y < mark_y) badge_x else mark_x,
+            .top_y = @min(badge_y, mark_y),
+            .bottom_x = if (badge_y < mark_y) mark_x else badge_x,
+            .bottom_y = @max(badge_y, mark_y),
         };
     }
 
     /// Returns the leader's columns on a sheet row outside the marked pixels.
     pub fn columns(self: Leader, mark: SheetRect, y: usize) ?value.SheetColumnRange {
-        if (y < self.first_y or y > self.last_y) return null;
+        if (y < self.top_y or y > self.bottom_y) return null;
         const dx = @max(self.top_x, self.bottom_x) - @min(self.top_x, self.bottom_x);
-        const dy = self.last_y - self.first_y;
-        const start = if (dy == 0) 0 else (y - self.first_y) * dx / dy;
-        const end = if (dy == 0) dx else (@min(self.last_y, y + 1) - self.first_y) * dx / dy;
-        var left = if (self.top_x <= self.bottom_x) self.top_x + start else self.top_x - end;
-        var right = 1 + if (self.top_x <= self.bottom_x) self.top_x + end else self.top_x - start;
+        const dy = self.bottom_y - self.top_y;
+        const first = if (dy == 0) 0 else (y - self.top_y) * dx / dy;
+        const end = if (dy == 0) dx else (@min(self.bottom_y, y + 1) - self.top_y) * dx / dy;
+        var left = if (self.top_x <= self.bottom_x) self.top_x + first else self.top_x - end;
+        var right = 1 + if (self.top_x <= self.bottom_x) self.top_x + end else self.top_x - first;
         if (mark.containsRow(y)) {
             // The leader reaches the mark from only one side.
             if (left < mark.x) right = @min(right, mark.x) else left = @max(left, mark.right());
@@ -136,20 +137,20 @@ fn leaderClearance(mark: SheetRect, badge_box: SheetRect, image: Image, crop: Cr
     var background: ?Pixel = null;
     var obstructed = false;
     // A diagonal needs room beside it to stay visually clear of other rows.
-    const padding: usize = if (leader.top_x != leader.bottom_x and leader.first_y != leader.last_y) diagonal_clearance else 0;
-    for (leader.first_y..leader.last_y + 1) |y| {
+    const padding: usize = if (leader.top_x != leader.bottom_x and leader.top_y != leader.bottom_y) diagonal_clearance else 0;
+    for (leader.top_y..leader.bottom_y + 1) |y| {
         const columns = leader.columns(mark, y) orelse continue;
         const line: SheetRect = .{ .x = columns.x, .y = y, .width = columns.width, .height = 1 };
         obstructed = obstructed or overlapsAny(line, obstacles);
         if (!line.overlaps(crop.target)) continue;
-        var start = columns.x -| padding;
+        var first = columns.x -| padding;
         var end = columns.end() + padding;
         if (mark.containsRow(y)) {
-            if (columns.x < mark.x) end = @min(end, mark.x) else start = @max(start, mark.right());
+            if (columns.x < mark.x) end = @min(end, mark.x) else first = @max(first, mark.right());
         }
         const top = @max(y -| padding, crop.target.y);
         const bottom = @min(y + padding + 1, crop.target.bottom());
-        const guard: SheetRect = .{ .x = start, .y = top, .width = end - start, .height = bottom - top };
+        const guard: SheetRect = .{ .x = first, .y = top, .width = end - first, .height = bottom - top };
         const clearance = paintClearance(image, crop, guard, &remaining, &background);
         if (clearance != .clear) return clearance;
     }
