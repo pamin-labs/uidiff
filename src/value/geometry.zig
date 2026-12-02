@@ -2,6 +2,9 @@
 //! pixels, and the bounds on an image's dimensions.
 const std = @import("std");
 
+/// The coordinate space of a pixel type. Each generic below binds its space
+/// in a declaration: an unused parameter is not captured, so both spaces
+/// would otherwise be one type.
 const PixelSpace = enum { device, sheet };
 
 /// Image dimensions in device pixels.
@@ -164,8 +167,10 @@ pub fn displacement(before: usize, after: usize) isize {
     return @as(isize, @intCast(after)) - @as(isize, @intCast(before));
 }
 
-fn PixelColumns(comptime _: PixelSpace) type {
+fn PixelColumns(comptime space: PixelSpace) type {
     return struct {
+        const pixel_space = space;
+
         /// First column in the range.
         x: usize,
         /// Number of columns in the half-open range.
@@ -178,8 +183,10 @@ fn PixelColumns(comptime _: PixelSpace) type {
     };
 }
 
-fn PixelRows(comptime _: PixelSpace) type {
+fn PixelRows(comptime space: PixelSpace) type {
     return struct {
+        const pixel_space = space;
+
         /// First row in the range.
         y: usize,
         /// Number of rows in the half-open range.
@@ -193,8 +200,10 @@ fn PixelRows(comptime _: PixelSpace) type {
 }
 
 /// Defines rectangle operations for one coordinate space.
-fn PixelRectFor(comptime _: PixelSpace) type {
+fn PixelRectFor(comptime space: PixelSpace) type {
     return struct {
+        const pixel_space = space;
+
         x: usize,
         y: usize,
         width: usize,
@@ -298,6 +307,12 @@ test "displacement is after minus before" {
 test "other names the opposite side" {
     try std.testing.expectEqual(Side.after, Side.before.other());
     try std.testing.expectEqual(Side.before, Side.after.other());
+}
+
+test "device and sheet pixels are distinct types" {
+    try std.testing.expect(PixelRect != SheetRect);
+    try std.testing.expect(RowRange != SheetRowRange);
+    try std.testing.expect(ColumnRange != SheetColumnRange);
 }
 
 test "unite encloses both rectangles or keeps the one present" {
