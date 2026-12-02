@@ -171,8 +171,8 @@ pub fn drawGutter(line: Line, y: usize, pane_layout: PaneLayout, panes: geometry
     const after_height = panes.get(.after).height;
     const overlap = @min(before_height, after_height);
     if (y >= overlap and before_height != after_height) {
-        const delta = @max(before_height, after_height) - overlap;
-        const tail_width = (delta - (y - overlap)) * width / delta;
+        const height_difference = @max(before_height, after_height) - overlap;
+        const tail_width = (height_difference - (y - overlap)) * width / height_difference;
         if (after_height > before_height) {
             line.fill(x + width - tail_width, x + width, insert_band);
         } else {
@@ -259,10 +259,11 @@ fn ribbonEnd(ribbon: Ribbon) usize {
     return ribbon.move.end();
 }
 
-fn edgeColumn(rows: usize, delta: usize, width: usize) usize {
-    if (rows > delta) return width;
-    // delta is positive: a preview move's shift, or the rows a wedge spans.
-    return @divCeil(rows * (width - 1), delta);
+fn edgeColumn(rows: usize, crossing_height: usize, width: usize) usize {
+    if (rows > crossing_height) return width;
+    // crossing_height, the rows the edge takes to cross the gutter, is
+    // positive: a preview move's shift, or the rows a wedge spans.
+    return @divCeil(rows * (width - 1), crossing_height);
 }
 
 // Fills gutter columns on the line; x is the gutter's first sheet column.
@@ -334,14 +335,14 @@ test "a ribbon too short to hold its shift label still draws it" {
 
 test "a label beside a short ribbon stays off the wedge side and inside the gutter" {
     const width, const box = try testLabelBox(1600, 102);
-    const delta = 54;
+    const shift = 54;
     // The first row whose leading edge clears the label and both margins.
     var clearing: usize = 0;
-    while (edgeColumn(clearing + 1, delta, width) < box.width + 2 * box.margin) clearing += 1;
-    const cutoff = clearing + box.height - delta;
+    while (edgeColumn(clearing + 1, shift, width) < box.width + 2 * box.margin) clearing += 1;
+    const cutoff = clearing + box.height - shift;
     try std.testing.expect(cutoff > 1 and cutoff < box.height);
     const near: usize = 497;
-    const far = near + delta;
+    const far = near + shift;
     for (1..box.height) |height| {
         // A move down, then the same rows moved up.
         for ([_]PreviewMove{ testMove(near, far, height), testMove(far, near, height) }) |move| {
@@ -354,7 +355,7 @@ test "a label beside a short ribbon stays off the wedge side and inside the gutt
             try std.testing.expect(place.column >= box.margin and place.column + box.width + box.margin <= width);
             // In ribbon columns, the label ends before the leading edge of its first row.
             const end = move.gutterColumns(place.column, place.column + box.width, width).end();
-            try std.testing.expect(end + box.margin <= edgeColumn(place.rows.y - near + 1, delta, width));
+            try std.testing.expect(end + box.margin <= edgeColumn(place.rows.y - near + 1, shift, width));
             try std.testing.expect(place.rows.y + box.height <= far + height);
         }
     }
@@ -362,15 +363,15 @@ test "a label beside a short ribbon stays off the wedge side and inside the gutt
 
 test "a label beside a ribbon keeps the centered row when the leading edge already clears it" {
     const width, const box = try testLabelBox(800, 9);
-    const delta = 1000;
+    const shift = 1000;
     const height = box.height;
-    const move = testMove(0, delta, height);
-    const centered = (delta + height - box.height) / 2;
-    try std.testing.expect(centered > (box.width + 2 * box.margin - 1) * delta / (width - 1));
+    const move = testMove(0, shift, height);
+    const centered = (shift + height - box.height) / 2;
+    try std.testing.expect(centered > (box.width + 2 * box.margin - 1) * shift / (width - 1));
     const place = labelPlace(move, width, box) orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(centered, place.rows.y);
     // The band is too narrow at that row, so the label sits beside it.
-    try std.testing.expect(place.column + box.width + box.margin <= edgeColumn(centered + 1, delta, width));
+    try std.testing.expect(place.column + box.width + box.margin <= edgeColumn(centered + 1, shift, width));
 }
 
 test "a label wider than the gutter with its margins is not drawn" {
