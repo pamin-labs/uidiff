@@ -2,6 +2,9 @@
 //! pixels, and the bounds on an image's dimensions.
 const std = @import("std");
 
+/// The coordinate space of a pixel type. Each generic below binds its space
+/// in a declaration: an unused parameter is not captured, so both spaces
+/// would otherwise be one type.
 const PixelSpace = enum { device, sheet };
 
 /// Image dimensions in device pixels.
@@ -166,7 +169,6 @@ pub fn displacement(before: usize, after: usize) isize {
 
 fn PixelColumns(comptime space: PixelSpace) type {
     return struct {
-        // Naming the space captures it, so each space is its own type.
         const pixel_space = space;
 
         /// First column in the range.
@@ -183,7 +185,6 @@ fn PixelColumns(comptime space: PixelSpace) type {
 
 fn PixelRows(comptime space: PixelSpace) type {
     return struct {
-        // Naming the space captures it, so each space is its own type.
         const pixel_space = space;
 
         /// First row in the range.
@@ -201,7 +202,6 @@ fn PixelRows(comptime space: PixelSpace) type {
 /// Defines rectangle operations for one coordinate space.
 fn PixelRectFor(comptime space: PixelSpace) type {
     return struct {
-        // Naming the space captures it, so each space is its own type.
         const pixel_space = space;
 
         x: usize,
