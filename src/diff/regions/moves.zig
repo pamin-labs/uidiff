@@ -58,7 +58,7 @@ pub fn trimBlankTails(moves: []value.Move, pair: value.Pair, scale: Scale) void 
     }
 }
 
-/// Whether one padded edit explains both sides of a move under `explains`.
+/// Whether some padded edit explains both sides of a move under `explains`.
 fn insideEdit(explains: *const fn (Box, value.RowRange, value.ColumnRange, f64) bool, move: value.Move, edits: []const Region, slack: f64) bool {
     for (edits) |edit| {
         const before = edit.before orelse continue;
