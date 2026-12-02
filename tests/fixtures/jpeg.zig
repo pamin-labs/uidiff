@@ -17,12 +17,14 @@ pub const Profile = struct {
 
     /// Embeds the fixture only in a consumer that reads its encoded bytes.
     pub fn encoded(comptime self: Profile) []const u8 {
-        return @embedFile("jpeg/" ++ self.file);
+        return @embedFile(subdirectory ++ "/" ++ self.file);
     }
 };
 
+// The profiles' directory beside this file, which @embedFile resolves against.
+const subdirectory = "jpeg";
 /// Source directory that stores the generated profiles.
-pub const directory = "tests/fixtures/jpeg";
+pub const directory = "tests/fixtures/" ++ subdirectory;
 /// The generator's frame width, in pixels.
 pub const width = 37;
 /// The generator's frame height, in pixels.
