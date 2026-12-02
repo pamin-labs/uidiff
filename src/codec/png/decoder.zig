@@ -287,8 +287,8 @@ test "Gray8 and indexed PNG reconstruct every filter across split IDATs" {
     const max_width = 259;
     var samples: [height * max_width]u8 = undefined;
     var filtered: [height * (1 + max_width)]u8 = undefined;
-    var colors: [scanlines.max_palette_entries * scanlines.palette_entry_bytes]u8 = undefined;
-    var alphas: [scanlines.max_palette_entries]u8 = undefined;
+    var colors: [png_format.max_palette_entries * png_format.palette_entry_bytes]u8 = undefined;
+    var alphas: [png_format.max_palette_entries]u8 = undefined;
     var rows: Writer.Allocating = .init(allocator);
     defer rows.deinit();
     var png: Writer.Allocating = .init(allocator);
@@ -438,8 +438,8 @@ test "fuzz streaming PNG reconstruction" {
             switch (profile) {
                 .indexed => {
                     // Every reconstructed byte must name a defined palette entry.
-                    var colors: [scanlines.max_palette_entries * scanlines.palette_entry_bytes]u8 = undefined;
-                    var alphas: [scanlines.max_palette_entries]u8 = undefined;
+                    var colors: [png_format.max_palette_entries * png_format.palette_entry_bytes]u8 = undefined;
+                    var alphas: [png_format.max_palette_entries]u8 = undefined;
                     for (&colors) |*sample| sample.* = smith.value(u8);
                     const alpha_count = smith.valueRangeAtMost(u16, 1, alphas.len);
                     for (alphas[0..alpha_count]) |*sample| sample.* = smith.value(u8);

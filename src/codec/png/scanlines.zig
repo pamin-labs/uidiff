@@ -183,10 +183,6 @@ const InPlace = struct {
 
 const channels = @sizeOf(value.Pixel);
 const rgb_samples = format.Color.rgb.samples();
-/// A PLTE entry is one red, green and blue byte.
-pub const palette_entry_bytes = 3;
-/// An 8-bit sample indexes at most this many palette entries.
-pub const max_palette_entries = 256;
 const rgb_block_bytes = scanline_bytes / channels * rgb_samples;
 // The larger span amortizes dictionary updates on Apple silicon.
 const inflate_bytes = if (builtin.os.tag == .macos and builtin.cpu.arch == .aarch64) 64 * 1024 else 32 * 1024;
@@ -208,7 +204,7 @@ pub fn streamingProfile(header: format.Ihdr) ?Profile {
 pub fn decode(bytes: []const u8, size: value.Size) memory.Error!?[]value.Pixel {
     const header = format.Ihdr.read(bytes) orelse return null;
     const profile = streamingProfile(header) orelse return null;
-    var palette: [max_palette_entries]value.Pixel = undefined;
+    var palette: [format.max_palette_entries]value.Pixel = undefined;
     // Outlining keeps the chunk walk out of the file decoder. On Zig 0.17.1
     // it measured smaller on aarch64-linux-musl and aarch64-windows than
     // automatic inlining. Re-measure on a Zig upgrade.
@@ -270,7 +266,7 @@ fn decodeRows(idat: []const u8, size: value.Size, samples: RowSamples) memory.Er
     return std.mem.bytesAsSlice(value.Pixel, pixels);
 }
 
-fn collectChunks(bytes: []const u8, profile: Profile, palette: *[max_palette_entries]value.Pixel) ?Chunks {
+fn collectChunks(bytes: []const u8, profile: Profile, palette: *[format.max_palette_entries]value.Pixel) ?Chunks {
     if (format.header_end > bytes.len) return null;
     var chunks: format.Chunks = .{ .remaining = bytes[format.header_end..] };
     var range: ?ByteSpan = null;
@@ -296,10 +292,10 @@ fn collectChunks(bytes: []const u8, profile: Profile, palette: *[max_palette_ent
             },
             tag(format.plte_type) => {
                 if (profile != .indexed or range != null or palette_len != 0) return null;
-                if (size == 0 or size % palette_entry_bytes != 0 or size > palette.len * palette_entry_bytes) return null;
+                if (size == 0 or size % format.palette_entry_bytes != 0 or size > palette.len * format.palette_entry_bytes) return null;
                 const data = chunk.data;
-                palette_len = @divExact(size, palette_entry_bytes);
-                for (palette[0..palette_len], std.mem.bytesAsSlice([palette_entry_bytes]u8, data)) |*pixel, rgb| {
+                palette_len = @divExact(size, format.palette_entry_bytes);
+                for (palette[0..palette_len], std.mem.bytesAsSlice([format.palette_entry_bytes]u8, data)) |*pixel, rgb| {
                     pixel.* = rgb ++ [1]u8{255};
                 }
             },
