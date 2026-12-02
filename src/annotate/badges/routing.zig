@@ -166,15 +166,15 @@ fn paintClearance(image: Image, crop: Crop, area: SheetRect, remaining: *usize, 
     // A crop's target is at least one pixel each way: a pane's preview size
     // (PaneLayout.preview) and a zoomed crop (Zoom.apply) keep each side at
     // least 1.
-    const x0 = crop.source.x + left * crop.source.width / crop.target.width;
-    const x1 = crop.source.x + @divCeil(right * crop.source.width, crop.target.width);
-    const y0 = crop.source.y + top * crop.source.height / crop.target.height;
-    const y1 = crop.source.y + @divCeil(bottom * crop.source.height, crop.target.height);
-    const count = (x1 - x0) * (y1 - y0);
+    const first_x = crop.source.x + left * crop.source.width / crop.target.width;
+    const end_x = crop.source.x + @divCeil(right * crop.source.width, crop.target.width);
+    const first_y = crop.source.y + top * crop.source.height / crop.target.height;
+    const end_y = crop.source.y + @divCeil(bottom * crop.source.height, crop.target.height);
+    const count = (end_x - first_x) * (end_y - first_y);
     if (count > remaining.*) return .obstructed;
     remaining.* -= count;
-    for (y0..y1) |source_y| {
-        const pixels = image.row(source_y)[x0..x1];
+    for (first_y..end_y) |source_y| {
+        const pixels = image.row(source_y)[first_x..end_x];
         const paint = background.* orelse pixels[0];
         for (pixels) |pixel| if (!value.samePixel(pixel, paint)) return .ink;
         background.* = paint;
