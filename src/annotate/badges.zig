@@ -84,10 +84,9 @@ pub fn placeBadges(allocator: Allocator, details: []Detail, focuses: []const Foc
 }
 
 fn placeOverview(details: []Detail, storage: []SheetRect, pair: value.Pair, layout: *const OverviewLayout) void {
-    const panes, const size, const pane_layout = .{ layout.panes, layout.size, layout.pane_layout };
-    const diameter = overviewDiameter(pane_layout);
-    const reach = overviewReach(pane_layout);
-    const clearance = thinPaneClearance(panes, pane_layout);
+    const diameter = overviewDiameter(layout.pane_layout);
+    const reach = overviewReach(layout.pane_layout);
+    const clearance = thinPaneClearance(layout.panes, layout.pane_layout);
     var len: usize = 0;
     for (layout.captions.values) |caption| {
         storage[len] = caption;
@@ -99,13 +98,13 @@ fn placeOverview(details: []Detail, storage: []SheetRect, pair: value.Pair, layo
             len += 1;
         };
     }
-    for (panes.values, std.enums.values(value.Side)) |pane, side| {
+    for (layout.panes.values, std.enums.values(value.Side)) |pane, side| {
         const image = pair.get(side);
-        const left_edge = @min(pane.x, clearance + if (pane_layout.arrangement == .side_by_side and side == .after) panes.get(.before).right() else 0);
-        const right_edge = @max(pane.right(), (if (pane_layout.arrangement == .side_by_side and side == .before) panes.get(.after).x else size.width) -| clearance);
+        const left_edge = @min(pane.x, clearance + if (layout.pane_layout.arrangement == .side_by_side and side == .after) layout.panes.get(.before).right() else 0);
+        const right_edge = @max(pane.right(), (if (layout.pane_layout.arrangement == .side_by_side and side == .before) layout.panes.get(.after).x else layout.size.width) -| clearance);
         const inner_left = pane.x -| clearance;
         const inner_right = @min(right_edge, pane.right() + clearance);
-        const lower_edge = if (pane_layout.arrangement == .panoramic and side == .before) panes.get(.after).y - reach else @max(panes.get(.before).bottom(), panes.get(.after).bottom());
+        const lower_edge = if (layout.pane_layout.arrangement == .panoramic and side == .before) layout.panes.get(.after).y - reach else @max(layout.panes.get(.before).bottom(), layout.panes.get(.after).bottom());
         const outside: [4]SheetRect = .{
             .{ .x = left_edge, .y = pane.y - reach, .width = right_edge - left_edge, .height = reach },
             .{ .x = inner_right, .y = pane.y, .width = right_edge - inner_right, .height = pane.height },
