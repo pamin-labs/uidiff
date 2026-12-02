@@ -52,7 +52,7 @@ pub fn enclosingCard(image: Image, ink: ColumnRange, lane: ColumnRange, y: usize
     for (0..search.reach + 1) |distance| {
         if (distance > y) break;
         const top = y - distance;
-        const center = ink.x + ink.width / 2;
+        const center = centerColumn(ink);
         if (top + 1 >= image.height or value.samePixel(image.row(top)[center], image.row(top + 1)[center])) continue;
         const edge = horizontalEdge(image, top, ink, lane, search.minimum_width) orelse continue;
         if (rules == max_card_top_rules) return null;
@@ -84,7 +84,7 @@ pub fn closesPanel(image: Image, ink: ColumnRange, y: usize) bool {
     const right = edge.right - 1;
     return value.samePixel(above[left], edge.color) and value.samePixel(above[right], edge.color) and
         value.samePixel(previous[left], edge.color) and value.samePixel(previous[right], edge.color) and
-        !value.samePixel(above[ink.x + ink.width / 2], edge.color);
+        !value.samePixel(above[centerColumn(ink)], edge.color);
 }
 
 /// Recognizes a stationary closing rule and rounded sides around an inset list.
@@ -93,7 +93,7 @@ pub fn closesRoundedPanel(image: Image, ink: ColumnRange, y: usize, pitch: usize
     const edge = horizontalEdge(image, y, ink, lane, ink.width) orelse return false;
     const reach = @min(pitch / panel_corner_pitch_divisor, max_panel_corner_radius_px);
     if (reach < 2 or y < reach) return false;
-    const center = ink.x + ink.width / 2;
+    const center = centerColumn(ink);
     if (value.samePixel(image.row(y - 1)[center], edge.color)) return false;
     return followsCorner(image, y, edge.left, edge.color, reach, .left) and
         followsCorner(image, y, edge.right - 1, edge.color, reach, .right);
@@ -125,7 +125,7 @@ noinline fn followsCorner(image: Image, y: usize, start: usize, ink: Pixel, reac
 
 fn horizontalEdge(image: Image, y: usize, ink: ColumnRange, lane: ColumnRange, minimum: usize) ?Edge {
     const row = image.row(y);
-    const center = ink.x + ink.width / 2;
+    const center = centerColumn(ink);
     const color = row[center];
     const limit = lane.end();
     if (value.samePixel(row[lane.x], color) and value.samePixel(row[limit - 1], color)) return null;
@@ -152,6 +152,11 @@ fn outlineSides(image: Image, middle: usize, edge: Edge, lane: ColumnRange, reac
         if (value.samePixel(row[x], edge.color) and value.samePixel(other[x], edge.color)) break x + 1;
     } else return null;
     return .{ .x = left, .width = right - left };
+}
+
+// The column at the middle of the ink, where card edges are traced from.
+fn centerColumn(ink: ColumnRange) usize {
+    return ink.x + ink.width / 2;
 }
 
 test "a one pixel offset cannot establish rounded sides at the bottom row" {
