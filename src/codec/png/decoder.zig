@@ -147,7 +147,7 @@ test "RGBA8 accepts every legal IDAT split and refuses short, long and corrupt s
         defer memory.freeBlock(@constCast(found.ptr));
         try std.testing.expectEqualSlices(value.Pixel, expected, found);
         // A split inside the zlib header or checksum is left to stb.
-        if (at < 2 or at > payload.len - 4) continue;
+        if (at < zlib.stream_header_bytes or at > payload.len - zlib.adler_bytes) continue;
         const streamed = (try loadStreaming(allocator, rebuilt.written(), header, value.max_decode_bytes)) orelse return error.TestUnexpectedResult;
         defer memory.freeBlock(@constCast(streamed.ptr));
         try std.testing.expectEqualSlices(value.Pixel, expected, streamed);
@@ -167,7 +167,7 @@ test "RGBA8 accepts every legal IDAT split and refuses short, long and corrupt s
     const corrupt = try allocator.dupe(u8, payload);
     defer allocator.free(corrupt);
     // The block header follows the two zlib header bytes: BFINAL, then BTYPE 3.
-    corrupt[2] |= 0b111;
+    corrupt[zlib.stream_header_bytes] |= 0b111;
     rebuilt.clearRetainingCapacity();
     try streams.splitIdat(&rebuilt.writer, encoded.written()[0..streams.header_end], corrupt, corrupt.len);
     try std.testing.expectEqual(@as(?[]value.Pixel, null), try loadStreaming(allocator, rebuilt.written(), header, value.max_decode_bytes));
