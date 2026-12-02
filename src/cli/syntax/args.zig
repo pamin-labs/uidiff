@@ -64,6 +64,7 @@ pub const Issue = struct {
         .standalone_only = "option must be used on its own",
     });
 
+    /// The usage text for the issue's reason.
     pub fn message(self: Issue) []const u8 {
         return messages[@backingInt(self.reason)];
     }
