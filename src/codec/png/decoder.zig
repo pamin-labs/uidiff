@@ -166,7 +166,7 @@ test "RGBA8 accepts every legal IDAT split and refuses short, long and corrupt s
     try std.testing.expectError(error.InvalidImage, decode(allocator, rebuilt.written(), header, value.max_decode_bytes));
     const corrupt = try allocator.dupe(u8, payload);
     defer allocator.free(corrupt);
-    // The block header follows the two zlib header bytes: BFINAL, then BTYPE 3.
+    // The block header follows the zlib header: BFINAL, then BTYPE 3.
     corrupt[zlib.stream_header_bytes] |= 0b111;
     rebuilt.clearRetainingCapacity();
     try streams.splitIdat(&rebuilt.writer, encoded.written()[0..streams.header_end], corrupt, corrupt.len);

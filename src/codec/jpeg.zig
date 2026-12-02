@@ -187,7 +187,7 @@ test "only complete 8-bit Huffman frame headers are accepted" {
     for (refused) |markers| {
         for (markers[0]..markers[1] + 1) |marker| {
             header[marker_index] = @intCast(marker);
-            try std.testing.expectError(error.InvalidImage, probe(&(header ++ supported[2..].*)));
+            try std.testing.expectError(error.InvalidImage, probe(&(header ++ supported[soi.len..].*)));
         }
     }
 }
