@@ -17,7 +17,7 @@ pub const DecodedPair = struct { before: codec.Decoded, after: codec.Decoded };
 /// The opened inputs of one comparison; the caller of open closes them.
 /// after is null when no sheet was requested and after failed to open;
 /// decodeInOrder then reports that failure after any failure of before.
-pub const Opened = struct {
+const Opened = struct {
     before: codec.FileInput,
     after: ?codec.FileInput,
 
@@ -32,7 +32,7 @@ pub const Opened = struct {
 pub const OpenError = codec.ReadError || codec.DecodeError || destination.Error || error{ EmptySheetPath, SheetTooLarge };
 
 /// Failures reading or decoding either input.
-pub const LoadError = codec.ReadError || codec.DecodeError;
+const LoadError = codec.ReadError || codec.DecodeError;
 
 /// Opens both inputs once, for the sheet's preflight and the decode. With a
 /// sheet, checks its destination and both headers before any pixels are read.
