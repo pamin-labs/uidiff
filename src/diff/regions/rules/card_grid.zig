@@ -62,10 +62,9 @@ fn boxLeftOf(_: void, a: Box, b: Box) bool {
 fn shiftedGrid(pair: value.Pair, slots: []const Box, top: usize, bottom: usize) bool {
     const width: usize = device.index(slots[0].width);
     const last: usize = device.index(slots[slots.len - 1].x);
-    const background = pair.after.row(top)[last];
-    for (top..bottom) |y| {
-        for (pair.after.rowRun(y, .{ .x = last, .width = width })) |p| if (!value.samePixel(p, background)) return false;
-    }
+    // Slots are whole-pixel boxes at least min_extent wide and tall, so the
+    // band holds a row and a column.
+    if (!pixel.blankBand(pair.after, top, bottom - top, .{ .x = last, .width = width })) return false;
     for (slots[1..], slots[0 .. slots.len - 1]) |before_slot, after_slot| {
         const source: usize = device.index(before_slot.x);
         const target: usize = device.index(after_slot.x);

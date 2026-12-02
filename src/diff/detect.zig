@@ -35,6 +35,8 @@ pub const aboveThreshold = distance.aboveThreshold;
 /// Returns the Pixelmatch checkerboard index of the pixel at (x, y): its RGBA
 /// byte offset in `image`, which picks the backdrop of a translucent sample.
 pub const checkerboardIndex = distance.checkerboardIndex;
+/// Returns the largest absolute difference across the color channels.
+pub const channelDelta = distance.channelDelta;
 /// Neighboring samples that can establish the shared palette of a moved edge.
 pub const moved_coverage_radius_px = coverage.moved_radius_px;
 /// Removes local redistributions of coverage from aligned moved rows.

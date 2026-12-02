@@ -7,6 +7,7 @@ const Pass = @import("pass.zig").Pass;
 const text_lines = @import("text_lines.zig");
 const value = @import("../../../value.zig");
 const cards = @import("../../cards.zig");
+const detect = @import("../../detect.zig");
 const Scale = value.Scale;
 const Box = value.Box;
 const Region = value.Region;
@@ -142,11 +143,7 @@ fn stacked(a: Region, b: Region, pair: value.Pair, max_gap_px: f64) bool {
     const end: usize = device.index(@max(upper.bottom() + 1, lower.y - 1));
     for (first..end) |y| {
         const row = image.row(y)[left..right];
-        for (row[1..]) |p_ink| {
-            for (0..3) |c| {
-                if (@abs(@as(i16, p_ink[c]) - @as(i16, row[0][c])) > blank_tolerance) return false;
-            }
-        }
+        for (row[1..]) |p_ink| if (detect.channelDelta(p_ink, row[0]) > blank_tolerance) return false;
     }
     return true;
 }
