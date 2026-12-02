@@ -114,8 +114,8 @@ pub fn changedEnd(before: Keys, after: Keys, first: usize, limit: usize) usize {
 // images' edges past either end of the list.
 fn gapBounds(bands: []const Band, index: usize, before_len: usize, after_len: usize) GapBounds {
     return .{
-        .before_y = if (index == 0) 0 else bands[index - 1].before + bands[index - 1].removed,
-        .after_y = if (index == 0) 0 else bands[index - 1].after + bands[index - 1].inserted,
+        .before_y = if (index == 0) 0 else bands[index - 1].rows(.before).end(),
+        .after_y = if (index == 0) 0 else bands[index - 1].rows(.after).end(),
         .before_end = if (index == bands.len) before_len else bands[index].before,
         .after_end = if (index == bands.len) after_len else bands[index].after,
     };

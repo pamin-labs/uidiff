@@ -20,7 +20,7 @@ pub fn compactInsertion(before: band.Keys, after: band.Keys, scroll_px: usize, b
     if (problem.before.len < 2) return null;
     const aligned = clippedInsertion(problem, scroll_px, bands) orelse return null;
     const gap = aligned[1];
-    if (std.mem.allEqual(u64, after[gap.after .. gap.after + gap.inserted], after[after.len - 1])) return null;
+    if (std.mem.allEqual(u64, after[gap.after..gap.rows(.after).end()], after[after.len - 1])) return null;
     return aligned;
 }
 
