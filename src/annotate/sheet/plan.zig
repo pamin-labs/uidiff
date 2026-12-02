@@ -130,7 +130,13 @@ pub const Plan = struct {
         const planned_ribbons = try planRibbons(allocator, moves, details, pane_layout, panes);
         errdefer allocator.free(planned_ribbons);
         const captions = layoutCaptions(pane_layout, panes, size.width);
-        try placeBadges(allocator, details, focuses, panes, pair, size, pane_layout, captions.bounds, if (planned_ribbons.len != 0) .ribbons else .plain);
+        try placeBadges(allocator, details, focuses, pair, &.{
+            .panes = panes,
+            .size = size,
+            .captions = captions.bounds,
+            .gutter = if (planned_ribbons.len != 0) .ribbons else .plain,
+            .pane_layout = pane_layout,
+        });
         if (details.len != 0) size.height = content.end + pane_layout.toSheet(margin) - pane_layout.toSheet(detail_gap);
         try checkSize(size);
 
