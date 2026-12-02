@@ -31,12 +31,12 @@ const Canvas = struct {
         return self.pixels[first * cases.scale * self.width .. end * cases.scale * self.width];
     }
 
-    fn copyColumn(self: Canvas, source: Canvas, left: usize, start: usize, shift: usize) void {
+    fn copyColumn(self: Canvas, source: Canvas, left: usize, first: usize, shift: usize) void {
         const x = left * cases.scale;
-        const delta = shift * cases.scale;
-        for ((start + shift) * cases.scale..self.height) |y| {
+        const shift_px = shift * cases.scale;
+        for ((first + shift) * cases.scale..self.height) |y| {
             const target_index = y * self.width + x;
-            const source_index = (y - delta) * self.width + x;
+            const source_index = (y - shift_px) * self.width + x;
             @memcpy(self.pixels[target_index..][0 .. self.width - x], source.pixels[source_index..][0 .. self.width - x]);
         }
     }
