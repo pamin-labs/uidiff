@@ -11,20 +11,6 @@ const SheetRect = value.SheetRect;
 /// Sheet rectangles indexed by source side.
 pub const SideRects = std.EnumArray(value.Side, SheetRect);
 
-/// Maps a rectangle of source pixels to a rectangle on the sheet.
-pub const Crop = struct {
-    source: PixelRect,
-    target: SheetRect,
-};
-
-/// How a sheet arranges its panes and details.
-pub const Arrangement = enum {
-    /// Panes side by side, each region's close-ups in a detail row.
-    side_by_side,
-    /// Panes stacked, regions marked on shared focus windows.
-    panoramic,
-};
-
 /// The index a search or probe moves along: a column (x) or a row (y).
 pub const Axis = enum {
     row,
@@ -38,6 +24,44 @@ pub const Axis = enum {
             .row => .{ rect.y, rect.bottom() },
         };
     }
+};
+
+/// Maps a rectangle of source pixels to a rectangle on the sheet.
+pub const Crop = struct {
+    source: PixelRect,
+    target: SheetRect,
+
+    /// Returns the source column or row at which target position `at` (0 is
+    /// the target's first column or row) starts, rounding down. `at` may
+    /// equal the target's length, giving the source's end. The target is
+    /// nonempty along the axis.
+    pub fn sourceAt(self: Crop, axis: Axis, at: usize) usize {
+        const first, const source_length, const target_length = self.along(axis);
+        return first + sampleAt(at, source_length, target_length);
+    }
+
+    /// Returns the end of the source columns or rows that the first `end`
+    /// target positions cover, rounding up. The target is nonempty along the
+    /// axis.
+    pub fn sourceEnd(self: Crop, axis: Axis, end: usize) usize {
+        const first, const source_length, const target_length = self.along(axis);
+        return first + @divCeil(end * source_length, target_length);
+    }
+
+    fn along(self: Crop, axis: Axis) struct { usize, usize, usize } {
+        return switch (axis) {
+            .column => .{ self.source.x, self.source.width, self.target.width },
+            .row => .{ self.source.y, self.source.height, self.target.height },
+        };
+    }
+};
+
+/// How a sheet arranges its panes and details.
+pub const Arrangement = enum {
+    /// Panes side by side, each region's close-ups in a detail row.
+    side_by_side,
+    /// Panes stacked, regions marked on shared focus windows.
+    panoramic,
 };
 
 /// A sheet length at the base UI scale, where a pane is ui_base_width sheet
@@ -150,7 +174,7 @@ pub const Pane = struct {
         // Every sample is a column below image.width <= max_extent.
         comptime std.debug.assert(value.max_extent - 1 <= std.math.maxInt(u16));
         const samples = try allocator.alloc(u16, size.width);
-        for (samples, 0..) |*x, i| x.* = @intCast(i * image.width / size.width);
+        for (samples, 0..) |*x, i| x.* = @intCast(sampleAt(i, image.width, size.width));
         return .{ .image = image, .samples = samples };
     }
 
@@ -168,7 +192,7 @@ pub const Pane = struct {
     /// Copies visible pixels from row y of a preview preview_height rows tall
     /// into caller-owned storage.
     pub fn copy(self: Pane, preview_height: usize, y: usize, x: usize, dest: []Pixel) void {
-        const source = self.image.row(y * self.image.height / preview_height);
+        const source = self.image.row(sampleAt(y, self.image.height, preview_height));
         if (self.samples.len == 0) {
             @memcpy(dest, source[x..][0..dest.len]);
         } else {
@@ -224,6 +248,14 @@ pub const focus_caption_height = 36;
 
 /// Vertical space between consecutive detail rows.
 pub const detail_gap: BaseUnit = .init(30);
+
+/// Returns the source index at which target position `at` starts when
+/// source_length pixels are drawn over target_length, rounding down: the one
+/// sampling rule of panes, close-ups and leader checks. `at` may equal
+/// target_length, giving source_length. target_length is positive.
+pub fn sampleAt(at: usize, source_length: usize, target_length: usize) usize {
+    return at * source_length / target_length;
+}
 
 /// Returns the sheet row height rows below top, or SheetTooLarge when that
 /// passes the tallest image a sheet may be. The detail and focus rows grow

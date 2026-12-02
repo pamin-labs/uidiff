@@ -163,7 +163,8 @@ pub const Rows = struct {
                 drawBadge(line, .{ .x = left_x, .y = rows.y, .width = diameter, .height = diameter }, region_detail.mark(), region_detail.number.bytes(), pane_layout);
                 line.text(labels.detail_kind_x, rows.y + labels.detail_kind_offset, region_detail.mark().name(), .regular, labels.body_size, secondary);
                 for (&close_ups.crops.values, &sheet_plan.sources.values, &sheet_plan.detail_x.values) |crop, *source, x| {
-                    drawDetail(line, crop, source.image, x, sheet_plan.detail_slot_width, rows, region_detail.mark(), pane_layout);
+                    const slot: value.SheetRect = .{ .x = x, .y = rows.y, .width = sheet_plan.detail_slot_width, .height = rows.height };
+                    drawDetail(line, crop, source.image, &slot, region_detail.mark(), pane_layout);
                 }
                 break;
             }
