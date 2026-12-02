@@ -13,15 +13,19 @@ const Image = value.Image;
 /// Allocation, invalid image or output failures while encoding.
 pub const EncodeError = zlib.CompressError || Image.Invalid;
 
+/// The row source encodeRows reads for encode: rows borrowed from an image.
 const BorrowedRows = struct {
     image: Image,
 
+    /// Rows stay readable for the whole encode, so none is copied.
     pub const staged = false;
 
+    /// Whether every pixel of the image has alpha 255.
     pub fn isOpaque(self: BorrowedRows) bool {
         return self.image.isOpaque();
     }
 
+    /// Row y of the image; scratch is unused.
     pub fn row(self: BorrowedRows, y: usize, _: []value.Pixel) []const value.Pixel {
         return self.image.row(y);
     }
