@@ -22,17 +22,17 @@ pub fn scrollLimit(scale: Scale, max_px: f64) usize {
 
 /// Compacts moves to visible runs outside the reported edits, each edit
 /// widened by padding_px device pixels.
-pub fn keepMoves(moves: []value.Move, edits: []const Region, scale: value.Scale, padding_px: f64, scroll_limit_px: usize) usize {
+pub fn keepMoves(moves: []value.Move, edits: []const Region, scale: value.Scale, padding_px: f64, scroll_px: usize) usize {
     const minimum = scale.toDevice(min_move_height);
     const slack = padding_px;
-    var len: usize = 0;
+    var kept: usize = 0;
     for (moves) |move| {
         if (@as(f64, @floatFromInt(move.before.height)) < minimum) continue;
-        if (insideEdit(move, edits, slack, move.shift() <= scroll_limit_px)) continue;
-        moves[len] = move;
-        len += 1;
+        if (insideEdit(move, edits, slack, move.shift() <= scroll_px)) continue;
+        moves[kept] = move;
+        kept += 1;
     }
-    return len;
+    return kept;
 }
 
 /// Ends each move at its last row of content: a run of at least 4 CSS px at

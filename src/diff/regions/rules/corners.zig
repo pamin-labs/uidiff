@@ -83,9 +83,9 @@ fn outlineCorners(boxes: []const candidate.Candidate, pair: value.Pair, top: Box
 
 fn croppedCorners(boxes: []const candidate.Candidate, pair: value.Pair, line_height_px: f64, clip_slack: f64, max_rail: f64) bool {
     if (!device.sameSize(pair)) return false;
-    const a = corner(boxes[0].region, line_height_px) orelse return false;
-    const b = corner(boxes[1].region, line_height_px) orelse return false;
-    const left, const right = if (a.x < b.x) .{ a, b } else .{ b, a };
+    const box_a = corner(boxes[0].region, line_height_px) orelse return false;
+    const box_b = corner(boxes[1].region, line_height_px) orelse return false;
+    const left, const right = if (box_a.x < box_b.x) .{ box_a, box_b } else .{ box_b, box_a };
     const height: f64 = @floatFromInt(pair.before.height);
     if (height - @min(left.bottom(), right.bottom()) > clip_slack or
         !sameRange(left.y, left.bottom(), right.y, right.bottom())) return false;
