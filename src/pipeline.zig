@@ -159,11 +159,11 @@ test "overlapped decodes preserve PNG and JPEG errors and results" {
     const samples = [_][]const u8{ output.written(), &jpeg.gray };
     for (samples) |before_bytes| {
         for (samples) |after_bytes| {
-            var a = try codec.decode(allocator, before_bytes, value.max_decode_bytes);
-            defer a.deinit();
-            var b = try codec.decode(allocator, after_bytes, value.max_decode_bytes);
-            defer b.deinit();
-            var expected = try diff.compare(allocator, .{ .before = a.image, .after = b.image }, .{});
+            var before_image = try codec.decode(allocator, before_bytes, value.max_decode_bytes);
+            defer before_image.deinit();
+            var after_image = try codec.decode(allocator, after_bytes, value.max_decode_bytes);
+            defer after_image.deinit();
+            var expected = try diff.compare(allocator, .{ .before = before_image.image, .after = after_image.image }, .{});
             defer expected.deinit(allocator);
 
             try tmp.dir.writeFile(io, .{ .sub_path = before_name, .data = before_bytes });

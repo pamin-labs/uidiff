@@ -275,12 +275,12 @@ fn planRibbons(allocator: Allocator, moves: []const Move, details: []const Detai
         for (moves) |move| {
             if (!std.meta.eql(move.columns, chosen.columns)) continue;
             const drawn = previewMove(move, pane_layout) orelse continue;
-            const delta = move.displacement();
+            const displacement = move.displacement();
             const wedge = wedgeTop(details, move);
-            planned_ribbons[count] = .{ .move = drawn, .place = null, .wedge_top = if (wedge) |y| pane_layout.toPreview(y) else null, .label = if (delta >= 0)
-                Text.format(copy.positive_shift_format, .{delta})
+            planned_ribbons[count] = .{ .move = drawn, .place = null, .wedge_top = if (wedge) |y| pane_layout.toPreview(y) else null, .label = if (displacement >= 0)
+                Text.format(copy.positive_shift_format, .{displacement})
             else
-                Text.format(copy.shift_format, .{delta}) };
+                Text.format(copy.shift_format, .{displacement}) };
             count += 1;
         }
     };

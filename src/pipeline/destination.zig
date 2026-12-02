@@ -13,23 +13,23 @@ pub const Error = Io.Dir.StatFileError || error{ IsDir, SheetIsInput };
 /// only as Unexpected), and a sheet path naming an input would replace that
 /// capture, so both are refused before anything is read or written. A link to
 /// an input is refused too: the user named an input, almost surely by mistake.
-pub fn check(io: Io, dir: Io.Dir, paths: Paths, path: []const u8) Error!void {
-    const sheet = dir.statFile(io, path, .{}) catch |err| switch (err) {
+pub fn check(io: Io, dir: Io.Dir, paths: Paths, sheet_path: []const u8) Error!void {
+    const sheet_stat = dir.statFile(io, sheet_path, .{}) catch |err| switch (err) {
         error.FileNotFound => return,
         else => |other| return other,
     };
-    if (sheet.kind == .directory) return error.IsDir;
-    if (sheet.kind != .file) return;
+    if (sheet_stat.kind == .directory) return error.IsDir;
+    if (sheet_stat.kind != .file) return;
     // Loading reports an input it cannot find under the input's own path.
-    if (isInput(io, dir, paths, sheet)) return error.SheetIsInput;
+    if (isInput(io, dir, paths, sheet_stat)) return error.SheetIsInput;
 }
 
 /// Reports whether loading paths may read the file that writing a sheet to
-/// sheet replaces or creates, with relative paths resolved against dir: an
+/// sheet_path replaces or creates, with relative paths resolved against dir: an
 /// input is that file under any spelling or link, or the sheet cannot be
 /// found and neither can an input, which the sheet may then become.
-pub fn readsSheetIn(io: Io, dir: Io.Dir, paths: Paths, sheet: []const u8) bool {
-    const file = dir.statFile(io, sheet, .{}) catch |err| {
+pub fn readsSheetIn(io: Io, dir: Io.Dir, paths: Paths, sheet_path: []const u8) bool {
+    const sheet_stat = dir.statFile(io, sheet_path, .{}) catch |err| {
         // A missing sheet is created; an input not found may name it.
         if (err != error.FileNotFound) return true;
         for ([_][]const u8{ paths.before, paths.after }) |input_path| {
@@ -37,7 +37,7 @@ pub fn readsSheetIn(io: Io, dir: Io.Dir, paths: Paths, sheet: []const u8) bool {
         }
         return false;
     };
-    return isInput(io, dir, paths, file);
+    return isInput(io, dir, paths, sheet_stat);
 }
 
 /// Whether either input, as found now, is file; an input not found is not.

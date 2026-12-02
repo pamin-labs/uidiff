@@ -121,8 +121,8 @@ fn placeOverview(details: []Detail, storage: []SheetRect, panes: geometry.SideRe
                 .target = pane,
             }, diameter, used);
             region_detail.badges.set(side, route);
-            if (route.position()) |pos| {
-                storage[len] = pos;
+            if (route.position()) |position| {
+                storage[len] = position;
                 len += 1;
             }
         }
@@ -168,8 +168,8 @@ fn placeFocus(details: []Detail, storage: []SheetRect, image: Image, crop: Crop,
     for (details) |region_detail| {
         const shown = region_detail.focusMarks();
         if (shown.focus != group) continue;
-        if (shown.marks.get(side)) |r| {
-            storage[len] = r;
+        if (shown.marks.get(side)) |mark| {
+            storage[len] = mark;
             len += 1;
         }
     }

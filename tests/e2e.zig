@@ -18,7 +18,7 @@ const Line = struct {
     path: ?[]const u8 = null,
 };
 
-const budget = std.Io.Limit.limited(4096);
+const output_limit = std.Io.Limit.limited(4096);
 const scale = std.fmt.comptimePrint("{d}", .{fixtures.scale});
 
 /// Pairs the grouped run compares with single runs: a change, a move and no change.
@@ -32,8 +32,8 @@ fn run(cwd: std.process.Child.Cwd, comptime argc: usize, args: [argc][]const u8)
     return std.process.run(allocator, testing.io, .{
         .argv = &(.{exe} ++ args),
         .cwd = cwd,
-        .stdout_limit = budget,
-        .stderr_limit = budget,
+        .stdout_limit = output_limit,
+        .stderr_limit = output_limit,
     });
 }
 
@@ -111,7 +111,7 @@ fn closedStdoutStderr(environ: *const std.process.Environ.Map) ![]u8 {
     defer child.kill(testing.io);
     var buffer: [256]u8 = undefined;
     var reader = child.stderr.?.readerStreaming(testing.io, &buffer);
-    const stderr = try reader.interface.allocRemaining(allocator, budget);
+    const stderr = try reader.interface.allocRemaining(allocator, output_limit);
     errdefer allocator.free(stderr);
     try testing.expectEqual(std.process.Child.Term{ .exited = 2 }, try child.wait(testing.io));
     return stderr;
@@ -501,11 +501,11 @@ test "no arguments with empty piped stdin prints nothing and exits successfully"
     child.stdin = null;
     var out_buffer: [256]u8 = undefined;
     var out = child.stdout.?.readerStreaming(testing.io, &out_buffer);
-    const output = try out.interface.allocRemaining(allocator, budget);
+    const output = try out.interface.allocRemaining(allocator, output_limit);
     defer allocator.free(output);
     var err_buffer: [256]u8 = undefined;
     var err = child.stderr.?.readerStreaming(testing.io, &err_buffer);
-    const errors = try err.interface.allocRemaining(allocator, budget);
+    const errors = try err.interface.allocRemaining(allocator, output_limit);
     defer allocator.free(errors);
     try testing.expectEqual(std.process.Child.Term{ .exited = 0 }, try child.wait(testing.io));
     try testing.expectEqualStrings("", output);

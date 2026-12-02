@@ -19,10 +19,6 @@ pub const Profile = struct {
     pub fn encoded(comptime self: Profile) []const u8 {
         return @embedFile("jpeg/" ++ self.file);
     }
-
-    fn load(comptime name: []const u8, comptime file: []const u8, comptime rgba_sha256: []const u8, encoding: Encoding) Profile {
-        return .{ .name = name, .file = file, .rgba_sha256 = rgba_sha256, .encoding = encoding };
-    }
 };
 
 /// Source directory that stores the generated profiles.
@@ -34,12 +30,12 @@ pub const height = 21;
 
 /// Profiles spanning both chroma upsamplers, progressive scans and color conversions.
 pub const profiles = [_]Profile{
-    Profile.load("4:2:0", "420.jpg", "155ab91af36853d416287c39981199af21aeef97ec597a034759246b2056adeb", .{ .color = .ycbcr, .vertical_samples = 2 }),
-    Profile.load("4:2:2", "422.jpg", "77eda7d32955839ae96f284e2e1581432139e3aaa70f77d71edc45c7dab274d9", .{ .color = .ycbcr }),
-    Profile.load("progressive 4:2:0", "progressive.jpg", "155ab91af36853d416287c39981199af21aeef97ec597a034759246b2056adeb", .{ .color = .ycbcr, .vertical_samples = 2, .progressive = true }),
-    Profile.load("grayscale", "gray.jpg", "29c3badf86322d4fd0d0ab8cbe1d90e70f2fe22c7e6c68b7d240f72c37b4b171", .{ .color = .gray }),
-    Profile.load("Adobe CMYK", "cmyk.jpg", "18e094fd048780a9dbd22bc0b1ee7803deb0c93b6cac1bff90772d79451fd75c", .{ .color = .cmyk }),
-    Profile.load("Adobe YCCK", "ycck.jpg", "e3226da81964c5bce13197b07bcecff1eda88ffc9dbc6cd452b320703d9c2876", .{ .color = .ycck }),
+    .{ .name = "4:2:0", .file = "420.jpg", .rgba_sha256 = "155ab91af36853d416287c39981199af21aeef97ec597a034759246b2056adeb", .encoding = .{ .color = .ycbcr, .vertical_samples = 2 } },
+    .{ .name = "4:2:2", .file = "422.jpg", .rgba_sha256 = "77eda7d32955839ae96f284e2e1581432139e3aaa70f77d71edc45c7dab274d9", .encoding = .{ .color = .ycbcr } },
+    .{ .name = "progressive 4:2:0", .file = "progressive.jpg", .rgba_sha256 = "155ab91af36853d416287c39981199af21aeef97ec597a034759246b2056adeb", .encoding = .{ .color = .ycbcr, .vertical_samples = 2, .progressive = true } },
+    .{ .name = "grayscale", .file = "gray.jpg", .rgba_sha256 = "29c3badf86322d4fd0d0ab8cbe1d90e70f2fe22c7e6c68b7d240f72c37b4b171", .encoding = .{ .color = .gray } },
+    .{ .name = "Adobe CMYK", .file = "cmyk.jpg", .rgba_sha256 = "18e094fd048780a9dbd22bc0b1ee7803deb0c93b6cac1bff90772d79451fd75c", .encoding = .{ .color = .cmyk } },
+    .{ .name = "Adobe YCCK", .file = "ycck.jpg", .rgba_sha256 = "e3226da81964c5bce13197b07bcecff1eda88ffc9dbc6cd452b320703d9c2876", .encoding = .{ .color = .ycck } },
 };
 
 test {

@@ -23,7 +23,7 @@ test "PNG, JPEG and WebP decode to opaque RGBA8 through the given allocator" {
     try testing.checkAllAllocationFailures(testing.allocator, decodeSamples, .{});
 }
 
-test "a decode cap below the decoded pixels refuses every format" {
+test "a decode budget below the decoded pixels refuses every format" {
     inline for (comptime std.meta.tags(fixtures.Format)) |format| {
         const bytes = try fixtures.readSample(format);
         defer testing.allocator.free(bytes);
@@ -86,7 +86,7 @@ test "WebP header rejects dimensions beyond the RGBA8 cap" {
     try testing.expectError(error.ImageTooLarge, uidiff.decode(testing.allocator, oversized, uidiff.max_decode_bytes));
 }
 
-test "file comparison honors the lower decode cap in every format" {
+test "file comparison honors the lower decode budget in every format" {
     const output_bytes = fixtures.blank.deviceWidth() * fixtures.blank.deviceHeight() * @sizeOf(uidiff.Pixel);
     inline for (comptime std.meta.tags(fixtures.Format)) |format| {
         const path = comptime fixtures.blank.path(.before, format);
