@@ -68,11 +68,11 @@ pub fn positionalPaintBands(before: band.Keys, after: band.Keys, first: usize, b
 }
 
 /// Estimates the edit cost of a small positional replacement.
-pub fn localEditCost(before: band.Keys, after: band.Keys, first: usize, bounds: band.Bounds) ?struct { cost: usize, end: usize, limit: usize } {
+pub fn localEditCost(before: band.Keys, after: band.Keys, first: usize, bounds: band.Bounds) ?struct { cost: usize, end: usize, replacement_rows: usize } {
     if (first == 0) return null;
-    const limit = if (bounds.narrow_edit) @max(narrow_paint_rows, bounds.replacement_px) else bounds.replacement_px;
+    const replacement_rows = if (bounds.narrow_edit) @max(narrow_paint_rows, bounds.replacement_px) else bounds.replacement_px;
     const end = band.changedEnd(before, after, first, before.len);
-    if (end == before.len or end - first > limit) return null;
+    if (end == before.len or end - first > replacement_rows) return null;
     var replaced: usize = 0;
     for (before[first..end], after[first..end]) |before_key, after_key| replaced += @intFromBool(before_key != after_key);
     // Separated edits are weaker evidence for one overpaint. In particular,
@@ -83,7 +83,7 @@ pub fn localEditCost(before: band.Keys, after: band.Keys, first: usize, bounds: 
         const sample = bounds.sample;
         if (!pixel.blankBand(sample.pair.before, first, end - first, sample.columns) and !pixel.blankBand(sample.pair.after, first, end - first, sample.columns)) return null;
     }
-    return .{ .cost = 2 * replaced, .end = end, .limit = limit };
+    return .{ .cost = 2 * replaced, .end = end, .replacement_rows = replacement_rows };
 }
 
 fn stationaryContour(pair: value.Pair, changed: value.ColumnRange, first: usize, end: usize) bool {

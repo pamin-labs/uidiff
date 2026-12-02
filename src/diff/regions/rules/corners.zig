@@ -40,35 +40,35 @@ pub noinline fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize)
     if (count <= 1) return count;
     const boxes = storage[0..count];
     const pair, const scale = .{ pass.pair, pass.scale };
-    var len = boxes.len;
-    const limit = pass.line_height_px;
+    var kept = boxes.len;
+    const line_height_px = pass.line_height_px;
     const max_rail = scale.toDevice(max_corner_rail);
-    if (len == 2 and croppedCorners(boxes, pair, limit, pass.padding_px, max_rail)) return candidate.merge(boxes, len, 0, 1);
+    if (kept == 2 and croppedCorners(boxes, pair, line_height_px, pass.padding_px, max_rail)) return candidate.merge(boxes, kept, 0, 1);
     var i: usize = 0;
-    while (i + outline_corners <= len) : (i += 1) {
-        const first = corner(boxes[i].region, limit) orelse continue;
-        if (outlineCorners(boxes[i + 1 .. len], pair, first, limit, max_rail)) |others| {
+    while (i + outline_corners <= kept) : (i += 1) {
+        const first = corner(boxes[i].region, line_height_px) orelse continue;
+        if (outlineCorners(boxes[i + 1 .. kept], pair, first, line_height_px, max_rail)) |others| {
             // The indexes are relative to the suffix and sorted largest first.
-            for (others) |j| len = candidate.merge(boxes, len, i, i + 1 + j);
+            for (others) |j| kept = candidate.merge(boxes, kept, i, i + 1 + j);
         }
     }
-    return len;
+    return kept;
 }
 
-fn corner(region: Region, limit: f64) ?Box {
+fn corner(region: Region, line_height_px: f64) ?Box {
     const box = candidate.stationaryBox(region) orelse return null;
-    return if (@max(box.width, box.height) <= limit) box else null;
+    return if (@max(box.width, box.height) <= line_height_px) box else null;
 }
 
-fn outlineCorners(boxes: []const candidate.Candidate, pair: value.Pair, top: Box, limit: f64, max_rail: f64) ?[3]usize {
-    for (boxes, 0..) |tr, j| {
-        const right = corner(tr.region, limit) orelse continue;
+fn outlineCorners(boxes: []const candidate.Candidate, pair: value.Pair, top: Box, line_height_px: f64, max_rail: f64) ?[3]usize {
+    for (boxes, 0..) |right_candidate, j| {
+        const right = corner(right_candidate.region, line_height_px) orelse continue;
         if (right.x <= top.right() or !sameRange(top.y, top.bottom(), right.y, right.bottom())) continue;
-        for (boxes, 0..) |bl, k| {
-            const bottom = corner(bl.region, limit) orelse continue;
+        for (boxes, 0..) |bottom_candidate, k| {
+            const bottom = corner(bottom_candidate.region, line_height_px) orelse continue;
             if (bottom.y <= top.bottom() or !sameRange(top.x, top.right(), bottom.x, bottom.right())) continue;
-            for (boxes, 0..) |br, l| {
-                const lower_right = corner(br.region, limit) orelse continue;
+            for (boxes, 0..) |lower_right_candidate, l| {
+                const lower_right = corner(lower_right_candidate.region, line_height_px) orelse continue;
                 if (!sameRange(bottom.y, bottom.bottom(), lower_right.y, lower_right.bottom()) or
                     !sameRange(right.x, right.right(), lower_right.x, lower_right.right())) continue;
                 if (!tracedOutline(pair, top, right, bottom, lower_right, max_rail)) continue;
@@ -81,11 +81,11 @@ fn outlineCorners(boxes: []const candidate.Candidate, pair: value.Pair, top: Box
     return null;
 }
 
-fn croppedCorners(boxes: []const candidate.Candidate, pair: value.Pair, limit: f64, clip_slack: f64, max_rail: f64) bool {
+fn croppedCorners(boxes: []const candidate.Candidate, pair: value.Pair, line_height_px: f64, clip_slack: f64, max_rail: f64) bool {
     if (!device.sameSize(pair)) return false;
-    const a = corner(boxes[0].region, limit) orelse return false;
-    const b = corner(boxes[1].region, limit) orelse return false;
-    const left, const right = if (a.x < b.x) .{ a, b } else .{ b, a };
+    const box_a = corner(boxes[0].region, line_height_px) orelse return false;
+    const box_b = corner(boxes[1].region, line_height_px) orelse return false;
+    const left, const right = if (box_a.x < box_b.x) .{ box_a, box_b } else .{ box_b, box_a };
     const height: f64 = @floatFromInt(pair.before.height);
     if (height - @min(left.bottom(), right.bottom()) > clip_slack or
         !sameRange(left.y, left.bottom(), right.y, right.bottom())) return false;
@@ -190,8 +190,8 @@ fn railTurns(image: Image, corner_box: Box, y: usize, ink: value.Pixel, flank: c
     return false;
 }
 
-fn sameRange(a: f64, b: f64, c: f64, d: f64) bool {
-    return @min(b, d) - @max(a, c) >= corner_overlap * @max(b - a, d - c);
+fn sameRange(first_a: f64, end_a: f64, first_b: f64, end_b: f64) bool {
+    return @min(end_a, end_b) - @max(first_a, first_b) >= corner_overlap * @max(end_a - first_a, end_b - first_b);
 }
 
 fn hasInk(row: []const value.Pixel, ink: value.Pixel) bool {

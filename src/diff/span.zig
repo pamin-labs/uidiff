@@ -115,10 +115,10 @@ fn hasFlatColumn(pair: value.Pair, first: columns.Group, trailing: columns.Parti
     }
 }
 
-fn hasColumnWiderThanLimit(first: columns.Group, tail: columns.Partition, limit: usize) bool {
+fn hasColumnWiderThanLimit(first: columns.Group, tail: columns.Partition, local_px: usize) bool {
     var group = first;
     var rest = tail;
-    while (group.span.width <= limit) group = rest.next() orelse return false;
+    while (group.span.width <= local_px) group = rest.next() orelse return false;
     return true;
 }
 

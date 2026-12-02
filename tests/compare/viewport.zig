@@ -115,15 +115,15 @@ test "the closing rule of an inset list hides cards pushed past its edge" {
     before.fill(179, 350, 242, 1, border);
     before.fill(179, 49, 1, 302, border);
     before.fill(420, 49, 1, 302, border);
-    for (0..8) |i_row| {
-        before.line(12, 145, 12 + 40 * i_row, i_row, 30);
-        before.line(450, 575, 12 + 40 * i_row, i_row + 1, 30);
+    for (0..8) |index| {
+        before.line(12, 145, 12 + 40 * index, index, 30);
+        before.line(450, 575, 12 + 40 * index, index + 1, 30);
     }
     @memcpy(after.pixels, before.pixels);
-    for (0..10) |i_row| {
-        const y = 64 + i_row * 30;
-        if (i_row < 9) canvas.paintCard(before, 190, y, 220, 23, i_row);
-        canvas.paintCard(after, 190, y, 220, 23, if (i_row == 2) 90 else i_row - @intFromBool(i_row > 2));
+    for (0..10) |index| {
+        const y = 64 + index * 30;
+        if (index < 9) canvas.paintCard(before, 190, y, 220, 23, index);
+        canvas.paintCard(after, 190, y, 220, 23, if (index == 2) 90 else index - @intFromBool(index > 2));
     }
     after.copyRows(350, before, 350, 400);
     var result = try expect.compareCanvases(before, after, .one);

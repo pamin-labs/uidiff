@@ -62,11 +62,11 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
             const context: usize = if (moved) detect.moved_coverage_radius_px else 0;
             const top, const bottom = bandContext(scope.pair, band, paired, context);
             const raster_rows = paired + top + bottom;
-            const a: Raster = .{ .image = before, .x = left, .y = band.before - top, .width = width, .height = raster_rows };
-            const b: Raster = .{ .image = after, .x = left, .y = band.after - top, .width = width, .height = raster_rows };
-            if (detect.writeMask(a, b, top, paired, mask_cells)) {
+            const before_raster: Raster = .{ .image = before, .x = left, .y = band.before - top, .width = width, .height = raster_rows };
+            const after_raster: Raster = .{ .image = after, .x = left, .y = band.after - top, .width = width, .height = raster_rows };
+            if (detect.writeMask(before_raster, after_raster, top, paired, mask_cells)) {
                 const changed = mask_cells[0 .. width * paired];
-                if (moved) detect.clearMovedCoverage(a, b, top, changed);
+                if (moved) detect.clearMovedCoverage(before_raster, after_raster, top, changed);
                 const cells: mask.Mask = .{ .cells = changed, .width = width };
                 grouped = regions.group(collector, cells, seeds, .{ .left = left, .rows = .{ .paired = .{ .before = band.before, .after = band.after } } }) == .kept;
             }

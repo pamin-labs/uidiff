@@ -22,9 +22,9 @@ pub fn number(output: []Region, before: Size, after: Size, padding_px: f64) void
 fn lessThan(_: void, a: Region, b: Region) bool {
     // Collected regions always contain a box. Defaults make this total for plain values.
     const empty: Box = .{ .x = 0, .y = 0, .width = 0, .height = 0 };
-    const p = a.before orelse a.after orelse empty;
-    const q = b.before orelse b.after orelse empty;
-    return p.y < q.y or (p.y == q.y and p.x < q.x);
+    const box_a = a.before orelse a.after orelse empty;
+    const box_b = b.before orelse b.after orelse empty;
+    return box_a.y < box_b.y or (box_a.y == box_b.y and box_a.x < box_b.x);
 }
 
 fn pad(self: Box, size: Size, space: f64) Box {

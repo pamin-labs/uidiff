@@ -89,7 +89,7 @@ test "a blank sidebar group keeps a new mark stationary beside inserted cards" {
     defer after.deinit();
     const sidebar: Pixel = .{ 235, 238, 245, 255 };
     before.fill(0, 0, 180, 500, sidebar);
-    for (0..10) |i_row| before.line(12, 55, 20 + 36 * i_row, 19 + i_row, 40);
+    for (0..10) |index| before.line(12, 55, 20 + 36 * index, 19 + index, 40);
     fillCardList(before, null);
     for ([_][2]usize{ .{ 60, 92 }, .{ 130, 122 }, .{ 160, 142 }, .{ 130, 205 }, .{ 160, 390 } }) |position| {
         const mark_x, const mark_y = position;
@@ -337,12 +337,12 @@ test "solid overpaints of repeated lines stay two-sided across column widths" {
         defer after.deinit();
         var y: usize = 10;
         while (y + 10 < height) : (y += 18) before.line(10, 170, y, y / 18, 30);
-        for ([_][2]usize{ .{ 50, 121 }, .{ 10, 191 }, .{ 10, 231 }, .{ 0, 400 } }) |span| {
+        for ([_][2]usize{ .{ 50, 121 }, .{ 10, 191 }, .{ 10, 231 }, .{ 0, 400 } }) |columns| {
             y = 40;
             while (y < height - 80) : (y += 37) {
-                for ([_]usize{ 8, 20, 41 }) |h| {
+                for ([_]usize{ 8, 20, 41 }) |fill_height| {
                     @memcpy(after.pixels, before.pixels);
-                    after.fill(span[0], y, span[1] - span[0], h, .{ 255, 0, 0, 255 });
+                    after.fill(columns[0], y, columns[1] - columns[0], fill_height, .{ 255, 0, 0, 255 });
                     var found = try expect.compareCanvases(before, after, .one);
                     defer found.deinit(std.testing.allocator);
                     try std.testing.expectEqual(@as(usize, 1), found.regions.len);

@@ -16,9 +16,9 @@ const max_swap_pitch = value.CssPx.init(128);
 /// over three to max_regions candidates. Asserts count is within storage.
 pub fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize) usize {
     std.debug.assert(count <= storage.len);
-    const len = mergeSwap(storage[0..count], pass.moves, pass.pair, pass.scale) orelse return count;
+    const kept = mergeSwap(storage[0..count], pass.moves, pass.pair, pass.scale) orelse return count;
     pass.moves = &.{};
-    return len;
+    return kept;
 }
 
 fn mergeSwap(boxes: []candidate.Candidate, moves: []const value.Move, pair: value.Pair, scale: value.Scale) ?usize {

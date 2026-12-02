@@ -50,12 +50,12 @@ pub noinline fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize)
     if (count <= 1) return count;
     const boxes = storage[0..count];
     const pair, const scale = .{ pass.pair, pass.scale };
-    var len = boxes.len;
+    var kept = boxes.len;
     var card_probes: usize = if (pass.moves.len == 0) max_card_probes else 0;
     var i: usize = 0;
-    while (i < len) {
+    while (i < kept) {
         var j = i + 1;
-        while (j < len) {
+        while (j < kept) {
             const a = boxes[i].region;
             const b = boxes[j].region;
             const related = text_lines.sameLine(a, b, pair, pass.line_height_px) or
@@ -69,18 +69,18 @@ pub noinline fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize)
                 j += 1;
                 continue;
             }
-            len = candidate.merge(boxes, len, i, j);
+            kept = candidate.merge(boxes, kept, i, j);
             if (card) |box| {
                 boxes[i].region.before = box;
                 boxes[i].region.after = box;
-                len = removeCardParts(boxes[0..len], i, box);
+                kept = removeCardParts(boxes[0..kept], i, box);
             }
             i = 0;
             j = 1;
         }
         i += 1;
     }
-    return len;
+    return kept;
 }
 
 noinline fn commonCard(a: Region, b: Region, pair: value.Pair, scale: value.Scale) ?Box {
@@ -108,7 +108,7 @@ noinline fn commonCard(a: Region, b: Region, pair: value.Pair, scale: value.Scal
 }
 
 fn removeCardParts(boxes: []candidate.Candidate, card: usize, cover: Box) usize {
-    var len: usize = 0;
+    var kept: usize = 0;
     for (boxes, 0..) |part, index| {
         if (index != card) {
             if (part.region.before) |before_box| if (part.region.after) |after_box| {
@@ -116,10 +116,10 @@ fn removeCardParts(boxes: []candidate.Candidate, card: usize, cover: Box) usize 
                 if (same_position and cover.contains(before_box)) continue;
             };
         }
-        boxes[len] = part;
-        len += 1;
+        boxes[kept] = part;
+        kept += 1;
     }
-    return len;
+    return kept;
 }
 
 fn stacked(a: Region, b: Region, pair: value.Pair, max_gap_px: f64) bool {
@@ -248,10 +248,10 @@ test "joined compact card edits leave the row move beside them" {
         .columns = .{ .x = 160, .width = 24 },
     }};
     var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &row_moves);
-    const len = apply(&pass, &candidates, candidates.len);
+    const count = apply(&pass, &candidates, candidates.len);
     var edits: [candidates.len]value.Region = undefined;
-    for (edits[0..len], candidates[0..len]) |*edit, entry| edit.* = entry.region;
-    try std.testing.expectEqual(@as(usize, 1), moves.keepMoves(&row_moves, edits[0..len], .one, pass.padding_px, moves.scrollLimit(.one, std.math.inf(f64))));
+    for (edits[0..count], candidates[0..count]) |*edit, entry| edit.* = entry.region;
+    try std.testing.expectEqual(@as(usize, 1), moves.keepMoves(&row_moves, edits[0..count], .one, pass.padding_px, moves.scrollLimit(.one, std.math.inf(f64))));
 }
 
 test {

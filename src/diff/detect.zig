@@ -51,15 +51,15 @@ const LaneCells = [lanes]mask.Cell;
 const ColorLanes = @Vector(lanes, f32);
 
 /// Writes one byte per pixel for the requested rows and reports whether any changed.
-pub fn writeMask(before: Raster, after: Raster, y: usize, height: usize, out: []mask.Cell) bool {
-    const a = SampledRaster.init(before);
-    const b = SampledRaster.init(after);
+pub fn writeMask(before_raster: Raster, after_raster: Raster, y: usize, height: usize, out: []mask.Cell) bool {
+    const before = SampledRaster.init(before_raster);
+    const after = SampledRaster.init(after_raster);
     var found = false;
-    const policy: change.EdgePolicy = .of(a, b);
+    const policy: change.EdgePolicy = .of(before, after);
     for (y..y + height) |row_y| {
-        const before_row = a.row(row_y);
-        const after_row = b.row(row_y);
-        const output = out[(row_y - y) * a.width ..][0..a.width];
+        const before_row = before.row(row_y);
+        const after_row = after.row(row_y);
+        const output = out[(row_y - y) * before.width ..][0..before.width];
         // Aligned bands are usually unchanged across the entire row.
         if (before_row.len == after_row.len and pixel.sameRun(before_row, after_row)) {
             @memset(output, .clear);
@@ -69,31 +69,31 @@ pub fn writeMask(before: Raster, after: Raster, y: usize, height: usize, out: []
         const before_blocks = std.mem.bytesAsSlice(LanePixels, std.mem.sliceAsBytes(before_row[0..end]));
         const mask_blocks = std.mem.bytesAsSlice(LaneCells, std.mem.sliceAsBytes(output[0..end]));
         if (after_row.len == 1) {
-            if (maskBackdrop(a, b, before_row, after_row, before_blocks, mask_blocks, row_y, policy)) found = true;
+            if (maskBackdrop(before, after, before_row, after_row, before_blocks, mask_blocks, row_y, policy)) found = true;
         } else {
             const after_blocks = std.mem.bytesAsSlice(LanePixels, std.mem.sliceAsBytes(after_row[0..end]));
             for (before_blocks, after_blocks, mask_blocks, 0..) |*before_block, *after_block, *cells, block| {
                 const x = block * lanes;
-                const pa = pixel.load(before_block);
-                const pb = pixel.load(after_block);
-                const equal = pa == pb;
+                const old = pixel.load(before_block);
+                const new = pixel.load(after_block);
+                const equal = old == new;
                 if (@reduce(.And, equal)) {
                     cells.* = @splat(.clear);
                     continue;
                 }
 
-                if (changedLanes(a, b, before_row, after_row, pa, pb, equal, x, row_y, policy, cells)) found = true;
+                if (changedLanes(before, after, before_row, after_row, old, new, equal, x, row_y, policy, cells)) found = true;
             }
         }
         for (output[end..], end..) |*cell, x| {
-            cell.* = change.scalarChange(a, b, x, row_y, policy);
+            cell.* = change.scalarChange(before, after, x, row_y, policy);
             found = found or cell.* != .clear;
         }
     }
     return found;
 }
 
-noinline fn maskBackdrop(a: SampledRaster, b: SampledRaster, before_row: []const Pixel, after_row: []const Pixel, before_blocks: []const LanePixels, out: []LaneCells, y: usize, policy: change.EdgePolicy) bool {
+noinline fn maskBackdrop(before: SampledRaster, after: SampledRaster, before_row: []const Pixel, after_row: []const Pixel, before_blocks: []const LanePixels, out: []LaneCells, y: usize, policy: change.EdgePolicy) bool {
     const fill: @Vector(lanes, u32) = @splat(@bitCast(after_row[0]));
     var found = false;
     for (before_blocks, out, 0..) |*row, *cells, block| {
@@ -101,30 +101,30 @@ noinline fn maskBackdrop(a: SampledRaster, b: SampledRaster, before_row: []const
         const equal = packed_pixels == fill;
         if (@reduce(.And, equal)) {
             cells.* = @splat(.clear);
-        } else if (changedLanes(a, b, before_row, after_row, packed_pixels, fill, equal, block * lanes, y, policy, cells)) found = true;
+        } else if (changedLanes(before, after, before_row, after_row, packed_pixels, fill, equal, block * lanes, y, policy, cells)) found = true;
     }
     return found;
 }
 
-noinline fn changedLanes(a: SampledRaster, b: SampledRaster, before_row: []const Pixel, after_row: []const Pixel, pa: @Vector(lanes, u32), pb: @Vector(lanes, u32), equal: @Vector(lanes, bool), x: usize, y: usize, policy: change.EdgePolicy, cells: *LaneCells) bool {
-    const fully_opaque = (channelInt(lanes, pa, 3) & channelInt(lanes, pb, 3)) == @as(@Vector(lanes, u32), @splat(255));
+noinline fn changedLanes(before: SampledRaster, after: SampledRaster, before_row: []const Pixel, after_row: []const Pixel, old: @Vector(lanes, u32), new: @Vector(lanes, u32), equal: @Vector(lanes, bool), x: usize, y: usize, policy: change.EdgePolicy, cells: *LaneCells) bool {
+    const fully_opaque = (channelInt(lanes, old, 3) & channelInt(lanes, new, 3)) == @as(@Vector(lanes, u32), @splat(255));
     if (@reduce(.And, selectBool(lanes, equal, fully_opaque))) {
-        const r = channel(lanes, pa, 0) - channel(lanes, pb, 0);
-        const g = channel(lanes, pa, 1) - channel(lanes, pb, 1);
-        const blue = channel(lanes, pa, 2) - channel(lanes, pb, 2);
+        const r = channel(lanes, old, 0) - channel(lanes, new, 0);
+        const g = channel(lanes, old, 1) - channel(lanes, new, 1);
+        const blue = channel(lanes, old, 2) - channel(lanes, new, 2);
         const candidates = distance.yiq(ColorLanes, r, g, blue) > distance.constant(ColorLanes, distance.max_delta);
         // Every lane past the threshold in flat rows is marked changed. In
         // stationary rows this skips classifyCell's faint-speck and
         // stationary-coverage rules; output on the 115 benchmark pairs is
         // unchanged.
-        if (@reduce(.And, candidates) and flatLanes(a, before_row, pa, x, y) and flatLanes(b, after_row, pb, x, y)) {
+        if (@reduce(.And, candidates) and flatLanes(before, before_row, old, x, y) and flatLanes(after, after_row, new, x, y)) {
             cells.* = @splat(.changed);
             return true;
         }
-        return writeChangedLanes(a, b, x, y, policy, .past_threshold, value.laneBits(lanes, candidates), cells);
+        return writeChangedLanes(before, after, x, y, policy, .past_threshold, value.laneBits(lanes, candidates), cells);
     } else {
         const different = @select(bool, equal, @as(@Vector(lanes, bool), @splat(false)), @as(@Vector(lanes, bool), @splat(true)));
-        return writeChangedLanes(a, b, x, y, policy, .differing, value.laneBits(lanes, different), cells);
+        return writeChangedLanes(before, after, x, y, policy, .differing, value.laneBits(lanes, different), cells);
     }
 }
 
