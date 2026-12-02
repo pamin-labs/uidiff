@@ -15,19 +15,21 @@ const scan_bytes = 11;
 const most_significant_bit = 13;
 const bit_planes = most_significant_bit + 1;
 const coefficient_count = 64;
+const start_of_frame_bytes = 13;
+const quantization_segment = "\xff\xdb\x00\x43\x00".* ++ @as([coefficient_count]u8, @splat(1));
+const huffman_tail: [16]u8 = @splat(0);
+const huffman_segment = "\xff\xc4\x00\x26\x00\x01".* ++ huffman_tail ++ "\x10\x01".* ++ huffman_tail;
+const frame_bytes = soi.len + quantization_segment.len + start_of_frame_bytes + huffman_segment.len;
 const progressive_header = frame(.progressive);
 
 /// Builds the common quantization and Huffman tables for a one-block frame.
-pub fn frame(kind: Frame) [124]u8 {
-    const quantization: [64]u8 = @splat(1);
-    const huffman_tail: [16]u8 = @splat(0);
-    return soi ++ "\xff\xdb\x00\x43\x00".* ++ quantization ++ startOfFrame(kind, 1, 1) ++
-        "\xff\xc4\x00\x26\x00\x01".* ++ huffman_tail ++ "\x10\x01".* ++ huffman_tail;
+pub fn frame(kind: Frame) [frame_bytes]u8 {
+    return soi ++ quantization_segment ++ startOfFrame(kind, 1, 1) ++ huffman_segment;
 }
 
 /// A start-of-frame segment for one 8-bit grayscale component of the given
 /// size, sampled 1×1 with quantization table 0.
-pub fn startOfFrame(kind: Frame, width: u16, height: u16) [13]u8 {
+pub fn startOfFrame(kind: Frame, width: u16, height: u16) [start_of_frame_bytes]u8 {
     var segment = [_]u8{ 0xff, @backingInt(kind), 0x00, 0x0b, 0x08, 0, 0, 0, 0, 0x01, 0x01, 0x11, 0x00 };
     std.mem.writeInt(u16, segment[5..7], height, .big);
     std.mem.writeInt(u16, segment[7..9], width, .big);
@@ -36,7 +38,7 @@ pub fn startOfFrame(kind: Frame, width: u16, height: u16) [13]u8 {
 
 /// A start-of-image marker and a start-of-frame segment, the least a
 /// header probe reads.
-pub fn header(kind: Frame, width: u16, height: u16) [soi.len + 13]u8 {
+pub fn header(kind: Frame, width: u16, height: u16) [soi.len + start_of_frame_bytes]u8 {
     return soi ++ startOfFrame(kind, width, height);
 }
 

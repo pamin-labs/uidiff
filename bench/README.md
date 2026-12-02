@@ -55,8 +55,9 @@ in each stage; time and memory claims are measured on the CLI, as above.
 ## README sheets
 
 Build the CLI in ReleaseSafe and pass a corpus directory plus the three pair
-directory names. Each pair contains `before.png` and `after.png` at 2× scale.
-The renderer writes the sheets under `docs/images/` and runs lossless
+directory names. Each pair contains `before.png` and `after.png` captured at
+the scale `scripts/readme-images.py` passes as `--scale` (its `SCALE`). The
+renderer writes the sheets under `docs/images/` and runs lossless
 `oxipng -o max` on each.
 
 ```sh

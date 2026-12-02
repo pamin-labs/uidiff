@@ -1,5 +1,5 @@
 class Uidiff < Formula
-  desc "Align moved screenshot content and box visual changes"
+  desc "$description"
   homepage "$repository"
   version "$version"
   license "MIT"

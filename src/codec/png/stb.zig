@@ -74,9 +74,8 @@ fn begin(allocator: Allocator, header: Header, len: usize, budget_bytes: usize) 
 /// Returns the most bytes stb may hold while decoding an image with this
 /// header from encoded_len bytes, or null past the validated budget_bytes.
 fn budget(header: Header, encoded_len: usize, budget_bytes: usize) ?usize {
-    const width = std.math.add(usize, header.size.width, block_pixels - 1) catch return null;
-    const height = std.math.add(usize, header.size.height, block_pixels - 1) catch return null;
-    const blocks = std.math.mul(usize, width / block_pixels, height / block_pixels) catch return null;
+    // block_pixels is a nonzero constant, so neither division can fail.
+    const blocks = std.math.mul(usize, @divCeil(header.size.width, block_pixels), @divCeil(header.size.height, block_pixels)) catch return null;
     const image = std.math.mul(usize, blocks, block_pixels * block_pixels * @sizeOf(Pixel) * png_image_buffers) catch return null;
     const scaled = std.math.mul(usize, image, header.sample_bytes) catch return null;
     const total = std.math.add(usize, scaled, encoded_len +| fixed_bytes) catch return null;
@@ -107,7 +106,7 @@ test "PNG headers outside the image limits report ImageTooLarge" {
         .{ .width = 0, .height = 17_000, .expected = error.InvalidImage },
     };
     for (cases) |case| {
-        const dimensions: [8]u8 = @splat(0);
+        const dimensions: [png_format.dimensions_bytes]u8 = @splat(0);
         var header = (png_format.header_prefix ++ dimensions ++
             [_]u8{ png_format.sample_depth, @backingInt(png_format.Color.rgba), 0, 0, 0 }).*;
         png_format.writeDimensions(header[png_format.dimensions_offset..][0..png_format.dimensions_bytes], case.width, case.height);

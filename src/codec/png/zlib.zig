@@ -138,7 +138,7 @@ pub const StripStream = struct {
 
     /// Writes the combined Adler-32 checksum as the last IDAT chunk.
     pub fn finish(self: StripStream) Writer.Error!void {
-        var footer: [4]u8 = undefined;
+        var footer: [adler_bytes]u8 = undefined;
         std.mem.writeInt(u32, &footer, self.adler, .big);
         try chunk(self.output, format.idat_type, &footer);
     }
@@ -150,6 +150,11 @@ pub const chunk_bytes = 64 * 1024;
 // Keep initialization and the inflate call in separate functions on ARM64
 // Linux, which measured smaller with Zig 0.17.1. Re-measure on a Zig upgrade.
 const inflate_call: std.builtin.CallModifier = if (builtin.cpu.arch == .aarch64 and builtin.os.tag == .linux) .never_inline else .auto;
+
+/// Bytes of the zlib stream header that precedes the raw deflate data.
+pub const stream_header_bytes = std.compress.flate.Container.zlib.headerSize();
+/// Bytes of the Adler-32 checksum that ends a zlib stream.
+pub const adler_bytes = std.compress.flate.Container.zlib.footerSize();
 
 const window_bits = 15;
 const window_bytes = 1 << window_bits;
@@ -189,8 +194,8 @@ pub fn inflateRows(bytes: []const u8, sink: anytype) memory.Error!bool {
         @compileError("a PNG row sink must provide output(), accept(len) and complete()");
     var chunks: format.Chunks = .{ .remaining = bytes };
     const first = chunks.next() orelse return false;
-    if (first.data.len < 2) return false;
-    const cmf, const flg = first.data[0..2].*;
+    if (first.data.len < stream_header_bytes) return false;
+    const cmf, const flg = first.data[0..stream_header_bytes].*;
     if (cmf & 15 != zlib.Z_DEFLATED or cmf >> 4 > 7 or flg & 32 != 0 or (@as(u16, cmf) * 256 + flg) % 31 != 0) return false;
     var stream: zlib.zng_stream = std.mem.zeroes(zlib.zng_stream);
     stream.zalloc = zalloc;
@@ -207,10 +212,10 @@ pub fn inflateRows(bytes: []const u8, sink: anytype) memory.Error!bool {
 
 fn consumeIdats(chunks: *format.Chunks, first: []const u8, sink: anytype, stream: *zlib.zng_stream) memory.Error!bool {
     var src = first;
-    var head: usize = 2;
+    var head: usize = stream_header_bytes;
     while (true) {
         const available = src.len;
-        const tail: usize = if (chunks.remaining.len == 0) 4 else 0;
+        const tail: usize = if (chunks.remaining.len == 0) adler_bytes else 0;
         if (available < head + tail) return false;
         stream.next_in = src[head..].ptr;
         // The chunk length originates in a validated u32 PNG length.
@@ -299,7 +304,7 @@ test "strip checksums describe the uncompressed bytes in stream order" {
     try stream.write(try strip.compress(first, second, &compressed, .finish));
     try stream.finish();
     try std.testing.expectEqual(std.hash.Adler32.hash(first ++ second), stream.adler);
-    const footer = chunks.written()[chunks.written().len - 8 ..][0..4];
+    const footer = chunks.written()[chunks.written().len - (adler_bytes + @sizeOf(u32)) ..][0..adler_bytes];
     try std.testing.expectEqual(stream.adler, std.mem.readInt(u32, footer, .big));
 }
 
