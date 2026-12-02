@@ -27,6 +27,11 @@ NPM_PACKAGE = f"{NPM_SCOPE}/{PROGRAM}"
 TAP_REPOSITORY = "pamin-labs/homebrew-tap"
 TAP_FORMULA = f"Formula/{PROGRAM}.rb"
 FORMULA_ASSET = Path(TAP_FORMULA).name
+DESCRIPTION = "Align moved screenshot content and box visual changes"
+# The npm launcher, the main package's entry point.
+LAUNCHER = f"{PROGRAM}.cjs"
+# Where a stable release's checksums are also published, under DOWNLOADS and in the mirror.
+LATEST = "latest/download"
 
 
 @dataclass(frozen=True)
@@ -121,7 +126,7 @@ def pack(target, release_version, bin_dir, output):
 
 
 def formula_platforms(release_version, output):
-    url = f"{DOWNLOADS}/download/v{release_version}"
+    url = f"{DOWNLOADS}/{tag_path(release_version)}"
     lines = []
     for os in ("macos", "linux"):
         lines.append(f"  on_{os} do")
@@ -143,7 +148,8 @@ def formula_platforms(release_version, output):
 def finalize(release_version, output):
     template = Template(Path(__file__).with_name("uidiff.rb.in").read_text())
     formula = template.substitute(
-        version=release_version, repository=REPOSITORY, platforms=formula_platforms(release_version, output)
+        version=release_version, description=DESCRIPTION, repository=REPOSITORY,
+        platforms=formula_platforms(release_version, output),
     )
     (output / FORMULA_ASSET).write_text(formula)
     for installer in INSTALLERS:
@@ -161,12 +167,17 @@ def write_checksums(output, assets):
     return manifest
 
 
+def tag_path(release_version):
+    """The release's directory under DOWNLOADS and in the mirror."""
+    return f"download/v{release_version}"
+
+
 def tagged_dir(release_version, output):
-    return output / "download" / f"v{release_version}"
+    return output / tag_path(release_version)
 
 
 def publish_latest(sums, output):
-    latest = output / "latest" / "download"
+    latest = output / LATEST
     latest.mkdir(parents=True, exist_ok=True)
     shutil.copy2(sums, latest / sums.name)
 
@@ -224,15 +235,15 @@ def npm_packages(release_version, binaries, output):
     write_manifest(main, {
         **shared,
         "name": NPM_PACKAGE,
-        "description": "Align moved screenshot content and box visual changes",
+        "description": DESCRIPTION,
         "keywords": ["screenshot", "diff", "visual-regression", "visual-testing", "image-diff", "cli"],
         "homepage": REPOSITORY,
-        "bin": {"uidiff": "uidiff.cjs"},
-        "files": ["uidiff.cjs", "README.md", *NOTICES],
+        "bin": {PROGRAM: LAUNCHER},
+        "files": [LAUNCHER, "README.md", *NOTICES],
         "optionalDependencies": {target.npm_name: release_version for target in TARGETS},
         "uidiffNative": {target.npm_platform: target.npm_name for target in TARGETS},
     })
-    shutil.copy2(ROOT / "npm/uidiff/uidiff.cjs", main / "uidiff.cjs")
+    shutil.copy2(ROOT / "npm" / PROGRAM / LAUNCHER, main / LAUNCHER)
     # npm shows the package's own README and resolves its relative images against the repository.
     shutil.copy2(ROOT / "README.md", main / "README.md")
     return [*publish_order, main]

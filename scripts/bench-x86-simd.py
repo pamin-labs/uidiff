@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 from binary_sections import measure
+from release.package import Target
 
 CLI_ROUNDS = 25
 
@@ -37,7 +38,8 @@ def build(step, variant="all_levels", *options):
 
 def bench_simd():
     sizes = {}
-    executable = "uidiff.exe" if platform.system() == "Windows" else "uidiff"
+    # Target names its binary by the OS field alone.
+    executable = Target(f"x86_64-{platform.system().lower()}").binary
     with tempfile.TemporaryDirectory(prefix="uidiff-simd-") as scratch:
         build("bench-variants", "shipped", "--prefix", scratch)
         variants = tuple(json.loads((Path(scratch) / "x86-simd-variants.json").read_text()))
@@ -89,10 +91,11 @@ def bench_lto():
         raise SystemExit("The LTO comparison requires x86-64 Linux or Windows")
     if system == "Windows":
         from windows_process import timed_process
-        target, executable = "-Dtarget=x86_64-windows", "uidiff.exe"
+        zig_target = "x86_64-windows"
     else:
         timed_process = timed_linux
-        target, executable = "-Dtarget=x86_64-linux-musl", "uidiff"
+        zig_target = "x86_64-linux-musl"
+    target, executable = f"-Dtarget={zig_target}", Target(zig_target).binary
 
     with tempfile.TemporaryDirectory(prefix="uidiff-lto-") as scratch:
         root = Path(scratch)
