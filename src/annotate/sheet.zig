@@ -164,7 +164,7 @@ pub const Rows = struct {
                 line.text(labels.detail_kind_x, rows.y + labels.detail_kind_offset, region_detail.mark().name(), .regular, labels.body_size, secondary);
                 for (&close_ups.crops.values, &sheet_plan.sources.values, &sheet_plan.detail_x.values) |crop, *source, x| {
                     const slot: value.SheetRect = .{ .x = x, .y = rows.y, .width = sheet_plan.detail_slot_width, .height = rows.height };
-                    drawDetail(line, crop, source.image, slot, region_detail.mark(), pane_layout);
+                    drawDetail(line, crop, source.image, &slot, region_detail.mark(), pane_layout);
                 }
                 break;
             }
