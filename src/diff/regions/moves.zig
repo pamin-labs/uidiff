@@ -29,9 +29,9 @@ pub fn keepMoves(moves: []value.Move, edits: []const Region, scale: value.Scale,
     for (moves) |move| {
         if (@as(f64, @floatFromInt(move.before.height)) < minimum) continue;
         const explained = if (move.shift() <= scroll_px)
-            insideEdit(&mostlyCovers, move, edits, slack)
+            insideEdit(mostlyCovers, move, edits, slack)
         else
-            insideEdit(&covers, move, edits, slack);
+            insideEdit(covers, move, edits, slack);
         if (explained) continue;
         moves[kept] = move;
         kept += 1;
@@ -59,7 +59,7 @@ pub fn trimBlankTails(moves: []value.Move, pair: value.Pair, scale: Scale) void 
 }
 
 /// Whether some padded edit explains both sides of a move under `explains`.
-fn insideEdit(explains: *const fn (Box, value.RowRange, value.ColumnRange, f64) bool, move: value.Move, edits: []const Region, slack: f64) bool {
+fn insideEdit(comptime explains: fn (Box, value.RowRange, value.ColumnRange, f64) bool, move: value.Move, edits: []const Region, slack: f64) bool {
     for (edits) |edit| {
         const before = edit.before orelse continue;
         const after = edit.after orelse continue;
