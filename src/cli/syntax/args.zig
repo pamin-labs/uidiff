@@ -133,9 +133,8 @@ pub fn parse(arena: Allocator, args: []const [:0]const u8) Allocator.Error!Parse
     return .{ .command = .{ .compare = list[0..count] } };
 }
 
-/// Parses arguments the fuzzer builds; the CLI's one fuzz target calls it
-/// and returns its result, so it shares that callback's anyerror!void.
-pub fn fuzzParse(_: void, smith: *std.testing.Smith) anyerror!void {
+/// Parses arguments the fuzzer builds; the CLI's one fuzz target calls it.
+pub fn fuzzParse(_: void, smith: *std.testing.Smith) (Allocator.Error || error{ TestExpectedEqual, TestUnexpectedResult })!void {
     var storage: [max_fuzz_args][max_fuzz_arg_bytes + 1]u8 = undefined;
     var args: [max_fuzz_args][:0]const u8 = undefined;
     const count = smith.valueRangeAtMost(u8, 0, max_fuzz_args);
