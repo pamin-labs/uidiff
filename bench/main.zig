@@ -105,11 +105,11 @@ fn measureStages(io: Io, clock: Io.Clock, allocator: std.mem.Allocator, before_p
     defer after.deinit();
     var result = try uidiff.compare(allocator, .{ .before = before.image, .after = after.image }, options);
     defer result.deinit(allocator);
-    for (&stages.sheet) |*sheet_time| {
+    for (&stages.sheet) |*sheet_ms| {
         encoded.clearRetainingCapacity();
         const sheet_start = Io.Clock.Timestamp.now(io, clock);
         try uidiff.encodeSheet(io, allocator, .{ .before = before.image, .after = after.image }, result.findings(), &encoded.writer);
-        sheet_time.* = elapsed(sheet_start, io);
+        sheet_ms.* = elapsed(sheet_start, io);
         stages.sheet_bytes = encoded.written().len;
     }
 }
