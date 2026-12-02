@@ -107,14 +107,15 @@ pub fn wedgeTop(details: []const Detail, move: Move) ?usize {
     };
     const low = @min(move.before.y, move.after.y);
     const high = @max(move.before.y, move.after.y);
+    const reach_top = low -| move.shift();
     // A box meets the rows reach_low through reach_high, both included.
-    const reach_low: f64 = @floatFromInt(low -| (high - low));
+    const reach_low: f64 = @floatFromInt(reach_top);
     const reach_high: f64 = @floatFromInt(high);
     for (details) |region_detail| {
         if (region_detail.region.kind() != kind) continue;
         if (region_detail.region.boxOn(side)) |box| {
             if (box.y >= 0 and box.y <= reach_high and box.bottom() >= reach_low) {
-                return @max(low -| (high - low), @min(low, @as(usize, @intFromFloat(box.y))));
+                return @max(reach_top, @min(low, @as(usize, @intFromFloat(box.y))));
             }
         }
     }
