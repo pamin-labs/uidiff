@@ -113,7 +113,8 @@ pub const Collector = struct {
 
     fn cells(size: Size, gap_px: usize) usize {
         // Two boxes on the same side cannot survive in the same grid cell.
-        return (1 + (size.width - 1) / (gap_px + 1)) * (1 + (size.height - 1) / (gap_px + 1));
+        // The cell side gap_px + 1 is positive.
+        return @divCeil(size.width, gap_px + 1) * @divCeil(size.height, gap_px + 1);
     }
 
     fn absorb(self: *Collector, incoming: candidate.Candidate) candidate.Candidate {
