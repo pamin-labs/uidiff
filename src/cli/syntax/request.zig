@@ -41,8 +41,9 @@ pub fn parseLine(arena: Allocator, line: []const u8) ParseError!Request {
     return request;
 }
 
-/// Parses a request line the fuzzer builds; the CLI's one fuzz target calls it.
-pub fn fuzzParseLine(_: void, smith: *std.testing.Smith) !void {
+/// Parses a request line the fuzzer builds; the CLI's one fuzz target calls
+/// it and returns its result, so it shares that callback's anyerror!void.
+pub fn fuzzParseLine(_: void, smith: *std.testing.Smith) anyerror!void {
     var storage: [max_fuzz_line_bytes]u8 = undefined;
     const line = storage[0..smith.slice(&storage)];
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);

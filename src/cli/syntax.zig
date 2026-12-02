@@ -14,7 +14,8 @@ pub const usage = args.usage;
 
 /// Parses arguments or a request line the fuzzer builds. The fuzzer runs one
 /// fuzz test per test binary, so both parsers share the CLI's one target.
-pub fn fuzz(_: void, smith: *std.testing.Smith) !void {
+/// std.testing.fuzz requires a callback returning anyerror!void.
+pub fn fuzz(_: void, smith: *std.testing.Smith) anyerror!void {
     if (smith.value(bool)) return args.fuzzParse({}, smith);
     return request.fuzzParseLine({}, smith);
 }
