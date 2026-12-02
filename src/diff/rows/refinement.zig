@@ -40,15 +40,15 @@ pub fn refineElements(before: band.Keys, after: band.Keys, bounds: band.Bounds, 
     if (bands.len < 2) return;
     recoverGrowingEdits(sample.*, bounds.scroll_px, bands);
     refineMixedPaths(sample.*, bounds.scroll_px, bands);
+    const row_keys: band.KeyPair = .{ .before = before, .after = after };
     for (bands[0 .. bands.len - 1], bands[1..]) |*row_band, next| {
         if (row_band.mode != .regular or @min(row_band.removed, row_band.inserted) != 0) continue;
-        const inserted = row_band.inserted != 0;
+        const side: value.Side = if (row_band.inserted != 0) .after else .before;
         const count = @max(row_band.removed, row_band.inserted);
         if (count <= 2 * bounds.scroll_px or @min(next.removed, next.inserted) < count / 2) continue;
         if (next.before != row_band.rows(.before).end() or next.after != row_band.rows(.after).end()) continue;
-        const shorter = if (inserted) before else after;
-        const longer = if (inserted) after else before;
-        const side: value.Side = if (inserted) .after else .before;
+        const shorter = row_keys.get(side.other());
+        const longer = row_keys.get(side);
         const image = sample.pair.get(side);
         const original = row_band.rows(side).y;
         const aligned = row_band.rows(side.other()).y;

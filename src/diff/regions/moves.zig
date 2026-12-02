@@ -28,7 +28,11 @@ pub fn keepMoves(moves: []value.Move, edits: []const Region, scale: value.Scale,
     var kept: usize = 0;
     for (moves) |move| {
         if (@as(f64, @floatFromInt(move.before.height)) < minimum) continue;
-        if (insideEdit(move, edits, slack, move.shift() <= scroll_px)) continue;
+        const explained = if (move.shift() <= scroll_px)
+            insideEdit(mostlyCovers, move, edits, slack)
+        else
+            insideEdit(covers, move, edits, slack);
+        if (explained) continue;
         moves[kept] = move;
         kept += 1;
     }
@@ -54,29 +58,38 @@ pub fn trimBlankTails(moves: []value.Move, pair: value.Pair, scale: Scale) void 
     }
 }
 
-fn insideEdit(move: value.Move, edits: []const Region, slack: f64, short_shift: bool) bool {
+/// Whether some padded edit explains both sides of a move under `explains`.
+fn insideEdit(comptime explains: fn (Box, value.RowRange, value.ColumnRange, f64) bool, move: value.Move, edits: []const Region, slack: f64) bool {
     for (edits) |edit| {
         const before = edit.before orelse continue;
         const after = edit.after orelse continue;
-        if (containsMove(before, move.before, move, slack, short_shift) and
-            containsMove(after, move.after, move, slack, short_shift)) return true;
+        if (explains(before, move.before, move.columns, slack) and
+            explains(after, move.after, move.columns, slack)) return true;
     }
     return false;
 }
 
-fn containsMove(box: Box, rows: value.RowRange, move: value.Move, slack: f64, short_shift: bool) bool {
+// Sub-scroll offsets at an edited edge can extend into the next alignment
+// band. The edit still explains a short shift whose rows it mostly overlaps.
+fn mostlyCovers(box: Box, rows: value.RowRange, columns: value.ColumnRange, slack: f64) bool {
+    if (!sharesColumns(box, columns)) return false;
     const top: f64 = @floatFromInt(rows.y);
     const bottom: f64 = @floatFromInt(rows.end());
-    const left: f64 = @floatFromInt(move.columns.x);
-    const right: f64 = @floatFromInt(move.columns.end());
-    if (left >= box.right() or right <= box.x) return false;
-    // Sub-scroll offsets at an edited edge can extend into the next
-    // alignment band. The edit still explains their overlapping rows.
-    if (short_shift) {
-        const overlap = @min(bottom, box.bottom() + slack) - @max(top, box.y - slack);
-        return 2 * overlap > bottom - top;
-    }
+    const overlap = @min(bottom, box.bottom() + slack) - @max(top, box.y - slack);
+    return 2 * overlap > bottom - top;
+}
+
+fn covers(box: Box, rows: value.RowRange, columns: value.ColumnRange, slack: f64) bool {
+    if (!sharesColumns(box, columns)) return false;
+    const top: f64 = @floatFromInt(rows.y);
+    const bottom: f64 = @floatFromInt(rows.end());
     return top >= box.y - slack and bottom <= box.bottom() + slack;
+}
+
+fn sharesColumns(box: Box, columns: value.ColumnRange) bool {
+    const left: f64 = @floatFromInt(columns.x);
+    const right: f64 = @floatFromInt(columns.end());
+    return left < box.right() and right > box.x;
 }
 
 fn blankTail(move: value.Move, pair: value.Pair) usize {

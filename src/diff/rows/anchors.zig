@@ -15,6 +15,14 @@ pub const Backgrounds = struct {
     pub fn isContent(self: *const Backgrounds, key: u64) bool {
         return key != self.before and key != self.after;
     }
+
+    /// Returns the background key of the selected side.
+    pub fn get(self: *const Backgrounds, side: value.Side) ?u64 {
+        return switch (side) {
+            .before => self.before,
+            .after => self.after,
+        };
+    }
 };
 
 /// Checks whether at least one anchor contains distinct moved content.

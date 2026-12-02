@@ -141,6 +141,35 @@ pub const Side = enum {
     }
 };
 
+/// The index a search or probe moves along: a column (x) or a row (y).
+pub const Axis = enum {
+    row,
+    column,
+
+    /// Returns the other axis.
+    pub fn other(self: Axis) Axis {
+        return switch (self) {
+            .row => .column,
+            .column => .row,
+        };
+    }
+
+    /// Returns a rectangle's first coordinate and exclusive end along this
+    /// axis. `rect` is a `Box` or a whole-pixel rectangle: any value with
+    /// fields `x` and `y` and methods `right` and `bottom` in one numeric type.
+    pub fn extent(axis: Axis, rect: anytype) [2]@TypeOf(rect.x) {
+        const Rect = @TypeOf(rect);
+        comptime {
+            if (!@hasField(Rect, "x") or !@hasField(Rect, "y") or !@hasDecl(Rect, "right") or !@hasDecl(Rect, "bottom"))
+                @compileError("Axis.extent needs fields x and y and methods right and bottom, not " ++ @typeName(Rect));
+        }
+        return switch (axis) {
+            .column => .{ rect.x, rect.right() },
+            .row => .{ rect.y, rect.bottom() },
+        };
+    }
+};
+
 /// Source dimensions per side, which caller-built regions and moves are checked against.
 pub const Sizes = std.EnumArray(Side, Size);
 

@@ -3,7 +3,7 @@ const std = @import("std");
 const value = @import("../../value.zig");
 const geometry = @import("../geometry.zig");
 const SheetRect = value.SheetRect;
-const Axis = geometry.Axis;
+const Axis = value.Axis;
 
 const Search = struct { result: ?SheetRect = null, distance: usize };
 const gap = 6;
