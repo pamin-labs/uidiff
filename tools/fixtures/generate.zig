@@ -235,7 +235,7 @@ fn generate(io: Io, allocator: Allocator, out: Io.Dir, comptime spec: cases.Case
     defer allocator.free(moves);
     for (moves, comparison.moves) |*move, found| move.* = .convert(found);
     const block: ?MovedBlock = if (settings) base.movedBlock(inserted, insert_y, cutoff, palette.background) else null;
-    try checkMoves(moves, drawnShift(spec.change), block);
+    try checkMoves(comparison.moves, drawnShift(spec.change), block);
     const expected: report.Report = .{ .version = report.version, .regions = regions, .width = base.width, .height = base.height, .moves = moves, .revealed = shown };
     var output = Io.Writer.Allocating.init(allocator);
     defer output.deinit();
@@ -308,15 +308,14 @@ fn drawnShift(change: cases.Change) ?isize {
 
 /// The drawing fixes how far the rows moved and, where it moves one block,
 /// its columns and the rows the move must cover and stay within.
-fn checkMoves(moves: []const report.Move, shift: ?isize, block: ?MovedBlock) error{UnexpectedMoves}!void {
+fn checkMoves(moves: []const uidiff.Move, shift: ?isize, block: ?MovedBlock) error{UnexpectedMoves}!void {
     const expected = shift orelse return if (moves.len == 0) {} else error.UnexpectedMoves;
     if (moves.len != 1) return error.UnexpectedMoves;
     const move = moves[0];
-    const found = @as(isize, @intCast(move.after.y)) - @as(isize, @intCast(move.before.y));
-    if (found != expected * cases.scale or move.before.height != move.after.height) return error.UnexpectedMoves;
+    if (move.displacement() != expected * cases.scale or move.before.height != move.after.height) return error.UnexpectedMoves;
     const drawn = block orelse return;
-    const end = move.before.y + move.before.height;
-    if (move.x != drawn.x or move.width != drawn.width) return error.UnexpectedMoves;
+    const end = move.before.end();
+    if (move.columns.x != drawn.x or move.columns.width != drawn.width) return error.UnexpectedMoves;
     if (move.before.y < drawn.first or move.before.y > drawn.ink_first or end < drawn.ink_end or end > drawn.end) return error.UnexpectedMoves;
 }
 
@@ -357,11 +356,11 @@ fn save(io: Io, allocator: Allocator, out: Io.Dir, path: []const u8, format: cas
 test "moves must match the drawn block's columns and cover its ink" {
     const block: MovedBlock = .{ .x = 40, .width = 100, .first = 20, .end = 120, .ink_first = 28, .ink_end = 112 };
     const shift = 10;
-    const valid: report.Move = .{ .before = .{ .y = 24, .height = 92 }, .after = .{ .y = 24 + shift * cases.scale, .height = 92 }, .x = 40, .width = 100 };
+    const valid: uidiff.Move = .{ .before = .{ .y = 24, .height = 92 }, .after = .{ .y = 24 + shift * cases.scale, .height = 92 }, .columns = .{ .x = 40, .width = 100 } };
     try checkMoves(&.{valid}, shift, block);
-    var invalid: [4]report.Move = @splat(valid);
-    invalid[0].x = 41;
-    invalid[1].width = 99;
+    var invalid: [4]uidiff.Move = @splat(valid);
+    invalid[0].columns.x = 41;
+    invalid[1].columns.width = 99;
     invalid[2].before.y = 29;
     invalid[2].after.y = 29 + shift * cases.scale;
     invalid[3].before.height = 97;
