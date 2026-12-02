@@ -21,20 +21,20 @@ pub const Placement = struct {
     left: usize,
     rows: union(enum) { paired: struct { before: usize, after: usize }, before: usize, after: usize },
 
-    fn stationary(self: Placement) bool {
-        return switch (self.rows) {
-            .paired => |rows| rows.before == rows.after,
-            else => false,
-        };
-    }
-
-    // Translates an extent found in the mask to device pixels on each side.
-    fn place(self: Placement, found: value.PixelRect) Region {
+    /// Translates an extent found in the mask to device pixels on each side.
+    pub fn place(self: Placement, found: value.PixelRect) Region {
         const box = Box.fromPixels(self.left + found.x, found.y, found.width, found.height);
         return switch (self.rows) {
             .paired => |rows| .{ .before = translated(box, rows.before), .after = translated(box, rows.after) },
             .before => |y| .{ .before = translated(box, y) },
             .after => |y| .{ .after = translated(box, y) },
+        };
+    }
+
+    fn stationary(self: Placement) bool {
+        return switch (self.rows) {
+            .paired => |rows| rows.before == rows.after,
+            else => false,
         };
     }
 };

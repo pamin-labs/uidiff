@@ -179,11 +179,8 @@ fn findReplacement(collector: *const Collector, scope: Scope, band: rows.Band) ?
     }
     if (!inside or !collector.supports(pixels_changed)) return null;
     // Inside means at least one changed pixel was included.
-    const found = changed.rect().?;
-    return .{
-        .before = Box.fromPixels(left + found.x, first_before + found.y, found.width, found.height),
-        .after = Box.fromPixels(left + found.x, first_after + found.y, found.width, found.height),
-    };
+    const placement: regions.Placement = .{ .left = left, .rows = .{ .paired = .{ .before = first_before, .after = first_after } } };
+    return placement.place(changed.rect().?);
 }
 
 // Alignment pairs rows on equal keys alone, and keys can collide, so a key
