@@ -92,6 +92,8 @@ fn adjacentOnPaint(mark: SheetRect, image: Image, crop: Crop, diameter: usize, o
     // the mark slides across columns.
     for (around, [_]Axis{ .column, .row, .column, .row }) |bounds, axis| {
         const initial = placement.place(mark, bounds, diameter, obstacles) orelse continue;
+        // The probes step half a badge from the centered start and stay in
+        // the lane centeredAlong clamps to.
         const radius = diameter / 2;
         const low, const bounds_end = axis.extent(bounds);
         const high = bounds_end - diameter;

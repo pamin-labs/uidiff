@@ -31,15 +31,18 @@ pub const Crop = struct {
     source: PixelRect,
     target: SheetRect,
 
-    /// Returns the source column or row that target position at, counted
-    /// from the target's first along the axis, shows.
+    /// Returns the source column or row at which target position `at` (0 is
+    /// the target's first column or row) starts, rounding down. `at` may
+    /// equal the target's length, giving the source's end. The target is
+    /// nonempty along the axis.
     pub fn sourceAt(self: Crop, axis: Axis, at: usize) usize {
         const first, const source_length, const target_length = self.along(axis);
         return first + sampleAt(at, source_length, target_length);
     }
 
-    /// Returns the end of the source columns or rows that the target
-    /// positions before end, counted as in sourceAt, touch.
+    /// Returns the end of the source columns or rows that the first `end`
+    /// target positions cover, rounding up. The target is nonempty along the
+    /// axis.
     pub fn sourceEnd(self: Crop, axis: Axis, end: usize) usize {
         const first, const source_length, const target_length = self.along(axis);
         return first + @divCeil(end * source_length, target_length);
@@ -246,10 +249,10 @@ pub const focus_caption_height = 36;
 /// Vertical space between consecutive detail rows.
 pub const detail_gap: BaseUnit = .init(30);
 
-/// Returns the source index that target position at shows when
+/// Returns the source index at which target position `at` starts when
 /// source_length pixels are drawn over target_length, rounding down: the one
-/// sampling rule of panes, close-ups and leader checks. target_length is
-/// positive.
+/// sampling rule of panes, close-ups and leader checks. `at` may equal
+/// target_length, giving source_length. target_length is positive.
 pub fn sampleAt(at: usize, source_length: usize, target_length: usize) usize {
     return at * source_length / target_length;
 }
