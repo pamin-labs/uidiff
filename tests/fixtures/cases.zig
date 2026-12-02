@@ -1,7 +1,9 @@
 //! Declares the generated fixture variations and file names.
 const std = @import("std");
 
-/// Which image in a comparison pair to use.
+/// Which image in a comparison pair to use. A copy of `uidiff.Side`, since
+/// this module builds without `uidiff`; a test in tools/fixtures/generate.zig
+/// keeps the two equal.
 pub const Side = enum { before, after };
 /// File suffixes for the supported fixture encoders.
 pub const Format = enum { png, jpg, webp };
