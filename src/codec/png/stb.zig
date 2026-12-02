@@ -106,7 +106,7 @@ test "PNG headers outside the image limits report ImageTooLarge" {
         .{ .width = 0, .height = 17_000, .expected = error.InvalidImage },
     };
     for (cases) |case| {
-        const dimensions: [8]u8 = @splat(0);
+        const dimensions: [png_format.dimensions_bytes]u8 = @splat(0);
         var header = (png_format.header_prefix ++ dimensions ++
             [_]u8{ png_format.sample_depth, @backingInt(png_format.Color.rgba), 0, 0, 0 }).*;
         png_format.writeDimensions(header[png_format.dimensions_offset..][0..png_format.dimensions_bytes], case.width, case.height);

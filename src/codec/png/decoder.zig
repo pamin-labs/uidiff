@@ -52,7 +52,7 @@ test "PNG filters preserve RGB8 and RGBA8 across streaming and fallback" {
             defer output.deinit();
             try streams.writePng(allocator, &output.writer, size, color, filtered[0 .. filters.len * (1 + row_bytes)]);
             const header = try stb.probe(output.written());
-            for (filters) |filter_byte| if (filter_byte > @backingInt(png_format.Filter.paeth)) {
+            for (filters) |filter_byte| if (filter_byte >= filter_count) {
                 try std.testing.expectEqual(@as(?[]value.Pixel, null), try loadStreaming(allocator, output.written(), header, value.max_decode_bytes));
                 try std.testing.expectError(error.InvalidImage, decode(allocator, output.written(), header, value.max_decode_bytes));
                 return;
@@ -205,8 +205,8 @@ test "RGB8 preserves legacy checksum tolerance" {
     const changed = try allocator.dupe(u8, encoded.written());
     defer allocator.free(changed);
     // Alter both the zlib checksum payload and the following PNG CRC.
-    changed[idat + 8 + len - 1] ^= 1;
-    changed[idat + 8 + len] ^= 1;
+    changed[idat + png_format.chunk_prefix + len - 1] ^= 1;
+    changed[idat + png_format.chunk_prefix + len] ^= 1;
     const found = try decode(allocator, changed, streams.single_rgb_header, value.max_decode_bytes);
     defer memory.freeBlock(@constCast(found.ptr));
     try std.testing.expectEqual(streams.single_rgb_pixel, found[0]);
@@ -287,8 +287,8 @@ test "Gray8 and indexed PNG reconstruct every filter across split IDATs" {
     const max_width = 259;
     var samples: [height * max_width]u8 = undefined;
     var filtered: [height * (1 + max_width)]u8 = undefined;
-    var colors: [256 * 3]u8 = undefined;
-    var alphas: [256]u8 = undefined;
+    var colors: [scanlines.max_palette_entries * scanlines.palette_entry_bytes]u8 = undefined;
+    var alphas: [scanlines.max_palette_entries]u8 = undefined;
     var rows: Writer.Allocating = .init(allocator);
     defer rows.deinit();
     var png: Writer.Allocating = .init(allocator);
@@ -438,8 +438,8 @@ test "fuzz streaming PNG reconstruction" {
             switch (profile) {
                 .indexed => {
                     // Every reconstructed byte must name a defined palette entry.
-                    var colors: [256 * 3]u8 = undefined;
-                    var alphas: [256]u8 = undefined;
+                    var colors: [scanlines.max_palette_entries * scanlines.palette_entry_bytes]u8 = undefined;
+                    var alphas: [scanlines.max_palette_entries]u8 = undefined;
                     for (&colors) |*sample| sample.* = smith.value(u8);
                     const alpha_count = smith.valueRangeAtMost(u16, 1, alphas.len);
                     for (alphas[0..alpha_count]) |*sample| sample.* = smith.value(u8);

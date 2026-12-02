@@ -183,10 +183,10 @@ const InPlace = struct {
 
 const channels = @sizeOf(value.Pixel);
 const rgb_samples = format.Color.rgb.samples();
-// A PLTE entry is one red, green and blue byte.
-const palette_entry_bytes = 3;
-// An 8-bit sample indexes at most this many palette entries.
-const max_palette_entries = 256;
+/// A PLTE entry is one red, green and blue byte.
+pub const palette_entry_bytes = 3;
+/// An 8-bit sample indexes at most this many palette entries.
+pub const max_palette_entries = 256;
 const rgb_block_bytes = scanline_bytes / channels * rgb_samples;
 // The larger span amortizes dictionary updates on Apple silicon.
 const inflate_bytes = if (builtin.os.tag == .macos and builtin.cpu.arch == .aarch64) 64 * 1024 else 32 * 1024;

@@ -170,9 +170,13 @@ test "only complete 8-bit Huffman frame headers are accepted" {
     var header = jpeg.header(.progressive, 2, 1);
     try std.testing.expectEqual(Size{ .width = 2, .height = 1 }, (try probe(&header)).size);
     try std.testing.expectError(error.InvalidImage, probe(header[0 .. header.len - 1]));
-    header[6] = 12;
+    // The frame segment follows the start-of-image marker: its marker prefix,
+    // its marker, then the length that the field offsets count from.
+    const marker_index = soi.len + @sizeOf(u8);
+    const precision_index = marker_index + @sizeOf(u8) + precision_offset;
+    header[precision_index] = 12;
     try std.testing.expectError(error.InvalidImage, probe(&header));
-    header[6] = sample_precision;
+    header[precision_index] = sample_precision;
     const supported = header;
     const refused = [_][2]u8{
         .{ lossless_frame, lossless_frame },
@@ -182,7 +186,7 @@ test "only complete 8-bit Huffman frame headers are accepted" {
     };
     for (refused) |markers| {
         for (markers[0]..markers[1] + 1) |marker| {
-            header[3] = @intCast(marker);
+            header[marker_index] = @intCast(marker);
             try std.testing.expectError(error.InvalidImage, probe(&(header ++ supported[2..].*)));
         }
     }

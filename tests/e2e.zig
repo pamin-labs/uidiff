@@ -292,7 +292,7 @@ test "a wide source uses the preview bounds and rejects a truncated input" {
     try status(preview, 0);
     const sheet = try tmp.dir.readFileAlloc(testing.io, "sheet.png", allocator, .limited(uidiff.max_encoded_bytes));
     defer allocator.free(sheet);
-    try tmp.dir.writeFile(testing.io, .{ .sub_path = "wide.png", .data = encoded.written()[0..41] });
+    try tmp.dir.writeFile(testing.io, .{ .sub_path = "wide.png", .data = encoded.written()[0 .. png_format.header_end + png_format.chunk_prefix] });
 
     const result = try run(.{ .dir = tmp.dir }, 4, .{ "wide.png", "wide.png", "--annotate", "sheet.png" });
     defer free(result);
