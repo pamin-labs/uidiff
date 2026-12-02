@@ -350,16 +350,6 @@ fn expectDecodes(allocator: Allocator, bytes: []const u8, expected: []const valu
     try std.testing.expectEqualSlices(value.Pixel, expected, decoded);
 }
 
-/// Test helper: a sheet above the strip threshold, patterned so its rows
-/// differ. The caller owns the pixels.
-fn stripImage(allocator: Allocator, alpha: u8) Allocator.Error!Image {
-    const width = 1291;
-    const height = 1633;
-    const pixels = try allocator.alloc(value.Pixel, width * height);
-    for (pixels, 0..) |*pixel, i| pixel.* = .{ @intCast(i % 251), @intCast(i / width % 199), @intCast(i % 149), alpha };
-    return .{ .width = width, .height = height, .pixels = pixels };
-}
-
 test "an encoded image starts with the PNG signature and ends with IEND" {
     const pixels = [_]value.Pixel{ .{ 1, 2, 3, 255 }, .{ 4, 5, 6, 128 } };
     var out: Writer.Allocating = .init(std.testing.allocator);
@@ -472,7 +462,8 @@ test "sheets below the parallel threshold use the serial encoder" {
 
 test "a sheet above the strip threshold has the same bytes with or without an Io" {
     const allocator = std.testing.allocator;
-    const image = try stripImage(allocator, 255);
+    const streams = @import("streams.zig");
+    const image = try streams.stripImage(allocator, 255);
     defer allocator.free(image.pixels);
     var outputs: [2]Writer.Allocating = .{ .init(allocator), .init(allocator) };
     defer for (&outputs) |*output| output.deinit();
@@ -483,7 +474,8 @@ test "a sheet above the strip threshold has the same bytes with or without an Io
 
 test "a failing writer stops parallel strips and releases every buffer" {
     const allocator = std.testing.allocator;
-    const image = try stripImage(allocator, 101);
+    const streams = @import("streams.zig");
+    const image = try streams.stripImage(allocator, 101);
     defer allocator.free(image.pixels);
     // Room for the header and part of the first strip only.
     var buffer: [64 * 1024]u8 = undefined;
@@ -495,8 +487,9 @@ test "overlapped strip compression reconstructs RGBA and RGB rows across worker 
     const allocator = std.testing.allocator;
     var output: Writer.Allocating = .init(allocator);
     defer output.deinit();
+    const streams = @import("streams.zig");
     for ([_]u8{ 255, 101 }) |alpha| {
-        const image = try stripImage(allocator, alpha);
+        const image = try streams.stripImage(allocator, alpha);
         defer allocator.free(image.pixels);
         output.clearRetainingCapacity();
         try encodeRows(std.testing.io, allocator, image.size(), BorrowedRows{ .image = image }, &output.writer);

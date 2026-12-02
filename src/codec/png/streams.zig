@@ -1,5 +1,5 @@
-//! Writes the synthetic PNG streams of the decoder's tests. Only test
-//! declarations import it.
+//! Writes the synthetic PNG streams of the decoder's tests and builds the
+//! encoder's strip-test image. Only test declarations import it.
 const std = @import("std");
 const zlib = @import("zlib.zig");
 const value = @import("../../value.zig");
@@ -86,6 +86,16 @@ pub fn splitIdat(out: *Writer, prefix: []const u8, data: []const u8, at: usize) 
     try zlib.chunk(out, png_format.idat_type, "");
     try zlib.chunk(out, png_format.idat_type, data[at..]);
     try zlib.chunk(out, png_format.iend_type, "");
+}
+
+/// A sheet above the encoder's strip threshold, patterned so its rows
+/// differ. The caller owns the pixels.
+pub fn stripImage(allocator: Allocator, alpha: u8) Allocator.Error!value.Image {
+    const width = 1291;
+    const height = 1633;
+    const pixels = try allocator.alloc(value.Pixel, width * height);
+    for (pixels, 0..) |*pixel, i| pixel.* = .{ @intCast(i % 251), @intCast(i / width % 199), @intCast(i % 149), alpha };
+    return .{ .width = width, .height = height, .pixels = pixels };
 }
 
 test {
