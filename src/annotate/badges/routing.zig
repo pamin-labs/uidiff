@@ -96,7 +96,7 @@ fn adjacentOnPaint(mark: SheetRect, image: Image, crop: Crop, diameter: usize, o
         const low, const bounds_end = axis.extent(bounds);
         const high = bounds_end - diameter;
         const first, const end = axis.extent(mark);
-        const at = std.math.clamp((first + (end - first) / 2) -| radius, low, high);
+        const at = placement.centeredAlong(axis, mark, bounds, diameter);
         const placed = axis.extent(initial)[0];
         for ([_]usize{ at, @max(low, at -| radius), @min(high, at + radius), placed }) |along| {
             if (along >= end or along + diameter <= first) continue;
