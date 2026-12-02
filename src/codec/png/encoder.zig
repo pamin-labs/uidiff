@@ -213,7 +213,8 @@ fn encodeStrips(io: ?Io, allocator: Allocator, size: value.Size, source: anytype
 }
 
 fn unfilledWords(bytes: usize) usize {
-    return std.math.divCeil(usize, bytes, @sizeOf(u32)) catch unreachable;
+    // The divisor is a nonzero constant, so the division cannot fail.
+    return @divCeil(bytes, @sizeOf(u32));
 }
 
 /// Writes row's filtered bytes, 3 or 4 per pixel, into out and returns the
