@@ -259,11 +259,11 @@ fn ribbonEnd(ribbon: Ribbon) usize {
     return ribbon.move.end();
 }
 
-fn edgeColumn(rows: usize, crossing_height: usize, width: usize) usize {
-    if (rows > crossing_height) return width;
+fn edgeColumn(height: usize, crossing_height: usize, width: usize) usize {
+    if (height > crossing_height) return width;
     // crossing_height, the rows the edge takes to cross the gutter, is
     // positive: a preview move's shift, or the rows a wedge spans.
-    return @divCeil(rows * (width - 1), crossing_height);
+    return @divCeil(height * (width - 1), crossing_height);
 }
 
 // Fills gutter columns on the line; x is the gutter's first sheet column.
