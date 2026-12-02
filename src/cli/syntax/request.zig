@@ -127,7 +127,7 @@ test "malformed lines are refused with a code" {
         "{\"before\":\"a\",\"after\":\"b\"} {}",
     }) |line| try std.testing.expectError(error.InvalidInput, parseLine(arena.allocator(), line));
     for ([_][]const u8{ "", "0", "1e2", "2x" }) |scale| {
-        const line = try std.fmt.allocPrint(arena.allocator(), "{{\"before\":\"a\",\"after\":\"b\",\"scale\":\"{s}\"}}", .{scale});
+        const line = try std.json.Stringify.valueAlloc(arena.allocator(), .{ .before = "a", .after = "b", .scale = scale }, .{});
         try std.testing.expectError(error.InvalidScale, parseLine(arena.allocator(), line));
     }
 }
