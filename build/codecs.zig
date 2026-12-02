@@ -106,7 +106,8 @@ const fuzz_coverage_flags = [_][]const u8{"-fno-sanitize-coverage=inline-8bit-co
 /// Lets the linker drop unused entry points from the C decoder objects, and
 /// keeps their symbols out of the binary's export table.
 const codec_section_flags = [_][]const u8{ "-ffunction-sections", "-fdata-sections", "-fvisibility=hidden" };
-// uidiff decodes WebP at full size only, so the rescaler is omitted.
+/// Drops WebP's rarer output colorspaces and its rescaler, since uidiff decodes
+/// WebP to RGBA at full size only.
 const webp_reduced_flags = [_][]const u8{ "-DWEBP_REDUCE_CSP", "-DWEBP_REDUCE_SIZE" };
 
 const webp_common = [_][]const u8{
