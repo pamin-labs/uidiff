@@ -45,7 +45,7 @@ pub fn refineElements(before: band.Keys, after: band.Keys, bounds: band.Bounds, 
         const inserted = row_band.inserted != 0;
         const count = @max(row_band.removed, row_band.inserted);
         if (count <= 2 * bounds.scroll_px or @min(next.removed, next.inserted) < count / 2) continue;
-        if (next.before != row_band.before + row_band.removed or next.after != row_band.after + row_band.inserted) continue;
+        if (next.before != row_band.rows(.before).end() or next.after != row_band.rows(.after).end()) continue;
         const shorter = if (inserted) before else after;
         const longer = if (inserted) after else before;
         const side: value.Side = if (inserted) .after else .before;
@@ -75,7 +75,7 @@ fn recoverGrowingEdits(sample: band.Sample, scroll_px: usize, bands: []band.Band
         const next = &bands[index + 1];
         const count = row_band.removed;
         if (count == 0 or count > growth or row_band.inserted != count + growth or row_band.mode != .regular) continue;
-        if (next.before != row_band.before + count or next.after != row_band.after + row_band.inserted or
+        if (next.before != row_band.rows(.before).end() or next.after != row_band.rows(.after).end() or
             next.removed != next.inserted or next.removed < growth) continue;
         if (!prefersGrowthOffset(sample, row_band.*, growth)) continue;
         next.* = .{ .before = row_band.before, .after = row_band.after + growth, .removed = next.removed + count, .inserted = next.inserted + count };

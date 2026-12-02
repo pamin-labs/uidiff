@@ -70,23 +70,23 @@ fn shadeMargin(pair: value.Pair, area: value.PixelRect, extent: usize, edge: Mar
         const shade: scrim.Scrim = .{ .transmission = transmission, .base = @splat(0) };
         if (transmission < scrim.min_shadow_transmission or transmission >= 1 or !shade.matches(before_row[center], after_row[center])) break;
         var support: usize = 0;
-        var line_left = area_right;
-        var line_right = area.x;
+        var line: value.PixelBounds = .empty;
         var count: usize = 0;
         for (area.x..area_right) |x| {
             if (value.samePixel(before_row[x], after_row[x])) continue;
             if (shade.matches(before_row[x], after_row[x])) {
                 support += 1;
             } else {
-                line_left = @min(line_left, x);
-                line_right = x + 1;
+                line.includeRun(x, x + 1, y);
                 count += 1;
                 strongest = @max(strongest, shade.residual(before_row[x], after_row[x]));
             }
         }
-        if (support < min_support or line_right -| line_left > max_mark_width) break;
-        if (line_right > line_left) {
-            mark.includeRun(line_left, line_right, y);
+        const run = line.rect();
+        const too_wide = if (run) |changed| changed.width > max_mark_width else false;
+        if (support < min_support or too_wide) break;
+        if (run) |changed| {
+            mark.includeRun(changed.x, changed.right(), y);
             evidence += count;
             if (mark.rect().?.width > max_mark_width) return null;
         }
