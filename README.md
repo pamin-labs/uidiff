@@ -130,10 +130,11 @@ Each comparison prints one line on stdout, in order and flushed as it is written
 | `0` | No comparison found change regions. |
 | `1` | At least one comparison found change regions, and none failed. |
 | `2` | A comparison failed, the arguments could not be used, or reading stdin or writing stdout failed. A usage error prints the reason and usage on stderr and runs no comparison; a failed stream is named on stderr. |
+| `3` | The arguments could not be used and writing the reason and usage on stderr failed too. No comparison ran. |
 
 ### Requests on stdin
 
-With no arguments, uidiff reads requests from stdin, one JSON object per line: `before` and `after` are paths, `scale` is optional and uses the `--scale` grammar as a string such as `"2"`, and `annotate` optionally names a sheet to write. Other fields are ignored. Each request gets one output line, as above. When stdin is a terminal, uidiff prints usage on stderr and exits 2 instead.
+With no arguments, uidiff reads requests from stdin, one JSON object per line: `before` and `after` are paths, `scale` is optional and uses the `--scale` grammar as a string such as `"2"`, and `annotate` optionally names a sheet to write. Other fields are ignored. Each request gets one output line, as above. When stdin is a terminal, uidiff prints usage on stderr and exits 2 instead (3 if stderr cannot be written).
 
 A request line:
 
