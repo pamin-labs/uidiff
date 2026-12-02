@@ -11,6 +11,8 @@ pub const Chunk = struct {
 pub const Chunks = struct {
     remaining: []const u8,
 
+    /// Returns the next complete chunk and moves past its CRC, or null at
+    /// the end or before a partial chunk. The CRC is not checked.
     // Inlining this cursor measured smaller on aarch64-linux-musl with
     // Zig 0.17.1. Re-measure on a Zig upgrade.
     pub inline fn next(self: *Chunks) ?Chunk {
@@ -98,10 +100,13 @@ pub const Filter = enum(u8) { none, sub, up, average, paeth };
 pub const signature = "\x89PNG\r\n\x1a\n";
 /// The mandatory first chunk's type.
 pub const header_type = "IHDR";
-/// Image data, image end, palette and transparency chunk tags.
+/// The image data chunk tag.
 pub const idat_type = "IDAT";
+/// The image end chunk tag.
 pub const iend_type = "IEND";
+/// The palette chunk tag.
 pub const plte_type = "PLTE";
+/// The transparency chunk tag.
 pub const trns_type = "tRNS";
 /// The animation control chunk tag, which marks an APNG.
 pub const actl_type = "acTL";

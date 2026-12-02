@@ -69,8 +69,11 @@ pub const Deflater = struct {
 pub const Strip = struct {
     stream: zlib.zng_stream,
 
+    /// How a strip ends: byte-aligned for the next strip, or the stream's last.
     pub const Flush = enum { sync, finish };
 
+    /// One compressed strip, a slice of the caller's out buffer, with the
+    /// Adler-32 and length of its input for StripStream to combine.
     pub const Result = struct {
         bytes: []const u8,
         adler: u32,
@@ -89,12 +92,16 @@ pub const Strip = struct {
         self.* = undefined;
     }
 
+    /// Bytes compress may write for input_len input bytes with either flush.
     pub fn outputBound(input_len: usize) usize {
         // The upstream bound is for Z_FINISH. Z_SYNC_FLUSH ends with an
         // empty stored block and its byte-alignment padding.
         return zlib.zng_deflateBound(null, @intCast(input_len)) + 6;
     }
 
+    /// Compresses input as one raw deflate strip, with history as its preset
+    /// dictionary, into out, which holds outputBound(input.len) bytes. Any zlib
+    /// failure, including a full out, is error.WriteFailed.
     pub fn compress(self: *Strip, history: []const u8, input: []const u8, out: []u8, flush: Flush) CompressError!Result {
         const stream = &self.stream;
         if (zlib.zng_deflateReset(stream) != zlib.Z_OK) return error.WriteFailed;
@@ -118,15 +125,18 @@ pub const StripStream = struct {
     output: *Writer,
     adler: u32 = 1,
 
+    /// Writes the zlib header as its own IDAT chunk.
     pub fn start(self: StripStream) Writer.Error!void {
         try chunk(self.output, format.idat_type, std.compress.flate.Container.zlib.header());
     }
 
+    /// Writes a strip as an IDAT chunk and folds its checksum into the stream's.
     pub fn write(self: *StripStream, strip: Strip.Result) Writer.Error!void {
         self.adler = zlib.zng_adler32_combine(self.adler, strip.adler, @intCast(strip.input_len));
         try chunk(self.output, format.idat_type, strip.bytes);
     }
 
+    /// Writes the combined Adler-32 checksum as the last IDAT chunk.
     pub fn finish(self: StripStream) Writer.Error!void {
         var footer: [4]u8 = undefined;
         std.mem.writeInt(u32, &footer, self.adler, .big);

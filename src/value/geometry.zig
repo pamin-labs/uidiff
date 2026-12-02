@@ -206,7 +206,7 @@ fn PixelRectFor(comptime _: PixelSpace) type {
         pub fn outset(self: Self, n: usize) Self {
             const x = self.x -| n;
             const y = self.y -| n;
-            return .{ .x = x, .y = y, .width = self.x + self.width + n - x, .height = self.y + self.height + n - y };
+            return .{ .x = x, .y = y, .width = self.right() + n - x, .height = self.bottom() + n - y };
         }
 
         /// Shrinks the rectangle by a uniform margin.

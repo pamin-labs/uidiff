@@ -78,14 +78,18 @@ const Rows = struct {
     used: usize = 0,
     written: usize = 0,
 
+    /// The scratch buffer the next inflate call writes into.
     pub fn output(self: *const Rows) []u8 {
         return self.inflated;
     }
 
+    /// Unfilters the complete rows in the first len inflated bytes and keeps
+    /// a partial row for the next call; false refuses the stream.
     pub fn accept(self: *Rows, len: usize) bool {
         return self.consume(self.inflated[0..len]);
     }
 
+    /// Whether every row was written and no partial row is left.
     pub fn complete(self: *const Rows) bool {
         return self.written == self.pixels.len and self.used == 0;
     }
@@ -147,11 +151,14 @@ const InPlace = struct {
     /// Rows unfiltered into pixels.
     unfiltered: usize = 0,
 
+    /// The buffer past the inflated bytes, at most in_place_step of it.
     pub fn output(self: *const InPlace) []u8 {
         const rest = self.buffer[self.inflated..];
         return rest[0..@min(in_place_step, rest.len)];
     }
 
+    /// Counts len more inflated bytes and unfilters each row they complete;
+    /// false refuses bytes past the last row or an unknown filter.
     pub fn accept(self: *InPlace, len: usize) bool {
         self.inflated += len;
         const row_bytes = self.stride + 1;
@@ -167,6 +174,7 @@ const InPlace = struct {
         return true;
     }
 
+    /// Whether every row was unfiltered.
     pub fn complete(self: *const InPlace) bool {
         // accept refuses past the last row, so every row means every byte.
         return self.unfiltered == self.height;

@@ -13,6 +13,7 @@ const RequestError = @import("job.zig").RequestError;
 const RawJson = struct {
     json: []const u8,
 
+    /// Writes the held JSON as it is, for std.json.Stringify.
     pub fn jsonStringify(self: RawJson, writer: *std.json.Stringify) std.Io.Writer.Error!void {
         try writer.beginWriteRaw();
         try writer.writer.writeAll(self.json);
