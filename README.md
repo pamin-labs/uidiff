@@ -123,7 +123,7 @@ Each comparison prints one line on stdout, in order and flushed as it is written
 {"status":2,"error":"FileNotFound","path":"missing.png"}
 ```
 
-`status` is `0` for no change regions, `1` when regions were found and `2` when the comparison failed. Moves and revealed content alone leave it at `0`. A failed comparison gives its error name and, when a file caused it, `path`, and the next comparison still runs. `SheetIsInput` means the sheet path names either input, including through a link, and `EmptySheetPath` that it is empty.
+`status` is `0` for no change regions, `1` when regions were found and `2` when the comparison failed. Moves and revealed content alone leave it at `0`. A failed comparison gives its error name and, when a file caused it, `path`, and the next comparison still runs. `SheetIsInput` means the sheet path names either input, including through a link, and `EmptySheetPath` that it is empty. `EncodeFailedTwice` means writing a large sheet failed and a core compressing another part of it failed too; neither cause is named.
 
 | Exit code | Meaning |
 | --- | --- |

@@ -10,8 +10,12 @@ const Io = std.Io;
 const Writer = Io.Writer;
 const Image = value.Image;
 
-/// Allocation, invalid image or output failures while encoding.
-pub const EncodeError = zlib.CompressError || Image.Invalid;
+/// A parallel encode failed, and a compression worker it waited for before
+/// freeing their buffers failed too. Neither failure's own error is kept.
+pub const TwoFailures = error{EncodeFailedTwice};
+
+/// Allocation, invalid image or output failures while encoding, or two of them.
+pub const EncodeError = zlib.CompressError || Image.Invalid || TwoFailures;
 
 /// The row source encodeRows reads for encode: rows borrowed from an image.
 const BorrowedRows = struct {
@@ -30,6 +34,9 @@ const BorrowedRows = struct {
         return self.image.row(y);
     }
 };
+
+/// A strip a worker compresses while the encoder fills the next one.
+const StripTask = Io.Future(zlib.CompressError!zlib.Strip.Result);
 
 const strip_rows = 8;
 
@@ -151,14 +158,10 @@ fn encodeStrips(io: ?Io, allocator: Allocator, size: value.Size, source: anytype
         try stream.init(&backing);
         initialized += 1;
     }
-    var pending: [max_strip_workers]?Io.Future(zlib.CompressError!zlib.Strip.Result) = @splat(null);
-    defer for (pending[0..workers]) |*slot| {
-        if (slot.*) |*task| {
-            // The primary operation already returned its error. Wait before
-            // releasing buffers the other workers may still use.
-            _ = task.await(io.?) catch {};
-        }
-    };
+    var pending: [max_strip_workers]?StripTask = @splat(null);
+    // Every return after a worker starts goes through settle or the last
+    // collect, so no worker still uses the buffers freed above.
+    defer for (pending[0..workers]) |slot| std.debug.assert(slot == null);
 
     var stream: zlib.StripStream = .{ .output = output };
     try stream.start();
@@ -168,10 +171,7 @@ fn encodeStrips(io: ?Io, allocator: Allocator, size: value.Size, source: anytype
     var index: usize = 0;
     while (first < size.height) : (index += 1) {
         const slot = index % workers;
-        if (pending[slot]) |*task| {
-            try stream.write(try task.await(io.?));
-            pending[slot] = null;
-        }
+        collect(io, &pending[slot], &stream) catch |err| return settle(io, pending[0..workers], err);
         const workspace = slots[slot * slot_bytes ..][0..slot_bytes];
         const history = workspace[0..@min(zlib.strip_history_bytes, previous.len)];
         // With several slots, consecutive strips live in different slots, so
@@ -203,13 +203,30 @@ fn encodeStrips(io: ?Io, allocator: Allocator, size: value.Size, source: anytype
         first = end;
     }
     for (index -| workers..index) |i| {
-        const slot = &pending[i % workers];
-        if (slot.*) |*task| {
-            try stream.write(try task.await(io.?));
-            slot.* = null;
-        }
+        collect(io, &pending[i % workers], &stream) catch |err| return settle(io, pending[0..workers], err);
     }
     try stream.finish();
+}
+
+/// Writes a pending strip's result, emptying its slot first so that a failed
+/// worker is counted once.
+fn collect(io: ?Io, slot: *?StripTask, stream: *zlib.StripStream) zlib.CompressError!void {
+    var task = slot.* orelse return;
+    slot.* = null;
+    try stream.write(try task.await(io.?));
+}
+
+/// Waits for every pending strip, so its buffers can be freed, and returns
+/// failure, or error.EncodeFailedTwice when a waited worker failed too.
+fn settle(io: ?Io, pending: []?StripTask, failure: EncodeError) EncodeError {
+    @branchHint(.cold);
+    var failed_too = false;
+    for (pending) |*slot| {
+        var task = slot.* orelse continue;
+        slot.* = null;
+        if (task.await(io.?)) |_| {} else |_| failed_too = true;
+    }
+    return if (failed_too) error.EncodeFailedTwice else failure;
 }
 
 fn unfilledWords(bytes: usize) usize {
@@ -481,6 +498,33 @@ test "a failing writer stops parallel strips and releases every buffer" {
     var buffer: [64 * 1024]u8 = undefined;
     var output: Writer = .fixed(&buffer);
     try std.testing.expectError(error.WriteFailed, encodeRows(std.testing.io, allocator, image.size(), BorrowedRows{ .image = image }, &output));
+}
+
+test "a worker that fails while a failed encode waits makes the error EncodeFailedTwice" {
+    const io = std.testing.io;
+    const strips = struct {
+        fn failed() zlib.CompressError!zlib.Strip.Result {
+            return error.WriteFailed;
+        }
+        fn compressed() zlib.CompressError!zlib.Strip.Result {
+            return .{ .bytes = &.{}, .adler = 1, .input_len = 0 };
+        }
+    };
+    var both = [_]?StripTask{ io.async(strips.compressed, .{}), io.async(strips.failed, .{}) };
+    try std.testing.expectEqual(error.EncodeFailedTwice, settle(io, &both, error.OutOfMemory));
+    for (both) |slot| try std.testing.expect(slot == null);
+
+    var one = [_]?StripTask{ io.async(strips.compressed, .{}), null };
+    try std.testing.expectEqual(error.OutOfMemory, settle(io, &one, error.OutOfMemory));
+
+    // The worker whose failure stopped the encode is not counted again.
+    var buffer: [0]u8 = undefined;
+    var output: Writer = .fixed(&buffer);
+    var stream: zlib.StripStream = .{ .output = &output };
+    var first = [_]?StripTask{ io.async(strips.failed, .{}), io.async(strips.compressed, .{}) };
+    const failure = collect(io, &first[0], &stream);
+    try std.testing.expectError(error.WriteFailed, failure);
+    try std.testing.expectEqual(error.WriteFailed, settle(io, &first, error.WriteFailed));
 }
 
 test "overlapped strip compression reconstructs RGBA and RGB rows across worker reuse" {
