@@ -62,7 +62,7 @@ const PreviewMove = struct {
 
 /// Where a ribbon's shift label is drawn: the sheet rows it spans and its
 /// column from the gutter's left edge.
-pub const LabelPlace = struct { rows: value.SheetRowRange, column: usize };
+const LabelPlace = struct { rows: value.SheetRowRange, column: usize };
 
 /// One projected move, its label and where it is drawn, and the optional
 /// inserted or removed wedge.
