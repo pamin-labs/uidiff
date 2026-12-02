@@ -97,10 +97,15 @@ test "input lines are answered in order and the worst status wins" {
     const long: [max_line_bytes + 1]u8 = @splat('x');
     // The first long line and its newline overflow the buffer; the last one,
     // with no newline, fills it exactly and is refused by its length.
-    const text = "{\"before\":\"missing-before.png\",\"after\":\"b.png\"}\n" ++ long ++ "\nnot json\n{\"before\":\"a\",\"after\":\"b\",\"scale\":\"0\"}\n" ++ long;
+    var text: Io.Writer.Allocating = .init(std.testing.allocator);
+    defer text.deinit();
+    try std.json.Stringify.value(.{ .before = "missing-before.png", .after = "b.png" }, .{}, &text.writer);
+    try text.writer.writeAll("\n" ++ long ++ "\nnot json\n");
+    try std.json.Stringify.value(.{ .before = "a", .after = "b", .scale = "0" }, .{}, &text.writer);
+    try text.writer.writeAll("\n" ++ long);
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
-    try tmp.dir.writeFile(io, .{ .sub_path = "lines", .data = text });
+    try tmp.dir.writeFile(io, .{ .sub_path = "lines", .data = text.written() });
     const file = try tmp.dir.openFile(io, "lines", .{});
     defer file.close(io);
     var buffer: [max_line_bytes + 1]u8 = undefined;
@@ -140,20 +145,25 @@ test "command line requests are answered in order" {
 test "a caller that waits for each answer before the next line is answered" {
     // Windows has no poll, so its loop never reads a pipe early.
     if (builtin.os.tag == .windows) return error.SkipZigTest;
+    const Line = struct { before: []const u8, after: []const u8 };
     // Plays a caller that writes each line only once the one before is answered.
     const LockStep = struct {
         io: Io,
         requests: Io.File,
         answers: Io.File,
-        lines: []const []const u8,
+        lines: []const Line,
         received: Io.Writer.Allocating,
 
         fn run(self: *@This()) !void {
             defer self.requests.close(self.io);
+            var request_buffer: [256]u8 = undefined;
+            var request_writer = self.requests.writerStreaming(self.io, &request_buffer);
             var buffer: [256]u8 = undefined;
             var answers = self.answers.readerStreaming(self.io, &buffer);
             for (self.lines) |line| {
-                try self.requests.writeStreamingAll(self.io, line);
+                try std.json.Stringify.value(line, .{}, &request_writer.interface);
+                try request_writer.interface.writeByte('\n');
+                try request_writer.interface.flush();
                 try self.received.writer.writeAll(try answers.interface.takeDelimiterInclusive('\n'));
             }
         }
@@ -171,7 +181,7 @@ test "a caller that waits for each answer before the next line is answered" {
         .io = io,
         .requests = .{ .handle = requests_pipe[1], .flags = blocking },
         .answers = .{ .handle = answers_pipe[0], .flags = blocking },
-        .lines = &.{ "{\"before\":\"missing-a.png\",\"after\":\"b.png\"}\n", "{\"before\":\"missing-c.png\",\"after\":\"d.png\"}\n" },
+        .lines = &.{ .{ .before = "missing-a.png", .after = "b.png" }, .{ .before = "missing-c.png", .after = "d.png" } },
         .received = .init(allocator),
     };
     defer caller.answers.close(io);

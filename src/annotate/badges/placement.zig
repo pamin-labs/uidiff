@@ -19,6 +19,14 @@ pub fn placeOutside(mark: SheetRect, bounds: SheetRect, diameter: usize, obstacl
     return placeWithin(mark, bounds, diameter, obstacles, std.math.maxInt(usize));
 }
 
+/// Returns the first coordinate along the axis of a badge centered on the
+/// mark, clamped to the lane, which must be at least diameter long there.
+pub fn centeredAlong(axis: Axis, mark: SheetRect, lane: SheetRect, diameter: usize) usize {
+    const low, const lane_end = axis.extent(lane);
+    const first, const end = axis.extent(mark);
+    return std.math.clamp((first + (end - first) / 2) -| (diameter / 2), low, lane_end - diameter);
+}
+
 fn placeWithin(mark: SheetRect, bounds: SheetRect, diameter: usize, obstacles: []const SheetRect, limit: usize) ?SheetRect {
     if (bounds.width < diameter or bounds.height < diameter) return null;
     // Sheet coordinates come from bounded previews and from rows that

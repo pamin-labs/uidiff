@@ -92,11 +92,13 @@ fn adjacentOnPaint(mark: SheetRect, image: Image, crop: Crop, diameter: usize, o
     // the mark slides across columns.
     for (around, [_]Axis{ .column, .row, .column, .row }) |bounds, axis| {
         const initial = placement.place(mark, bounds, diameter, obstacles) orelse continue;
+        // The probes step half a badge from the centered start and stay in
+        // the lane centeredAlong clamps to.
         const radius = diameter / 2;
         const low, const bounds_end = axis.extent(bounds);
         const high = bounds_end - diameter;
         const first, const end = axis.extent(mark);
-        const at = std.math.clamp((first + (end - first) / 2) -| radius, low, high);
+        const at = placement.centeredAlong(axis, mark, bounds, diameter);
         const placed = axis.extent(initial)[0];
         for ([_]usize{ at, @max(low, at -| radius), @min(high, at + radius), placed }) |along| {
             if (along >= end or along + diameter <= first) continue;
@@ -166,10 +168,10 @@ fn paintClearance(image: Image, crop: Crop, area: SheetRect, remaining: *usize, 
     // A crop's target is at least one pixel each way: a pane's preview size
     // (PaneLayout.preview) and a zoomed crop (Zoom.apply) keep each side at
     // least 1.
-    const first_x = crop.source.x + left * crop.source.width / crop.target.width;
-    const end_x = crop.source.x + @divCeil(right * crop.source.width, crop.target.width);
-    const first_y = crop.source.y + top * crop.source.height / crop.target.height;
-    const end_y = crop.source.y + @divCeil(bottom * crop.source.height, crop.target.height);
+    const first_x = crop.sourceAt(.column, left);
+    const end_x = crop.sourceEnd(.column, right);
+    const first_y = crop.sourceAt(.row, top);
+    const end_y = crop.sourceEnd(.row, bottom);
     const count = (end_x - first_x) * (end_y - first_y);
     if (count > remaining.*) return .obstructed;
     remaining.* -= count;

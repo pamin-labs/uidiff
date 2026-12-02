@@ -138,7 +138,7 @@ fn levelWithMark(mark: SheetRect, sides: []const SheetRect, diameter: usize, obs
         }
         lane.* = .{
             .x = side.x,
-            .y = std.math.clamp((mark.y + mark.height / 2) -| (diameter / 2), side.y, side.bottom() - diameter),
+            .y = placement.centeredAlong(.row, mark, side, diameter),
             .width = side.width,
             .height = diameter,
         };

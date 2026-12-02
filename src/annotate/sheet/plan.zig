@@ -470,7 +470,7 @@ test "overview and focus badges end on the top edges of their pane and crop" {
     const focus_badge = region_detail.focusMarks().badges.get(.after).position().?;
     const pane_layout = PaneLayout.init(image.size(), image.size());
     try std.testing.expectEqual(overviewDiameter(pane_layout), overview.width);
-    try std.testing.expectEqual(@as(usize, 59), focus_badge.width);
+    try std.testing.expectEqual(badges.badgeDiameter(pane_layout), focus_badge.width);
     try std.testing.expectEqual(plan.panes.get(.after).y, overview.bottom());
     try std.testing.expectEqual(plan.focuses[0].crops.get(.after).?.target.y, focus_badge.bottom());
 }
