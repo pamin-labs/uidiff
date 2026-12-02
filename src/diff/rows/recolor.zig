@@ -6,6 +6,10 @@ const value = @import("../../value.zig");
 const columns = @import("../columns.zig");
 const pixel = @import("../pixel.zig");
 
+/// A small positional replacement: its edit cost, the exclusive end of its
+/// changed rows, and the most rows a replacement may span here.
+pub const LocalEdit = struct { cost: usize, end: usize, replacement_rows: usize };
+
 // Narrow paint can extend beyond the length of a normal row replacement.
 const narrow_paint_rows = 128;
 
@@ -68,7 +72,7 @@ pub fn positionalPaintBands(before: band.Keys, after: band.Keys, first: usize, b
 }
 
 /// Estimates the edit cost of a small positional replacement.
-pub fn localEditCost(before: band.Keys, after: band.Keys, first: usize, bounds: band.Bounds) ?struct { cost: usize, end: usize, replacement_rows: usize } {
+pub fn localEditCost(before: band.Keys, after: band.Keys, first: usize, bounds: band.Bounds) ?LocalEdit {
     if (first == 0) return null;
     const replacement_rows = if (bounds.narrow_edit) @max(narrow_paint_rows, bounds.replacement_px) else bounds.replacement_px;
     const end = band.changedEnd(before, after, first, before.len);
