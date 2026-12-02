@@ -113,7 +113,7 @@ pub const Collector = struct {
 
     fn cells(size: Size, gap_px: usize) usize {
         // Two boxes on the same side cannot survive in the same grid cell.
-        // The cell side gap_px + 1 is positive.
+        // capacity asserts both axes are nonempty, as @divCeil needs here.
         return @divCeil(size.width, gap_px + 1) * @divCeil(size.height, gap_px + 1);
     }
 

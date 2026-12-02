@@ -18,9 +18,9 @@ const Scope = @import("../scope.zig").Scope;
 
 /// Rows on each side of a replacement that may hold part of a split edit.
 const replacement_context_rows = 4;
-/// The merging gap of a test scene at scale 1, and the gap at which every
-/// box on a side merges.
+/// The merging gap of a test scene at scale 1.
 const test_gap_px = 4;
+/// The gap of a test scene at which every box on a side merges.
 const test_max_gap_px = 20;
 /// The limits of a test scene at scale 1 with a `test_gap_px` merging gap,
 /// for the span unit's tests that build a Scope by hand.
