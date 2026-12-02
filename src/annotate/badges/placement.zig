@@ -21,6 +21,9 @@ pub fn placeOutside(mark: SheetRect, bounds: SheetRect, diameter: usize, obstacl
 
 fn placeWithin(mark: SheetRect, bounds: SheetRect, diameter: usize, obstacles: []const SheetRect, limit: usize) ?SheetRect {
     if (bounds.width < diameter or bounds.height < diameter) return null;
+    // Sheet coordinates come from bounded previews and from rows that
+    // geometry.sheetAdd keeps within value.max_extent, far below
+    // maxInt(isize), so these casts and the signed sums below cannot overflow.
     const d: isize = @intCast(diameter);
     const max_x: isize = @intCast(bounds.right() - diameter);
     const max_y: isize = @intCast(bounds.bottom() - diameter);
@@ -83,7 +86,8 @@ fn considerAcross(mark: SheetRect, bounds: SheetRect, diameter: usize, axis: Axi
     consider(mark, bounds, diameter, x, y, obstacles, best);
 }
 
-// A rectangle's extent along an axis, signed for probes past its edges.
+// A rectangle's extent along an axis, signed for probes past its edges. The
+// casts hold for sheet coordinates, as placeWithin's comment says.
 fn extent(rect: SheetRect, axis: Axis) [2]isize {
     const start, const end = axis.extent(rect);
     return .{ @intCast(start), @intCast(end) };
