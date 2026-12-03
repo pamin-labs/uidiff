@@ -59,8 +59,9 @@ pub fn classifyCell(before: SampledRaster, after: SampledRaster, x: usize, y: us
             // Isolated changes at the edge of the color threshold are
             // speck noise even on a flat field.
             if (delta_max <= distance.faint_speck_delta) return .needs_support;
-            const difference = delta_max * coverage.divisor;
-            if (difference <= 255 and difference <= @max(coverage.edgeContrast(before, x, y), coverage.edgeContrast(after, x, y))) {
+            // An edge contrast is at most 255, so the first test only skips
+            // reading the contrast for a delta that cannot be coverage.
+            if (coverage.withinContrast(delta_max, 255) and coverage.withinContrast(delta_max, coverage.pairContrast(before, after, x, y))) {
                 if (coverage.stationaryCoverage(before, after, x, y)) return .clear;
                 if (betweenNeighbors(before, x, y, old) and betweenNeighbors(after, x, y, new)) return .needs_support;
             }
@@ -91,8 +92,8 @@ fn betweenNeighbors(raster: SampledRaster, x: usize, y: usize, color: Pixel) boo
 
 fn realChange(before: SampledRaster, after: SampledRaster, x: usize, y: usize) bool {
     if (!antialiased(before, after, x, y) and !antialiased(after, before, x, y)) return true;
-    const contrast = @max(coverage.edgeContrast(before, x, y), coverage.edgeContrast(after, x, y));
-    if (distance.channelDelta(before.at(x, y), after.at(x, y)) * coverage.divisor <= contrast) return false;
+    const contrast = coverage.pairContrast(before, after, x, y);
+    if (coverage.withinContrast(distance.channelDelta(before.at(x, y), after.at(x, y)), contrast)) return false;
     // Preserve solid stroke edits that touch an anti-aliased edge.
     if (straightStroke(before, x, y) and straightStroke(after, x, y)) return true;
     if (!before.real or !after.real) return false;
@@ -122,7 +123,7 @@ fn changedPatch(raster: SampledRaster, other: SampledRaster, raster_x: usize, ra
     for (0..2) |dy| {
         for (0..2) |dx| {
             if (!value.samePixel(raster.sample(raster_x + dx, raster_y + dy), color) or
-                distance.channelDelta(color, other.sample(other_x + dx, other_y + dy)) * coverage.divisor <= contrast) return false;
+                coverage.withinContrast(distance.channelDelta(color, other.sample(other_x + dx, other_y + dy)), contrast)) return false;
         }
     }
     return true;
