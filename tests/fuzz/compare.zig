@@ -28,16 +28,8 @@ fn fuzzCompare(_: void, smith: *testing.Smith) !void {
     try testing.expectEqual(pair.canvas(), result.canvas());
     for (result.regions, 1..) |region, number| {
         try testing.expectEqual(number, region.number);
-        try testing.expect(region.before != null or region.after != null);
-        if (region.before) |box| try checkBounds(box, before.size());
-        if (region.after) |box| try checkBounds(box, after.size());
+        try region.check(pair.sizes());
     }
-}
-
-fn checkBounds(box: uidiff.Box, size: uidiff.Size) !void {
-    try testing.expect(box.x >= 0 and box.y >= 0 and box.width > 0 and box.height > 0);
-    try testing.expect(box.right() <= @as(f64, @floatFromInt(size.width)));
-    try testing.expect(box.bottom() <= @as(f64, @floatFromInt(size.height)));
 }
 
 test "fuzz small RGBA screenshot pairs" {

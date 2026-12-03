@@ -12,16 +12,8 @@ const region_padding = uidiff.region_padding;
 fn expectEditAt(before: canvas.Canvas, after: canvas.Canvas, x: usize, y: usize, max_box_width: usize) !void {
     var result = try expect.compareCanvases(before, after, .one);
     defer result.deinit(std.testing.allocator);
-    for (result.regions) |region| {
-        const box = region.after orelse continue;
-        if (box.x <= @as(f64, @floatFromInt(x)) and box.right() > @as(f64, @floatFromInt(x)) and
-            box.y <= @as(f64, @floatFromInt(y)) and box.bottom() > @as(f64, @floatFromInt(y)))
-        {
-            try std.testing.expect(box.width <= @as(f64, @floatFromInt(max_box_width)));
-            return;
-        }
-    }
-    return error.MissingEdit;
+    const box = expect.regionAt(result.regions, .after, x, y, null) orelse return error.MissingEdit;
+    try std.testing.expect(box.width <= @as(f64, @floatFromInt(max_box_width)));
 }
 
 test "stroke edits survive row movement, neighboring dark text and a wider crop" {

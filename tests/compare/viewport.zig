@@ -318,7 +318,7 @@ test "large viewport insertion still aligns" {
     try std.testing.expectEqual(@as(usize, 1), result.regions.len);
     try std.testing.expectEqual(Kind.inserted, result.regions[0].kind());
     const found = result.regions[0].after.?;
-    try std.testing.expect(found.y <= 100 and found.y + found.height >= 660 and found.height < 560 + 4 * region_padding);
+    try std.testing.expect(found.y <= 100 and found.bottom() >= 660 and found.height < 560 + 4 * region_padding);
 }
 
 test "deleting viewport rows boxes the removed content and lists the revealed content" {

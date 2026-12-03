@@ -344,9 +344,8 @@ fn checkSource(allocator: Allocator, rules: Rules, source: *const Source) !void 
         var buffer: [2]Ast.Node.Index = undefined;
         if (tree.builtinCallParams(&buffer, node)) |params| {
             const name = tree.tokenSlice(tree.nodeMainToken(node));
-            if (std.mem.eql(u8, name, "@import")) {
-                if (params.len != 1 or tree.nodeTag(params[0]) != .string_literal) return error.InvalidImport;
-                const literal = tree.tokenSlice(tree.nodeMainToken(params[0]));
+            if (files.isImport(tree, node)) {
+                const literal = files.importLiteral(tree, node) orelse return error.InvalidImport;
                 const target = try std.zig.string_literal.parseAlloc(allocator, literal);
                 defer allocator.free(target);
                 if (!try allowedImport(allocator, rules, source, node, target)) return error.ForbiddenImport;
@@ -441,7 +440,7 @@ test "every source imports only its layer and permitted lower layers" {
     try testing.expect(seen > 0);
 }
 
-test "the guard rejects reverse imports, submodule imports and foreign bindings" {
+test "the guard rejects reverse imports, submodule imports, foreign bindings and non-literal imports" {
     const cases = [_]struct { path: []const u8, text: [:0]const u8, refused: ?anyerror = null }{
         .{ .path = "src/diff/span.zig", .text = "const fill = @import(\"regions/fill.zig\");", .refused = error.ForbiddenImport },
         .{ .path = "src/diff/regions/collector.zig", .text = "const regions = @import(\"../regions.zig\");", .refused = error.ForbiddenImport },
@@ -485,6 +484,9 @@ test "the guard rejects reverse imports, submodule imports and foreign bindings"
         .{ .path = "src/codec/webp.zig", .text = "extern \"c\" fn decode() void;", .refused = error.ForeignDeclaration },
         .{ .path = "src/codec.zig", .text = "const c = @cImport(@cInclude(\"image.h\"));", .refused = error.ForeignDeclaration },
         .{ .path = "src/diff.zig", .text = "export fn hook() void {}", .refused = error.ForeignDeclaration },
+        .{ .path = "src/root.zig", .text = "const name = \"diff.zig\";\nconst diff = @import(name);", .refused = error.InvalidImport },
+        .{ .path = "src/root.zig", .text = "const diff = @import(\"diff.zig\", \"value.zig\");", .refused = error.InvalidImport },
+        .{ .path = "src/root.zig", .text = "const diff = @import();", .refused = error.InvalidImport },
         .{ .path = "src/annotate/drawing/canvas.zig", .text = "const ribbons = @import(\"../ribbons.zig\");", .refused = error.ForbiddenImport },
         .{ .path = "src/annotate/geometry.zig", .text = "const drawing = @import(\"drawing.zig\");", .refused = error.ForbiddenImport },
         .{ .path = "src/annotate/ribbons.zig", .text = "const badges = @import(\"badges.zig\");", .refused = error.ForbiddenImport },

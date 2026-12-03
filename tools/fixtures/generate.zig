@@ -31,6 +31,14 @@ const Canvas = struct {
         return self.pixels[first * cases.scale * self.width .. end * cases.scale * self.width];
     }
 
+    /// Opens row_step rows at insert_y by shifting source's rows down to end,
+    /// filling the opened rows with source's row at insert_y.
+    fn insertRows(self: Canvas, source: Canvas, end: usize) void {
+        @memcpy(self.rows(insert_y + row_step, end), source.rows(insert_y, end - row_step));
+        const backdrop = source.rows(insert_y, insert_y + 1);
+        for (insert_y..insert_y + row_step) |y| @memcpy(self.rows(y, y + 1), backdrop);
+    }
+
     fn copyColumn(self: Canvas, source: Canvas, left: usize, first: usize, shift: usize) void {
         const x = left * cases.scale;
         const shift_px = shift * cases.scale;
@@ -137,7 +145,7 @@ fn generate(io: Io, allocator: Allocator, out: Io.Dir, comptime spec: cases.Case
         drawPage(base, spec, palette);
     }
     if (settings) {
-        base.paint(.{ .x = 0, .y = header_height, .width = 8, .height = spec.height - header_height }, palette.chrome);
+        base.paint(stripe(spec), palette.chrome);
         base.paint(.{ .x = @divFloor(spec.sidebar, 2), .y = header_height, .width = 8, .height = spec.height - header_height }, palette.background);
         for (0..12) |i| base.paint(.{ .x = @divFloor(spec.sidebar, 2) + 16, .y = 56 + i * 24, .width = 32, .height = 8 }, palette.field);
     }
@@ -165,9 +173,7 @@ fn generate(io: Io, allocator: Allocator, out: Io.Dir, comptime spec: cases.Case
         .identical => {},
         .edit => edited.paint(edit, palette.highlight),
         .insert, .repeated_tail => {
-            @memcpy(edited.rows(insert_y + row_step, spec.height), base.rows(insert_y, spec.height - row_step));
-            const backdrop = base.rows(insert_y, insert_y + 1);
-            for (insert_y..insert_y + row_step) |y| @memcpy(edited.rows(y, y + 1), backdrop);
+            edited.insertRows(base, spec.height);
             edited.paint(inserted, palette.highlight);
             edited.paint(.{ .x = inserted.x + 16, .y = insert_y + 12, .width = 64, .height = 4 }, palette.ink);
             edited.paint(.{ .x = inserted.x + 16, .y = insert_y + 28, .width = 96, .height = 8 }, palette.field);
@@ -182,13 +188,11 @@ fn generate(io: Io, allocator: Allocator, out: Io.Dir, comptime spec: cases.Case
             edited.paint(.{ .x = spec.sidebar, .y = insert_y, .width = spec.width - spec.sidebar, .height = inserted.height }, palette.background);
             edited.paint(inserted, palette.highlight);
             // A sub-threshold sidebar tint makes this pair exercise partitioning.
-            edited.paint(.{ .x = 0, .y = header_height, .width = 8, .height = spec.height - header_height }, palette.chrome + 1);
+            edited.paint(stripe(spec), palette.chrome + 1);
             if (spec.change == .moved_heading) paintHeading(edited, heading_x, heading_y + inserted.height, palette, .after);
         },
         .footer_insert => {
-            @memcpy(edited.rows(insert_y + row_step, footer), base.rows(insert_y, footer - row_step));
-            const backdrop = base.rows(insert_y, insert_y + 1);
-            for (insert_y..insert_y + row_step) |y| @memcpy(edited.rows(y, y + 1), backdrop);
+            edited.insertRows(base, footer);
             edited.paint(inserted, palette.highlight);
         },
         .scroll_up => {
@@ -320,6 +324,11 @@ fn checkMoves(moves: []const uidiff.Move, shift: ?isize, block: ?MovedBlock) err
     const end = move.before.end();
     if (move.columns.x != drawn.x or move.columns.width != drawn.width) return error.UnexpectedMoves;
     if (move.before.y < drawn.first or move.before.y > drawn.ink_first or end < drawn.ink_end or end > drawn.end) return error.UnexpectedMoves;
+}
+
+/// The settings cases' left sidebar stripe, which their edit tints.
+fn stripe(spec: cases.Case) LogicalRect {
+    return .{ .x = 0, .y = header_height, .width = 8, .height = spec.height - header_height };
 }
 
 fn gray(tone: u8) Pixel {

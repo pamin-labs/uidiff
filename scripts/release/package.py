@@ -22,6 +22,10 @@ CHECKSUMS = "SHA256SUMS"
 VERSION_PATTERN = r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?"
 NOTICES = ("LICENSE", "THIRD_PARTY_NOTICES")
 NATIVE_ENTRY = "./native"
+# The package manifest whose version every release reads and sets.
+ZON = ROOT / "build.zig.zon"
+# The repository's README, which the npm package ships as its own.
+README = "README.md"
 NPM_SCOPE = "@pamin-labs"
 NPM_PACKAGE = f"{NPM_SCOPE}/{PROGRAM}"
 TAP_REPOSITORY = "pamin-labs/homebrew-tap"
@@ -84,10 +88,10 @@ ZON_VERSION = rf'^    \.version = "({VERSION_PATTERN})",$'
 
 
 def version():
-    zon = (ROOT / "build.zig.zon").read_text()
+    zon = ZON.read_text()
     match = re.search(ZON_VERSION, zon, re.M)
     if match is None:
-        raise SystemExit("build.zig.zon: expected a release version")
+        raise SystemExit(f"{ZON.name}: expected a release version")
     return match[1]
 
 
@@ -98,7 +102,7 @@ def with_version(zon, requested):
         raise SystemExit(f"invalid version: {requested}")
     updated, count = re.subn(ZON_VERSION, f'    .version = "{release_version}",', zon, count=1, flags=re.M)
     if count != 1:
-        raise SystemExit("build.zig.zon: expected a release version")
+        raise SystemExit(f"{ZON.name}: expected a release version")
     return updated
 
 
@@ -240,13 +244,13 @@ def npm_packages(release_version, binaries, output):
         "keywords": ["screenshot", "diff", "visual-regression", "visual-testing", "image-diff", "cli"],
         "homepage": REPOSITORY,
         "bin": {PROGRAM: LAUNCHER},
-        "files": [LAUNCHER, "README.md", *NOTICES],
+        "files": [LAUNCHER, README, *NOTICES],
         "optionalDependencies": {target.npm_name: release_version for target in TARGETS},
         "uidiffNative": {target.npm_platform: target.npm_name for target in TARGETS},
     })
     shutil.copy2(ROOT / "npm" / PROGRAM / LAUNCHER, main / LAUNCHER)
     # npm shows the package's own README and resolves its relative images against the repository.
-    shutil.copy2(ROOT / "README.md", main / "README.md")
+    shutil.copy2(ROOT / README, main / README)
     return [*publish_order, main]
 
 
@@ -271,8 +275,7 @@ def main():
     npm.add_argument("output", type=Path)
     args = parser.parse_args()
     if args.command == "set-version":
-        zon = ROOT / "build.zig.zon"
-        zon.write_text(with_version(zon.read_text(), args.version))
+        ZON.write_text(with_version(ZON.read_text(), args.version))
         print(version())
         return
     release_version = version()

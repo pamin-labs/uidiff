@@ -444,7 +444,7 @@ test "a usage error that cannot be written on stderr exits with its own status" 
 }
 
 test "unsupported file identifies just the failing path and error" {
-    const path = "tests/fixtures/unsupported.txt";
+    const path = fixtures.unsupported_path;
     const result = try run(.inherit, 2, .{ comptime fixtures.find(.insert).path(.before, .png), path });
     defer free(result);
     try failure(result, "UnsupportedImageFormat", path);
