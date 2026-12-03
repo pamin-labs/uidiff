@@ -12,8 +12,10 @@ const Header = types.Header;
 /// Malformed or unsupported input, an exceeded budget, or a failed allocation.
 pub const DecodeError = memory.Error || error{UnsupportedImageFormat};
 
-const riff = "RIFF";
-const webp = "WEBP";
+/// The RIFF container's signature, which opens every WebP file.
+pub const riff = "RIFF";
+/// The form type after the RIFF size that marks the container as WebP.
+pub const webp = "WEBP";
 const form_offset = riff.len + @sizeOf(u32);
 const form_end = form_offset + webp.len;
 
