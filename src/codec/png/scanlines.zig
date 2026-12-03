@@ -207,7 +207,7 @@ pub fn decode(bytes: []const u8, size: value.Size) memory.Error!?[]value.Pixel {
     var palette: [format.max_palette_entries]value.Pixel = undefined;
     // Outlining keeps the chunk walk out of the file decoder. On Zig 0.17.1
     // it measured smaller on aarch64-linux-musl and aarch64-windows than
-    // automatic inlining. Re-measure on a Zig upgrade.
+    // automatic inlining; see PR #5. Re-measure on a Zig upgrade.
     const chunks = @call(if (builtin.cpu.arch == .aarch64) .never_inline else .auto, collectChunks, .{ bytes, profile, &palette }) orelse return null;
     if (size.width != header.width or size.height != header.height) return null;
     const idat = bytes[chunks.idat.start..][0..chunks.idat.length];

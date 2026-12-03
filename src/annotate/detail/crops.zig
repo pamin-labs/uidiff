@@ -188,7 +188,8 @@ pub fn framedHeight(crop: Crop, pane_layout: PaneLayout) usize {
 }
 
 /// Draws the detail crop, or its absent-side label in the slot, on one row.
-/// The slot is passed by pointer because passing it by value grew the binary.
+/// The slot is passed by pointer because passing it by value grew the Linux
+/// musl CLIs; see PR #100.
 pub fn drawDetail(line: Line, detail_crop: ?Crop, image: Image, slot: *const SheetRect, mark: Mark, pane_layout: PaneLayout) void {
     if (detail_crop) |crop| {
         const border = pane_layout.toSheet(detail_border);

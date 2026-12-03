@@ -14,7 +14,7 @@ pub const Chunks = struct {
     /// Returns the next complete chunk and moves past its CRC, or null at
     /// the end or before a partial chunk. The CRC is not checked.
     // Inlining this cursor measured smaller on aarch64-linux-musl with
-    // Zig 0.17.1. Re-measure on a Zig upgrade.
+    // Zig 0.17.1; see PR #5. Re-measure on a Zig upgrade.
     pub inline fn next(self: *Chunks) ?Chunk {
         const bytes = self.remaining;
         if (bytes.len < chunk_overhead) return null;

@@ -148,7 +148,8 @@ pub const StripStream = struct {
 pub const chunk_bytes = 64 * 1024;
 
 // Keep initialization and the inflate call in separate functions on ARM64
-// Linux, which measured smaller with Zig 0.17.1. Re-measure on a Zig upgrade.
+// Linux, which measured smaller with Zig 0.17.1; see PR #5. Re-measure on a
+// Zig upgrade.
 const inflate_call: std.builtin.CallModifier = if (builtin.cpu.arch == .aarch64 and builtin.os.tag == .linux) .never_inline else .auto;
 
 /// Bytes of the zlib stream header that precedes the raw deflate data.
