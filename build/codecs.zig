@@ -664,7 +664,8 @@ fn addZlibNg(b: *Build, module: *Build.Module, target: Build.ResolvedTarget, x86
             module.addCSourceFiles(.{ .root = zlib.path(""), .files = &(stream ++ scalar ++ .{"arch/generic/crc32_braid_c.c"}), .flags = common.items });
         },
     }
-    // These support routines sit outside the inflate and deflate loops.
+    // These support routines sit outside the inflate and deflate loops, so
+    // compiling them for size measured no slower on Apple silicon; see PR #116.
     const support_flags = if (arch == .aarch64 and os == .macos and module.optimize == .fast)
         std.mem.concat(b.allocator, []const u8, &.{ common.items, &.{"-Oz"} }) catch @panic("OOM")
     else

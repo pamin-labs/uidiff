@@ -130,9 +130,11 @@ fn changedLanes(before: SampledRaster, after: SampledRaster, before_row: []const
     }
 }
 
-// Keep the sparse walk out of the hot mask and share one copy between the
-// classifiers, which a comptime classifier would duplicate.
-noinline fn writeChangedLanes(before: SampledRaster, after: SampledRaster, x: usize, y: usize, policy: change.EdgePolicy, classifier: Classifier, bits: LaneBits, output: *[lanes]mask.Cell) bool {
+// A runtime classifier, so both callers can share one function where a
+// comptime one would compile two. Cold because it runs only for lanes the
+// vector checks leave unsettled. Dropping noinline measured identical; see
+// PR #116.
+fn writeChangedLanes(before: SampledRaster, after: SampledRaster, x: usize, y: usize, policy: change.EdgePolicy, classifier: Classifier, bits: LaneBits, output: *[lanes]mask.Cell) bool {
     @branchHint(.cold);
     output.* = @splat(.clear);
     var remaining = bits;

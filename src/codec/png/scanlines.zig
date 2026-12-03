@@ -185,7 +185,8 @@ const InPlace = struct {
 const channels = @sizeOf(value.Pixel);
 const rgb_samples = format.Color.rgb.samples();
 const rgb_block_bytes = @divExact(scanline_bytes, channels) * rgb_samples;
-// The larger span amortizes dictionary updates on Apple silicon.
+// The larger span amortizes dictionary updates on Apple silicon; see
+// PR #116.
 const inflate_bytes = if (builtin.os.tag == .macos and builtin.cpu.arch == .aarch64) 64 * 1024 else 32 * 1024;
 /// Inflate output per call when inflating in place. Larger steps update
 /// zlib's window less often; smaller ones unfilter rows sooner after inflate
