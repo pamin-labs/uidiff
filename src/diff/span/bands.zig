@@ -224,16 +224,16 @@ fn pruneMatched(scope: Scope, aligned: rows.Aligned, out: []rows.Band) []rows.Ba
 // Appends one band over the paired rows of a gap whose keys are equal but
 // whose bytes differ, if any are.
 fn appendCollisions(scope: Scope, aligned: rows.Aligned, gap: rows.Band, out: []rows.Band, len: *usize) void {
-    var first: ?usize = null;
+    var maybe_first: ?usize = null;
     var end: usize = 0;
     for (0..gap.removed) |row| {
         const row_band: rows.Band = .{ .before = gap.before + row, .after = gap.after + row, .removed = 1, .inserted = 1 };
         if (aligned.before[row_band.before] != aligned.after[row_band.after] or sameBandPixels(scope, row_band)) continue;
-        if (first == null) first = row;
+        if (maybe_first == null) maybe_first = row;
         end = row + 1;
     }
-    const top = first orelse return;
-    out[len.*] = .{ .before = gap.before + top, .after = gap.after + top, .removed = end - top, .inserted = end - top };
+    const first = maybe_first orelse return;
+    out[len.*] = .{ .before = gap.before + first, .after = gap.after + first, .removed = end - first, .inserted = end - first };
     len.* += 1;
 }
 
