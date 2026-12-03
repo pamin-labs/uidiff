@@ -8,9 +8,6 @@ const stb = @import("stb.zig");
 const Allocator = std.mem.Allocator;
 const Writer = std.Io.Writer;
 
-/// Offset after the IHDR checksum.
-pub const header_end = png_format.header_end;
-
 /// Validated dimensions of the one-pixel RGB fixture.
 pub const single_rgb_header: stb.Header = .{ .size = .{ .width = 1, .height = 1 }, .sample_bytes = 1 };
 /// Expected opaque pixel in the one-pixel RGB fixture.

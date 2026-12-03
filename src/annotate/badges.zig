@@ -32,7 +32,7 @@ pub const drawBadge = draw.drawBadge;
 pub const Gutter = enum { plain, ribbons };
 
 /// The sheet layout overview badges are placed in.
-pub const OverviewLayout = struct {
+const OverviewLayout = struct {
     panes: geometry.SideRects,
     size: value.Size,
     captions: geometry.SideRects,
