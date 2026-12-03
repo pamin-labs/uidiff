@@ -128,7 +128,7 @@ pub fn wedgeTop(details: []const Detail, move: Move) ?usize {
 pub fn placeLabels(ribbons: []Ribbon, pane_layout: PaneLayout, panes: geometry.SideRects) void {
     if (ribbons.len == 0) return;
     std.debug.assert(pane_layout.arrangement == .side_by_side);
-    const width = gutterWidth(panes);
+    const width = geometry.gutterWidth(panes);
     const body = pane_layout.toSheet(label_size);
     for (ribbons, 0..) |*ribbon, index| {
         const box: LabelBox = .{
@@ -146,7 +146,7 @@ pub fn placeLabels(ribbons: []Ribbon, pane_layout: PaneLayout, panes: geometry.S
 /// Composites alignment ribbons for one row between the panes.
 pub fn drawGutter(line: Line, y: usize, pane_layout: PaneLayout, panes: geometry.SideRects, ribbons: []const Ribbon) void {
     const x = panes.get(.before).right();
-    const width = gutterWidth(panes);
+    const width = geometry.gutterWidth(panes);
     line.fill(x, x + width, stationary);
     for (ribbons[firstEndingAfter(ribbons, y)..]) |ribbon| {
         const move = ribbon.move;
@@ -251,10 +251,6 @@ fn ribbonStart(ribbon: Ribbon) usize {
     return ribbon.wedge_top orelse ribbon.move.first();
 }
 
-fn gutterWidth(panes: geometry.SideRects) usize {
-    return panes.get(.after).x - panes.get(.before).right();
-}
-
 fn ribbonEnd(ribbon: Ribbon) usize {
     return ribbon.move.end();
 }
@@ -276,7 +272,7 @@ fn testLabelBox(pane_width: usize, shift: isize) !struct { usize, LabelBox } {
     const pane_layout = PaneLayout.init(size, size);
     const body = pane_layout.toSheet(label_size);
     const label = Text.format(copy.positive_shift_format, .{shift});
-    return .{ gutterWidth(pane_layout.panes(size, size)), .{
+    return .{ geometry.gutterWidth(pane_layout.panes(size, size)), .{
         .width = textWidth(.bold, body, label.bytes()),
         .height = Face.bold.height(body),
         .margin = pane_layout.toSheet(label_margin),
