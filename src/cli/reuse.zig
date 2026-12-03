@@ -68,8 +68,8 @@ pub const LargeBlocks = struct {
     }
 
     /// Returns every idle block to backing. Kept out of line so alloc, called
-    /// for every block, stays small: inlining made the x86_64 Linux musl CLI
-    /// 192 bytes larger with Zig 0.17.1.
+    /// for every block, stays small: inlining measured larger with Zig 0.17.1;
+    /// see PR #90.
     noinline fn releaseIdle(self: *LargeBlocks, ra: usize) void {
         for (&self.idle) |*block| {
             const ptr = block.ptr orelse continue;

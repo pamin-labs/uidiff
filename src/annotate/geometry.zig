@@ -292,8 +292,7 @@ pub fn mapMark(region: PixelRect, source: PixelRect, pane: SheetRect) ?SheetRect
 }
 
 /// Converts a box that passed Region.check to whole pixels. Out of line
-/// because inlining made the x86_64 Linux musl CLI 1280 bytes larger with
-/// Zig 0.17.1.
+/// because inlining measured larger with Zig 0.17.1; see PR #90.
 pub noinline fn sourceRect(box: ?value.Box) ?PixelRect {
     return (box orelse return null).wholePixels();
 }
