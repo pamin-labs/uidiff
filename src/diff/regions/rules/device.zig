@@ -4,8 +4,8 @@ const std = @import("std");
 const value = @import("../../../value.zig");
 
 /// Converts a validated device coordinate to a pixel index. Out of line
-/// because one shared copy measured smaller than inlining at every call on
-/// the release targets; see PR #116.
+/// because one shared copy measured no larger than inlining on any release
+/// target and smaller on Linux and Windows; see PR #116.
 pub noinline fn index(coordinate: f64) usize {
     return @intFromFloat(coordinate);
 }
