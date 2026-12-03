@@ -90,8 +90,7 @@ pub fn alignContent(before: band.Keys, after: band.Keys, backgrounds: *const Bac
 
     const problem = search.Problem.init(before_keys, after_keys);
     const edits = problem.distance(search.editBudget(@max(before_keys.len, after_keys.len)), frontier) orelse return null;
-    // The lengths less the edits are twice the matches, as search.matches says.
-    if (@divExact(before_keys.len + after_keys.len - edits, 2) <= explained) return null;
+    if (problem.matchCount(edits) <= explained) return null;
     const matches = problem.matches(edits, frontier, raw) orelse return null;
     restoreRows(before, backgrounds, raw[0..matches.len], .before);
     restoreRows(after, backgrounds, raw[0..matches.len], .after);

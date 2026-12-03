@@ -132,8 +132,7 @@ pub const Collector = struct {
             if (nearby(box.region.before, other.region.before, gap_px) or nearby(box.region.after, other.region.after, gap_px)) {
                 candidate.unite(&box.region, other.region);
                 box.pixels = @min(self.min_pixels, box.pixels + other.pixels);
-                self.count -= 1;
-                std.mem.copyForwards(candidate.Candidate, self.boxes[i..self.count], self.boxes[i + 1 .. self.count + 1]);
+                self.count = candidate.remove(self.boxes, self.count, i);
                 i = 0;
             } else i += 1;
         }

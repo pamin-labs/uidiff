@@ -26,17 +26,22 @@ pub const Problem = struct {
 
     /// Returns the minimum bounded edit distance.
     pub fn distance(self: Problem, budget: usize, frontier: []Diagonal) ?usize {
-        const delta = @max(self.before.len, self.after.len) - @min(self.before.len, self.after.len);
+        const delta = value.shift(self.before.len, self.after.len);
         if (@min(self.before.len, self.after.len) == 0) return delta;
         if (delta != 0 and self.oneDirection(null, 0, 0)) return delta;
         return (search(false, self.before, self.after, budget, 0, frontier) orelse return null).edits;
     }
 
-    /// Writes the exact row matches for a known edit distance.
-    pub fn matches(self: Problem, edits: usize, frontier: []Diagonal, out: []band.Match) ?[]const band.Match {
+    /// Returns the rows a path with `edits` edits matches, the prefix included.
+    pub fn matchCount(self: Problem, edits: usize) usize {
         // Each edit takes one row of one side and each match one of both, so the
         // lengths less the edits are twice the matches.
-        const len = self.prefix + @divExact(self.before.len + self.after.len - edits, 2);
+        return self.prefix + @divExact(self.before.len + self.after.len - edits, 2);
+    }
+
+    /// Writes the exact row matches for a known edit distance.
+    pub fn matches(self: Problem, edits: usize, frontier: []Diagonal, out: []band.Match) ?[]const band.Match {
+        const len = self.matchCount(edits);
         if (!self.recover(edits, frontier, out[0..len], 0, 0)) return null;
         return out[0..len];
     }
@@ -47,7 +52,7 @@ pub const Problem = struct {
         if (tail.len == 0) return true;
         const tail_before_y = before_y + self.prefix;
         const tail_after_y = after_y + self.prefix;
-        const delta = @max(self.before.len, self.after.len) - @min(self.before.len, self.after.len);
+        const delta = value.shift(self.before.len, self.after.len);
         if (edits == delta) return self.oneDirection(tail, tail_before_y, tail_after_y);
 
         // Carry the chosen path's middle coordinate on each diagonal. Split at

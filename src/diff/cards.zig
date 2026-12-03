@@ -1,6 +1,7 @@
 //! Finds card and panel outlines around aligned ink.
 const std = @import("std");
 const value = @import("../value.zig");
+const pixel = @import("pixel.zig");
 const Image = value.Image;
 const Pixel = value.Pixel;
 const ColumnRange = value.ColumnRange;
@@ -75,7 +76,7 @@ pub fn enclosingCard(image: Image, ink: ColumnRange, lane: ColumnRange, y: usize
 /// colored item. Its two edges continue vertically above the rule.
 pub fn closesPanel(image: Image, ink: ColumnRange, y: usize) bool {
     if (y < 2 or ink.width == image.width) return false;
-    const lane: ColumnRange = .{ .x = 0, .width = image.width };
+    const lane = pixel.fullWidth(image);
     const edge = horizontalEdge(image, y, ink, lane, ink.width) orelse return false;
     if (edge.left >= ink.x or edge.right <= ink.end()) return false;
     const above = image.row(y - 1);
@@ -89,7 +90,7 @@ pub fn closesPanel(image: Image, ink: ColumnRange, y: usize) bool {
 
 /// Recognizes a stationary closing rule and rounded sides around an inset list.
 pub fn closesRoundedPanel(image: Image, ink: ColumnRange, y: usize, pitch: usize) bool {
-    const lane: ColumnRange = .{ .x = 0, .width = image.width };
+    const lane = pixel.fullWidth(image);
     const edge = horizontalEdge(image, y, ink, lane, ink.width) orelse return false;
     const reach = @min(@divFloor(pitch, panel_corner_pitch_divisor), max_panel_corner_radius_px);
     if (reach < 2 or y < reach) return false;
