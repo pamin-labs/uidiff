@@ -99,7 +99,7 @@ pub const Filter = enum(u8) { none, sub, up, average, paeth };
 /// Marks a file as PNG, before its chunk framing.
 pub const signature = "\x89PNG\r\n\x1a\n";
 /// The mandatory first chunk's type.
-pub const header_type = "IHDR";
+const header_type = "IHDR";
 /// The image data chunk tag.
 pub const idat_type = "IDAT";
 /// The image end chunk tag.
@@ -115,7 +115,7 @@ pub const trns_type = "tRNS";
 /// The animation control chunk tag, which marks an APNG.
 pub const actl_type = "acTL";
 /// Number of data bytes in the first chunk.
-pub const header_data_bytes = 13;
+const header_data_bytes = 13;
 /// Signature, chunk length and chunk type before the header data.
 pub const header_prefix = signature ++ [_]u8{ 0, 0, 0, header_data_bytes } ++ header_type;
 /// Minimum prefix that includes the first chunk's data, excluding its CRC.
@@ -173,7 +173,7 @@ pub fn paeth(a: i16, b: i16, c: i16) i16 {
 }
 
 /// Reads a big-endian PNG field at a previously bounded offset.
-pub fn readU32(bytes: []const u8, offset: usize) u32 {
+fn readU32(bytes: []const u8, offset: usize) u32 {
     return std.mem.readInt(u32, bytes[offset..][0..@sizeOf(u32)], .big);
 }
 
