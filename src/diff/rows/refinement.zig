@@ -14,10 +14,10 @@ const PixelSamples = struct {
     shifted: usize = 0,
 };
 
-/// The rows a band's samples read: `reference_y` in the image whose pixels are
-/// sampled, `compared_y` in the image they are compared with, `shift` rows
-/// apart for the shifted comparison.
-const PixelBand = struct { reference_y: usize, compared_y: usize, height: usize, shift: usize };
+/// The rows a band's samples read: `raster_y` in the image whose pixels are
+/// tested, `other_y` in the image that must repeat them, at the same rows and
+/// `shift` rows further down.
+const PixelBand = struct { raster_y: usize, other_y: usize, height: usize, shift: usize };
 /// What a band's samples compare: each pixel's color, or whether it shows ink
 /// over the backdrop row.
 const Sampling = union(enum) { color, silhouette: []const value.Pixel };
@@ -88,8 +88,8 @@ fn recoverGrowingEdits(sample: band.Sample, scroll_px: usize, bands: []band.Band
 
 fn prefersGrowthOffset(sample: band.Sample, row_band: band.Band, growth: usize) bool {
     const totals = sampleBand(.color, sample.pair.before, sample.pair.after, sample.columns, .{
-        .reference_y = row_band.before,
-        .compared_y = row_band.after,
+        .raster_y = row_band.before,
+        .other_y = row_band.after,
         .height = row_band.removed,
         .shift = growth,
     });
@@ -174,17 +174,17 @@ fn shapeKeepsShift(sample: band.Sample, scroll_px: usize, gap: band.Band) bool {
     if (!pixel.sameRun(backdrop, opposite)) return false;
 
     const totals = sampleBand(.{ .silhouette = backdrop }, shorter, taller, sample.columns, .{
-        .reference_y = shorter_y,
-        .compared_y = taller_y,
+        .raster_y = shorter_y,
+        .other_y = taller_y,
         .height = height,
         .shift = shift,
     });
     return totals.appearance >= min_sample_support and totals.positional >= min_sample_support and totals.shifted == 0;
 }
 
-// Callers pass either side as the reference: the real before and after, or
+// Callers pass either side as `raster`: the real before and after, or
 // the shorter and taller image.
-fn sampleBand(sampling: Sampling, reference: Image, compared: Image, sample_columns: value.ColumnRange, pixel_band: PixelBand) PixelSamples {
+fn sampleBand(sampling: Sampling, raster: Image, other: Image, sample_columns: value.ColumnRange, pixel_band: PixelBand) PixelSamples {
     const columns_target: usize = switch (sampling) {
         .color => color_sample_columns,
         .silhouette => silhouette_sample_columns,
@@ -194,18 +194,18 @@ fn sampleBand(sampling: Sampling, reference: Image, compared: Image, sample_colu
     var totals: PixelSamples = .{};
     var y: usize = 0;
     while (y < pixel_band.height) : (y += y_step) {
-        const reference_row = reference.rowRun(pixel_band.reference_y + y, sample_columns);
-        const same = compared.rowRun(pixel_band.compared_y + y, sample_columns);
-        const moved = compared.rowRun(pixel_band.compared_y + pixel_band.shift + y, sample_columns);
+        const raster_row = raster.rowRun(pixel_band.raster_y + y, sample_columns);
+        const same = other.rowRun(pixel_band.other_y + y, sample_columns);
+        const moved = other.rowRun(pixel_band.other_y + pixel_band.shift + y, sample_columns);
         var x: usize = 0;
         while (x < sample_columns.width) : (x += x_step) {
             switch (sampling) {
                 .color => {
-                    totals.positional += @intFromBool(!value.samePixel(reference_row[x], same[x]));
-                    totals.shifted += @intFromBool(!value.samePixel(reference_row[x], moved[x]));
+                    totals.positional += @intFromBool(!value.samePixel(raster_row[x], same[x]));
+                    totals.shifted += @intFromBool(!value.samePixel(raster_row[x], moved[x]));
                 },
                 .silhouette => |backdrop| {
-                    const ink = !value.samePixel(reference_row[x], backdrop[x]);
+                    const ink = !value.samePixel(raster_row[x], backdrop[x]);
                     totals.appearance += @intFromBool(ink);
                     totals.positional += @intFromBool(ink != !value.samePixel(same[x], backdrop[x]));
                     totals.shifted += @intFromBool(ink != !value.samePixel(moved[x], backdrop[x]));
