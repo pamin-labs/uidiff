@@ -40,7 +40,7 @@ pub const Leader = struct {
     /// Returns the leader's columns on a sheet row outside the marked pixels.
     pub fn columns(self: Leader, mark: SheetRect, y: usize) ?value.SheetColumnRange {
         if (y < self.upper_y or y > self.lower_y) return null;
-        const dx = @max(self.upper_x, self.lower_x) - @min(self.upper_x, self.lower_x);
+        const dx = value.shift(self.upper_x, self.lower_x);
         const dy = self.lower_y - self.upper_y;
         const first = if (dy == 0) 0 else @divFloor((y - self.upper_y) * dx, dy);
         const end = if (dy == 0) dx else @divFloor((@min(self.lower_y, y + 1) - self.upper_y) * dx, dy);
@@ -160,11 +160,11 @@ fn leaderClearance(mark: SheetRect, badge_box: SheetRect, image: Image, crop: Cr
 }
 
 fn paintClearance(image: Image, crop: Crop, area: SheetRect, remaining: *usize, background: *?Pixel) LeaderClearance {
-    if (area.width == 0 or area.height == 0 or !area.overlaps(crop.target)) return .clear;
-    const left = @max(area.x, crop.target.x) - crop.target.x;
-    const right = @min(area.right(), crop.target.right()) - crop.target.x;
-    const top = @max(area.y, crop.target.y) - crop.target.y;
-    const bottom = @min(area.bottom(), crop.target.bottom()) - crop.target.y;
+    const shown = area.intersect(crop.target) orelse return .clear;
+    const left = shown.x - crop.target.x;
+    const right = shown.right() - crop.target.x;
+    const top = shown.y - crop.target.y;
+    const bottom = shown.bottom() - crop.target.y;
     // A crop's target is at least one pixel each way: a pane's preview size
     // (PaneLayout.preview) and a zoomed crop (Zoom.apply) keep each side at
     // least 1.
@@ -191,10 +191,7 @@ test "overview leaders move a blocked badge near the edited box" {
     var page = try painters.Canvas.init(width, height);
     defer page.deinit();
     const image = page.view;
-    const crop: Crop = .{
-        .source = geometry.wholeImage(image.size()),
-        .target = .{ .x = 60, .y = 0, .width = width, .height = height },
-    };
+    const crop = geometry.paneCrop(image.size(), .{ .x = 60, .y = 0, .width = width, .height = height });
     const mark: SheetRect = .{ .x = 330, .y = 70, .width = 20, .height = 20 };
     const aligned: SheetRect = .{ .x = 0, .y = 60, .width = 40, .height = 40 };
     const diagonal: SheetRect = .{ .x = 0, .y = 39, .width = 40, .height = 40 };
@@ -216,10 +213,7 @@ test "an in-pane badge avoids text directly above the edited box" {
     var page = try painters.Canvas.init(width, height);
     defer page.deinit();
     const image = page.view;
-    const crop: Crop = .{
-        .source = geometry.wholeImage(image.size()),
-        .target = .{ .x = 0, .y = 0, .width = width, .height = height },
-    };
+    const crop = geometry.paneCrop(image.size(), .{ .x = 0, .y = 0, .width = width, .height = height });
     const mark: SheetRect = .{ .x = 20, .y = 104, .width = 80, .height = 30 };
     page.fill(22, 90, 84, 10, palette.ink);
     page.fill(20, 140, 82, 40, palette.ink);

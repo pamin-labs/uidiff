@@ -119,7 +119,7 @@ test "a sheet's preflight checks both headers before decoding either" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
     // The header probes, but decoding fails.
-    const truncated = jpeg.gray[0 .. jpeg.gray.len - jpeg.eoi.len];
+    const truncated = jpeg.truncated_gray;
     try tmp.dir.writeFile(io, .{ .sub_path = "before.jpg", .data = truncated });
     const before = try tmp.dir.realPathFileAlloc(io, "before.jpg", allocator);
     defer allocator.free(before);
@@ -182,7 +182,7 @@ test "overlapped decodes preserve PNG and JPEG errors and results" {
 
     var diagnostics: Diagnostics = .{};
     const encoded_jpeg = &jpeg.gray;
-    const truncated = encoded_jpeg[0 .. encoded_jpeg.len - jpeg.eoi.len];
+    const truncated = jpeg.truncated_gray;
     try tmp.dir.writeFile(io, .{ .sub_path = before_name, .data = truncated });
     try tmp.dir.writeFile(io, .{ .sub_path = after_name, .data = "unsupported" });
     try std.testing.expectError(error.InvalidImage, compareFiles(io, allocator, paths, .{}, &diagnostics));

@@ -12,10 +12,9 @@ const focus_caption_height = geometry.focus_caption_height;
 const detail_gap = geometry.detail_gap;
 const focusColumn = geometry.focusColumn;
 const sourceRect = geometry.sourceRect;
-const mapMark = geometry.mapMark;
 const Text = text.Text;
 const Crop = geometry.Crop;
-const Zoom = crops.Zoom;
+const Zoom = geometry.Zoom;
 const Detail = @import("types.zig").Detail;
 const Image = value.Image;
 const CssPx = value.CssPx;
@@ -49,9 +48,9 @@ pub fn focusWindow(box: ?PixelRect, image: Image, scale: Scale) ?PixelRect {
     const whole = image.height <= crops.toWholeDevice(scale, full_height_limit, image);
     const x = source.x -| horizontal;
     const y = if (whole) 0 else source.y -| vertical;
-    if (x >= image.width or y >= image.height) return null;
-    const bottom = if (whole) image.height else @min(image.height, source.bottom() + vertical);
-    return .{ .x = x, .y = y, .width = @min(image.width, source.right() + horizontal) - x, .height = bottom - y };
+    const bottom = if (whole) image.height else source.bottom() + vertical;
+    const around: PixelRect = .{ .x = x, .y = y, .width = source.right() + horizontal - x, .height = bottom - y };
+    return around.intersect(geometry.wholeImage(image.size()));
 }
 
 /// Groups overlapping source windows and lays out the focus rows. Asserts
@@ -105,7 +104,9 @@ pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize, pane_layou
         for (focus_crops.values, &shown.marks.values, std.enums.values(value.Side)) |maybe_crop, *mark, side| {
             const crop = maybe_crop orelse continue;
             const source = sourceRect(region_detail.region.boxOn(side)) orelse continue;
-            mark.* = mapMark(source, crop.source, crop.target);
+            // A focus window keeps at least one column and row around a
+            // checked, nonempty region box, so the crop's source is nonempty.
+            mark.* = crop.project(source);
         }
     }
     return top;
