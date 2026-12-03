@@ -213,7 +213,7 @@ fn pruneMatched(scope: Scope, aligned: rows.Aligned, out: []rows.Band) []rows.Ba
                 if (sameSpacing(scope, band, background_y)) continue;
                 kept.mode = .regular;
             },
-            else => {},
+            .regular, .replacement, .element, .revealed => {},
         }
         out[len] = kept;
         len += 1;

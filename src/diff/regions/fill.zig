@@ -34,7 +34,7 @@ pub const Placement = struct {
     fn stationary(self: Placement) bool {
         return switch (self.rows) {
             .paired => |rows| rows.before == rows.after,
-            else => false,
+            .before, .after => false,
         };
     }
 };
