@@ -104,12 +104,13 @@ test "a request line names the files and scale of one comparison" {
     try std.testing.expectEqualStrings("b.png", full.paths.after);
     try std.testing.expectEqualStrings("sheet.png", full.paths.sheet.?);
     try std.testing.expectEqual(@as(f64, 1.5), full.options.compare.scale.factor);
-    const plain = try parseLine(arena.allocator(), "{\"before\":\"a\",\"after\":\"b\",\"annotate\":null}\r");
+    const plain_line = try std.json.Stringify.valueAlloc(arena.allocator(), .{ .before = "a", .after = "b", .annotate = @as(?[]const u8, null) }, .{});
+    const plain = try parseLine(arena.allocator(), try std.mem.concat(arena.allocator(), u8, &.{ plain_line, "\r" }));
     const defaults: Request = .{ .paths = .{ .before = "a", .after = "b" } };
     try std.testing.expectEqual(defaults.options.compare.scale.factor, plain.options.compare.scale.factor);
     try std.testing.expectEqual(@as(?[]const u8, null), plain.paths.sheet);
     // The pipeline, not the line, refuses an empty sheet path.
-    const empty = try parseLine(arena.allocator(), "{\"before\":\"a\",\"after\":\"b\",\"annotate\":\"\"}");
+    const empty = try parseLine(arena.allocator(), try std.json.Stringify.valueAlloc(arena.allocator(), .{ .before = "a", .after = "b", .annotate = "" }, .{}));
     try std.testing.expectEqualStrings("", empty.paths.sheet.?);
 }
 
