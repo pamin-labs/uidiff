@@ -58,15 +58,14 @@ pub fn footerStart(content_matches: []const band.Match, before: band.Keys, after
     const image = sample.pair.before;
     // Chrome begins at a shared horizontal edge. Compare the paint on
     // either side of that edge instead of assuming a single backdrop.
-    const shared_width = sample.pair.common().width;
-    const shared: value.ColumnRange = .{ .x = 0, .width = shared_width };
+    const shared = pixel.commonColumns(sample.pair);
     var edge: usize = 0;
     for (image.rowRun(footer_y - 1, shared), image.rowRun(footer_y, shared), sample.pair.after.rowRun(footer_y - 1, shared), sample.pair.after.rowRun(footer_y, shared)) |old_above, old_below, new_above, new_below| {
         edge += @intFromBool(!value.samePixel(old_above, old_below) and !value.samePixel(new_above, new_below));
     }
     if (sample.columns.width != 0 and cards.closesPanel(image, sample.columns, footer_y)) return first;
     if (insetStripe(before, backgrounds.before, image, footer_y)) return content_matches.len;
-    if (footer_edge_divisor * edge >= shared_width) return first;
+    if (footer_edge_divisor * edge >= shared.width) return first;
     // Clipping can put paint from the moving pane immediately above the
     // fixed edge on one side. Compare the footer with the body's backdrop.
     const background_y = std.mem.indexOfScalar(u64, before, backgrounds.before orelse return content_matches.len) orelse return content_matches.len;

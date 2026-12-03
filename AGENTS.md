@@ -127,7 +127,7 @@ The diff and annotate internals use tiers. Within a layer, a unit imports anothe
 | 1 | `src/diff/detect.zig` `src/diff/detect/` | Writing the change mask: raster sampling, YIQ color distance, antialiasing and coverage |
 | 1 | `src/diff/scope.zig` | The compared pair, the columns one comparison covers and its device-pixel limits |
 | 0 | `src/diff/mask.zig` | Change mask cells, band scratch and byte search |
-| 0 | `src/diff/pixel.zig` | An image's full column range, rows that repeat across a column range, bands of one paint, and the run equality and difference kernels |
+| 0 | `src/diff/pixel.zig` | An image's full column range and a pair's common columns, rows that repeat across a column range, bands of one paint, and the run equality and difference kernels |
 | 4 | `src/annotate/sheet.zig` `src/annotate/sheet/` | Sheet planning and row composition |
 | 3 | `src/annotate/badges.zig` `src/annotate/badges/` | Badge placement, routing and drawing |
 | 3 | `src/annotate/ribbons.zig` | Gutter ribbons for aligned rows |
