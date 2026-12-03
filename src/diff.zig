@@ -105,9 +105,9 @@ pub fn compareChecked(allocator: Allocator, pair: value.Pair, options: Checked) 
         try span.collect(allocator, &evidence, scope);
     }
     if (before.width != after.width) {
-        const before_wider = before.width > after.width;
-        const box = Box.fromPixels(common_width, 0, width - common_width, if (before_wider) before.height else after.height);
-        evidence.collector.addSide(if (before_wider) .before else .after, box);
+        const wider: value.Side = if (before.width > after.width) .before else .after;
+        const box = Box.fromPixels(common_width, 0, width - common_width, pair.get(wider).height);
+        evidence.collector.addSide(wider, box);
     }
     const out = try regions.resolve(allocator, &evidence.collector, &evidence.moves, pair, options.scale, limits.scroll_px);
     errdefer allocator.free(out);
