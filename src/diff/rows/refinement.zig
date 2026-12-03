@@ -237,7 +237,7 @@ test "growth pairs an edited row head with its displaced body" {
         .{ .before = 70, .after = 70, .removed = 32, .inserted = 72 },
         .{ .before = 102, .after = 142, .removed = 78, .inserted = 78 },
     };
-    refineElements(&before_keys, &after_keys, .{ .scroll_px = 2, .replacement_px = 24, .sample = &.{ .pair = .{ .before = before.view, .after = after.view }, .columns = .{ .x = 0, .width = 200 } } }, &bands);
+    refineElements(&before_keys, &after_keys, .{ .scroll_px = 2, .replacement_rows = 24, .sample = &.{ .pair = .{ .before = before.view, .after = after.view }, .columns = .{ .x = 0, .width = 200 } } }, &bands);
     try std.testing.expectEqual(@as(usize, 0), bands[1].removed);
     try std.testing.expectEqual(@as(usize, 40), bands[1].inserted);
     try std.testing.expectEqual(@as(usize, 110), bands[2].after);
@@ -268,7 +268,7 @@ test "an inserted row precedes the moved recolor in an ambiguous alignment" {
     };
     refineElements(&before_keys, &after_keys, .{
         .scroll_px = 4,
-        .replacement_px = 48,
+        .replacement_rows = 48,
         .sample = &.{ .pair = .{ .before = before.view, .after = after.view }, .columns = .{ .x = 0, .width = 120 } },
     }, &bands);
     try std.testing.expectEqual(@as(usize, 0), bands[0].removed);

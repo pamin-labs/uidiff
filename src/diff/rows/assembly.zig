@@ -33,7 +33,7 @@ pub fn buildBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anch
     const count = content.len;
     const viewport = before.len == after.len;
     const scroll_px = bounds.scroll_px;
-    const replacement_rows = @min(refinement.max_replacement_rows, bounds.replacement_px);
+    const replacement_rows = @min(refinement.max_replacement_rows, bounds.replacement_rows);
     var len: usize = 0;
     var before_y: usize = 0;
     var after_y: usize = 0;
@@ -93,8 +93,8 @@ pub fn buildBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anch
             // A short trimmed run can be the footer's own top strip, which
             // hides the rows that scroll under it. Keys cannot tell that strip
             // from body backdrop, so a deletion landing in a trimmed run of at
-            // most replacement_px rows stays unreported, and a footer strip
-            // taller than replacement_px gets a spurious removed box.
+            // most replacement_rows rows stays unreported, and a footer strip
+            // taller than replacement_rows gets a spurious removed box.
             if (!chrome.joinsFooter(bounds, paired - visible)) band.append(bands, &len, trimmedRemoval(before, after, bounds.sample, before_y + visible, after_y + visible, paired - visible));
             if ((end or i == footer) and inserted > paired) {
                 // A blank tail of paint already shown is dropped by the span's
@@ -222,7 +222,7 @@ test "fixed-header scroll reveals its tail, blank or new paint" {
             @memset(row[4..36], .{ 112, 96, 60, 255 });
         };
         row_key.keys(scrolled, .{ .x = 0, .width = width }, &after_keys);
-        const result = buildBands(&before_keys, &after_keys, .{ .scroll_px = 2, .replacement_px = 24, .sample = &.{ .pair = .{ .before = original, .after = scrolled }, .columns = .{ .x = 0, .width = width } } }, .{
+        const result = buildBands(&before_keys, &after_keys, .{ .scroll_px = 2, .replacement_rows = 24, .sample = &.{ .pair = .{ .before = original, .after = scrolled }, .columns = .{ .x = 0, .width = width } } }, .{
             .rows = &matches,
             .footer = matches.len,
             .first_displacement = 0,

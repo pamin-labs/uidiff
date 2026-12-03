@@ -79,7 +79,7 @@ pub fn footerStart(content_matches: []const band.Match, before: band.Keys, after
 /// Reports whether a stationary run this many rows tall, directly above
 /// footer chrome, can belong to that chrome rather than to the body.
 pub fn joinsFooter(bounds: band.Bounds, rows: usize) bool {
-    return rows <= bounds.replacement_px;
+    return rows <= bounds.replacement_rows;
 }
 
 /// Reports whether a short run contains visible foreground paint.

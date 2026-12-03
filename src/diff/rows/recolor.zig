@@ -40,7 +40,7 @@ pub fn paintDensity(part: usize, whole: usize) std.math.Order {
 /// Keeps separate positional paint edits between stationary rows.
 pub fn positionalPaintBands(before: band.Keys, after: band.Keys, first: usize, bounds: band.Bounds, bands: []band.Band) ?[]band.Band {
     const sample = bounds.sample;
-    const max_rows = @max(paint_cluster_rows, bounds.replacement_px);
+    const max_rows = @max(paint_cluster_rows, bounds.replacement_rows);
     const sample_columns = sample.columns;
     const max_width = @divFloor(sample.pair.common().width, narrow_paint_width_divisor);
     var len: usize = 0;
@@ -62,7 +62,7 @@ pub fn positionalPaintBands(before: band.Keys, after: band.Keys, first: usize, b
         // Two distant overpaints can overlap vertically. In that case the
         // bounding rectangle includes paint and untouched space between them.
         if (!before_flat and !after_flat and !flatChanges(sample.pair, changed, run_first, run_end) and
-            (changed.width > @divFloor(sample.pair.common().width, repeated_badge_width_divisor) or run_end - run_first > @divFloor(bounds.replacement_px, repeated_badge_height_divisor) or
+            (changed.width > @divFloor(sample.pair.common().width, repeated_badge_width_divisor) or run_end - run_first > @divFloor(bounds.replacement_rows, repeated_badge_height_divisor) or
                 !stationaryContour(sample.pair, changed, run_first, run_end))) return null;
         interrupted_ink = interrupted_ink or !(before_flat and after_flat);
         band.append(bands, &len, .{ .before = run_first, .after = run_first, .removed = run_end - run_first, .inserted = run_end - run_first });
@@ -74,7 +74,7 @@ pub fn positionalPaintBands(before: band.Keys, after: band.Keys, first: usize, b
 /// Estimates the edit cost of a small positional replacement.
 pub fn localEditCost(before: band.Keys, after: band.Keys, first: usize, bounds: band.Bounds) ?LocalEdit {
     if (first == 0) return null;
-    const replacement_rows = if (bounds.narrow_edit) @max(narrow_paint_rows, bounds.replacement_px) else bounds.replacement_px;
+    const replacement_rows = if (bounds.narrow_edit) @max(narrow_paint_rows, bounds.replacement_rows) else bounds.replacement_rows;
     const end = band.changedEnd(before, after, first, before.len);
     if (end == before.len or end - first > replacement_rows) return null;
     var replaced: usize = 0;
