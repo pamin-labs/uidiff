@@ -103,7 +103,7 @@ noinline fn commonCard(a: Region, b: Region, pair: value.Pair, scale: value.Scal
     if (ink.height >= max_height or ink.width >= max_width) return null;
     // Collector boxes are whole pixels, so their union converts exactly.
     const ink_area = device.wholePixels(ink);
-    const ink_columns: value.ColumnRange = .{ .x = ink_area.x, .width = ink_area.width };
+    const ink_columns = pixel.columnsOf(ink_area);
     const y = ink_area.y;
     const search = cards.CardSearch.compact(ink_columns, max_height, scale.toDevice(card_corner_reach));
     const before_card = cards.enclosingCard(pair.before, ink_columns, pixel.fullWidth(pair.before), y, search) orelse return null;
