@@ -44,8 +44,9 @@ pub const RevealedRows = struct {
     height: usize,
     /// The backdrop row the paint is compared against.
     background: []const Pixel,
-    /// More consecutive backdrop rows than this end a block.
-    merge_gap_px: usize,
+    /// More consecutive backdrop rows than this end a block: the merge gap,
+    /// counted in rows.
+    merge_gap_rows: usize,
     /// Fewest differing pixels a block needs to be listed.
     min_pixels: usize,
 };
@@ -108,7 +109,7 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
 
 /// In rows scrolled into view on the after side, appends one box per block
 /// of paint that differs from the backdrop row. Blocks are separated by more
-/// than `merge_gap_px` backdrop rows, and a block with fewer than `min_pixels`
+/// than `merge_gap_rows` backdrop rows, and a block with fewer than `min_pixels`
 /// differing pixels is left out.
 pub fn revealed(allocator: std.mem.Allocator, list: *std.ArrayList(value.Revealed), scope: Scope, scratch: mask.Scratch, rows: RevealedRows) std.mem.Allocator.Error!void {
     const y = rows.y;
@@ -130,7 +131,7 @@ pub fn revealed(allocator: std.mem.Allocator, list: *std.ArrayList(value.Reveale
                 clear = 0;
             } else {
                 clear += 1;
-                if (clear > rows.merge_gap_px) break;
+                if (clear > rows.merge_gap_rows) break;
             }
         }
         const block: mask.Mask = .{ .cells = cells[first * width .. end * width], .width = width };
