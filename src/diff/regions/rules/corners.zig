@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const candidate = @import("../candidate.zig");
+const collector = @import("../collector.zig");
 const cards = @import("../../cards.zig");
 const device = @import("device.zig");
 const Pass = @import("pass.zig").Pass;
@@ -240,7 +241,7 @@ test "four corners follow a continuous outline even when its straight edges diff
         edit.* = .{ .region = .{ .before = box, .after = box }, .pixels = 8 };
     }
     var candidates = edits;
-    var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &.{});
+    var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &.{}, collector.min_region_pixels);
     try std.testing.expectEqual(@as(usize, 1), apply(&pass, &candidates, candidates.len));
     for ([_]canvas.Canvas{ before, after }) |image| image.fill(104, 20, 16, 115, canvas.inkShade(255, 4));
     candidates = edits;
@@ -278,7 +279,7 @@ test "an outline inside a narrower after image is read with each image's width" 
         after.fill(x + 3, y + 4, 6, 4, canvas.inkShade(80, 4));
         edit.* = .{ .region = .{ .before = box, .after = box }, .pixels = 8 };
     }
-    var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &.{});
+    var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &.{}, collector.min_region_pixels);
     try std.testing.expectEqual(@as(usize, 1), apply(&pass, &candidates, candidates.len));
 }
 
@@ -302,7 +303,7 @@ test "corners outside a narrower after image do not form an outline" {
     }
     var candidates: [boxes.len]candidate.Candidate = undefined;
     for (boxes, &candidates) |box, *edit| edit.* = .{ .region = .{ .before = box, .after = box }, .pixels = 8 };
-    var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &.{});
+    var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &.{}, collector.min_region_pixels);
     try std.testing.expectEqual(boxes.len, apply(&pass, &candidates, candidates.len));
 }
 
@@ -326,7 +327,7 @@ test "viewport clipped corners join only across a continuous straight edge" {
         image.fill(205, 55, shape, 9, canvas.inkShade(68, 4));
     }
     var candidates = edits;
-    var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &.{});
+    var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &.{}, collector.min_region_pixels);
     try std.testing.expectEqual(@as(usize, 1), apply(&pass, &candidates, candidates.len));
     for ([_]canvas.Canvas{ before, after }) |image| image.fill(116, 44, 18, 20, canvas.inkShade(255, 4));
     candidates = edits;
@@ -352,7 +353,7 @@ test "unrelated bottom-clipped labels on one footer stay separate" {
         .{ .region = .{ .before = b, .after = b }, .pixels = 8 },
     };
     var candidates = edits;
-    var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &.{});
+    var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &.{}, collector.min_region_pixels);
     try std.testing.expectEqual(edits.len, apply(&pass, &candidates, candidates.len));
     try std.testing.expectEqualDeep(edits, candidates);
 }
@@ -377,7 +378,7 @@ test "glyph stems below a divider do not close the corners" {
         .{ .region = .{ .before = a, .after = a }, .pixels = 8 },
         .{ .region = .{ .before = b, .after = b }, .pixels = 8 },
     };
-    var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &.{});
+    var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &.{}, collector.min_region_pixels);
     try std.testing.expectEqual(edits.len, apply(&pass, &edits, edits.len));
 }
 
@@ -395,9 +396,9 @@ test "corner rail reach follows logical scale at double density" {
         .{ .region = .{ .before = a, .after = a }, .pixels = 8 },
         .{ .region = .{ .before = b, .after = b }, .pixels = 8 },
     };
-    var single = Pass.init(.{ .before = image.view, .after = image.view }, .one, &.{});
+    var single = Pass.init(.{ .before = image.view, .after = image.view }, .one, &.{}, collector.min_region_pixels);
     try std.testing.expectEqual(edits.len, apply(&single, &edits, edits.len));
-    var double = Pass.init(.{ .before = image.view, .after = image.view }, Scale.parse("2").?, &.{});
+    var double = Pass.init(.{ .before = image.view, .after = image.view }, Scale.parse("2").?, &.{}, collector.min_region_pixels);
     try std.testing.expectEqual(@as(usize, 1), apply(&double, &edits, edits.len));
 }
 

@@ -34,20 +34,22 @@ pub fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize) usize {
     if (count != 1 or pass.moves.len != 0 or storage.len <= 1) return count;
     // This smaller edit has independent evidence inside the shaded extent.
     // It must bypass the normal nearby-box merger.
-    storage[1] = shadeMarginEdit(storage[0].region, pass.pair, pass.scale) orelse return count;
+    storage[1] = shadeMarginEdit(storage[0].region, pass) orelse return count;
     return 2;
 }
 
-fn shadeMarginEdit(region: Region, pair: value.Pair, scale: value.Scale) ?candidate.Candidate {
+fn shadeMarginEdit(region: Region, pass: *const Pass) ?candidate.Candidate {
+    const pair = pass.pair;
+    const scale = pass.scale;
     const viewport = device.viewport(pair) orelse return null;
     const box = candidate.stationaryBox(region) orelse return null;
     if (std.meta.eql(box, viewport) or box.width < scale.toDevice(shade_margin_width)) return null;
     const area = box.wholePixels();
     const extent = device.index(@min(scale.toDevice(shade_margin_height), box.height / 2));
-    return shadeMargin(pair, area, extent, .top) orelse shadeMargin(pair, area, extent, .bottom);
+    return shadeMargin(pair, area, extent, .top, pass.min_pixels) orelse shadeMargin(pair, area, extent, .bottom, pass.min_pixels);
 }
 
-fn shadeMargin(pair: value.Pair, area: value.PixelRect, extent: usize, edge: MarginEdge) ?candidate.Candidate {
+fn shadeMargin(pair: value.Pair, area: value.PixelRect, extent: usize, edge: MarginEdge, min_pixels: usize) ?candidate.Candidate {
     const width = area.width;
     const area_right = area.right();
     const area_bottom = area.bottom();
@@ -91,7 +93,7 @@ fn shadeMargin(pair: value.Pair, area: value.PixelRect, extent: usize, edge: Mar
             if (mark.rect().?.width > max_mark_width) return null;
         }
     } else return null;
-    if (evidence < collector.min_region_pixels or strongest < shade_mark_residual) return null;
+    if (evidence < min_pixels or strongest < shade_mark_residual) return null;
     // Evidence comes only from included runs, so the mark is not empty.
     const box = Box.fromRect(mark.rect().?);
     return .{ .region = .{ .before = box, .after = box }, .pixels = evidence };
@@ -116,7 +118,7 @@ test "faint shadow variation at the margin is not a separate color edit" {
     const before = before_page.view;
     const after = after_page.view;
     const area: value.PixelRect = .{ .x = 0, .y = 0, .width = width, .height = height };
-    try std.testing.expectEqual(null, shadeMargin(.{ .before = before, .after = after }, area, 8, .top));
+    try std.testing.expectEqual(null, shadeMargin(.{ .before = before, .after = after }, area, 8, .top, collector.min_region_pixels));
 }
 
 test {
