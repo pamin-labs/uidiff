@@ -104,7 +104,8 @@ pub const Line = struct {
 };
 
 /// Finds the covered sheet columns of a rounded rectangle on one row. Out of
-/// line because inlining measured larger with Zig 0.17.1; see PR #90.
+/// line because inlining measured larger on the x86_64 Windows CLI with Zig
+/// 0.17.1; see PR #90.
 pub noinline fn roundedColumns(rect: SheetRect, radius: usize, y: usize) ?SheetColumnRange {
     if (!rect.containsRow(y) or rect.width == 0) return null;
     const r = @min(radius, rect.width / 2, rect.height / 2);

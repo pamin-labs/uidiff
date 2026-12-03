@@ -34,7 +34,8 @@ const frame_radius: BaseUnit = .init(6);
 pub const mark_overhang = frame_outset + halo;
 
 /// Draws the outward halo and assigned badge on one sheet row. Out of line
-/// because inlining measured larger with Zig 0.17.1; see PR #90.
+/// because inlining measured larger on the x86_64 Linux musl CLI with Zig
+/// 0.17.1; see PR #90.
 pub noinline fn drawMark(line: Line, box: ?SheetRect, route: Badge, mark: Mark, number: *const text.Text, pane_layout: PaneLayout) void {
     const rect = box orelse return;
     if (route == .linked) drawLeader(line, rect, route.linked, mark.tint());

@@ -34,7 +34,8 @@ const max_corner_rail = value.CssPx.init(2048);
 
 /// Groups stationary corner changes when the unchanged straight edges connect
 /// them. Applies to more than one candidate. Asserts count is within storage.
-/// Out of line because inlining measured larger with Zig 0.17.1; see PR #105.
+/// Out of line because inlining measured larger on the Linux musl CLIs with
+/// Zig 0.17.1; see PR #105.
 pub noinline fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize) usize {
     std.debug.assert(count <= storage.len);
     if (count <= 1) return count;

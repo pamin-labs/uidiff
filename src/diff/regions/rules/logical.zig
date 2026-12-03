@@ -84,7 +84,8 @@ pub fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize) usize {
     return kept;
 }
 
-// Out of line because inlining measured larger with Zig 0.17.1; see PR #105.
+// Out of line because inlining measured larger on the Linux musl CLIs with
+// Zig 0.17.1; see PR #105.
 noinline fn commonCard(a: Region, b: Region, pair: value.Pair, scale: value.Scale) ?Box {
     const before_a = a.before orelse return null;
     const before_b = b.before orelse return null;
@@ -149,7 +150,8 @@ fn stacked(a: Region, b: Region, pair: value.Pair, max_gap_px: f64) bool {
     return true;
 }
 
-// Out of line because inlining measured larger with Zig 0.17.1; see PR #105.
+// Out of line because inlining measured larger on the Linux musl CLIs with
+// Zig 0.17.1; see PR #105.
 noinline fn shiftedSideways(a: Region, b: Region, pair: value.Pair) bool {
     const before_a = a.before orelse return false;
     const before_b = b.before orelse return false;

@@ -15,7 +15,8 @@ const From = enum { first, last };
 const block_pixels = 16;
 
 /// Compares packed RGBA runs without reading past either slice. Out of line
-/// because inlining measured larger with Zig 0.17.1; see PR #105.
+/// because inlining measured larger on every target but aarch64 macOS with
+/// Zig 0.17.1; see PR #105.
 pub noinline fn sameRun(a: []const Pixel, b: []const Pixel) bool {
     return a.len == b.len and findDiff(.first, a, b) == null;
 }

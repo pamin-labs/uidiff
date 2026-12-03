@@ -152,8 +152,8 @@ noinline fn writeChangedLanes(a: SampledRaster, b: SampledRaster, x: usize, y: u
 
 // Three equal neighbors rule out anti-aliasing. Check all lanes together
 // in the interior of solid fills and leave crop edges to the full check.
-// Inline because a call measured slower on the JSON stream with Zig 0.17.1;
-// see PR #90.
+// Inline because a call measured more instructions on the aarch64-macos
+// JSON stream with Zig 0.17.1; see PR #90.
 inline fn flatLanes(raster: SampledRaster, row: []const Pixel, center: @Vector(lanes, u32), x: usize, y: usize) bool {
     if (x == 0 or x + lanes == raster.width) return false;
     if (row.len != 1 and
