@@ -82,6 +82,8 @@ const MainError = std.process.Args.ToSliceError || Allocator.Error || encode.Enc
 
 const seed = 0x7c2a_4f91;
 const margin = 16;
+/// Inserted and text widths round down to a multiple of this many logical pixels.
+const width_alignment = 4;
 const header_height = 48;
 const first_row = 64;
 const row_step = 48;
@@ -126,7 +128,7 @@ fn generate(io: Io, allocator: Allocator, out: Io.Dir, comptime spec: cases.Case
     const inserted: LogicalRect = .{
         .x = spec.sidebar + margin,
         .y = insert_y,
-        .width = align4(spec.width - spec.sidebar - margin * 2),
+        .width = std.mem.alignBackward(usize, spec.width - spec.sidebar - margin * 2, width_alignment),
         .height = if (settings) settings_shift else row_step,
     };
     if (spec.change == .identical) {
@@ -274,9 +276,9 @@ fn drawPage(canvas: Canvas, spec: cases.Case, palette: Palette) void {
     const usable = spec.width - x - margin;
     var y: usize = first_row;
     while (y + row_step <= spec.height) : (y += row_step) {
-        const text_width = align4(@min(usable, 48 + random.random().uintLessThan(u32, 112)));
+        const text_width = std.mem.alignBackward(usize, @min(usable, 48 + random.random().uintLessThan(u32, 112)), width_alignment);
         canvas.paint(.{ .x = x, .y = y + 4, .width = text_width, .height = 4 }, palette.ink);
-        canvas.paint(.{ .x = x, .y = y + 12, .width = align4(@divFloor(text_width, 2) + 8), .height = 4 }, palette.field);
+        canvas.paint(.{ .x = x, .y = y + 12, .width = std.mem.alignBackward(usize, @divFloor(text_width, 2) + 8, width_alignment), .height = 4 }, palette.field);
         canvas.paint(.{ .x = x, .y = y + input_offset, .width = input_width, .height = input_height }, palette.field);
         if (usable >= 240) canvas.paint(.{ .x = x + 160, .y = y + input_offset, .width = 80, .height = input_height }, palette.chrome);
     }
@@ -322,10 +324,6 @@ fn checkMoves(moves: []const uidiff.Move, shift: ?isize, block: ?MovedBlock) err
 
 fn gray(tone: u8) Pixel {
     return .{ tone, tone, tone, 255 };
-}
-
-fn align4(n: usize) usize {
-    return @divFloor(n, 4) * 4;
 }
 
 fn unite(a: LogicalRect, b: LogicalRect) LogicalRect {

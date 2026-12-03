@@ -115,7 +115,7 @@ fn measureStages(io: Io, clock: Io.Clock, allocator: std.mem.Allocator, before_p
 }
 
 fn elapsed(start: Io.Clock.Timestamp, io: Io) f64 {
-    return @as(f64, @floatFromInt(start.durationTo(.now(io, start.clock)).raw.nanoseconds)) / 1_000_000;
+    return @as(f64, @floatFromInt(start.durationTo(.now(io, start.clock)).raw.nanoseconds)) / std.time.ns_per_ms;
 }
 
 fn median(values: *[rounds]f64) f64 {
