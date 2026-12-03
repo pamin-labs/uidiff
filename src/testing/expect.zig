@@ -8,14 +8,20 @@ const CompareCheckError = uidiff.CompareError || error{TestExpectedEqual};
 
 /// Checks that a reported region of the requested kind covers a test point.
 pub fn hasRegion(found: []const uidiff.Region, side: uidiff.Side, x: usize, y: usize, kind: ?uidiff.Kind) bool {
+    return regionAt(found, side, x, y, kind) != null;
+}
+
+/// Returns the box on the given side of the first reported region of the
+/// requested kind that covers a test point.
+pub fn regionAt(found: []const uidiff.Region, side: uidiff.Side, x: usize, y: usize, kind: ?uidiff.Kind) ?uidiff.Box {
     const px: f64 = @floatFromInt(x);
     const py: f64 = @floatFromInt(y);
     for (found) |region| {
         if (kind != null and kind != region.kind()) continue;
         const box = region.boxOn(side) orelse continue;
-        if (box.x <= px and box.right() > px and box.y <= py and box.bottom() > py) return true;
+        if (box.x <= px and box.right() > px and box.y <= py and box.bottom() > py) return box;
     }
-    return false;
+    return null;
 }
 
 /// Adds the normal report padding to an expected test box.
