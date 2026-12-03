@@ -274,37 +274,34 @@ fn planRibbons(allocator: Allocator, moves: []const Move, details: []const Detai
             widest = move;
         }
     }
-    const planned_ribbons = try allocator.alloc(Ribbon, moves.len);
-    errdefer allocator.free(planned_ribbons);
-    var count: usize = 0;
+    var planned_ribbons: std.ArrayList(Ribbon) = try .initCapacity(allocator, moves.len);
+    errdefer planned_ribbons.deinit(allocator);
     if (pane_layout.arrangement == .side_by_side) if (widest) |chosen| {
         for (moves) |move| {
             if (!std.meta.eql(move.columns, chosen.columns)) continue;
             const drawn = previewMove(move, pane_layout) orelse continue;
             const displacement = move.displacement();
             const wedge = wedgeTop(details, move);
-            planned_ribbons[count] = .{ .move = drawn, .place = null, .wedge_top = if (wedge) |y| pane_layout.toPreview(y) else null, .label = if (displacement >= 0)
+            planned_ribbons.appendAssumeCapacity(.{ .move = drawn, .place = null, .wedge_top = if (wedge) |y| pane_layout.toPreview(y) else null, .label = if (displacement >= 0)
                 Text.format(copy.positive_shift_format, .{displacement})
             else
-                Text.format(copy.shift_format, .{displacement}) };
-            count += 1;
+                Text.format(copy.shift_format, .{displacement}) });
         }
     };
-    const kept = try allocator.realloc(planned_ribbons, count);
+    const kept = try planned_ribbons.toOwnedSlice(allocator);
     std.sort.heap(Ribbon, kept, {}, earlierRibbonEnd);
     ribbons.placeLabels(kept, pane_layout, panes);
     return kept;
 }
 
 fn planRevealed(allocator: Allocator, revealed: []const value.Revealed, pane: SheetRect, size: Size) Allocator.Error![]SheetRect {
-    const frames = try allocator.alloc(SheetRect, revealed.len);
-    errdefer allocator.free(frames);
-    var count: usize = 0;
+    var frames: std.ArrayList(SheetRect) = try .initCapacity(allocator, revealed.len);
+    errdefer frames.deinit(allocator);
     for (revealed) |content| {
-        frames[count] = offsetMark(content.after, pane, size) orelse continue;
-        count += 1;
+        const frame = offsetMark(content.after, pane, size) orelse continue;
+        frames.appendAssumeCapacity(frame);
     }
-    return allocator.realloc(frames, count);
+    return frames.toOwnedSlice(allocator);
 }
 
 fn layoutHeading(region_count: usize, moves: []const Move) Text {

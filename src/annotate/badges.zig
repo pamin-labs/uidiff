@@ -91,16 +91,10 @@ fn placeOverview(details: []Detail, storage: []SheetRect, pair: value.Pair, layo
     const diameter = overviewDiameter(layout.pane_layout);
     const reach = overviewReach(layout.pane_layout);
     const clearance = thinPaneClearance(layout.panes, layout.pane_layout);
-    var len: usize = 0;
-    for (layout.captions.values) |caption| {
-        storage[len] = caption;
-        len += 1;
-    }
+    var placed: std.ArrayList(SheetRect) = .initBuffer(storage);
+    placed.appendSliceAssumeCapacity(&layout.captions.values);
     for (details) |region_detail| {
-        for (region_detail.marks.values) |maybe| if (maybe) |mark| {
-            storage[len] = mark;
-            len += 1;
-        };
+        for (region_detail.marks.values) |maybe| if (maybe) |mark| placed.appendAssumeCapacity(mark);
     }
     for (layout.panes.values, std.enums.values(value.Side)) |pane, side| {
         const image = pair.get(side);
@@ -118,7 +112,7 @@ fn placeOverview(details: []Detail, storage: []SheetRect, pair: value.Pair, layo
         };
         for (details) |*region_detail| {
             const mark = region_detail.marks.get(side) orelse continue;
-            const used = storage[0..len];
+            const used = placed.items;
             const lanes = switch (layout.gutter) {
                 .plain => outside[1..3],
                 .ribbons => if (side == .before) outside[2..3] else outside[1..2],
@@ -129,10 +123,7 @@ fn placeOverview(details: []Detail, storage: []SheetRect, pair: value.Pair, layo
                 levelWithMark(mark, lanes, diameter, used);
             const route = routing.routeBadge(mark, preferred orelse nearestOutside(mark, &outside, diameter, used), image, crop, diameter, used);
             region_detail.badges.set(side, route);
-            if (route.position()) |position| {
-                storage[len] = position;
-                len += 1;
-            }
+            if (route.position()) |position| placed.appendAssumeCapacity(position);
         }
     }
 }
@@ -175,15 +166,12 @@ fn placeFocus(details: []Detail, storage: []SheetRect, image: Image, focus: *con
     const row_bottom = focus.rows.end();
     const diameter = badgeDiameter(pane_layout);
     const reach = focusHeaderReach(pane_layout);
-    storage[0] = SheetRect{ .x = pane.x, .y = pane.y -| reach, .width = caption_width, .height = reach };
-    var len: usize = 1;
+    var placed: std.ArrayList(SheetRect) = .initBuffer(storage);
+    placed.appendAssumeCapacity(.{ .x = pane.x, .y = pane.y -| reach, .width = caption_width, .height = reach });
     for (details) |region_detail| {
         const shown = region_detail.focusMarks();
         if (shown.focus != group) continue;
-        if (shown.marks.get(side)) |mark| {
-            storage[len] = mark;
-            len += 1;
-        }
+        if (shown.marks.get(side)) |mark| placed.appendAssumeCapacity(mark);
     }
     const header: SheetRect = .{ .x = pane.x, .y = pane.y -| reach, .width = focus_slot_width, .height = reach };
     const beside: SheetRect = .{ .x = pane.right(), .y = pane.y, .width = focus_slot_width - pane.width, .height = pane.height };
@@ -192,15 +180,12 @@ fn placeFocus(details: []Detail, storage: []SheetRect, image: Image, focus: *con
         const shown = region_detail.focusMarksPtr();
         if (shown.focus != group) continue;
         const mark = shown.marks.get(side) orelse continue;
-        const used = storage[0..len];
+        const used = placed.items;
         const outside = placement.placeOutside(mark, header, diameter, used) orelse placement.placeOutside(mark, beside, diameter, used) orelse
             placement.placeOutside(mark, below, diameter, used);
         const route = routing.routeBadge(mark, outside, image, crop, diameter, used);
         shown.badges.set(side, route);
-        if (route.position()) |position| {
-            storage[len] = position;
-            len += 1;
-        }
+        if (route.position()) |position| placed.appendAssumeCapacity(position);
     }
 }
 
