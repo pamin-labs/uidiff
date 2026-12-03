@@ -59,7 +59,7 @@ pub fn filterRows(channels: usize, width: usize, filters: []const u8, raw: []con
             const predicted: u8 = switch (std.enums.fromInt(png_format.Filter, filter_byte) orelse .none) {
                 .sub => left,
                 .up => above,
-                .average => @intCast((@as(u16, left) + above) / 2),
+                .average => @intCast(@divFloor(@as(u16, left) + above, 2)),
                 .paeth => @intCast(png_format.paeth(left, above, diagonal)),
                 .none => 0,
             };
@@ -91,7 +91,7 @@ pub fn stripImage(allocator: Allocator, alpha: u8) Allocator.Error!value.Image {
     const width = 1291;
     const height = 1633;
     const pixels = try allocator.alloc(value.Pixel, width * height);
-    for (pixels, 0..) |*pixel, i| pixel.* = .{ @intCast(i % 251), @intCast(i / width % 199), @intCast(i % 149), alpha };
+    for (pixels, 0..) |*pixel, i| pixel.* = .{ @intCast(i % 251), @intCast(@divFloor(i, width) % 199), @intCast(i % 149), alpha };
     return .{ .width = width, .height = height, .pixels = pixels };
 }
 

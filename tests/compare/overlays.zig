@@ -14,7 +14,7 @@ fn dimmedPage() !struct { canvas.Canvas, canvas.Canvas } {
     before.fill(0, 0, 50, 160, canvas.inkShade(192, 4));
     before.fill(50, 0, 142, 42, canvas.inkShade(220, 4));
     for (before.pixels, after.pixels) |ink, *shade| {
-        shade.* = .{ ink[0] / 2, ink[1] / 2, ink[2] / 2, 255 };
+        shade.* = .{ @divFloor(ink[0], 2), @divFloor(ink[1], 2), @divFloor(ink[2], 2), 255 };
     }
     return .{ before, after };
 }

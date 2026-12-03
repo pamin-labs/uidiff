@@ -28,7 +28,9 @@ fn coverageGlyph(image: canvas.Canvas, phase: i32) void {
                 }
             }
             var pixel: Pixel = .{ 24, 26, 29, 255 };
-            for (pixel[0..3]) |*channel| channel.* += @intCast(((180 - @as(u32, channel.*)) * covered + area / 2) / area);
+            // Rounded to nearest as the private value.divRound does; scenario
+            // tests see only the public uidiff module, which does not export it.
+            for (pixel[0..3]) |*channel| channel.* += @intCast(@divFloor((180 - @as(u32, channel.*)) * covered + @divFloor(area, 2), area));
             image.row(y)[x] = pixel;
         }
     }

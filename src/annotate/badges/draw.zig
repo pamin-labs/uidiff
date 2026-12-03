@@ -56,8 +56,8 @@ pub fn drawFrame(line: Line, rect: SheetRect, mark: Mark, pane_layout: PaneLayou
 /// Draws the visible row of a numbered badge.
 pub fn drawBadge(line: Line, bounds: SheetRect, mark: Mark, number: []const u8, pane_layout: PaneLayout) void {
     if (!bounds.containsRow(line.y)) return;
-    const outer = bounds.width / 2;
-    const ring = @min(pane_layout.toSheet(badge_ring), outer / 3);
+    const outer = @divFloor(bounds.width, 2);
+    const ring = @min(pane_layout.toSheet(badge_ring), @divFloor(outer, 3));
     const inner = bounds.inset(ring);
     line.rounded(bounds, outer, white);
     line.rounded(inner, outer - ring, mark.tint());

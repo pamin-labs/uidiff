@@ -96,7 +96,7 @@ pub fn parse(arena: Allocator, args: []const [:0]const u8) Allocator.Error!Parse
         if (std.mem.eql(u8, args[1], Flag.version.spelling())) return .{ .command = .version };
     }
     // Each group takes at least its two paths.
-    const list = try arena.alloc(Request, (args.len - 1) / 2);
+    const list = try arena.alloc(Request, @divFloor(args.len - 1, 2));
     var count: usize = 0;
     var seen: std.EnumSet(Flag) = .empty;
     var i: usize = 1;

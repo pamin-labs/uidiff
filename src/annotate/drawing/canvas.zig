@@ -41,7 +41,7 @@ pub const Line = struct {
     pub fn text(self: Line, x: usize, top: usize, label: []const u8, face: Face, size: usize, color: Pixel) void {
         if (self.y < top or self.y - top >= face.height(size)) return;
         const em = face.em();
-        const gy = (self.y - top) * em / size;
+        const gy = @divFloor((self.y - top) * em, size);
         var left = x;
         for (label) |c| {
             const g = glyph(face, c);
@@ -63,23 +63,23 @@ pub const Line = struct {
             ink_width += g.width;
             ink_height = @max(ink_height, g.height);
         }
-        const size = @min(em, (inner.width -| 4) * em / ink_width);
+        const size = @min(em, @divFloor((inner.width -| 4) * em, ink_width));
         if (size == 0) return;
-        const height = @max(1, ink_height * size / em);
-        const top = inner.y + (inner.height - height) / 2;
+        const height = @max(1, @divFloor(ink_height * size, em));
+        const top = inner.y + @divFloor(inner.height - height, 2);
         if (self.y < top or self.y - top >= height) return;
-        const columns = roundedColumns(inner, inner.width / 2, self.y) orelse return;
-        const start = inner.x + (inner.width - ink_width * size / em) / 2;
+        const columns = roundedColumns(inner, @divFloor(inner.width, 2), self.y) orelse return;
+        const start = inner.x + @divFloor(inner.width - @divFloor(ink_width * size, em), 2);
         var pen: usize = 0;
         for (number) |digit| {
             const g = glyph(.bold, digit);
-            const first = start + pen * size / em;
-            const end = start + (pen + g.width) * size / em;
+            const first = start + @divFloor(pen * size, em);
+            const end = start + @divFloor((pen + g.width) * size, em);
             pen += @as(usize, g.width) + 2;
-            const glyph_height = @max(1, @as(usize, g.height) * size / em);
+            const glyph_height = @max(1, @divFloor(@as(usize, g.height) * size, em));
             const baseline = top + height;
             if (self.y < baseline - glyph_height or first == end) continue;
-            const gy = (self.y - (baseline - glyph_height)) * g.height / glyph_height;
+            const gy = @divFloor((self.y - (baseline - glyph_height)) * g.height, glyph_height);
             self.glyphRow(g, gy, .fitted, first, end - first, g.width, columns, color);
         }
     }
@@ -91,12 +91,13 @@ pub const Line = struct {
             const alpha: u16 = g.alpha(gx, gy);
             if (alpha == 0) continue;
             const bearing: usize = if (mapping == .scaled) g.bearing else 0;
-            const rounding: usize = if (mapping == .fitted) denominator - 1 else 0;
-            const first = @max(clip.x, origin + ((bearing + gx) * width + rounding) / denominator);
-            const end = @min(clip.end(), self.pixels.len, origin + ((bearing + gx + 1) * width + rounding) / denominator);
+            const first_offset = (bearing + gx) * width;
+            const end_offset = (bearing + gx + 1) * width;
+            const first = @max(clip.x, origin + if (mapping == .fitted) @divCeil(first_offset, denominator) else @divFloor(first_offset, denominator));
+            const end = @min(clip.end(), self.pixels.len, origin + if (mapping == .fitted) @divCeil(end_offset, denominator) else @divFloor(end_offset, denominator));
             if (first >= end) continue;
             for (self.pixels[first..end]) |*pixel| {
-                inline for (0..3) |k| pixel[k] = @intCast((@as(u16, pixel[k]) * (15 - alpha) + @as(u16, color[k]) * alpha + 7) / 15);
+                inline for (0..3) |k| pixel[k] = @intCast(value.divRound(@as(u16, pixel[k]) * (15 - alpha) + @as(u16, color[k]) * alpha, 15));
                 pixel[3] = 255;
             }
         }
@@ -108,7 +109,7 @@ pub const Line = struct {
 /// 0.17.1; see PR #90.
 pub noinline fn roundedColumns(rect: SheetRect, radius: usize, y: usize) ?SheetColumnRange {
     if (!rect.containsRow(y) or rect.width == 0) return null;
-    const corner_radius = @min(radius, rect.width / 2, rect.height / 2);
+    const corner_radius = @min(radius, @divFloor(rect.width, 2), @divFloor(rect.height, 2));
     const distance = @min(y - rect.y, rect.bottom() - 1 - y);
     const dy = corner_radius -| distance;
     const cut = if (dy == 0) 0 else corner_radius - @as(usize, @intFromFloat(@sqrt(@as(f64, @floatFromInt(corner_radius * corner_radius - dy * dy)))));

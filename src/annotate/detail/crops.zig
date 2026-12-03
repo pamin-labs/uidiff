@@ -43,8 +43,8 @@ pub const Zoom = struct {
             .target = .{
                 .x = x,
                 .y = y,
-                .width = @max(1, source.width * self.numerator / self.denominator),
-                .height = @max(1, source.height * self.numerator / self.denominator),
+                .width = @max(1, @divFloor(source.width * self.numerator, self.denominator)),
+                .height = @max(1, @divFloor(source.height * self.numerator, self.denominator)),
             },
         };
     }
@@ -174,7 +174,7 @@ pub fn cropPair(pair: value.Pair, boxes: std.EnumArray(value.Side, ?PixelRect), 
         zoom = zoom.limitedBy(@divCeil(target, long), 1).fit(bounds, available);
     }
     // Keep integer enlargement so text and edges stay crisp.
-    if (zoom.numerator >= zoom.denominator) zoom = .{ .numerator = zoom.numerator / zoom.denominator };
+    if (zoom.numerator >= zoom.denominator) zoom = .{ .numerator = @divFloor(zoom.numerator, zoom.denominator) };
     var crops: std.EnumArray(value.Side, ?Crop) = .initFill(null);
     for (&crops.values, sources.values, detail_x.values) |*crop, side_source, side_x| {
         if (side_source) |source| crop.* = zoom.apply(source, side_x + inset, y + inset);
@@ -200,8 +200,8 @@ pub fn drawDetail(line: Line, detail_crop: ?Crop, image: Image, slot: *const She
     } else {
         line.stroke(slot.*, pane_layout.toSheet(absent_radius), pane_layout.toSheet(absent_border), outline_gray);
         const label = copy.not_on_side;
-        const size = @max(1, @min(pane_layout.toSheet(absent_label_size), text.caption_size * (slot.width -| absent_label_room) / textWidth(.regular, text.caption_size, label)));
-        line.text(slot.x + (slot.width -| textWidth(.regular, size, label)) / 2, slot.y + (slot.height - Face.regular.height(size)) / 2, label, .regular, size, muted);
+        const size = @max(1, @min(pane_layout.toSheet(absent_label_size), @divFloor(text.caption_size * (slot.width -| absent_label_room), textWidth(.regular, text.caption_size, label))));
+        line.text(slot.x + @divFloor(slot.width -| textWidth(.regular, size, label), 2), slot.y + @divFloor(slot.height - Face.regular.height(size), 2), label, .regular, size, muted);
     }
 }
 
@@ -241,7 +241,7 @@ fn cropRow(crop: Crop, image: Image, y: usize, output: []Pixel) void {
             for (image.row(source_y)[first_x..end_x]) |p| totals += @as(@Vector(4, u8), p);
         }
         const count: u32 = @intCast((end_x - first_x) * (end_y - first_y));
-        pixel.* = @as(@Vector(4, u8), @intCast((totals + @as(@Vector(4, u32), @splat(count / 2))) / @as(@Vector(4, u32), @splat(count))));
+        pixel.* = @as(@Vector(4, u8), @intCast(value.divRound(totals, @as(@Vector(4, u32), @splat(count)))));
         first_x = edge_x;
     }
 }
@@ -344,7 +344,7 @@ test "paired close-ups render enlarged content at the same zoom" {
     const output = try std.testing.allocator.alloc(Pixel, pane_layout.toSheet(max_crop_width));
     defer std.testing.allocator.free(output);
     for ([_]Crop{ before_crop, after_crop }, [_]Image{ before, after }, [_]PixelRect{ before_box, after_box }, &counts) |crop, image, box, *count| {
-        const y = (box.y - crop.source.y) * crop.target.height / crop.source.height;
+        const y = @divFloor((box.y - crop.source.y) * crop.target.height, crop.source.height);
         cropRow(crop, image, y, output[0..crop.target.width]);
         for (output[0..crop.target.width]) |pixel| count.* += @intFromBool(value.samePixel(pixel, palette.ink));
     }
@@ -359,8 +359,8 @@ test "close-ups enlarge a tiny edit and average samples when shrinking" {
     const image: Image = .{ .width = 4, .height = 1, .pixels = &pixels };
     const pane_layout = PaneLayout.init(image.size(), image.size());
     const crop = singleCrop(image, .{ .x = 1, .y = 0, .width = 1, .height = 1 }, pane_layout.toSheet(max_crop_width), pane_layout);
-    try std.testing.expect(crop.target.width / crop.source.width >= 80);
-    try std.testing.expectEqual(crop.target.width / crop.source.width, crop.target.height / crop.source.height);
+    try std.testing.expect(@divFloor(crop.target.width, crop.source.width) >= 80);
+    try std.testing.expectEqual(@divFloor(crop.target.width, crop.source.width), @divFloor(crop.target.height, crop.source.height));
 
     const down: Crop = .{ .source = .{ .x = 0, .y = 0, .width = 4, .height = 1 }, .target = .{ .x = 0, .y = 0, .width = 2, .height = 1 } };
     var output: [2]Pixel = undefined;

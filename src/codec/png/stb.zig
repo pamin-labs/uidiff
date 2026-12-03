@@ -115,9 +115,9 @@ test "PNG headers outside the image limits report ImageTooLarge" {
 }
 
 test "the largest 8-bit images fit the decode budget and a 16-bit one does not" {
-    const tall: Size = .{ .width = value.max_pixels / value.max_extent, .height = value.max_extent };
+    const tall: Size = .{ .width = @divFloor(value.max_pixels, value.max_extent), .height = value.max_extent };
     // A width just past a block boundary pads the most.
-    const padded: Size = .{ .width = 4097, .height = value.max_pixels / 4097 };
+    const padded: Size = .{ .width = 4097, .height = @divFloor(value.max_pixels, 4097) };
     for ([_]Size{ tall, padded }) |largest| {
         try std.testing.expect(largest.pixelCount() != null);
         try std.testing.expect(budget(.{ .size = largest, .sample_bytes = 1 }, value.max_encoded_bytes, value.max_decode_bytes) != null);

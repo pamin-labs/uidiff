@@ -163,7 +163,7 @@ test "a tall image against its reverse stops at the edit budget" {
     defer std.testing.allocator.free(before_pixels);
     const after_pixels = try std.testing.allocator.alloc(Pixel, height);
     defer std.testing.allocator.free(after_pixels);
-    for (before_pixels, 0..) |*pixel, row| pixel.* = .{ @intCast(row % 256), @intCast(row / 256 % 256), 0, 255 };
+    for (before_pixels, 0..) |*pixel, row| pixel.* = .{ @intCast(row % 256), @intCast(@divFloor(row, 256) % 256), 0, 255 };
     for (after_pixels, 0..) |*pixel, row| pixel.* = before_pixels[height - 1 - row];
     var result = try compare(std.testing.allocator, .{
         .before = .{ .width = 1, .height = height, .pixels = before_pixels },
@@ -258,8 +258,8 @@ test "distant overpaints on repeated lines stay positional" {
     defer after.deinit();
     var y: usize = 10;
     while (y + 9 <= height) : (y += 40) {
-        before.line(10, 175, y, y / 40, 30);
-        before.line(610, 775, y, y / 40, 30);
+        before.line(10, 175, y, @divFloor(y, 40), 30);
+        before.line(610, 775, y, @divFloor(y, 40), 30);
     }
     const paint: Pixel = .{ 235, 20, 30, 255 };
     for ([_]usize{ 20, 50, 100 }) |size| {
@@ -268,7 +268,7 @@ test "distant overpaints on repeated lines stay positional" {
             @memcpy(after.pixels, before.pixels);
             after.fill(50, 50, 41, 41, paint);
             after.fill(width - 100, height - 100, 91, 91, paint);
-            after.fill(width / 2, y, size, size, paint);
+            after.fill(@divFloor(width, 2), y, size, size, paint);
             var result = try expect.compareCanvases(before, after, .one);
             defer result.deinit(std.testing.allocator);
             try std.testing.expectEqual(@as(usize, 3), result.regions.len);
@@ -378,10 +378,10 @@ test "overpainting repetitive wide pages stays positional" {
         var y: usize = 10;
         while (y + 10 < height) : (y += 40) {
             var x: usize = 10;
-            while (x + 120 < width) : (x += 600) before.line(x, x + 120, y, y / 40, 30);
+            while (x + 120 < width) : (x += 600) before.line(x, x + 120, y, @divFloor(y, 40), 30);
         }
         @memcpy(after.pixels, before.pixels);
-        after.fill(width / 2, height / 2, 100, 100, .{ 255, 0, 0, 255 });
+        after.fill(@divFloor(width, 2), @divFloor(height, 2), 100, 100, .{ 255, 0, 0, 255 });
         var found = try expect.compareCanvases(before, after, .one);
         defer found.deinit(std.testing.allocator);
         try std.testing.expectEqual(@as(usize, 1), found.regions.len);

@@ -120,7 +120,7 @@ fn elapsed(start: Io.Clock.Timestamp, io: Io) f64 {
 
 fn median(values: *[rounds]f64) f64 {
     std.mem.sort(f64, values, {}, std.sort.asc(f64));
-    return values[rounds / 2];
+    return values[@divFloor(rounds, 2)];
 }
 
 fn peakRss() ?usize {
@@ -138,7 +138,7 @@ fn peakRss() ?usize {
 test "median sorts all samples before selecting the middle" {
     var values: [rounds]f64 = undefined;
     for (&values, 0..) |*value, i| value.* = @floatFromInt(rounds - 1 - i);
-    try std.testing.expectEqual(@as(f64, rounds / 2), median(&values));
+    try std.testing.expectEqual(@as(f64, @divFloor(rounds, 2)), median(&values));
 }
 
 test {

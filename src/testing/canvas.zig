@@ -68,7 +68,7 @@ pub fn Painters(comptime Image: type) type {
                     glyph += 1;
                 }) {
                     if ((seed + glyph) % 6 == 5) continue;
-                    const shape = seed * 3 + glyph * 7 + seed / 3;
+                    const shape = seed * 3 + glyph * 7 + @divFloor(seed, 3);
                     const stem = 1 + shape % 4;
                     for (0..9) |stroke_y| {
                         self.row(y + stroke_y)[x + stem - 1 ..][0..4].* =
@@ -144,7 +144,7 @@ pub fn Painters(comptime Image: type) type {
 
         /// Computes a coverage sample over white paper.
         pub fn inkShade(ink: u8, coverage: u16) Pixel {
-            const tone: u8 = @intCast(255 - @as(u16, 255 - ink) * coverage / 4);
+            const tone: u8 = @intCast(255 - @divFloor(@as(u16, 255 - ink) * coverage, 4));
             return .{ tone, tone, tone, 255 };
         }
 
@@ -163,7 +163,9 @@ pub fn Painters(comptime Image: type) type {
                             if (@abs(distance) < 6 * samples) covered += 1;
                         }
                     }
-                    const gray: u8 = @intCast((255 * (samples * samples - covered) + samples * samples / 2) / (samples * samples));
+                    // Rounded to nearest as value.divRound does; this leaf module
+                    // imports nothing, so it cannot call it.
+                    const gray: u8 = @intCast(@divFloor(255 * (samples * samples - covered) + @divFloor(samples * samples, 2), samples * samples));
                     pixel.* = .{ gray, gray, gray, 255 };
                 }
             }
@@ -174,7 +176,7 @@ pub fn Painters(comptime Image: type) type {
         pub fn paintBands(page: Canvas, x: usize, width: usize) void {
             var top: usize = 0;
             while (top + 7 <= page.view.height) : (top += 7) {
-                const band = top / 7;
+                const band = @divFloor(top, 7);
                 page.red(x + ((band * 7) % (width - 6)), top, 6, 5, @intCast(band % 200));
             }
         }

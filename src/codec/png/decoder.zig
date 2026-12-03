@@ -319,10 +319,10 @@ test "Gray8 and indexed PNG reconstruct every filter across split IDATs" {
                 if (profile == .indexed) {
                     try zlib.chunk(&png.writer, png_format.plte_type, colors[0 .. palette_len * 3]);
                     if (first % 2 == 0) try zlib.chunk(&png.writer, png_format.trns_type, alphas[0..palette_len]);
-                    if (first == 1) try zlib.chunk(&png.writer, png_format.trns_type, alphas[0 .. palette_len / 2]);
+                    if (first == 1) try zlib.chunk(&png.writer, png_format.trns_type, alphas[0..@divFloor(palette_len, 2)]);
                 }
                 split.clearRetainingCapacity();
-                try streams.splitIdat(&split.writer, png.written(), payload, payload.len / 2);
+                try streams.splitIdat(&split.writer, png.written(), payload, @divFloor(payload.len, 2));
                 const bytes = split.written();
                 const header = try stb.probe(bytes);
                 const streamed = (try loadStreaming(allocator, bytes, header, value.max_decode_bytes)) orelse return error.TestUnexpectedResult;
@@ -427,7 +427,7 @@ test "fuzz streaming PNG reconstruction" {
             const length = if (smith.value(bool)) smith.slice(valid) else complete: {
                 for (0..size.height) |y| {
                     const row = valid[y * row_bytes ..][0..row_bytes];
-                    row[0] = if (y == 0) (seed / profile_count) % fuzz_filter_count else smith.valueRangeAtMost(u8, 0, fuzz_filter_count - 1);
+                    row[0] = if (y == 0) @divFloor(seed, profile_count) % fuzz_filter_count else smith.valueRangeAtMost(u8, 0, fuzz_filter_count - 1);
                     for (row[1..]) |*sample| sample.* = smith.value(u8);
                 }
                 break :complete valid.len;
