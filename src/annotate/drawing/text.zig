@@ -242,14 +242,14 @@ test "every sheet label can be rendered by its assigned face" {
     const print = std.fmt.comptimePrint;
     const digits = "0123456789";
     const regular = [_][]const u8{
-        palette.Mark.changed.name(),                          palette.Mark.inserted.name(),                               palette.Mark.removed.name(), palette.Mark.revealed.name(),
-        copy.not_on_side,                                     copy.before,                                                copy.after,                  digits,
+        copy.not_on_side,                                     copy.before,                                                copy.after, digits,
         print(copy.focus_format, .{ copy.before, 123, 456 }), print(copy.scaled_focus_format, .{ copy.after, 1, 2, 50 }),
     };
     const bold = [_][]const u8{
         copy.before,                             copy.after,                      copy.moved,                                      copy.detail_section_title,                        copy.at_full_size,                                                               digits,
         print(copy.positive_shift_format, .{3}), print(copy.shift_format, .{-2}), print(copy.heading_format, .{ 1, copy.change }), print(copy.heading_format, .{ 2, copy.changes }), print(copy.moved_heading_format, .{ 1, copy.change, 1, copy.block, copy.down }), print(copy.moved_heading_format, .{ 2, copy.changes, 2, copy.blocks, copy.up }),
     };
+    for (std.enums.values(palette.Mark)) |mark| for (mark.name()) |c| try std.testing.expect(findGlyph(.regular, c) != null);
     for (regular) |label| for (label) |c| try std.testing.expect(findGlyph(.regular, c) != null);
     for (bold) |label| for (label) |c| try std.testing.expect(findGlyph(.bold, c) != null);
     try std.testing.expectEqual(@as(?Glyph, null), findGlyph(.regular, '~'));
