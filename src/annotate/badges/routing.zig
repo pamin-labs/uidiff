@@ -160,11 +160,11 @@ fn leaderClearance(mark: SheetRect, badge_box: SheetRect, image: Image, crop: Cr
 }
 
 fn paintClearance(image: Image, crop: Crop, area: SheetRect, remaining: *usize, background: *?Pixel) LeaderClearance {
-    if (area.width == 0 or area.height == 0 or !area.overlaps(crop.target)) return .clear;
-    const left = @max(area.x, crop.target.x) - crop.target.x;
-    const right = @min(area.right(), crop.target.right()) - crop.target.x;
-    const top = @max(area.y, crop.target.y) - crop.target.y;
-    const bottom = @min(area.bottom(), crop.target.bottom()) - crop.target.y;
+    const shown = area.intersect(crop.target) orelse return .clear;
+    const left = shown.x - crop.target.x;
+    const right = shown.right() - crop.target.x;
+    const top = shown.y - crop.target.y;
+    const bottom = shown.bottom() - crop.target.y;
     // A crop's target is at least one pixel each way: a pane's preview size
     // (PaneLayout.preview) and a zoomed crop (Zoom.apply) keep each side at
     // least 1.

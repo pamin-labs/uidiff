@@ -276,11 +276,11 @@ pub fn offsetMark(box: ?PixelRect, pane: SheetRect, size: Size) ?SheetRect {
 
 /// Projects a source rectangle onto the sheet, clipping to the shown window.
 pub fn mapMark(region: PixelRect, source: PixelRect, pane: SheetRect) ?SheetRect {
-    if (!region.overlaps(source)) return null;
-    const left = @divFloor((region.x -| source.x) * pane.width, source.width);
-    const top = @divFloor((region.y -| source.y) * pane.height, source.height);
-    const right = (@min(region.right(), source.right()) - source.x) * pane.width;
-    const bottom = (@min(region.bottom(), source.bottom()) - source.y) * pane.height;
+    const shown = region.intersect(source) orelse return null;
+    const left = @divFloor((shown.x - source.x) * pane.width, source.width);
+    const top = @divFloor((shown.y - source.y) * pane.height, source.height);
+    const right = (shown.right() - source.x) * pane.width;
+    const bottom = (shown.bottom() - source.y) * pane.height;
     // source is never empty: it is a whole image that passed Image.valid
     // (offsetMark) or a focus window, which keeps at least one column and row
     // around a checked, non-empty region box (focusWindow).

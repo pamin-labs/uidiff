@@ -308,9 +308,8 @@ fn uniformRow(image: Image, cut: PixelRect, at: usize) bool {
 /// Grows a box by CSS-pixel context for a close-up drawn into a slot `slot_width`
 /// sheet pixels wide.
 fn cropBounds(image: Image, box: PixelRect, slot_width: usize, scale: Scale) PixelRect {
-    var source = box.outset(toWholeDevice(scale, base_context, image));
-    source.width = @min(source.width, image.width - source.x);
-    source.height = @min(source.height, image.height - source.y);
+    // The box lies in the image, so the clipped context keeps it.
+    const source = box.outset(toWholeDevice(scale, base_context, image)).intersect(geometry.wholeImage(image.size())).?;
     // An edit at least as wide as its slot is drawn at or below its own size
     // and needs less surrounding paint. Skip a nearby partial line before it
     // makes the whole crop smaller to read.

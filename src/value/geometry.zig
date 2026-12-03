@@ -272,6 +272,17 @@ fn PixelRectFor(comptime space: PixelSpace) type {
             return self.x < other.right() and other.x < self.right() and self.y < other.bottom() and other.y < self.bottom();
         }
 
+        /// Returns the part both rectangles cover, or null when they share no
+        /// pixel.
+        pub fn intersect(self: Self, other: Self) ?Self {
+            const x = @max(self.x, other.x);
+            const y = @max(self.y, other.y);
+            const right_edge = @min(self.right(), other.right());
+            const bottom_edge = @min(self.bottom(), other.bottom());
+            if (x >= right_edge or y >= bottom_edge) return null;
+            return .{ .x = x, .y = y, .width = right_edge - x, .height = bottom_edge - y };
+        }
+
         /// Returns the smallest rectangle enclosing both, or whichever is present.
         pub fn unite(a: ?Self, b: ?Self) ?Self {
             return uniteRects(Self, a, b);
@@ -350,6 +361,15 @@ test "unite encloses both rectangles or keeps the one present" {
     try std.testing.expectEqual(PixelRect{ .x = 2, .y = 1, .width = 8, .height = 5 }, PixelRect.unite(a, b).?);
     try std.testing.expectEqual(a, PixelRect.unite(a, null).?);
     try std.testing.expectEqual(@as(?Box, null), Box.unite(null, null));
+}
+
+test "intersect keeps the shared pixels and refuses a touch or an empty side" {
+    const a: PixelRect = .{ .x = 2, .y = 1, .width = 6, .height = 4 };
+    const b: PixelRect = .{ .x = 5, .y = 3, .width = 9, .height = 1 };
+    try std.testing.expectEqual(PixelRect{ .x = 5, .y = 3, .width = 3, .height = 1 }, a.intersect(b).?);
+    try std.testing.expectEqual(a, a.intersect(a).?);
+    try std.testing.expectEqual(@as(?PixelRect, null), a.intersect(.{ .x = 8, .y = 1, .width = 2, .height = 4 }));
+    try std.testing.expectEqual(@as(?PixelRect, null), a.intersect(.{ .x = 4, .y = 2, .width = 0, .height = 2 }));
 }
 
 test {

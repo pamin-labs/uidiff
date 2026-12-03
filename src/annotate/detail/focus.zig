@@ -49,9 +49,9 @@ pub fn focusWindow(box: ?PixelRect, image: Image, scale: Scale) ?PixelRect {
     const whole = image.height <= crops.toWholeDevice(scale, full_height_limit, image);
     const x = source.x -| horizontal;
     const y = if (whole) 0 else source.y -| vertical;
-    if (x >= image.width or y >= image.height) return null;
-    const bottom = if (whole) image.height else @min(image.height, source.bottom() + vertical);
-    return .{ .x = x, .y = y, .width = @min(image.width, source.right() + horizontal) - x, .height = bottom - y };
+    const bottom = if (whole) image.height else source.bottom() + vertical;
+    const around: PixelRect = .{ .x = x, .y = y, .width = source.right() + horizontal - x, .height = bottom - y };
+    return around.intersect(geometry.wholeImage(image.size()));
 }
 
 /// Groups overlapping source windows and lays out the focus rows. Asserts
