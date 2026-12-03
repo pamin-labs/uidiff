@@ -10,13 +10,13 @@ pub const MainError = std.process.Args.ToSliceError || Io.Dir.StatFileError || I
 pub fn main(init: std.process.Init) MainError!void {
     const args = try init.minimal.args.toSlice(init.arena.allocator());
     if (args.len != 3) return error.InvalidArguments;
-    const budget = std.fmt.parseInt(u64, args[2], 10) catch return error.InvalidArguments;
+    const budget_bytes = std.fmt.parseInt(u64, args[2], 10) catch return error.InvalidArguments;
     const stat = try Io.Dir.cwd().statFile(init.io, args[1], .{});
     var buffer: [256]u8 = undefined;
     var stdout = Io.File.stdout().writerStreaming(init.io, &buffer);
-    try stdout.interface.print("{s}: {d} bytes, budget {d} bytes\n", .{ std.fs.path.basename(args[1]), stat.size, budget });
+    try stdout.interface.print("{s}: {d} bytes, budget {d} bytes\n", .{ std.fs.path.basename(args[1]), stat.size, budget_bytes });
     try stdout.interface.flush();
-    if (stat.size > budget) return error.OverBudget;
+    if (stat.size > budget_bytes) return error.OverBudget;
 }
 
 test {

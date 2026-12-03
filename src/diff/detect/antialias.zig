@@ -27,21 +27,21 @@ const Neighborhood = @import("raster.zig").Neighborhood;
 
 const Point = struct { x: usize, y: usize };
 
-/// Reports whether the pixel at (x, y) of `a` sits on an anti-aliased edge that
-/// `b` repeats. The neighborhood check exits as soon as it rules out anti-aliasing.
-pub fn antialiased(a: SampledRaster, b: SampledRaster, x: usize, y: usize) bool {
-    const cx = a.x + x;
-    const cy = a.y + y;
-    const p = a.sample(cx, cy);
-    const around: Neighborhood = .init(cx, cy, 1, a.image.size());
+/// Reports whether the pixel at (x, y) of `raster` sits on an anti-aliased edge
+/// that `other` repeats. The neighborhood check exits as soon as it rules out anti-aliasing.
+pub fn antialiased(raster: SampledRaster, other: SampledRaster, x: usize, y: usize) bool {
+    const cx = raster.x + x;
+    const cy = raster.y + y;
+    const center = raster.sample(cx, cy);
+    const around: Neighborhood = .init(cx, cy, 1, raster.image.size());
     // The last column and row of the neighborhood, inclusive.
     const x2 = around.x.end - 1;
     const y2 = around.y.end - 1;
     // Three matching neighbors already rule out anti-aliasing. Check the
     // center row first, which is usually flat inside filled components.
-    if (around.x.first != cx and x2 != cx and value.samePixel(p, a.sample(around.x.first, cy)) and value.samePixel(p, a.sample(x2, cy)) and
-        ((around.y.first != cy and value.samePixel(p, a.sample(cx, around.y.first))) or (y2 != cy and value.samePixel(p, a.sample(cx, y2))))) return false;
-    const k = distance.checkerboardIndex(a.image, cx, cy);
+    if (around.x.first != cx and x2 != cx and value.samePixel(center, raster.sample(around.x.first, cy)) and value.samePixel(center, raster.sample(x2, cy)) and
+        ((around.y.first != cy and value.samePixel(center, raster.sample(cx, around.y.first))) or (y2 != cy and value.samePixel(center, raster.sample(cx, y2))))) return false;
+    const k = distance.checkerboardIndex(raster.image, cx, cy);
     var zeroes: usize = @intFromBool(cx == around.x.first or cx == x2 or cy == around.y.first or cy == y2);
     var min: f64 = 0;
     var max: f64 = 0;
@@ -50,8 +50,8 @@ pub fn antialiased(a: SampledRaster, b: SampledRaster, x: usize, y: usize) bool 
     for (around.x.first..around.x.end) |nx| {
         for (around.y.first..around.y.end) |ny| {
             if (nx == cx and ny == cy) continue;
-            const q = a.sample(nx, ny);
-            const d = if (value.samePixel(p, q)) 0 else lumaDelta(p, q, k);
+            const neighbor = raster.sample(nx, ny);
+            const d = if (value.samePixel(center, neighbor)) 0 else lumaDelta(center, neighbor, k);
             if (d == 0) {
                 zeroes += 1;
                 if (zeroes > 2) return false;
@@ -65,16 +65,16 @@ pub fn antialiased(a: SampledRaster, b: SampledRaster, x: usize, y: usize) bool 
         }
     }
     if (min == 0 or max == 0) return false;
-    return hasSiblings(a, b, dark, y) or hasSiblings(a, b, light, y);
+    return hasSiblings(raster, other, dark, y) or hasSiblings(raster, other, light, y);
 }
 
-fn hasSiblings(a: SampledRaster, b: SampledRaster, p: Point, y: usize) bool {
+fn hasSiblings(raster: SampledRaster, other: SampledRaster, extremum: Point, y: usize) bool {
     // The extremum is at most one row from the center in the first image.
-    const row = b.y + y + 1;
-    const shift = a.y + y + 1 - p.y;
-    if (row < shift or row - shift >= b.image.height or p.x >= b.image.width) return false;
+    const row = other.y + y + 1;
+    const shift = raster.y + y + 1 - extremum.y;
+    if (row < shift or row - shift >= other.image.height or extremum.x >= other.image.width) return false;
     const mapped_y = row - shift;
-    return siblings(a, p) and siblings(b, .{ .x = p.x, .y = mapped_y });
+    return siblings(raster, extremum) and siblings(other, .{ .x = extremum.x, .y = mapped_y });
 }
 
 fn lumaDelta(a: Pixel, b: Pixel, index: usize) f64 {
@@ -82,11 +82,11 @@ fn lumaDelta(a: Pixel, b: Pixel, index: usize) f64 {
     return distance.luminance(f64, d[0], d[1], d[2]);
 }
 
-fn siblings(a: SampledRaster, p: Point) bool {
-    const color = a.sample(p.x, p.y);
-    const around: Neighborhood = .init(p.x, p.y, 1, a.image.size());
+fn siblings(raster: SampledRaster, point: Point) bool {
+    const color = raster.sample(point.x, point.y);
+    const around: Neighborhood = .init(point.x, point.y, 1, raster.image.size());
     const width = around.x.len();
-    const repeated = a.x_mask == 0;
+    const repeated = raster.x_mask == 0;
     const row_len = if (repeated) 1 else width;
     const weight = if (repeated) width else 1;
     // At an image edge, one missing neighbor counts as a match. Include
@@ -94,7 +94,7 @@ fn siblings(a: SampledRaster, p: Point) bool {
     const required: usize = if (width == 3 and around.y.len() == 3) 4 else 3;
     var count: usize = 0;
     for (around.y.first..around.y.end) |y| {
-        const row = a.pixels[a.index(around.x.first, y)..][0..row_len];
+        const row = raster.pixels[raster.index(around.x.first, y)..][0..row_len];
         for (row) |sample| {
             count += @intFromBool(value.samePixel(color, sample));
         }

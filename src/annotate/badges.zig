@@ -225,11 +225,11 @@ test "small panes enlarge by an integer and keep badges clear of their boxes" {
     try std.testing.expect(gap >= geometry.min_gutter and gap <= panes.get(.before).width / 4);
     for ([_][2]usize{ .{ 60, 50 }, .{ 60, 0 }, .{ 0, 0 } }) |at| {
         const mark = offsetMark(.{ .x = at[0], .y = at[1], .width = 2, .height = 2 }, panes.get(.after), source).?;
-        const b = placement.place(mark, panes.get(.after), badgeDiameter(pane_layout), &.{}).?;
-        try std.testing.expect(!b.overlaps(mark));
-        try std.testing.expect(b.x >= panes.get(.after).x and b.y >= panes.get(.after).y);
-        try std.testing.expect(b.right() <= panes.get(.after).right() and b.bottom() <= panes.get(.after).bottom());
-        if (at[1] != 0) try std.testing.expect(b.bottom() <= mark.y) else if (at[0] != 0) try std.testing.expect(b.right() <= mark.x);
+        const badge = placement.place(mark, panes.get(.after), badgeDiameter(pane_layout), &.{}).?;
+        try std.testing.expect(!badge.overlaps(mark));
+        try std.testing.expect(badge.x >= panes.get(.after).x and badge.y >= panes.get(.after).y);
+        try std.testing.expect(badge.right() <= panes.get(.after).right() and badge.bottom() <= panes.get(.after).bottom());
+        if (at[1] != 0) try std.testing.expect(badge.bottom() <= mark.y) else if (at[0] != 0) try std.testing.expect(badge.right() <= mark.x);
     }
     try std.testing.expect(placement.place(panes.get(.after), panes.get(.after), badgeDiameter(pane_layout), &.{}) == null);
 }

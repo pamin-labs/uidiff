@@ -29,13 +29,13 @@ pub const Sample = struct {
     columns: value.ColumnRange,
 };
 
-/// The alignment's bounds, in device pixels, for identifying small scrolls
-/// and replacements, and the sample whose pixels every refinement reads.
+/// The alignment's bounds for identifying small scrolls and replacements,
+/// and the sample whose pixels every refinement reads.
 pub const Bounds = struct {
     /// The largest shift treated as a short scroll.
     scroll_px: usize,
     /// The rows within which a change counts as a local replacement.
-    replacement_px: usize,
+    replacement_rows: usize,
     /// Whether the changed columns are at most half the shared width, so
     /// unchanged columns beside them are evidence of a local overwrite.
     narrow_edit: bool = false,
