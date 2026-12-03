@@ -40,7 +40,7 @@ pub fn write(allocator: std.mem.Allocator, format: cases.Format, image: uidiff.I
             memory.begin(allocator, uidiff.max_decode_bytes);
             defer memory.end();
             var encoded: [*c]u8 = null;
-            const length = webp.WebPEncodeLosslessRGBA(pixels.ptr, width, height, width * channels, &encoded);
+            const length = webp.WebPEncodeLosslessRGBA(pixels.ptr, width, height, stride, &encoded);
             if (encoded == null) return error.EncodeFailed;
             defer webp.WebPFree(encoded);
             const allocation = memory.allocatedBytes(encoded);
