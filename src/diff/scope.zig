@@ -28,7 +28,7 @@ pub const Scope = struct {
 
     /// The columns a gap with no changed pixels is drawn against: the whole
     /// scope's lane, or a column group's own span. Inline because a call
-    /// made the x86_64 Linux musl CLI 112 bytes larger.
+    /// measured larger on the x86_64 Linux musl CLI; see PR #76.
     pub inline fn bounds(self: Scope) ColumnRange {
         return switch (self.part) {
             .whole => self.lane,

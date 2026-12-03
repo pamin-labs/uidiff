@@ -15,7 +15,7 @@ const Flag = enum {
     }
 
     // A plain scan over the names: std.meta.stringToEnum's lookup table
-    // measured larger on Linux ReleaseSafe.
+    // measured larger on Linux ReleaseSafe; see PR #1.
     noinline fn fromArgument(arg: []const u8) ?Flag {
         if (!isFlag(arg)) return null;
         for (std.enums.values(Flag), std.meta.fieldNames(Flag)) |flag, name| {
@@ -91,7 +91,7 @@ pub fn parse(arena: Allocator, args: []const [:0]const u8) Allocator.Error!Parse
     if (args.len <= 1) return .{ .command = .stdin };
     if (args.len == 2) {
         // A plain comparison of the spellings: going through Flag.fromArgument
-        // here measured larger on Linux ReleaseSafe.
+        // here measured larger on Linux ReleaseSafe; see PR #1.
         if (std.mem.eql(u8, args[1], Flag.help.spelling())) return .{ .command = .help };
         if (std.mem.eql(u8, args[1], Flag.version.spelling())) return .{ .command = .version };
     }

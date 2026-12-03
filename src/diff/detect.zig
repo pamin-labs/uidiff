@@ -95,7 +95,7 @@ pub fn writeMask(before_raster: Raster, after_raster: Raster, y: usize, height: 
     return found;
 }
 
-noinline fn maskBackdrop(before: SampledRaster, after: SampledRaster, before_row: []const Pixel, after_row: []const Pixel, before_blocks: []const LanePixels, out: []LaneCells, y: usize, policy: change.EdgePolicy) bool {
+fn maskBackdrop(before: SampledRaster, after: SampledRaster, before_row: []const Pixel, after_row: []const Pixel, before_blocks: []const LanePixels, out: []LaneCells, y: usize, policy: change.EdgePolicy) bool {
     const fill: @Vector(lanes, u32) = @splat(@bitCast(after_row[0]));
     var found = false;
     for (before_blocks, out, 0..) |*row, *cells, block| {
@@ -108,7 +108,7 @@ noinline fn maskBackdrop(before: SampledRaster, after: SampledRaster, before_row
     return found;
 }
 
-noinline fn changedLanes(before: SampledRaster, after: SampledRaster, before_row: []const Pixel, after_row: []const Pixel, old: @Vector(lanes, u32), new: @Vector(lanes, u32), equal: @Vector(lanes, bool), x: usize, y: usize, policy: change.EdgePolicy, cells: *LaneCells) bool {
+fn changedLanes(before: SampledRaster, after: SampledRaster, before_row: []const Pixel, after_row: []const Pixel, old: @Vector(lanes, u32), new: @Vector(lanes, u32), equal: @Vector(lanes, bool), x: usize, y: usize, policy: change.EdgePolicy, cells: *LaneCells) bool {
     const fully_opaque = (channelInt(lanes, old, 3) & channelInt(lanes, new, 3)) == @as(@Vector(lanes, u32), @splat(255));
     if (@reduce(.And, selectBool(lanes, equal, fully_opaque))) {
         const r = channel(lanes, old, 0) - channel(lanes, new, 0);
@@ -152,8 +152,8 @@ noinline fn writeChangedLanes(a: SampledRaster, b: SampledRaster, x: usize, y: u
 
 // Three equal neighbors rule out anti-aliasing. Check all lanes together
 // in the interior of solid fills and leave crop edges to the full check.
-// Inline because a call made the aarch64-macos JSON stream run 0.8% more
-// instructions with Zig 0.17.1.
+// Inline because a call measured more instructions on the aarch64-macos
+// JSON stream with Zig 0.17.1; see PR #90.
 inline fn flatLanes(raster: SampledRaster, row: []const Pixel, center: @Vector(lanes, u32), x: usize, y: usize) bool {
     if (x == 0 or x + lanes == raster.width) return false;
     if (row.len != 1 and

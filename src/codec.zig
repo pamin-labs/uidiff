@@ -169,9 +169,8 @@ fn detect(bytes: []const u8) DecodeError!Format {
     return error.UnsupportedImageFormat;
 }
 
-// Out of line because inlining it into each format made the x86_64 Linux
-// musl CLI 96 bytes and the aarch64 one 8 bytes larger with Zig 0.17.1,
-// though the aarch64 Windows CLI 512 bytes (one page) smaller.
+// Out of line because inlining it into each format measured larger on the
+// Linux musl CLIs with Zig 0.17.1; see PR #90.
 noinline fn probeFormat(comptime probe: anytype, bytes: []const u8, budget_bytes: usize) DecodeError!Probed(probe) {
     const clamped_bytes = @min(budget_bytes, value.max_decode_bytes);
     const header = try probe(bytes);

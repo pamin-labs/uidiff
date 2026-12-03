@@ -172,9 +172,9 @@ pub const Rows = struct {
         return pixels;
     }
 
-    // Out of line because, with the other annotate drops, inlining it made
-    // the x86_64 Windows CLI 512 bytes and the x86_64 Linux musl CLI 112
-    // bytes larger with Zig 0.17.1.
+    // Out of line because, with the other annotate drops, inlining it
+    // measured larger on the x86_64 Windows and Linux musl CLIs with Zig
+    // 0.17.1; see PR #90.
     noinline fn drawFocus(self: Rows, line: Line) void {
         const sheet_plan = &self.plan;
         const badge_reach = focusHeaderReach(sheet_plan.pane_layout) -| focus_caption_height;
