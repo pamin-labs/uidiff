@@ -82,6 +82,7 @@ const MainError = std.process.Args.ToSliceError || Allocator.Error || encode.Enc
 
 const seed = 0x7c2a_4f91;
 const margin = 16;
+const header_height = 48;
 const first_row = 64;
 const row_step = 48;
 const insert_y = first_row + 2 * row_step;
@@ -134,8 +135,8 @@ fn generate(io: Io, allocator: Allocator, out: Io.Dir, comptime spec: cases.Case
         drawPage(base, spec, palette);
     }
     if (settings) {
-        base.paint(.{ .x = 0, .y = 48, .width = 8, .height = spec.height - 48 }, palette.chrome);
-        base.paint(.{ .x = @divFloor(spec.sidebar, 2), .y = 48, .width = 8, .height = spec.height - 48 }, palette.background);
+        base.paint(.{ .x = 0, .y = header_height, .width = 8, .height = spec.height - header_height }, palette.chrome);
+        base.paint(.{ .x = @divFloor(spec.sidebar, 2), .y = header_height, .width = 8, .height = spec.height - header_height }, palette.background);
         for (0..12) |i| base.paint(.{ .x = @divFloor(spec.sidebar, 2) + 16, .y = 56 + i * 24, .width = 32, .height = 8 }, palette.field);
     }
     const cutoff = spec.height -| inserted.height;
@@ -179,7 +180,7 @@ fn generate(io: Io, allocator: Allocator, out: Io.Dir, comptime spec: cases.Case
             edited.paint(.{ .x = spec.sidebar, .y = insert_y, .width = spec.width - spec.sidebar, .height = inserted.height }, palette.background);
             edited.paint(inserted, palette.highlight);
             // A sub-threshold sidebar tint makes this pair exercise partitioning.
-            edited.paint(.{ .x = 0, .y = 48, .width = 8, .height = spec.height - 48 }, palette.chrome + 1);
+            edited.paint(.{ .x = 0, .y = header_height, .width = 8, .height = spec.height - header_height }, palette.chrome + 1);
             if (spec.change == .moved_heading) paintHeading(edited, heading_x, heading_y + inserted.height, palette, .after);
         },
         .footer_insert => {
@@ -260,10 +261,10 @@ fn writeClaim(io: Io, allocator: Allocator, out: Io.Dir, comptime claim: cases.C
 
 fn drawPage(canvas: Canvas, spec: cases.Case, palette: Palette) void {
     @memset(canvas.pixels, gray(palette.background));
-    canvas.paint(.{ .x = 0, .y = 0, .width = spec.width, .height = 48 }, palette.chrome);
+    canvas.paint(.{ .x = 0, .y = 0, .width = spec.width, .height = header_height }, palette.chrome);
     canvas.paint(page_icon, palette.ink);
     canvas.paint(.{ .x = 56, .y = 20, .width = 96, .height = 8 }, palette.ink);
-    canvas.paint(.{ .x = 0, .y = 48, .width = spec.sidebar, .height = spec.height - 48 }, palette.chrome);
+    canvas.paint(.{ .x = 0, .y = header_height, .width = spec.sidebar, .height = spec.height - header_height }, palette.chrome);
     for (0..3) |i| {
         canvas.paint(.{ .x = 8, .y = 64 + i * 16, .width = spec.sidebar - 16, .height = 8 }, palette.field);
     }
