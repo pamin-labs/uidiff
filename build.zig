@@ -63,6 +63,11 @@ const required_selection = "required test selection";
 const x86_fallback_step = "test-x86-fallback";
 /// The PNG fallback step's description, shared like its name.
 const x86_fallback_description = "Check PNG dictionary wrapping without AVX2";
+/// The step that regenerates the synthetic fixtures, which the freshness
+/// test names when they are stale.
+const fixtures_step = "fixtures";
+/// The step that regenerates the JPEG profiles, named like fixtures_step.
+const jpeg_fixtures_step = "jpeg-fixtures";
 
 /// Configures the installed binary and verification steps.
 pub fn build(b: *Build) void {
@@ -484,11 +489,13 @@ fn addFixtures(b: *Build, test_step: *Build.Step, generator: *Build.Step.Compile
     inline for (fixtures.files) |file| {
         update.addCopyFileToSource(generated.path(b, file), fixtures.directory ++ "/" ++ file);
     }
-    b.step("fixtures", "Regenerate the synthetic screenshot fixtures in the source tree").dependOn(&update.step);
+    b.step(fixtures_step, "Regenerate the synthetic screenshot fixtures in the source tree").dependOn(&update.step);
 
     const options = b.addOptions();
     options.addOptionPathDirectory("generated", generated);
     options.addOptionPathDirectory("jpeg_generated", addJpegFixtures(b));
+    options.addOption([]const u8, "fixtures_step", fixtures_step);
+    options.addOption([]const u8, "jpeg_fixtures_step", jpeg_fixtures_step);
     const fresh = b.addRunArtifact(b.addTest(.{ .root_module = b.createModule(.{
         .root_source_file = b.path("tests/fixtures/fresh.zig"),
         .target = target,
@@ -509,6 +516,6 @@ fn addJpegFixtures(b: *Build) Build.LazyPath {
     for (fixtures.jpeg.profiles) |profile| {
         update.addCopyFileToSource(output.path(b, profile.file), b.fmt("{s}/{s}", .{ fixtures.jpeg.directory, profile.file }));
     }
-    b.step("jpeg-fixtures", "Regenerate the small JPEG profile fixtures with the pinned encoder").dependOn(&update.step);
+    b.step(jpeg_fixtures_step, "Regenerate the small JPEG profile fixtures with the pinned encoder").dependOn(&update.step);
     return output;
 }

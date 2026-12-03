@@ -17,12 +17,12 @@ test "committed fixtures match a fresh generation byte for byte" {
         const fresh = try generated.readFileAlloc(io, file, allocator, .limited(max_fixture_bytes));
         defer allocator.free(fresh);
         const stored = committed.readFileAlloc(io, file, allocator, .limited(max_fixture_bytes)) catch |err| {
-            std.debug.print("{s}/{s}: {t}; run zig build fixtures\n", .{ cases.directory, file, err });
+            std.debug.print("{s}/{s}: {t}; run zig build {s}\n", .{ cases.directory, file, err, options.fixtures_step });
             return err;
         };
         defer allocator.free(stored);
         if (!std.mem.eql(u8, fresh, stored)) {
-            std.debug.print("{s}/{s} is stale; run zig build fixtures\n", .{ cases.directory, file });
+            std.debug.print("{s}/{s} is stale; run zig build {s}\n", .{ cases.directory, file, options.fixtures_step });
             return error.StaleFixture;
         }
     }
@@ -37,7 +37,7 @@ test "JPEG profiles match the pinned scalar encoder byte for byte" {
         const fresh = try generated.readFileAlloc(io, profile.file, allocator, .limited(max_fixture_bytes));
         defer allocator.free(fresh);
         if (!std.mem.eql(u8, fresh, profile.encoded())) {
-            std.debug.print("{s}/{s} is stale; run zig build jpeg-fixtures\n", .{ jpeg.directory, profile.file });
+            std.debug.print("{s}/{s} is stale; run zig build {s}\n", .{ jpeg.directory, profile.file, options.jpeg_fixtures_step });
             return error.StaleFixture;
         }
     }
