@@ -77,8 +77,7 @@ pub fn encodeRows(io: ?Io, allocator: Allocator, size: value.Size, source: anyty
     if (!@hasDecl(Source, "staged") or @TypeOf(Source.staged) != bool)
         @compileError("a PNG row source must declare staged as a comptime bool");
     if (size.pixelCount() == null) return error.InvalidImage;
-    const rgb_only = source.isOpaque();
-    const color: png_format.Color = if (rgb_only) .rgb else .rgba;
+    const color: png_format.Color = if (source.isOpaque()) .rgb else .rgba;
     // Valid images have at most max_extent pixels per axis, which fits u32.
     try png_format.writeHeader(zlib.chunk, output, @intCast(size.width), @intCast(size.height), color);
 
@@ -90,9 +89,9 @@ pub fn encodeRows(io: ?Io, allocator: Allocator, size: value.Size, source: anyty
         // each strip in turn.
         const workers = if (io != null) @min(max_strip_workers, std.Thread.getCpuCount() catch 1) else 1;
         // One worker gains nothing from handing each strip to a thread.
-        try encodeStrips(if (workers > 1) io else null, allocator, size, source, output, rgb_only, encoded_row_bytes, workers);
+        try encodeStrips(if (workers > 1) io else null, allocator, size, source, output, color, workers);
     } else {
-        try encodeSerial(allocator, size, source, output, rgb_only, encoded_row_bytes);
+        try encodeSerial(allocator, size, source, output, color);
     }
     try zlib.chunk(output, png_format.iend_type, "");
 }
@@ -102,7 +101,8 @@ fn encodedRowBytes(width: usize, color: png_format.Color) usize {
     return 1 + width * color.samples();
 }
 
-fn encodeSerial(allocator: Allocator, size: value.Size, source: anytype, output: *Writer, rgb_only: bool, encoded_row_bytes: usize) EncodeError!void {
+fn encodeSerial(allocator: Allocator, size: value.Size, source: anytype, output: *Writer, color: png_format.Color) EncodeError!void {
+    const encoded_row_bytes = encodedRowBytes(size.width, color);
     const row_bytes = size.width * channels;
     const staged_rows: usize = if (@TypeOf(source).staged) strip_rows + 1 else 0;
     const buffer_bytes = zlib.chunk_bytes + row_bytes + staged_rows * row_bytes;
@@ -133,7 +133,7 @@ fn encodeSerial(allocator: Allocator, size: value.Size, source: anytype, output:
         };
         const row = std.mem.sliceAsBytes(pixels);
         const encoded = filtered[0 .. encoded_row_bytes - 1];
-        const method = filterRow(row, above, encoded, filtered, rgb_only);
+        const method = filterRow(row, above, encoded, filtered, color);
         try compress.write(&.{@backingInt(method)});
         try compress.write(encoded);
         above = row;
@@ -141,7 +141,8 @@ fn encodeSerial(allocator: Allocator, size: value.Size, source: anytype, output:
     try compress.finish();
 }
 
-fn encodeStrips(io: ?Io, allocator: Allocator, size: value.Size, source: anytype, output: *Writer, rgb_only: bool, encoded_row_bytes: usize, workers: usize) EncodeError!void {
+fn encodeStrips(io: ?Io, allocator: Allocator, size: value.Size, source: anytype, output: *Writer, color: png_format.Color, workers: usize) EncodeError!void {
+    const encoded_row_bytes = encodedRowBytes(size.width, color);
     const rows_per_strip = @max(1, @divFloor(target_strip_bytes, encoded_row_bytes));
     const strip_bytes = rows_per_strip * encoded_row_bytes;
     const compressed_bytes = zlib.Strip.outputBound(strip_bytes);
@@ -197,7 +198,7 @@ fn encodeStrips(io: ?Io, allocator: Allocator, size: value.Size, source: anytype
             if (@TypeOf(source).staged and produced.ptr != scratch.ptr) @memcpy(scratch, produced);
             const row = std.mem.sliceAsBytes(if (@TypeOf(source).staged) scratch else produced);
             const encoded_row = input[(y - first) * encoded_row_bytes ..][0..encoded_row_bytes];
-            encoded_row[0] = @backingInt(filterRow(row, above, encoded_row[1..], paeth_scratch, rgb_only));
+            encoded_row[0] = @backingInt(filterRow(row, above, encoded_row[1..], paeth_scratch, color));
             above = row;
         }
         const out = workspace[zlib.strip_history_bytes + strip_bytes ..];
@@ -245,7 +246,9 @@ fn unfilledWords(bytes: usize) usize {
 /// Writes row's filtered bytes, 3 or 4 per pixel, into out and returns the
 /// filter used. Paeth works in scratch, which holds 4 bytes per pixel and
 /// either shares its start with out or does not overlap it.
-fn filterRow(row: []const u8, above: []const u8, out: []u8, scratch: []u8, rgb_only: bool) png_format.Filter {
+fn filterRow(row: []const u8, above: []const u8, out: []u8, scratch: []u8, color: png_format.Color) png_format.Filter {
+    std.debug.assert(color == .rgb or color == .rgba);
+    const rgb_only = color == .rgb;
     if (above.len == 0) {
         if (rgb_only) packRgb(false, out, row, &.{}) else @memcpy(out, row);
         return .up;
@@ -580,7 +583,7 @@ test "strips copy a staged row that its source reuses" {
     var out: Writer.Allocating = .init(allocator);
     defer out.deinit();
     try png_format.writeHeader(zlib.chunk, &out.writer, width, height, .rgba);
-    try encodeStrips(null, allocator, image.size(), Source{ .image = image, .reused = &reused }, &out.writer, false, 1 + width * channels, 1);
+    try encodeStrips(null, allocator, image.size(), Source{ .image = image, .reused = &reused }, &out.writer, .rgba, 1);
     try zlib.chunk(&out.writer, png_format.iend_type, "");
     try expectDecodes(allocator, out.written(), image.pixels);
 }
