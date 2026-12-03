@@ -196,7 +196,8 @@ pub fn displacement(before: usize, after: usize) isize {
     return @as(isize, @intCast(after)) - @as(isize, @intCast(before));
 }
 
-/// Returns the absolute distance between two rows, or between two row counts.
+/// Returns the absolute distance between two rows or two columns, or between
+/// two counts.
 pub fn shift(before: usize, after: usize) usize {
     return @max(before, after) - @min(before, after);
 }

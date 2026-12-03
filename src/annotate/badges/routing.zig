@@ -40,7 +40,7 @@ pub const Leader = struct {
     /// Returns the leader's columns on a sheet row outside the marked pixels.
     pub fn columns(self: Leader, mark: SheetRect, y: usize) ?value.SheetColumnRange {
         if (y < self.upper_y or y > self.lower_y) return null;
-        const dx = @max(self.upper_x, self.lower_x) - @min(self.upper_x, self.lower_x);
+        const dx = value.shift(self.upper_x, self.lower_x);
         const dy = self.lower_y - self.upper_y;
         const first = if (dy == 0) 0 else @divFloor((y - self.upper_y) * dx, dy);
         const end = if (dy == 0) dx else @divFloor((@min(self.lower_y, y + 1) - self.upper_y) * dx, dy);
