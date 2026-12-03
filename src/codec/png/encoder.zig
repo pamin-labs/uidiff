@@ -159,8 +159,9 @@ fn encodeStrips(io: ?Io, allocator: Allocator, size: value.Size, source: anytype
         initialized += 1;
     }
     var pending: [max_strip_workers]?StripTask = @splat(null);
-    // Every return after a worker starts goes through settle or the last
-    // collect, so no worker still uses the buffers freed above.
+    // Every return after a worker starts goes through settle, or through the
+    // last collect when nothing failed, so no worker still uses the buffers
+    // freed above.
     defer for (pending[0..workers]) |slot| std.debug.assert(slot == null);
 
     var stream: zlib.StripStream = .{ .output = output };
