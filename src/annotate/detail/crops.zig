@@ -69,19 +69,18 @@ const ColumnBatch = struct {
             .higher => at,
         };
         const first = @min(toward, image.width - count);
-        const trim = @divFloor(cut.height, edge_trim_divisor);
-        const top = cut.y + trim;
+        const top, const end = trimmedAcross(cut, .column);
         const reference = image.row(top)[first..][0..count];
         var differs: Flags = 0;
         // Only an image narrower than a batch takes the scalar path.
         if (count == capacity) {
             const Lanes = @Vector(capacity, u32);
             const expected: Lanes = @bitCast(reference[0..capacity].*);
-            for (top + 1..cut.bottom() - trim) |y| {
+            for (top + 1..end) |y| {
                 const pixels: Lanes = @bitCast(image.row(y)[first..][0..capacity].*);
                 differs |= value.laneBits(capacity, pixels != expected);
             }
-        } else for (top + 1..cut.bottom() - trim) |y| {
+        } else for (top + 1..end) |y| {
             for (image.row(y)[first..][0..count], reference, 0..) |pixel, expected, index| {
                 differs |= @as(Flags, @intFromBool(!value.samePixel(pixel, expected))) << @intCast(index);
             }
@@ -220,21 +219,30 @@ fn cropRow(crop: Crop, image: Image, y: usize, output: []Pixel) void {
 // when the band can be reached without crossing the edited rectangle.
 fn growContext(image: Image, initial: PixelRect, edit: PixelRect, reach: Reach) PixelRect {
     var grown = initial;
-    setCropRows(image, &grown, initial, edit, reach);
-    const left = backgroundEdge(.column, .lower, image, grown, initial.x, edit.x, reach);
-    const right = backgroundEdge(.column, .higher, image, grown, initial.right() - 1, edit.right() - 1, reach) + 1;
-    grown.x = left;
-    grown.width = right - left;
+    setCropAxis(.row, image, &grown, initial, edit, reach);
+    setCropAxis(.column, image, &grown, initial, edit, reach);
     // A newly included column can contain ink on a previously clear edge.
-    if (grown.x != initial.x or grown.width != initial.width) setCropRows(image, &grown, initial, edit, reach);
+    if (grown.x != initial.x or grown.width != initial.width) setCropAxis(.row, image, &grown, initial, edit, reach);
     return grown;
 }
 
-fn setCropRows(image: Image, grown: *PixelRect, initial: PixelRect, edit: PixelRect, reach: Reach) void {
-    const top = backgroundEdge(.row, .lower, image, grown.*, initial.y, edit.y, reach);
-    const bottom = backgroundEdge(.row, .higher, image, grown.*, initial.bottom() - 1, edit.bottom() - 1, reach) + 1;
-    grown.y = top;
-    grown.height = bottom - top;
+// Moves both of grown's edges along axis to the nearest band of empty paint,
+// searching across grown as it stands.
+fn setCropAxis(axis: Axis, image: Image, grown: *PixelRect, initial: PixelRect, edit: PixelRect, reach: Reach) void {
+    const initial_first, const initial_end = axis.extent(initial);
+    const edit_first, const edit_end = axis.extent(edit);
+    const first = backgroundEdge(axis, .lower, image, grown.*, initial_first, edit_first, reach);
+    const end = backgroundEdge(axis, .higher, image, grown.*, initial_end - 1, edit_end - 1, reach) + 1;
+    switch (axis) {
+        .row => {
+            grown.y = first;
+            grown.height = end - first;
+        },
+        .column => {
+            grown.x = first;
+            grown.width = end - first;
+        },
+    }
 }
 
 // Share the search between all four edges of the crop.
@@ -267,12 +275,20 @@ fn backgroundEdge(axis: Axis, direction: Direction, image: Image, cut: PixelRect
 }
 
 fn uniformRow(image: Image, cut: PixelRect, at: usize) bool {
-    const trim = @divFloor(cut.width, edge_trim_divisor);
-    const pixels = image.row(at)[cut.x + trim .. cut.right() - trim];
+    const first, const end = trimmedAcross(cut, .row);
+    const pixels = image.row(at)[first..end];
     for (pixels[1..]) |pixel| {
         if (!value.samePixel(pixels[0], pixel)) return false;
     }
     return true;
+}
+
+// Returns the first and end of cut across a probe moving along axis, less
+// 1/edge_trim_divisor of that length at each end.
+fn trimmedAcross(cut: PixelRect, axis: Axis) [2]usize {
+    const first, const end = axis.other().extent(cut);
+    const trim = @divFloor(end - first, edge_trim_divisor);
+    return .{ first + trim, end - trim };
 }
 
 /// Grows a box by CSS-pixel context for a close-up drawn into a slot `slot_width`
