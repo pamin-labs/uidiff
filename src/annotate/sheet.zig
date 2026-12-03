@@ -107,12 +107,12 @@ pub const Rows = struct {
         const sheet_plan = &self.plan;
         const line: Line = .{ .pixels = pixels, .y = y };
         const pane_layout = sheet_plan.pane_layout;
-        const a = sheet_plan.panes.get(.before);
-        const b = sheet_plan.panes.get(.after);
-        const left_x = a.x;
+        const before_pane = sheet_plan.panes.get(.before);
+        const after_pane = sheet_plan.panes.get(.after);
+        const left_x = before_pane.x;
         const labels = sheet_plan.labels;
-        if (pane_layout.arrangement == .panoramic or y < a.y or y >= sheet_plan.pane_end) @memset(pixels, page);
-        if (y < a.y) {
+        if (pane_layout.arrangement == .panoramic or y < before_pane.y or y >= sheet_plan.pane_end) @memset(pixels, page);
+        if (y < before_pane.y) {
             const title = labels.title;
             if (containsRow(title.rows, y)) line.text(title.x, title.rows.y, sheet_plan.heading.bytes(), .bold, title.size, ink);
             for (labels.legend) |entry| if (entry) |e| {
@@ -124,19 +124,19 @@ pub const Rows = struct {
             if (caption.containsRow(y)) line.text(caption.x, caption.y, copy.before, .bold, sheet_plan.captions.size, secondary);
         } else if (pane_layout.arrangement == .side_by_side and y < sheet_plan.pane_end) {
             line.fill(0, left_x, page);
-            line.fill(b.right(), pixels.len, page);
-            ribbons.drawGutter(line, y - a.y, pane_layout, sheet_plan.panes, sheet_plan.ribbons);
+            line.fill(after_pane.right(), pixels.len, page);
+            ribbons.drawGutter(line, y - before_pane.y, pane_layout, sheet_plan.panes, sheet_plan.ribbons);
         }
         const caption = sheet_plan.captions.bounds.get(.after);
         if (caption.containsRow(y)) line.text(caption.x, caption.y, copy.after, .bold, sheet_plan.captions.size, secondary);
-        const both_panes: value.SheetRect = .{ .x = a.x, .y = a.y, .width = 0, .height = sheet_plan.pane_end - a.y };
+        const both_panes: value.SheetRect = .{ .x = before_pane.x, .y = before_pane.y, .width = 0, .height = sheet_plan.pane_end - before_pane.y };
         if (nearPane(y, both_panes, pane_layout)) {
             for (&sheet_plan.sources.values, &sheet_plan.panes.values) |*source, rect| {
                 if (pane_layout.arrangement == .side_by_side or nearPane(y, rect, pane_layout)) drawPane(line, source, rect, pane_layout);
             }
         }
         const badge_reach = overviewReach(pane_layout);
-        if (y + badge_reach >= a.y and y < sheet_plan.pane_end + badge_reach) {
+        if (y + badge_reach >= before_pane.y and y < sheet_plan.pane_end + badge_reach) {
             // Revealed content sits under the regions' marks.
             for (sheet_plan.revealed) |frame| drawFrame(line, frame, .revealed, pane_layout);
             for (sheet_plan.details) |*region_detail| {

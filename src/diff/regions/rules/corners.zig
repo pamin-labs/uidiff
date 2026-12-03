@@ -117,8 +117,8 @@ fn tracedOutline(pair: value.Pair, top: Box, right: Box, bottom: Box, lower_righ
         const ink = pair.before.row(y)[mid_x];
         if ((value.samePixel(ink, above) and value.samePixel(ink, outside)) or
             !hasInk(row[left_x..left_end], ink) or !hasInk(row[right_x..right_end], ink)) continue;
-        for (bottom_y..bottom_end) |end| {
-            if (value.samePixel(pair.before.row(end)[mid_x], ink)) return true;
+        for (bottom_y..bottom_end) |row_y| {
+            if (value.samePixel(pair.before.row(row_y)[mid_x], ink)) return true;
         }
     }
     return false;
@@ -135,18 +135,18 @@ fn rail(pair: value.Pair, start: Box, end: Box, direction: RailDirection, max_ra
     if (rail_start >= rail_end or @as(f64, @floatFromInt(rail_end - rail_start)) > max_rail) return false;
     const start_first, const start_end = across.extent(start);
     const end_first, const end_end = across.extent(end);
-    const first = device.index(@max(start_first, end_first));
-    const last = device.index(@min(start_end, end_end));
-    if (first >= last) return false;
+    const shared_first = device.index(@max(start_first, end_first));
+    const shared_end = device.index(@min(start_end, end_end));
+    if (shared_first >= shared_end) return false;
     const line_count = switch (across) {
         .row => pair.before.height,
         .column => pair.before.width,
     };
     const outside = switch (direction.exterior) {
-        .start => if (first != 0) first - 1 else return false,
-        .end => if (last < line_count) last else return false,
+        .start => if (shared_first != 0) shared_first - 1 else return false,
+        .end => if (shared_end < line_count) shared_end else return false,
     };
-    for (first..last) |line| {
+    for (shared_first..shared_end) |line| {
         for (rail_start..rail_end) |x| {
             const ink = railPixel(pair.before, direction.axis, line, x);
             if (!value.samePixel(ink, railPixel(pair.after, direction.axis, line, x)) or

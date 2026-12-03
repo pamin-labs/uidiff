@@ -81,7 +81,7 @@ pub fn alignKeys(allocator: Allocator, scope: Scope, before_keys: []const u64, a
     }
     const band_bounds: band.Bounds = .{
         .scroll_px = scope.limits.scroll_px,
-        .replacement_px = 2 * scope.limits.local_px,
+        .replacement_rows = 2 * scope.limits.local_px,
         // Unchanged columns on the same rows are additional evidence of a
         // local overwrite, especially when repeating lines can match at a pitch.
         .narrow_edit = scope.span.width <= @divFloor(scope.pair.common().width, 2),
@@ -299,7 +299,7 @@ test "a gap can replace every row without losing surrounding anchors" {
         var after_rows = try canvas.keyRows(after[0..size]);
         defer after_rows.deinit();
         const sample: band.Sample = .{ .pair = .{ .before = before_rows.view, .after = after_rows.view }, .columns = .{ .x = 0, .width = 1 } };
-        const result = try matchBands(std.testing.allocator, &before, after[0..size], .{ .scroll_px = 2, .replacement_px = 48, .sample = &sample }, &bands, &filtered, &workspace);
+        const result = try matchBands(std.testing.allocator, &before, after[0..size], .{ .scroll_px = 2, .replacement_rows = 48, .sample = &sample }, &bands, &filtered, &workspace);
         if (inserted_keys.len == 1) {
             try std.testing.expect(result == null); // Equal-height positional replacement.
             continue;
@@ -335,7 +335,7 @@ test "a two-row alias does not hide a thirty-row scroll through periodic content
     var after_rows = try canvas.keyRows(after);
     defer after_rows.deinit();
     const sample: band.Sample = .{ .pair = .{ .before = before_rows.view, .after = after_rows.view }, .columns = .{ .x = 0, .width = 1 } };
-    const bands = (try matchBands(std.testing.allocator, before, after, .{ .scroll_px = 2, .replacement_px = 48, .sample = &sample }, &storage, &filtered, &workspace)) orelse return error.NoAlignment;
+    const bands = (try matchBands(std.testing.allocator, before, after, .{ .scroll_px = 2, .replacement_rows = 48, .sample = &sample }, &storage, &filtered, &workspace)) orelse return error.NoAlignment;
     for (bands) |row_band| {
         if (row_band.before == 46 and row_band.after == 16 and @min(row_band.removed, row_band.inserted) > 0) break;
     } else return error.AnchorMisaligned;
@@ -370,7 +370,7 @@ test "inserting and deleting above a divider preserves the deletion" {
     }
     const before_image: value.Image = .{ .width = width, .height = height, .pixels = std.mem.bytesAsSlice(value.Pixel, std.mem.asBytes(&before_rows)) };
     const after_image: value.Image = .{ .width = width, .height = height, .pixels = std.mem.bytesAsSlice(value.Pixel, std.mem.asBytes(&after_rows)) };
-    const bounds: band.Bounds = .{ .scroll_px = 2, .replacement_px = 24, .sample = &.{ .pair = .{ .before = before_image, .after = after_image }, .columns = .{ .x = 24, .width = 48 } } };
+    const bounds: band.Bounds = .{ .scroll_px = 2, .replacement_rows = 24, .sample = &.{ .pair = .{ .before = before_image, .after = after_image }, .columns = .{ .x = 24, .width = 48 } } };
     var before_keys: [height]u64 = undefined;
     var after_keys: [height]u64 = undefined;
     keys(before_image, bounds.sample.columns, &before_keys);

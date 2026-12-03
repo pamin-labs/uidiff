@@ -335,7 +335,7 @@ test "Gray8 and indexed PNG reconstruct every filter across split IDATs" {
     }
 }
 
-test "Gray8 color keys and invalid palette indices preserve fallback behaviour" {
+test "Gray8 color keys and invalid palette indices preserve fallback behavior" {
     const streams = @import("streams.zig");
     const allocator = std.testing.allocator;
     const size: value.Size = .{ .width = 1, .height = 1 };

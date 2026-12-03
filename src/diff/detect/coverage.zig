@@ -39,15 +39,15 @@ pub fn clearMovedCoverage(before_raster: Raster, after_raster: Raster, y: usize,
 
 /// Returns the largest channel contrast across the edge on the sample's own
 /// row. A nearby darker stroke must not lend its contrast to a lighter stroke.
-pub fn edgeContrast(a: SampledRaster, x: usize, y: usize) i32 {
-    const cx = a.x + x;
-    const cy = a.y + y;
-    const middle = a.sample(cx, cy);
+pub fn edgeContrast(raster: SampledRaster, x: usize, y: usize) i32 {
+    const cx = raster.x + x;
+    const cy = raster.y + y;
+    const middle = raster.sample(cx, cy);
     var min = middle;
     var max = middle;
-    const columns: Neighborhood.Interval = .around(cx, 2, a.image.width);
+    const columns: Neighborhood.Interval = .around(cx, 2, raster.image.width);
     for (columns.first..columns.end) |nx| {
-        const sample = a.sample(nx, cy);
+        const sample = raster.sample(nx, cy);
         inline for (0..3) |c| {
             min[c] = @min(min[c], sample[c]);
             max[c] = @max(max[c], sample[c]);
@@ -60,18 +60,18 @@ pub fn edgeContrast(a: SampledRaster, x: usize, y: usize) i32 {
 
 /// Reports whether the change at (x, y) only redistributes coverage within
 /// its neighborhood in both images, for rows that did not move.
-pub fn stationaryCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize) bool {
-    const image_x = a.x + x;
-    const image_y = a.y + y;
-    const pair: value.Pair = .{ .before = a.image, .after = b.image };
+pub fn stationaryCoverage(before: SampledRaster, after: SampledRaster, x: usize, y: usize) bool {
+    const image_x = before.x + x;
+    const image_y = before.y + y;
+    const pair: value.Pair = .{ .before = before.image, .after = after.image };
     const around: Neighborhood = .init(image_x, image_y, moved_radius_px, pair.common());
     const origin_x = around.x.first;
     const origin_y = around.y.first;
     const width = around.x.len();
     const height = around.y.len();
-    const before = SampledRaster.init(.{ .image = a.image, .x = origin_x, .y = origin_y, .width = width, .height = height });
-    const after = SampledRaster.init(.{ .image = b.image, .x = origin_x, .y = origin_y, .width = width, .height = height });
-    return redistributedCoverage(before, after, image_x - origin_x, image_y - origin_y);
+    const before_around = SampledRaster.init(.{ .image = before.image, .x = origin_x, .y = origin_y, .width = width, .height = height });
+    const after_around = SampledRaster.init(.{ .image = after.image, .x = origin_x, .y = origin_y, .width = width, .height = height });
+    return redistributedCoverage(before_around, after_around, image_x - origin_x, image_y - origin_y);
 }
 
 fn recoloredStroke(before_row: []const Pixel, after_row: []const Pixel, x: usize) ?value.ColumnRange {
@@ -85,16 +85,16 @@ fn recoloredStroke(before_row: []const Pixel, after_row: []const Pixel, x: usize
     return if (right - left >= min_recolored_stroke_px) .{ .x = left, .width = right - left } else null;
 }
 
-fn redistributedCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize) bool {
-    const old = a.at(x, y);
-    const new = b.at(x, y);
+fn redistributedCoverage(before: SampledRaster, after: SampledRaster, x: usize, y: usize) bool {
+    const old = before.at(x, y);
+    const new = after.at(x, y);
     if (!value.bothOpaque(old, new)) return false;
 
     const delta_max = distance.channelDelta(old, new);
-    if (delta_max * divisor > @max(edgeContrast(a, x, y), edgeContrast(b, x, y)) or
-        !coverageEdge(a, x, y, old) or !coverageEdge(b, x, y, new)) return false;
+    if (delta_max * divisor > @max(edgeContrast(before, x, y), edgeContrast(after, x, y)) or
+        !coverageEdge(before, x, y, old) or !coverageEdge(after, x, y, new)) return false;
 
-    const around: Neighborhood = .init(x, y, moved_radius_px, .{ .width = a.width, .height = a.height });
+    const around: Neighborhood = .init(x, y, moved_radius_px, .{ .width = before.width, .height = before.height });
     var dark: Pixel = undefined;
     var light: Pixel = undefined;
     var min: i32 = 3 * 255 + 1;
@@ -102,23 +102,23 @@ fn redistributedCoverage(a: SampledRaster, b: SampledRaster, x: usize, y: usize)
     var gained: i32 = 0;
     var lost: i32 = 0;
     for (around.y.first..around.y.end) |ny| {
-        const ar = a.row(ny);
-        const br = b.row(ny);
-        for (ar[around.x.first..around.x.end], br[around.x.first..around.x.end]) |p, q| {
-            if (!value.bothOpaque(p, q)) continue;
-            if (!value.samePixel(p, q)) {
-                const difference = distance.brightness(q) - distance.brightness(p);
+        const before_row = before.row(ny);
+        const after_row = after.row(ny);
+        for (before_row[around.x.first..around.x.end], after_row[around.x.first..around.x.end]) |old_neighbor, new_neighbor| {
+            if (!value.bothOpaque(old_neighbor, new_neighbor)) continue;
+            if (!value.samePixel(old_neighbor, new_neighbor)) {
+                const difference = distance.brightness(new_neighbor) - distance.brightness(old_neighbor);
                 gained += @max(0, difference);
                 lost -= @min(0, difference);
             } else {
-                const level = distance.brightness(p);
+                const level = distance.brightness(old_neighbor);
                 if (level < min) {
                     min = level;
-                    dark = p;
+                    dark = old_neighbor;
                 }
                 if (level > max) {
                     max = level;
-                    light = p;
+                    light = old_neighbor;
                 }
             }
         }

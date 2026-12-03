@@ -33,7 +33,7 @@ pub fn buildBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anch
     const count = content.len;
     const viewport = before.len == after.len;
     const scroll_px = bounds.scroll_px;
-    const replacement_rows = @min(refinement.max_replacement_rows, bounds.replacement_px);
+    const replacement_rows = @min(refinement.max_replacement_rows, bounds.replacement_rows);
     var len: usize = 0;
     var before_y: usize = 0;
     var after_y: usize = 0;
@@ -55,25 +55,25 @@ pub fn buildBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anch
         const end = i == count;
         const m = if (end) band.Match{ .before = before.len, .after = after.len, .height = 0 } else content[i];
         const removed = m.before - before_y;
-        const added = m.after - after_y;
-        const paired = @min(removed, added);
-        const shift = @max(removed, added) - paired;
+        const inserted = m.after - after_y;
+        const paired = @min(removed, inserted);
+        const shift = @max(removed, inserted) - paired;
         const under_header = i == 1 and first_displacement == 0 and shift <= scroll_px and
             (paired < shift or !std.mem.eql(u64, before[before_y..][0..shift], after[after_y..][0..shift]));
         const blank_leading = viewport and i == 1 and first_displacement == 0 and before_y == after_y and
-            removed > added and shift <= leading_scroll_multiplier * scroll_px and
+            removed > inserted and shift <= leading_scroll_multiplier * scroll_px and
             chrome.inHeaderZone(before_y, before.len) and chrome.scrollPersists(content[0..footer], i) and
             chrome.fixedHeaderPadding(bounds, before_y, m.before);
         // A leading scroll remains in the displacement until the viewport
         // ends. A later insertion can add to that displacement.
         const leading = blank_leading or (viewport and (i == 0 and shift <= scroll_px or under_header) and
             chrome.scrollPersists(content[0..footer], i));
-        if (removed == added) {
+        if (removed == inserted) {
             band.append(bands, &len, .{
                 .before = before_y,
                 .after = after_y,
                 .removed = removed,
-                .inserted = added,
+                .inserted = inserted,
                 .mode = if (i != 0 and !end and (before_y != after_y or viewport) and removed <= replacement_rows) .replacement else .regular,
             });
         } else if (viewport and (leading or end or i == footer)) {
@@ -93,10 +93,10 @@ pub fn buildBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anch
             // A short trimmed run can be the footer's own top strip, which
             // hides the rows that scroll under it. Keys cannot tell that strip
             // from body backdrop, so a deletion landing in a trimmed run of at
-            // most replacement_px rows stays unreported, and a footer strip
-            // taller than replacement_px gets a spurious removed box.
+            // most replacement_rows rows stays unreported, and a footer strip
+            // taller than replacement_rows gets a spurious removed box.
             if (!chrome.joinsFooter(bounds, paired - visible)) band.append(bands, &len, trimmedRemoval(before, after, bounds.sample, before_y + visible, after_y + visible, paired - visible));
-            if ((end or i == footer) and added > paired) {
+            if ((end or i == footer) and inserted > paired) {
                 // A blank tail of paint already shown is dropped by the span's
                 // compare, which owns that rule; every tail is revealed here.
                 reveal(bands, &len, after[0..m.after], before_y + paired, after_y + paired, backgrounds.after);
@@ -108,14 +108,14 @@ pub fn buildBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anch
             const gap = if (edits) |found| problem.matches(found, frontier, raw) orelse &.{} else &.{};
             for (gap) |row| {
                 const match_before_y = m.before - removed + row.before;
-                const match_after_y = m.after - added + row.after;
+                const match_after_y = m.after - inserted + row.after;
                 band.append(bands, &len, .{ .before = before_y, .after = after_y, .removed = match_before_y - before_y, .inserted = match_after_y - after_y });
                 before_y = match_before_y + 1;
                 after_y = match_after_y + 1;
             }
             band.append(bands, &len, .{ .before = before_y, .after = after_y, .removed = m.before - before_y, .inserted = m.after - after_y });
             if (shift != 0) {
-                const side: value.Side = if (added > removed) .after else .before;
+                const side: value.Side = if (inserted > removed) .after else .before;
                 const row_keys: band.KeyPair = .{ .before = before, .after = after };
                 chrome.tagSpacing(bands[first_band..len], row_keys.get(side), backgrounds.get(side), side);
             }
@@ -150,11 +150,11 @@ fn trimmedRemoval(before: band.Keys, after: band.Keys, sample: *const band.Sampl
     const dropped = @min(count, edge - first_y);
     std.debug.assert(first_y + dropped <= before.len);
     std.debug.assert(edge + dropped <= after.len);
-    var top: usize = 0;
-    while (top < dropped and sameLanding(before, after, sample, first_y + top, edge + top)) top += 1;
+    var first: usize = 0;
+    while (first < dropped and sameLanding(before, after, sample, first_y + first, edge + first)) first += 1;
     var end = dropped;
-    while (end > top and sameLanding(before, after, sample, first_y + end - 1, edge + end - 1)) end -= 1;
-    return .{ .before = first_y + top, .after = edge, .removed = end - top, .inserted = 0 };
+    while (end > first and sameLanding(before, after, sample, first_y + end - 1, edge + end - 1)) end -= 1;
+    return .{ .before = first_y + first, .after = edge, .removed = end - first, .inserted = 0 };
 }
 
 // Keys first, so the bytes are read only for rows the keys cannot tell apart.
@@ -222,7 +222,7 @@ test "fixed-header scroll reveals its tail, blank or new paint" {
             @memset(row[4..36], .{ 112, 96, 60, 255 });
         };
         row_key.keys(scrolled, .{ .x = 0, .width = width }, &after_keys);
-        const result = buildBands(&before_keys, &after_keys, .{ .scroll_px = 2, .replacement_px = 24, .sample = &.{ .pair = .{ .before = original, .after = scrolled }, .columns = .{ .x = 0, .width = width } } }, .{
+        const result = buildBands(&before_keys, &after_keys, .{ .scroll_px = 2, .replacement_rows = 24, .sample = &.{ .pair = .{ .before = original, .after = scrolled }, .columns = .{ .x = 0, .width = width } } }, .{
             .rows = &matches,
             .footer = matches.len,
             .first_displacement = 0,

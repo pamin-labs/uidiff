@@ -127,7 +127,7 @@ pub const Collector = struct {
             const a = box.region;
             const b = other.region;
             const same_kind = (a.before == null) == (b.before == null) and (a.after == null) == (b.after == null);
-            const supported_gap = if (box.pixels < self.min_pixels or other.pixels < self.min_pixels) @min(self.gap_px, evidence_gap) else self.gap_px;
+            const supported_gap = if (box.pixels < self.min_pixels or other.pixels < self.min_pixels) @min(self.gap_px, evidence_gap_px) else self.gap_px;
             const gap_px = if (!same_kind and !self.expanding) @min(supported_gap, self.gap_px / 2) else supported_gap;
             if (nearby(box.region.before, other.region.before, gap_px) or nearby(box.region.after, other.region.after, gap_px)) {
                 candidate.unite(&box.region, other.region);
@@ -167,7 +167,7 @@ pub const min_region_pixels = 4;
 
 const single_pixel_area = 1024;
 
-const evidence_gap = 1;
+const evidence_gap_px = 1;
 
 // Bound the initial list and its quadratic merge work on highly fragmented images.
 const max_pending_regions = 4096;

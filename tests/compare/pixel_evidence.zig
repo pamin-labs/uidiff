@@ -45,7 +45,7 @@ test "one-step noise and two-step red variation are ignored" {
     try expect.count(before, after, 0);
 }
 
-test "eight-step token color and grey block or stroke changes are detected" {
+test "eight-step token color and gray block or stroke changes are detected" {
     var before = try canvas.Canvas.square();
     defer before.deinit();
     var after = try canvas.Canvas.square();
@@ -67,7 +67,7 @@ test "one-pixel sideways shift of an anti-aliased diagonal is ignored" {
     defer before.deinit();
     var after = try canvas.diagonal(1);
     defer after.deinit();
-    // An eight-step grey change already clears the YIQ threshold.
+    // An eight-step gray change already clears the YIQ threshold.
     for (before.pixels, after.pixels) |old, new| {
         if (@max(old[0], new[0]) - @min(old[0], new[0]) >= 8) break;
     } else return error.NoHighContrastPixels;
