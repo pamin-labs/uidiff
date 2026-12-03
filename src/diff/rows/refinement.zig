@@ -161,7 +161,7 @@ fn refineMixedPaths(sample: band.Sample, scroll_px: usize, bands: []band.Band) v
 fn shapeKeepsShift(sample: band.Sample, scroll_px: usize, gap: band.Band) bool {
     if (@min(gap.before, gap.after) == 0) return false;
     const height = gap.paired();
-    const shift = @max(gap.removed, gap.inserted) - height;
+    const shift = value.shift(gap.removed, gap.inserted);
     if (shift <= scroll_px or height < min_silhouette_band_rows) return false;
     const inserted = gap.inserted > gap.removed;
     const taller_side: value.Side = if (inserted) .after else .before;
