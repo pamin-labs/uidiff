@@ -197,11 +197,12 @@ pub fn inflateRows(bytes: []const u8, sink: anytype) memory.Error!bool {
     const first = chunks.next() orelse return false;
     if (first.data.len < stream_header_bytes) return false;
     const cmf, const flg = first.data[0..stream_header_bytes].*;
-    if (cmf & 15 != zlib.Z_DEFLATED or cmf >> 4 > 7 or flg & 32 != 0 or (@as(u16, cmf) * 256 + flg) % 31 != 0) return false;
+    const declared_window_bits = windowBits(cmf);
+    if (cmf & 15 != zlib.Z_DEFLATED or declared_window_bits > window_bits or flg & 32 != 0 or (@as(u16, cmf) * 256 + flg) % 31 != 0) return false;
     var stream: zlib.zng_stream = std.mem.zeroes(zlib.zng_stream);
     stream.zalloc = zalloc;
     stream.zfree = zfree;
-    switch (@call(inflate_call, initInflate, .{ &stream, cmf })) {
+    switch (@call(inflate_call, initInflate, .{ &stream, declared_window_bits })) {
         zlib.Z_OK => {},
         zlib.Z_MEM_ERROR => return memory.failure(),
         else => return false,
@@ -244,8 +245,15 @@ fn consumeIdats(chunks: *format.Chunks, first: []const u8, sink: anytype, stream
     }
 }
 
-fn initInflate(stream: *zlib.zng_stream, cmf: u8) c_int {
-    return zlib.zng_inflateInit2(stream, -(@as(c_int, cmf >> 4) + 8));
+/// The base-2 logarithm of the window a zlib header's CMF byte declares:
+/// its CINFO field, the high four bits, plus 8 (RFC 1950).
+fn windowBits(cmf: u8) u8 {
+    return (cmf >> 4) + 8;
+}
+
+fn initInflate(stream: *zlib.zng_stream, bits: u8) c_int {
+    // A negative window size selects a raw deflate stream.
+    return zlib.zng_inflateInit2(stream, -@as(c_int, bits));
 }
 
 fn inflateBlock(stream: *zlib.zng_stream) c_int {
