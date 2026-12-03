@@ -43,14 +43,6 @@ pub const Crop = struct {
         return first + @divFloor(at * target_length, source_length);
     }
 
-    /// Returns the end of the target columns or rows that the first `end`
-    /// source positions cover, rounding up. The source is nonempty along the
-    /// axis.
-    pub fn targetEnd(self: Crop, axis: Axis, end: usize) usize {
-        _, const source_length, const first, const target_length = self.along(axis);
-        return first + @divCeil(end * target_length, source_length);
-    }
-
     /// Projects a source rectangle onto the target, clipped to the source:
     /// its first column and row round down, its ends round up. Null when the
     /// rectangle and the source share no pixel. The source is nonempty.
@@ -64,6 +56,14 @@ pub const Crop = struct {
             .width = self.targetEnd(.column, shown.right() - self.source.x) - x,
             .height = self.targetEnd(.row, shown.bottom() - self.source.y) - y,
         };
+    }
+
+    /// Returns the end of the target columns or rows that the first `end`
+    /// source positions cover, rounding up. The source is nonempty along the
+    /// axis.
+    fn targetEnd(self: Crop, axis: Axis, end: usize) usize {
+        _, const source_length, const first, const target_length = self.along(axis);
+        return first + @divCeil(end * target_length, source_length);
     }
 
     // The source's first index and length, then the target's, along axis.
@@ -263,7 +263,7 @@ pub const margin: BaseUnit = .init(48);
 const pane_top: BaseUnit = .init(182);
 
 /// Preferred width of the alignment gutter.
-pub const gutter: BaseUnit = .init(160);
+const gutter: BaseUnit = .init(160);
 
 /// Narrowest alignment gutter, in sheet pixels.
 pub const min_gutter = 48;
@@ -301,6 +301,9 @@ pub const focus_slot_width = @divExact(overview_width - focus_gap, 2);
 
 /// Space reserved above a focus crop for its caption.
 pub const focus_caption_height = 36;
+
+/// Body size for focus captions and absent-side notices.
+pub const caption_size: BaseUnit = .init(22);
 
 /// Vertical space between consecutive detail rows.
 pub const detail_gap: BaseUnit = .init(30);

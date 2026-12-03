@@ -104,8 +104,6 @@ const glyph_count = ascii_last - ascii_first + 1;
 const font_index_bytes = @sizeOf(u16) * glyph_count;
 const glyph_header_bytes = 5;
 
-/// Body size for focus captions and absent-side notices.
-pub const caption_size = 22;
 /// Inline space around a caption when reserving its badge obstacle.
 pub const caption_padding = 12;
 
