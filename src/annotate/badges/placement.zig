@@ -26,6 +26,13 @@ pub fn centeredAlong(axis: Axis, mark: SheetRect, lane: SheetRect, diameter: usi
     return std.math.clamp((first + @divFloor(end - first, 2)) -| @divFloor(diameter, 2), low, lane_end - diameter);
 }
 
+/// Reports whether rect overlaps any of the obstacles. Inline: measured
+/// smaller inlined into the badge search; see PR #119.
+pub inline fn overlapsAny(rect: SheetRect, obstacles: []const SheetRect) bool {
+    for (obstacles) |obstacle| if (rect.overlaps(obstacle)) return true;
+    return false;
+}
+
 fn placeWithin(mark: SheetRect, bounds: SheetRect, diameter: usize, obstacles: []const SheetRect, limit: usize) ?SheetRect {
     if (bounds.width < diameter or bounds.height < diameter) return null;
     // Sheet coordinates come from bounded previews and from rows that
@@ -107,7 +114,7 @@ fn consider(mark: SheetRect, bounds: SheetRect, diameter: usize, x: isize, y: is
     const candidate: SheetRect = .{ .x = left, .y = top, .width = diameter, .height = diameter };
     const distance = candidate.distanceSquared(mark);
     if (distance >= best.distance or candidate.overlaps(mark)) return;
-    for (obstacles) |obstacle| if (candidate.overlaps(obstacle)) return;
+    if (overlapsAny(candidate, obstacles)) return;
     best.* = .{ .result = candidate, .distance = distance };
 }
 

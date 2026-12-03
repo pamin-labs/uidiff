@@ -8,9 +8,11 @@ const Io = std.Io;
 const Allocator = std.mem.Allocator;
 const Alignment = std.mem.Alignment;
 
-/// Wraps backing; blocks below `min_bytes` or aligned past `max_alignment` go
-/// to it unchanged, without the lock, so backing must be thread safe. Thread safe: the decode worker and
-/// the sheet encoder allocate beside the caller.
+/// Wraps backing. A request on a block below `min_bytes`, and an allocation
+/// aligned past `max_alignment`, go to backing unchanged without the lock; any
+/// other request takes the lock, and one on a block the tables do not hold
+/// reaches backing under it. Backing must be thread safe. Thread safe: the
+/// decode worker and the sheet encoder allocate beside the caller.
 pub const LargeBlocks = struct {
     io: Io,
     backing: Allocator,

@@ -109,7 +109,7 @@ pub const Plan = struct {
         errdefer after_pane.deinit(allocator);
         var panes = pane_layout.panes(pair.before.size(), pair.after.size());
         reserveBadgeLanes(&panes, &size, pane_layout, pair, regions);
-        const pane_end = @max(panes.get(.before).bottom(), panes.get(.after).bottom());
+        const pane_end = geometry.panesEnd(panes);
         size.height = pane_end + pane_layout.toSheet(margin);
         const before_detail_x = pane_layout.toSheet(margin) + pane_layout.toSheet(detail_label_width);
         const slot_width = pane_layout.toSheet(max_crop_width);
@@ -214,7 +214,7 @@ pub fn minimumSize(before: Size, after: Size) error{SheetTooLarge}!Size {
             geometry.overview_width + 2 * pane_layout.toSheet(margin)
         else
             @max(panes.get(.before).right(), panes.get(.after).right()) + pane_layout.toSheet(margin),
-        .height = @max(panes.get(.before).bottom(), panes.get(.after).bottom()) + pane_layout.toSheet(margin),
+        .height = geometry.panesEnd(panes) + pane_layout.toSheet(margin),
     };
     try checkSize(size);
     return size;
@@ -390,7 +390,7 @@ fn reserveBadgeLanes(panes: *geometry.SideRects, size: *Size, pane_layout: PaneL
         size.width += extra;
     }
     if (middle) {
-        const extra = needed -| (panes.get(.after).x - panes.get(.before).right());
+        const extra = needed -| geometry.gutterWidth(panes.*);
         panes.getPtr(.after).x += extra;
         size.width += extra;
     }
@@ -605,7 +605,7 @@ test "panoramic sheets use bounded overviews and merge overlapping focus crops" 
     try std.testing.expectEqual(before.source.width, before.target.width);
     try std.testing.expectEqual(before.source.height, before.target.height);
     try std.testing.expect(after.target.x > before.target.right());
-    try std.testing.expectEqualStrings(copy.before ++ " | x 250-1180", first.captions.get(.before).bytes());
+    try std.testing.expectEqualStrings(std.fmt.comptimePrint(copy.focus_format, .{ copy.before, 250, 1180 }), first.captions.get(.before).bytes());
     const shrunk = plan.focuses[2].crops.get(.after).?;
     try std.testing.expectEqual(@as(usize, geometry.focus_slot_width), shrunk.target.width);
     try std.testing.expect(shrunk.target.height < shrunk.source.height);
@@ -635,7 +635,7 @@ test "wide removed strips get distinct focus badges and a scaled caption" {
     try std.testing.expect(!first.overlaps(second));
     try std.testing.expect(!first.overlaps(plan.details[1].focusMarks().marks.get(.before).?));
     try std.testing.expect(!second.overlaps(plan.details[0].focusMarks().marks.get(.before).?));
-    try std.testing.expect(std.mem.indexOf(u8, plan.focuses[0].captions.get(.before).bytes(), "scaled 35%") != null);
+    try std.testing.expectEqualStrings(std.fmt.comptimePrint(copy.scaled_focus_format, .{ copy.before, 0, 3400, 35 }), plan.focuses[0].captions.get(.before).bytes());
 }
 
 test "a move too small to draw a ribbon leaves the gutter to badges" {

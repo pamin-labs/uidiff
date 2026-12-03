@@ -303,7 +303,7 @@ test "the streaming gutter connects shifted rows and shows the insertion wedge" 
     const storage = try allocator.alloc(Pixel, rows.plan.size.width);
     defer allocator.free(storage);
     const x = rows.plan.panes.get(.before).right();
-    const gap = rows.plan.panes.get(.after).x - x;
+    const gap = geometry.gutterWidth(rows.plan.panes);
     const in_wedge = rows.row(rows.plan.panes.get(.before).y + rows.plan.pane_layout.toPreview(50), storage);
     try std.testing.expectEqual(moved_band, in_wedge[x + 10]);
     try std.testing.expectEqual(insert_band, in_wedge[x + gap - 10]);

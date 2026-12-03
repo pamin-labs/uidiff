@@ -44,13 +44,10 @@ pub const Leader = struct {
         const dy = self.lower_y - self.upper_y;
         const first = if (dy == 0) 0 else @divFloor((y - self.upper_y) * dx, dy);
         const end = if (dy == 0) dx else @divFloor((@min(self.lower_y, y + 1) - self.upper_y) * dx, dy);
-        var left = if (self.upper_x <= self.lower_x) self.upper_x + first else self.upper_x - end;
-        var right = 1 + if (self.upper_x <= self.lower_x) self.upper_x + end else self.upper_x - first;
-        if (mark.containsRow(y)) {
-            // The leader reaches the mark from only one side.
-            if (left < mark.x) right = @min(right, mark.x) else left = @max(left, mark.right());
-        }
-        return if (left < right) .{ .x = left, .width = right - left } else null;
+        const left = if (self.upper_x <= self.lower_x) self.upper_x + first else self.upper_x - end;
+        const right = 1 + if (self.upper_x <= self.lower_x) self.upper_x + end else self.upper_x - first;
+        const outside_first, const outside_end = outsideMark(mark, y, left, left, right);
+        return if (outside_first < outside_end) .{ .x = outside_first, .width = outside_end - outside_first } else null;
     }
 };
 
@@ -109,17 +106,12 @@ fn adjacentOnPaint(mark: SheetRect, image: Image, crop: Crop, diameter: usize, o
             }
             const gap = candidate.distanceSquared(mark);
             if (gap >= distance or gap > diameter * diameter) continue;
-            if (overlapsAny(candidate, obstacles) or !badgeOnPaint(image, crop, candidate)) continue;
+            if (placement.overlapsAny(candidate, obstacles) or !badgeOnPaint(image, crop, candidate)) continue;
             best = candidate;
             distance = gap;
         }
     }
     return best;
-}
-
-fn overlapsAny(rect: SheetRect, obstacles: []const SheetRect) bool {
-    for (obstacles) |obstacle| if (rect.overlaps(obstacle)) return true;
-    return false;
 }
 
 fn badgeOnPaint(image: Image, crop: Crop, badge_box: SheetRect) bool {
@@ -143,13 +135,9 @@ fn leaderClearance(mark: SheetRect, badge_box: SheetRect, image: Image, crop: Cr
     for (leader.upper_y..leader.lower_y + 1) |y| {
         const columns = leader.columns(mark, y) orelse continue;
         const row_rect: SheetRect = .{ .x = columns.x, .y = y, .width = columns.width, .height = 1 };
-        obstructed = obstructed or overlapsAny(row_rect, obstacles);
+        obstructed = obstructed or placement.overlapsAny(row_rect, obstacles);
         if (!row_rect.overlaps(crop.target)) continue;
-        var first = columns.x -| padding;
-        var end = columns.end() + padding;
-        if (mark.containsRow(y)) {
-            if (columns.x < mark.x) end = @min(end, mark.x) else first = @max(first, mark.right());
-        }
+        const first, const end = outsideMark(mark, y, columns.x, columns.x -| padding, columns.end() + padding);
         const top = @max(y -| padding, crop.target.y);
         const bottom = @min(y + padding + 1, crop.target.bottom());
         const guard: SheetRect = .{ .x = first, .y = top, .width = end - first, .height = bottom - top };
@@ -157,6 +145,14 @@ fn leaderClearance(mark: SheetRect, badge_box: SheetRect, image: Image, crop: Cr
         if (clearance != .clear) return clearance;
     }
     return if (obstructed) .obstructed else .clear;
+}
+
+// The leader reaches the mark from only one side, the side its column `near`
+// lies on: on the mark's rows, clips the columns first to end to that side.
+fn outsideMark(mark: SheetRect, y: usize, near: usize, first: usize, end: usize) [2]usize {
+    if (!mark.containsRow(y)) return .{ first, end };
+    if (near < mark.x) return .{ first, @min(end, mark.x) };
+    return .{ @max(first, mark.right()), end };
 }
 
 fn paintClearance(image: Image, crop: Crop, area: SheetRect, remaining: *usize, background: *?Pixel) LeaderClearance {

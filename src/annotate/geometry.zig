@@ -305,6 +305,17 @@ pub const focus_caption_height = 36;
 /// Vertical space between consecutive detail rows.
 pub const detail_gap: BaseUnit = .init(30);
 
+/// Returns the row past the lower of the two panes.
+pub fn panesEnd(panes: SideRects) usize {
+    return @max(panes.get(.before).bottom(), panes.get(.after).bottom());
+}
+
+/// Returns the columns between side-by-side panes, where the after pane
+/// starts right of the before pane.
+pub fn gutterWidth(panes: SideRects) usize {
+    return panes.get(.after).x - panes.get(.before).right();
+}
+
 /// Returns the source index at which target position `at` starts when
 /// source_length pixels are drawn over target_length, rounding down: the one
 /// sampling rule of panes, close-ups and leader checks. `at` may equal
