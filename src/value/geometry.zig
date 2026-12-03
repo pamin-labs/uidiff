@@ -215,6 +215,12 @@ fn PixelColumns(comptime space: PixelSpace) type {
         pub fn end(self: @This()) usize {
             return self.x + self.width;
         }
+
+        /// Reports whether column x lies in the half-open range, from its
+        /// first column up to, not including, end().
+        pub fn containsColumn(self: @This(), x: usize) bool {
+            return x >= self.x and x - self.x < self.width;
+        }
     };
 }
 
@@ -230,6 +236,12 @@ fn PixelRows(comptime space: PixelSpace) type {
         /// Returns the exclusive end row.
         pub fn end(self: @This()) usize {
             return self.y + self.height;
+        }
+
+        /// Reports whether row y lies in the half-open range, from its first
+        /// row up to, not including, end().
+        pub fn containsRow(self: @This(), y: usize) bool {
+            return y >= self.y and y - self.y < self.height;
         }
     };
 }
@@ -260,7 +272,7 @@ fn PixelRectFor(comptime space: PixelSpace) type {
 
         /// Reports whether the rectangle covers the specified row.
         pub fn containsRow(self: Self, y: usize) bool {
-            return y >= self.y and y - self.y < self.height;
+            return (PixelRows(space){ .y = self.y, .height = self.height }).containsRow(y);
         }
 
         /// Returns the exclusive right edge.
@@ -373,6 +385,20 @@ test "unite encloses both rectangles or keeps the one present" {
     try std.testing.expectEqual(PixelRect{ .x = 2, .y = 1, .width = 8, .height = 5 }, PixelRect.unite(a, b).?);
     try std.testing.expectEqual(a, PixelRect.unite(a, null).?);
     try std.testing.expectEqual(@as(?Box, null), Box.unite(null, null));
+}
+
+test "row and column ranges contain their first index but not their end" {
+    const rows: RowRange = .{ .y = 3, .height = 2 };
+    try std.testing.expect(!rows.containsRow(2));
+    try std.testing.expect(rows.containsRow(3) and rows.containsRow(4));
+    try std.testing.expect(!rows.containsRow(5));
+    try std.testing.expect(!(RowRange{ .y = 3, .height = 0 }).containsRow(3));
+    const columns: ColumnRange = .{ .x = 0, .width = 1 };
+    try std.testing.expect(columns.containsColumn(0));
+    try std.testing.expect(!columns.containsColumn(1));
+    try std.testing.expect(!(ColumnRange{ .x = 7, .width = 0 }).containsColumn(7));
+    const rect: PixelRect = .{ .x = 9, .y = 3, .width = 1, .height = 2 };
+    try std.testing.expect(rect.containsRow(4) and !rect.containsRow(5));
 }
 
 test "intersect keeps the shared pixels and refuses a touch or an empty side" {

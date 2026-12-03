@@ -28,7 +28,6 @@ const insert_band = palette.insert_band;
 const Line = canvas.Line;
 const focus_caption_height = geometry.focus_caption_height;
 const focusColumn = geometry.focusColumn;
-const containsRow = geometry.containsRow;
 const Pane = geometry.Pane;
 const roundedColumns = canvas.roundedColumns;
 const drawDetail = detail.drawDetail;
@@ -114,11 +113,11 @@ pub const Rows = struct {
         if (pane_layout.arrangement == .panoramic or y < before_pane.y or y >= sheet_plan.pane_end) @memset(pixels, page);
         if (y < before_pane.y) {
             const title = labels.title;
-            if (containsRow(title.rows, y)) line.text(title.x, title.rows.y, sheet_plan.heading.bytes(), .bold, title.size, ink);
+            if (title.rows.containsRow(y)) line.text(title.x, title.rows.y, sheet_plan.heading.bytes(), .bold, title.size, ink);
             for (labels.legend) |entry| if (entry) |e| {
                 if (e.box.containsRow(y)) line.rounded(e.box, e.radius, e.mark.tint());
                 const label = e.label;
-                if (containsRow(label.rows, y)) line.text(label.x, label.rows.y, e.mark.name(), .regular, label.size, secondary);
+                if (label.rows.containsRow(y)) line.text(label.x, label.rows.y, e.mark.name(), .regular, label.size, secondary);
             };
             const caption = sheet_plan.captions.bounds.get(.before);
             if (caption.containsRow(y)) line.text(caption.x, caption.y, copy.before, .bold, sheet_plan.captions.size, secondary);
@@ -147,7 +146,7 @@ pub const Rows = struct {
         }
         if (sheet_plan.details.len != 0 and y >= sheet_plan.pane_end) {
             const heading = labels.details;
-            if (containsRow(heading.rows, y)) {
+            if (heading.rows.containsRow(y)) {
                 const title = if (pane_layout.arrangement == .panoramic) copy.at_full_size else copy.detail_section_title;
                 line.text(heading.x, heading.rows.y, title, .bold, heading.size, ink);
             }
@@ -158,7 +157,7 @@ pub const Rows = struct {
             for (sheet_plan.details) |*region_detail| {
                 const close_ups = region_detail.closeUps();
                 const rows = close_ups.rows;
-                if (!containsRow(rows, y)) continue;
+                if (!rows.containsRow(y)) continue;
                 const diameter = labels.detail_badge;
                 drawBadge(line, .{ .x = left_x, .y = rows.y, .width = diameter, .height = diameter }, region_detail.mark(), region_detail.number.bytes(), pane_layout);
                 line.text(labels.detail_kind_x, rows.y + labels.detail_kind_offset, region_detail.mark().name(), .regular, labels.body_size, secondary);

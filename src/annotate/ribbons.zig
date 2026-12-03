@@ -165,7 +165,7 @@ pub fn drawGutter(line: Line, y: usize, pane_layout: PaneLayout, panes: geometry
         }
         if (ribbon.place) |place| {
             const rows = place.rows;
-            if (geometry.containsRow(rows, y)) line.text(x + place.column, panes.get(.before).y + rows.y, ribbon.label.bytes(), .bold, pane_layout.toSheet(label_size), blue);
+            if (rows.containsRow(y)) line.text(x + place.column, panes.get(.before).y + rows.y, ribbon.label.bytes(), .bold, pane_layout.toSheet(label_size), blue);
         }
         return;
     }
