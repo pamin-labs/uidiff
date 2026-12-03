@@ -10,11 +10,13 @@ const Region = value.Region;
 /// How absorb joins boxes of different kinds, which differ in the sides they
 /// hold.
 const Kinds = enum {
-    /// Joined only within half the gap, so a nearby edit of another kind
+    /// Joined within at most half the gap, so a nearby edit of another kind
     /// stays its own region.
     apart,
-    /// Joined within the whole gap, as boxes of one kind are: expand and the
-    /// last pass at the widest gap make room this way.
+    /// Joined within the gap boxes of one kind join within: the whole gap,
+    /// or at most evidence_gap_px when either box has fewer than min_pixels
+    /// changed pixels. expand and the last pass at the widest gap make room
+    /// this way.
     across,
 };
 

@@ -30,7 +30,8 @@ pub const Against = union(enum) {
 pub const Side = union(value.Side) {
     /// Removed rows, with the after-side row where their gap lands, if any.
     before: ?usize,
-    /// Inserted rows.
+    /// Inserted rows. They carry no landing row: only removed rows are
+    /// checked against the after-side rows where their gap lands.
     after,
 };
 
