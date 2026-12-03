@@ -167,9 +167,7 @@ pub fn drawDetail(line: Line, detail_crop: ?Crop, image: Image, slot: *const She
     } else {
         line.stroke(slot.*, pane_layout.toSheet(absent_radius), pane_layout.toSheet(absent_border), outline_gray);
         const label = copy.not_on_side;
-        // The label is drawn at the caption size, shrunk to fit its slot.
-        const largest = pane_layout.toSheet(geometry.caption_size);
-        const size = @max(1, @min(largest, @divFloor(largest * (slot.width -| absent_label_room), textWidth(.regular, largest, label))));
+        const size = absentLabelSize(slot.width, pane_layout);
         line.text(slot.x + @divFloor(slot.width -| textWidth(.regular, size, label), 2), slot.y + @divFloor(slot.height - Face.regular.height(size), 2), label, .regular, size, muted);
     }
 }
@@ -187,6 +185,13 @@ pub fn drawCrop(line: Line, crop: Crop, image: Image) void {
 pub fn toWholeDevice(scale: Scale, distance: CssPx, image: Image) usize {
     const longest: f64 = @floatFromInt(@max(image.width, image.height));
     return @max(1, @as(usize, @intFromFloat(@min(scale.toDevice(distance), longest))));
+}
+
+// The absent-side label's size: the caption size, shrunk to fit a slot
+// `slot_width` sheet pixels wide, measured at the size it is drawn at.
+fn absentLabelSize(slot_width: usize, pane_layout: PaneLayout) usize {
+    const largest = pane_layout.toSheet(geometry.caption_size);
+    return @max(1, @min(largest, @divFloor(largest * (slot_width -| absent_label_room), textWidth(.regular, largest, copy.not_on_side))));
 }
 
 fn cropRow(crop: Crop, image: Image, y: usize, output: []Pixel) void {
@@ -496,6 +501,20 @@ test "a column batch agrees with a column-by-column check in both directions" {
             }
         }
     }
+}
+
+test "the absent label fills a close-up slot at every UI scale" {
+    // Past the widest UI scale; the slot and the label scale together.
+    for (100..401) |percent| {
+        const pane_layout: PaneLayout = .{ .arrangement = .side_by_side, .percent = percent, .zoom = .{ .numerator = 1 } };
+        const slot_width = pane_layout.toSheet(max_crop_width);
+        try std.testing.expectEqual(pane_layout.toSheet(geometry.caption_size), absentLabelSize(slot_width, pane_layout));
+    }
+}
+
+test "a narrow slot shrinks the absent label measured at its drawn size" {
+    const pane_layout: PaneLayout = .{ .arrangement = .side_by_side, .percent = 150, .zoom = .{ .numerator = 1 } };
+    try std.testing.expectEqual(@as(usize, 12), absentLabelSize(91, pane_layout));
 }
 
 test {
