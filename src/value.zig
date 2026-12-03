@@ -5,6 +5,7 @@ const unfilled = @import("value/unfilled.zig");
 const geometry = @import("value/geometry.zig");
 const findings = @import("value/findings.zig");
 const scale = @import("value/scale.zig");
+const rounding = @import("value/rounding.zig");
 
 /// Borrowed packed pixels and their source dimensions.
 pub const Image = image.Image;
@@ -75,6 +76,8 @@ pub const max_decode_bytes = image.max_decode_bytes;
 pub const displacement = geometry.displacement;
 /// Returns the same borrowed images with their sides exchanged.
 pub const reversePair = image.reversePair;
+/// Divides rounding to the nearest integer, a half up; vectors lane by lane.
+pub const divRound = rounding.divRound;
 
 /// Allocates storage that its owner will fully initialize.
 pub const allocUnfilled = unfilled.allocUnfilled;
@@ -89,6 +92,7 @@ test {
     std.testing.refAllDecls(geometry);
     std.testing.refAllDecls(findings);
     std.testing.refAllDecls(scale);
+    std.testing.refAllDecls(rounding);
 }
 
 test {

@@ -241,7 +241,7 @@ fn cropRow(crop: Crop, image: Image, y: usize, output: []Pixel) void {
             for (image.row(source_y)[first_x..end_x]) |p| totals += @as(@Vector(4, u8), p);
         }
         const count: u32 = @intCast((end_x - first_x) * (end_y - first_y));
-        pixel.* = @as(@Vector(4, u8), @intCast(geometry.divRound(totals, @as(@Vector(4, u32), @splat(count)))));
+        pixel.* = @as(@Vector(4, u8), @intCast(value.divRound(totals, @as(@Vector(4, u32), @splat(count)))));
         first_x = edge_x;
     }
 }

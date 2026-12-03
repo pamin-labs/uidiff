@@ -163,6 +163,8 @@ pub fn Painters(comptime Image: type) type {
                             if (@abs(distance) < 6 * samples) covered += 1;
                         }
                     }
+                    // Rounded to nearest as value.divRound does; this leaf module
+                    // imports nothing, so it cannot call it.
                     const gray: u8 = @intCast(@divFloor(255 * (samples * samples - covered) + @divFloor(samples * samples, 2), samples * samples));
                     pixel.* = .{ gray, gray, gray, 255 };
                 }

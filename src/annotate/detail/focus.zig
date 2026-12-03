@@ -93,7 +93,7 @@ pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize, pane_layou
             caption.* = if (zoom.numerator == zoom.denominator)
                 Text.format(copy.focus_format, .{ name, source.x, source.right() })
             else
-                Text.format(copy.scaled_focus_format, .{ name, source.x, source.right(), @max(1, geometry.divRound(100 * zoom.numerator, zoom.denominator)) });
+                Text.format(copy.scaled_focus_format, .{ name, source.x, source.right(), @max(1, value.divRound(100 * zoom.numerator, zoom.denominator)) });
             height = @max(height, projected.target.height);
         }
         focus.rows.height = focus_caption_height + height;

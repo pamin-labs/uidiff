@@ -1,7 +1,7 @@
 //! Bitmap glyphs, typographic metrics, and formatted sheet labels.
 const std = @import("std");
 const copy = @import("copy.zig");
-const geometry = @import("../geometry.zig");
+const value = @import("../../value.zig");
 
 /// An embedded glyph atlas and its metrics.
 pub const Face = enum {
@@ -132,7 +132,7 @@ pub fn textWidth(face: Face, size: usize, label: []const u8) usize {
 /// to the nearest sheet pixel, so measured and drawn labels agree.
 pub fn advanceWidth(face: Face, g: Glyph, size: usize) usize {
     const em = face.em();
-    return geometry.divRound(@as(usize, g.advance) * size, em);
+    return value.divRound(@as(usize, g.advance) * size, em);
 }
 
 /// Returns the metrics and coverage of a built-in sheet glyph.

@@ -254,7 +254,7 @@ test "badge digits preserve native bold bitmap coverage" {
             for (0..g.width) |gx| {
                 const alpha: u16 = g.alpha(gx, gy);
                 for (0..3) |channel| {
-                    const expected: u8 = @intCast(geometry.divRound(@as(u16, base[channel]) * (15 - alpha) + 255 * alpha, 15));
+                    const expected: u8 = @intCast(value.divRound(@as(u16, base[channel]) * (15 - alpha) + 255 * alpha, 15));
                     try std.testing.expectEqual(expected, storage[x + gx][channel]);
                 }
             }
