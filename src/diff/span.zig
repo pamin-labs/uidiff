@@ -123,6 +123,20 @@ fn widerThanLimit(local_px: usize, group: columns.Group) bool {
     return group.span.width > local_px;
 }
 
+test "any group tests the first group and the rest without advancing the partition" {
+    // Changed columns 4, 30 and 4 wide, split by two minimum-width gutters.
+    var stationary: [4 + columns.min_gutter_px + 30 + columns.min_gutter_px + 4]bool = @splat(false);
+    @memset(stationary[4..][0..columns.min_gutter_px], true);
+    @memset(stationary[4 + columns.min_gutter_px + 30 ..][0..columns.min_gutter_px], true);
+    var parts: columns.Partition = .{ .left = 0, .stationary = &stationary, .extent = stationary.len };
+    const first = parts.next().?;
+    try std.testing.expectEqual(@as(usize, 4), first.span.width);
+    try std.testing.expect(anyGroup(first, parts, @as(usize, 3), widerThanLimit));
+    try std.testing.expect(anyGroup(first, parts, @as(usize, 20), widerThanLimit));
+    try std.testing.expect(!anyGroup(first, parts, @as(usize, 30), widerThanLimit));
+    try std.testing.expectEqual(@as(usize, 30), parts.next().?.span.width);
+}
+
 test {
     std.testing.refAllDecls(@This());
 }

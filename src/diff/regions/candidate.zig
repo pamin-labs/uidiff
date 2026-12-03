@@ -56,6 +56,21 @@ pub fn stationaryBox(region: Region) ?Box {
     return if (std.meta.eql(before, after)) before else null;
 }
 
+test "removing a candidate keeps the others in order" {
+    var boxes = [_]Candidate{
+        .{ .region = .{}, .pixels = 10 },
+        .{ .region = .{}, .pixels = 11 },
+        .{ .region = .{}, .pixels = 12 },
+        .{ .region = .{}, .pixels = 13 },
+    };
+    var count = remove(&boxes, boxes.len, 1);
+    try std.testing.expectEqual(@as(usize, 3), count);
+    for ([_]usize{ 10, 12, 13 }, boxes[0..count]) |pixels, kept| try std.testing.expectEqual(pixels, kept.pixels);
+    count = remove(&boxes, count, count - 1);
+    try std.testing.expectEqual(@as(usize, 2), count);
+    for ([_]usize{ 10, 12 }, boxes[0..count]) |pixels, kept| try std.testing.expectEqual(pixels, kept.pixels);
+}
+
 test {
     std.testing.refAllDecls(@This());
 }

@@ -174,6 +174,12 @@ test "trailing equal keys do not consume rows below the search floor" {
     try std.testing.expectEqual(@as(usize, 4), changedEnd(&before, &after, 4, 4));
 }
 
+test "a band pairs as many rows as both sides hold" {
+    try std.testing.expectEqual(@as(usize, 3), (Band{ .before = 0, .after = 0, .removed = 3, .inserted = 5 }).paired());
+    try std.testing.expectEqual(@as(usize, 2), (Band{ .before = 0, .after = 0, .removed = 4, .inserted = 2 }).paired());
+    try std.testing.expectEqual(@as(usize, 0), (Band{ .before = 0, .after = 0, .removed = 0, .inserted = 7 }).paired());
+}
+
 test {
     std.testing.refAllDecls(@This());
 }

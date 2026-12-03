@@ -34,6 +34,18 @@ noinline fn sharedIndex(coordinate: f64) usize {
     return directIndex(coordinate);
 }
 
+test "overlap along an axis is negative across a gap" {
+    const a = value.Box.fromPixels(0, 0, 10, 4);
+    const b = value.Box.fromPixels(6, 7, 10, 4);
+    try std.testing.expectEqual(@as(f64, 4), overlapAlong(.column, a, b));
+    try std.testing.expectEqual(@as(f64, 4), overlapAlong(.column, b, a));
+    try std.testing.expectEqual(@as(f64, -3), overlapAlong(.row, a, b));
+    try std.testing.expectEqual(@as(f64, -3), overlapAlong(.row, b, a));
+    const inner = value.Box.fromPixels(2, 1, 3, 2);
+    try std.testing.expectEqual(@as(f64, 3), overlapAlong(.column, a, inner));
+    try std.testing.expectEqual(@as(f64, 2), overlapAlong(.row, a, inner));
+}
+
 test {
     std.testing.refAllDecls(@This());
 }
