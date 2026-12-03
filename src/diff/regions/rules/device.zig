@@ -12,8 +12,8 @@ pub noinline fn index(coordinate: f64) usize {
 }
 
 /// Converts a validated box to whole pixels, as `Box.wholePixels` does. Out
-/// of line because one shared copy measured smaller overall than inlining it
-/// at each rule; see PR #120.
+/// of line because one shared copy measured smaller than inlining on x86_64
+/// Linux and Windows and no larger on macOS and aarch64 Windows; see PR #120.
 pub noinline fn wholePixels(box: value.Box) value.PixelRect {
     return box.wholePixels();
 }
