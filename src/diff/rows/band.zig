@@ -21,6 +21,12 @@ pub const Band = struct {
             .after => .{ .y = self.after, .height = self.inserted },
         };
     }
+
+    /// Gives the rows the band pairs: as many as both sides hold. The rest of
+    /// the longer side is its surplus.
+    pub fn paired(self: Band) usize {
+        return @min(self.removed, self.inserted);
+    }
 };
 
 /// The source pixels available to refine hash-based row alignment.

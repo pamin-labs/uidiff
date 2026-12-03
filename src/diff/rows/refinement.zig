@@ -42,10 +42,10 @@ pub fn refineElements(before: band.Keys, after: band.Keys, bounds: band.Bounds, 
     refineMixedPaths(sample.*, bounds.scroll_px, bands);
     const row_keys: band.KeyPair = .{ .before = before, .after = after };
     for (bands[0 .. bands.len - 1], bands[1..]) |*row_band, next| {
-        if (row_band.mode != .regular or @min(row_band.removed, row_band.inserted) != 0) continue;
+        if (row_band.mode != .regular or row_band.paired() != 0) continue;
         const side: value.Side = if (row_band.inserted != 0) .after else .before;
         const count = @max(row_band.removed, row_band.inserted);
-        if (count <= 2 * bounds.scroll_px or @min(next.removed, next.inserted) < @divFloor(count, 2)) continue;
+        if (count <= 2 * bounds.scroll_px or next.paired() < @divFloor(count, 2)) continue;
         if (next.before != row_band.rows(.before).end() or next.after != row_band.rows(.after).end()) continue;
         const shorter = row_keys.get(side.other());
         const longer = row_keys.get(side);
@@ -132,9 +132,9 @@ fn refineMixedPaths(sample: band.Sample, scroll_px: usize, bands: []band.Band) v
         const first = bands[i];
         const second = bands[i + 1];
         const next = bands[i + 2];
-        if (first.mode != .regular or second.mode != .regular or @min(first.removed, first.inserted) < min_mixed_anchor_rows) continue;
+        if (first.mode != .regular or second.mode != .regular or first.paired() < min_mixed_anchor_rows) continue;
         if (second.before != next.before -| second.removed or second.after != next.after -| second.inserted) continue;
-        if (@min(next.removed, next.inserted) < min_mixed_anchor_rows) continue;
+        if (next.paired() < min_mixed_anchor_rows) continue;
         const gap: band.Band = .{
             .before = first.before,
             .after = first.after,
@@ -147,7 +147,7 @@ fn refineMixedPaths(sample: band.Sample, scroll_px: usize, bands: []band.Band) v
         } else if (first.inserted <= first.removed or second.inserted != 0) continue;
         if (!shapeKeepsShift(sample, scroll_px, gap)) continue;
 
-        const paired = @min(gap.removed, gap.inserted);
+        const paired = gap.paired();
         const removed = gap.removed - paired;
         const added = gap.inserted - paired;
         bands[i] = .{ .before = gap.before, .after = gap.after, .removed = removed, .inserted = added };
@@ -160,7 +160,7 @@ fn refineMixedPaths(sample: band.Sample, scroll_px: usize, bands: []band.Band) v
 // already establish a shift.
 fn shapeKeepsShift(sample: band.Sample, scroll_px: usize, gap: band.Band) bool {
     if (@min(gap.before, gap.after) == 0) return false;
-    const height = @min(gap.removed, gap.inserted);
+    const height = gap.paired();
     const shift = @max(gap.removed, gap.inserted) - height;
     if (shift <= scroll_px or height < min_silhouette_band_rows) return false;
     const inserted = gap.inserted > gap.removed;

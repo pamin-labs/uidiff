@@ -80,7 +80,7 @@ fn mixedShifts(aligned_bands: []const rows.Band) bool {
     var brief = false;
     var different = false;
     for (aligned_bands) |band| {
-        const height = @min(band.removed, band.inserted);
+        const height = band.paired();
         if (height == 0 or band.before == band.after) continue;
         const displacement = value.displacement(band.before, band.after);
         if (first_displacement == null) first_displacement = displacement;

@@ -99,7 +99,7 @@ pub fn tagSpacing(bands: []band.Band, row_keys: band.Keys, background_key: ?u64,
     const key = background_key orelse return;
     var content = false;
     for (bands) |row_band| {
-        const paired = @min(row_band.removed, row_band.inserted);
+        const paired = row_band.paired();
         const rows = row_band.rows(side);
         if (rows.height > paired and !std.mem.allEqual(u64, row_keys[rows.y + paired .. rows.end()], key)) {
             content = true;
