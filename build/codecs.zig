@@ -214,7 +214,7 @@ pub fn addDecoders(b: *Build, target: Build.ResolvedTarget) Decoders {
     const stb = b.dependency(stb_dependency, .{});
     const jpeg = b.dependency(jpeg_dependency, .{});
     const jpeg_config = b.addWriteFiles();
-    _ = jpeg_config.add("jconfig.h", jpeg_public_config);
+    addJpegPublicConfig(jpeg_config);
     const jpeg_c = b.addTranslateC(.{ .root_source_file = b.path(jpeg_bridge_directory ++ "/bridge.h"), .target = target, .optimize = header_mode });
     jpeg_c.addIncludePath(jpeg_config.getDirectory());
     jpeg_c.addIncludePath(jpeg.path("src"));
@@ -427,12 +427,18 @@ fn configureJpeg(b: *Build, module: *Build.Module, jpeg: *Build.Dependency, file
     _ = std.SemanticVersion.parse(version) catch std.debug.panic("{s}: invalid pinned JPEG version", .{source.name});
     module.addCMacro("UIDIFF_JPEG_VERSION", b.fmt("\"{s}\"", .{version}));
     if (neon) module.addCMacro("UIDIFF_JPEG_NEON", "1");
-    _ = files.add("jconfig.h", jpeg_public_config);
+    addJpegPublicConfig(files);
     _ = files.add("jconfigint.h", "#define UIDIFF_JPEG_INTERNAL_CONFIG 1\n#include \"build_config.h\"\n#undef UIDIFF_JPEG_INTERNAL_CONFIG\n");
     module.addIncludePath(files.getDirectory());
     module.addIncludePath(jpeg.path("src"));
     module.addIncludePath(jpeg.path("simd"));
     module.addIncludePath(b.path(jpeg_bridge_directory));
+}
+
+/// Adds libjpeg-turbo's public configuration header to the given files,
+/// for the translated bridge and the compiled decoder and encoder alike.
+fn addJpegPublicConfig(files: *Build.Step.WriteFile) void {
+    _ = files.add("jconfig.h", jpeg_public_config);
 }
 
 fn addJpegNeon(b: *Build, jpeg: *Build.Dependency, files: *Build.Step.WriteFile, module: *Build.Module, flags: []const []const u8) void {
@@ -589,6 +595,10 @@ fn addZlibNg(b: *Build, module: *Build.Module, target: Build.ResolvedTarget, x86
         "insert_string_roll.c",
         "trees.c",
     };
+    // The portable CRC every architecture compiles beside its own kernels.
+    const crc32_braid = "arch/generic/crc32_braid_c.c";
+    // Selects each kernel at build time where no runtime dispatch is compiled.
+    const static_dispatch_flag = "-DDISABLE_RUNTIME_CPU_DETECTION";
     const scalar = [_][]const u8{
         "arch/generic/adler32_c.c",    "arch/generic/adler32_fold_c.c", "arch/generic/chunkset_c.c", "arch/generic/compare256_c.c",
         "arch/generic/slide_hash_c.c",
@@ -598,7 +608,7 @@ fn addZlibNg(b: *Build, module: *Build.Module, target: Build.ResolvedTarget, x86
             const neon = std.Target.aarch64.featureSetHas(target.result.cpu.features, .neon);
             const static_crc = std.Target.aarch64.featureSetHas(target.result.cpu.features, .crc) and os != .windows;
             common.appendSlice(b.allocator, &.{ "-DARM_FEATURES", "-DARM_CRC32", "-DARM_CRC32_INTRIN", "-DHAVE_ARM_ACLE_H", "-DWITHOUT_CHORBA" }) catch @panic("OOM");
-            if (static_crc) common.append(b.allocator, "-DDISABLE_RUNTIME_CPU_DETECTION") catch @panic("OOM");
+            if (static_crc) common.append(b.allocator, static_dispatch_flag) catch @panic("OOM");
             if (!static_crc) common.append(b.allocator, "-DWITH_ALL_FALLBACKS") catch @panic("OOM");
             if (neon) common.appendSlice(b.allocator, &.{ "-DARM_NEON", "-DARM_NEON_HASLD4", "-DARM_NOCHECK_NEON=1" }) catch @panic("OOM");
             const kernels: []const []const u8 = if (neon)
@@ -607,7 +617,7 @@ fn addZlibNg(b: *Build, module: *Build.Module, target: Build.ResolvedTarget, x86
                 &scalar;
             module.addCSourceFiles(.{
                 .root = zlib.path(""),
-                .files = &(stream ++ .{ "arch/generic/crc32_braid_c.c", "arch/arm/crc32_armv8.c" }),
+                .files = &(stream ++ .{ crc32_braid, "arch/arm/crc32_armv8.c" }),
                 .flags = common.items,
             });
             module.addCSourceFiles(.{ .root = zlib.path(""), .files = kernels, .flags = common.items });
@@ -630,7 +640,7 @@ fn addZlibNg(b: *Build, module: *Build.Module, target: Build.ResolvedTarget, x86
             if (avx2) common.append(b.allocator, "-DX86_AVX2") catch @panic("OOM");
             const base = common.items;
             module.addCSourceFile(.{ .file = zlibDispatch(b, zlib), .flags = base });
-            module.addCSourceFiles(.{ .root = zlib.path(""), .files = &(stream ++ scalar ++ .{ "arch/generic/crc32_braid_c.c", "cpu_features.c", "arch/x86/chunkset_sse2.c", "arch/x86/compare256_sse2.c", "arch/x86/slide_hash_sse2.c" }), .flags = base });
+            module.addCSourceFiles(.{ .root = zlib.path(""), .files = &(stream ++ scalar ++ .{ crc32_braid, "cpu_features.c", "arch/x86/chunkset_sse2.c", "arch/x86/compare256_sse2.c", "arch/x86/slide_hash_sse2.c" }), .flags = base });
             // Zig pins each object's CPU features, so -m flags cannot raise
             // them per file; each dispatch level is its own object instead.
             const levels = .{
@@ -660,8 +670,8 @@ fn addZlibNg(b: *Build, module: *Build.Module, target: Build.ResolvedTarget, x86
             }
         },
         else => {
-            common.append(b.allocator, "-DDISABLE_RUNTIME_CPU_DETECTION") catch @panic("OOM");
-            module.addCSourceFiles(.{ .root = zlib.path(""), .files = &(stream ++ scalar ++ .{"arch/generic/crc32_braid_c.c"}), .flags = common.items });
+            common.append(b.allocator, static_dispatch_flag) catch @panic("OOM");
+            module.addCSourceFiles(.{ .root = zlib.path(""), .files = &(stream ++ scalar ++ .{crc32_braid}), .flags = common.items });
         },
     }
     // These support routines sit outside the inflate and deflate loops, so
