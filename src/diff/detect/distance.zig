@@ -98,6 +98,7 @@ pub fn yiq(comptime T: type, r: T, g: T, b: T) T {
     return constant(T, 0.5053) * y * y + constant(T, 0.299) * i * i + constant(T, 0.1957) * q * q;
 }
 
+// Out of line because inlining measured larger with Zig 0.17.1; see PR #105.
 noinline fn aboveColorThreshold(a: Pixel, b: Pixel, byte_offset: usize) bool {
     const d = delta(a, b, byte_offset);
     return yiq(f64, d[0], d[1], d[2]) > max_delta;
