@@ -11,14 +11,19 @@ pub const Request = struct {
     options: uidiff.FileCompareOptions = .{},
 };
 
-/// A JSON string. std.json would also read a byte slice from an array of
-/// numbers, which no request field holds.
-const Text = struct {
+/// A request line field that must be a JSON string. std.json would also
+/// read a byte slice from an array of numbers, which no request field
+/// holds. Its bytes are a copy in the parse arena only because
+/// `line_options.allocate` is `.alloc_always`; under `.alloc_if_needed`
+/// they could borrow the line.
+const RequestString = struct {
     bytes: []const u8,
 
     /// Reads one string token and refuses any other.
-    pub fn jsonParse(allocator: Allocator, source: anytype, options: std.json.ParseOptions) !Text {
+    pub fn jsonParse(allocator: Allocator, source: anytype, options: std.json.ParseOptions) !RequestString {
         return switch (try source.nextAllocMax(allocator, options.allocate.?, options.max_value_len.?)) {
+            // Under line_options only `.allocated_string` arrives; `.string`
+            // is kept so the arm stays correct under other options.
             inline .string, .allocated_string => |bytes| .{ .bytes = bytes },
             else => error.UnexpectedToken,
         };
@@ -27,12 +32,12 @@ const Text = struct {
 
 /// One input line's fields.
 const Line = struct {
-    before: Text,
-    after: Text,
+    before: RequestString,
+    after: RequestString,
     /// The `--scale` grammar; the command line's default when absent.
-    scale: ?Text = null,
+    scale: ?RequestString = null,
     /// Where to write the annotated sheet, if wanted.
-    annotate: ?Text = null,
+    annotate: ?RequestString = null,
 };
 
 /// Why a line names no request.
