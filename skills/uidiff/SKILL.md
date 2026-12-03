@@ -72,7 +72,7 @@ fine; coordinates are always in device pixels.
 | --- | --- |
 | `0` | No change regions. `moves` and `revealed` may still list shifted and newly visible content. |
 | `1` | Change regions found: read the report and look at the sheet. |
-| `2` | Error. The line's `error` and `path` name the failure; a usage error is on stderr instead. `SheetIsInput` means the sheet path names either input, including through a link, and `EmptySheetPath` that it is empty. |
+| `2` | Error. The line's `error` and `path` name the failure; a usage error is on stderr instead. `SheetIsInput` means the sheet path names either input, including through a link, and `EmptySheetPath` that it is empty. `EncodeFailedTwice` means writing a large sheet failed and a core compressing another part of it failed too; neither cause is named. |
 | `3` | A usage error whose message could not be written because stderr was closed or failed. Nothing ran and no line was printed, so check the command line itself. |
 
 Exit 1 is a result, not a failure. In scripts that stop on errors, capture
@@ -87,7 +87,10 @@ Before and after panes sit side by side with numbered boxes: amber for
 changed, green for inserted, red for removed. An unnumbered slate frame marks
 content a scroll brought into view (revealed). The gutter between them shows
 which rows stayed and which shifted, with the offset. Below, each numbered
-change has a close-up of both sides.
+change has a close-up of both sides. A wide capture, either side more than
+twice as wide as it is tall, stacks the panes instead, draws no gutter of
+shifted rows, and shows changes that lie close together in shared windows at
+full size, scaled down only when a window is too wide to fit.
 
 The line's `report` (version 2) carries the same numbers. This excerpt shows two regions and one move.
 
