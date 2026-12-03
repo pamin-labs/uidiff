@@ -13,7 +13,6 @@ const badges = @import("badges.zig");
 const ribbons = @import("ribbons.zig");
 const PaneLayout = geometry.PaneLayout;
 const BaseUnit = geometry.BaseUnit;
-const gutter = geometry.gutter;
 const max_sheet_width = geometry.max_sheet_width;
 const overview_caption_gap = geometry.overview_caption_gap;
 const page = palette.page;

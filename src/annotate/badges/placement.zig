@@ -1,7 +1,6 @@
 //! Finds room for annotation badges around overview and detail marks.
 const std = @import("std");
 const value = @import("../../value.zig");
-const geometry = @import("../geometry.zig");
 const SheetRect = value.SheetRect;
 const Axis = value.Axis;
 
