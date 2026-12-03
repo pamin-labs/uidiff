@@ -21,39 +21,9 @@ const Mark = palette.Mark;
 const Pixel = value.Pixel;
 const Image = value.Image;
 const Crop = geometry.Crop;
+const Zoom = geometry.Zoom;
 const CssPx = value.CssPx;
 const Scale = value.Scale;
-
-/// A common source-to-sheet scale, before rounding pane edges to whole pixels.
-pub const Zoom = struct {
-    numerator: usize,
-    denominator: usize = 1,
-
-    /// Lowers the zoom, never raises it, so source scaled by it is no larger
-    /// than available on either axis, before apply's one-pixel minimum.
-    pub fn fit(self: Zoom, source: PixelRect, available: value.Size) Zoom {
-        return self.limitedBy(available.width, source.width).limitedBy(available.height, source.height);
-    }
-
-    /// Places source, scaled by the zoom and at least one pixel per axis, at
-    /// x and y on the sheet.
-    pub fn apply(self: Zoom, source: PixelRect, x: usize, y: usize) Crop {
-        return .{
-            .source = source,
-            .target = .{
-                .x = x,
-                .y = y,
-                .width = @max(1, @divFloor(source.width * self.numerator, self.denominator)),
-                .height = @max(1, @divFloor(source.height * self.numerator, self.denominator)),
-            },
-        };
-    }
-
-    fn limitedBy(self: Zoom, numerator: usize, denominator: usize) Zoom {
-        if (numerator * self.denominator >= self.numerator * denominator) return self;
-        return .{ .numerator = numerator, .denominator = denominator };
-    }
-};
 
 const Direction = enum { lower, higher };
 
@@ -333,7 +303,7 @@ test "paired close-ups render enlarged content at the same zoom" {
     after_page.fill(after_box.x, after_box.y, after_box.width, after_box.height, palette.ink);
     const before = before_page.view;
     const after = after_page.view;
-    const pane_layout: PaneLayout = .{ .arrangement = .side_by_side, .percent = 100, .numerator = 1, .denominator = 1 };
+    const pane_layout: PaneLayout = .{ .arrangement = .side_by_side, .percent = 100, .zoom = .{ .numerator = 1 } };
     const pair = cropPair(.{ .before = before, .after = after }, .init(.{ .before = before_box, .after = after_box }), .initFill(0), 0, pane_layout.toSheet(max_crop_width), pane_layout, .one);
     const before_crop = pair.get(.before).?;
     const after_crop = pair.get(.after).?;
@@ -456,7 +426,7 @@ test "a wide close-up keeps a neighboring partial line out of its context" {
     defer page.deinit();
     page.fill(180, 113, 1, 40, palette.ink);
     const image = page.view;
-    const pane_layout: PaneLayout = .{ .arrangement = .side_by_side, .percent = 100, .numerator = 1, .denominator = 1 };
+    const pane_layout: PaneLayout = .{ .arrangement = .side_by_side, .percent = 100, .zoom = .{ .numerator = 1 } };
     const edit: PixelRect = .{ .x = 30, .y = 50, .width = 380, .height = 50 };
     const crop = singleCrop(image, edit, pane_layout.toSheet(max_crop_width), pane_layout);
     try std.testing.expect(crop.source.bottom() >= edit.bottom());

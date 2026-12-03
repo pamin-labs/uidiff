@@ -154,7 +154,7 @@ PNG chunk checksums use zlib-ng's CRC-32. On x86_64, zlib-ng detects PCLMULQDQ a
 - Focus is a source window in a panoramic sheet. It may cover several nearby changes.
 - Detail is the sheet row for one numbered region.
 - Crop maps a source rectangle to its target rectangle on the sheet.
-- Zoom is the sampling scale used to construct a crop.
+- Zoom is a source-to-sheet scale: a pane's preview scale and the sampling scale used to construct a crop.
 - Close-up is the reader-facing name for the paired crops of a detail. The sheet introduces them with “Changes up close”.
 - Verbs: `draw` puts marks, crops and panes onto sheet rows, `build` constructs a value such as a label, and `render` makes the whole sheet. `paint` names a screenshot's own pixels, as in `paintClearance`, never drawing onto the sheet.
 

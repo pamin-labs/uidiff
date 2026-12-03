@@ -75,6 +75,43 @@ pub const Crop = struct {
     }
 };
 
+/// A common source-to-sheet scale, before rounding pane edges to whole pixels.
+pub const Zoom = struct {
+    numerator: usize,
+    denominator: usize = 1,
+
+    /// Scales a source length by the zoom, rounding down.
+    pub fn scaled(self: Zoom, length: usize) usize {
+        return @divFloor(length * self.numerator, self.denominator);
+    }
+
+    /// Lowers the zoom, never raises it, so source scaled by it is no larger
+    /// than available on either axis, before apply's one-pixel minimum.
+    pub fn fit(self: Zoom, source: PixelRect, available: value.Size) Zoom {
+        return self.limitedBy(available.width, source.width).limitedBy(available.height, source.height);
+    }
+
+    /// Places source, scaled by the zoom and at least one pixel per axis, at
+    /// x and y on the sheet.
+    pub fn apply(self: Zoom, source: PixelRect, x: usize, y: usize) Crop {
+        return .{
+            .source = source,
+            .target = .{
+                .x = x,
+                .y = y,
+                .width = @max(1, self.scaled(source.width)),
+                .height = @max(1, self.scaled(source.height)),
+            },
+        };
+    }
+
+    /// Lowers the zoom to numerator over denominator if that is smaller.
+    pub fn limitedBy(self: Zoom, numerator: usize, denominator: usize) Zoom {
+        if (numerator * self.denominator >= self.numerator * denominator) return self;
+        return .{ .numerator = numerator, .denominator = denominator };
+    }
+};
+
 /// How a sheet arranges its panes and details.
 pub const Arrangement = enum {
     /// Panes side by side, each region's close-ups in a detail row.
@@ -103,8 +140,8 @@ pub const BaseUnit = enum(usize) {
 /// Preview scale, UI scale, and pane arrangement for a sheet.
 pub const PaneLayout = struct {
     percent: usize,
-    numerator: usize,
-    denominator: usize,
+    /// Scales device pixels to preview pixels.
+    zoom: Zoom,
     arrangement: Arrangement,
 
     /// Chooses the preview scale and pane arrangement from source dimensions.
@@ -116,17 +153,16 @@ pub const PaneLayout = struct {
         const source_height = @max(before.height, after.height);
         const limit = max_side_pane_width;
         // Callers pass sizes that passed Size.pixelCount, so no side is zero.
-        const scale: [2]usize = if (source_height > max_preview_height and source_height * limit > source_width * max_preview_height)
-            .{ max_preview_height, source_height }
+        const zoom: Zoom = if (source_height > max_preview_height and source_height * limit > source_width * max_preview_height)
+            .{ .numerator = max_preview_height, .denominator = source_height }
         else if (source_width > limit)
-            .{ limit, source_width }
+            .{ .numerator = limit, .denominator = source_width }
         else
-            .{ @min(@divCeil(min_preview_side, shortest), @divFloor(limit, source_width), @divFloor(max_preview_height, source_height)), 1 };
-        const view_width = @max(1, @divFloor(source_width * scale[0], scale[1]));
+            .{ .numerator = @min(@divCeil(min_preview_side, shortest), @divFloor(limit, source_width), @divFloor(max_preview_height, source_height)) };
+        const view_width = @max(1, zoom.scaled(source_width));
         return .{
             .percent = if (panoramic) 100 else @min(max_ui_percent, @max(100, value.divRound(view_width * 100, ui_base_width))),
-            .numerator = scale[0],
-            .denominator = scale[1],
+            .zoom = zoom,
             .arrangement = if (panoramic) .panoramic else .side_by_side,
         };
     }
@@ -138,7 +174,7 @@ pub const PaneLayout = struct {
 
     /// Projects a device coordinate into preview pixels.
     pub fn toPreview(self: PaneLayout, n: usize) usize {
-        return @divFloor(n * self.numerator, self.denominator);
+        return self.zoom.scaled(n);
     }
 
     /// Returns the scaled dimensions of a source pane.
