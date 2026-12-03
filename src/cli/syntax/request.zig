@@ -109,6 +109,13 @@ test "a request line names the files and scale of one comparison" {
     const defaults: Request = .{ .paths = .{ .before = "a", .after = "b" } };
     try std.testing.expectEqual(defaults.options.compare.scale.factor, plain.options.compare.scale.factor);
     try std.testing.expectEqual(@as(?[]const u8, null), plain.paths.sheet);
+    // Unknown fields are skipped whatever they hold, even when repeated,
+    // and an escaped name matches its field.
+    const extra = try parseLine(arena.allocator(),
+        \\{"note":{"a":[1,null]},"note":2,"\u0062efore":"a","after":"b"}
+    );
+    try std.testing.expectEqualStrings("a", extra.paths.before);
+    try std.testing.expectEqualStrings("b", extra.paths.after);
     // The pipeline, not the line, refuses an empty sheet path.
     const empty = try parseLine(arena.allocator(), try std.json.Stringify.valueAlloc(arena.allocator(), .{ .before = "a", .after = "b", .annotate = "" }, .{}));
     try std.testing.expectEqualStrings("", empty.paths.sheet.?);
@@ -126,6 +133,12 @@ test "malformed lines are refused with a code" {
         "{\"before\":\"a\",\"after\":\"b\",\"scale\":null,\"scale\":\"2\"}",
         "{\"before\":\"a\",\"after\":\"b\",\"after\":\"c\"}",
         "{\"before\":\"a\",\"after\":\"b\"} {}",
+        "[\"a\",\"b\"]",
+        // A path is a JSON string, never an array of byte values.
+        "{\"before\":\"a\",\"after\":[98]}",
+        "{\"before\":[],\"after\":\"b\"}",
+        "{\"before\":\"a\",\"after\":\"b\",\"scale\":[\"2\"]}",
+        "{\"before\":\"a\",\"after\":\"b\",\"annotate\":true}",
     }) |line| try std.testing.expectError(error.InvalidInput, parseLine(arena.allocator(), line));
     for ([_][]const u8{ "", "0", "1e2", "2x" }) |scale| {
         const line = try std.json.Stringify.valueAlloc(arena.allocator(), .{ .before = "a", .after = "b", .scale = scale }, .{});
