@@ -13,7 +13,7 @@ const Source = files.Source;
 const Kind = enum(u8) { import, field, type, constant, lifecycle, public_function, private_function, @"test" };
 
 /// Declaration-order or file-import naming failures.
-const OrderError = error{ OutOfOrder, TypeUsedBeforeDeclared, StdNotFirst, ImportNameMismatch, InvalidImportBasename };
+const OrderError = error{ OutOfOrder, TypeUsedBeforeDeclared, StdNotFirst, ImportNameMismatch, InvalidImportBasename, NestingTooDeep };
 
 /// Also carries failures decoding the import literal.
 const CheckError = OrderError || std.zig.string_literal.ParseError;
@@ -21,8 +21,34 @@ const CheckError = OrderError || std.zig.string_literal.ParseError;
 /// Records the first violation found, for the failure message.
 const Finding = struct { line: usize = 0, name: []const u8 = "" };
 
+/// A container being checked: its members, the next one to check, and the
+/// order state of those already checked.
+const Container = struct {
+    /// Holds the members a small container keeps in its own node.
+    buffer: [2]Ast.Node.Index = undefined,
+    members: []const Ast.Node.Index = &.{},
+    next: usize = 0,
+    last: Kind = .import,
+    first_import: bool = true,
+
+    /// Starts on the container a declaration's value declares; false when it
+    /// declares none.
+    fn enter(self: *Container, tree: *const Ast, member: Ast.Node.Index) bool {
+        self.* = .{};
+        const decl = tree.fullVarDecl(member) orelse return false;
+        const init = decl.ast.init_node.unwrap() orelse return false;
+        const container = tree.fullContainerDecl(&self.buffer, init) orelse return false;
+        self.members = container.ast.members;
+        return true;
+    }
+};
+
 /// Functions that construct or release a type, listed before its methods.
 const lifecycle_names = [_][]const u8{ "init", "deinit" };
+
+/// The deepest nesting of containers the check walks, the file counting as
+/// one; deeper source fails with error.NestingTooDeep.
+const max_container_depth = 16;
 
 fn kindOf(tree: *const Ast, node: Ast.Node.Index) ?Kind {
     switch (tree.nodeTag(node)) {
@@ -59,11 +85,9 @@ fn isAlias(tree: *const Ast, node: Ast.Node.Index) bool {
 }
 
 fn isChain(tree: *const Ast, node: Ast.Node.Index) bool {
-    return switch (tree.nodeTag(node)) {
-        .field_access => isChain(tree, tree.nodeData(node).node_and_token[0]),
-        .identifier => true,
-        else => isImport(tree, node),
-    };
+    var link = node;
+    while (tree.nodeTag(link) == .field_access) link = tree.nodeData(link).node_and_token[0];
+    return tree.nodeTag(link) == .identifier or isImport(tree, link);
 }
 
 fn isImport(tree: *const Ast, node: Ast.Node.Index) bool {
@@ -111,20 +135,34 @@ fn snakeCaseIdentifier(name: []const u8) bool {
     return true;
 }
 
-fn checkContainer(tree: *const Ast, members: []const Ast.Node.Index, finding: *Finding) OrderError!void {
-    var last: Kind = .import;
-    var first_import = true;
-    for (members, 0..) |member, i| {
+/// Checks the file's containers depth first, each member before the
+/// containers it declares, on a stack bounded by max_container_depth.
+fn checkContainers(tree: *const Ast, root: []const Ast.Node.Index, finding: *Finding) OrderError!void {
+    // The slot past the bound lets enter test a member before depth is checked.
+    var stack: [max_container_depth + 1]Container = undefined;
+    stack[0] = .{ .members = root };
+    var depth: usize = 1;
+    while (depth > 0) {
+        const container = &stack[depth - 1];
+        if (container.next == container.members.len) {
+            depth -= 1;
+            continue;
+        }
+        const i = container.next;
+        container.next += 1;
+        const member = container.members[i];
         const kind = kindOf(tree, member) orelse continue;
         finding.line = tree.tokenLocation(0, tree.firstToken(member)).line + 1;
-        if (@backingInt(kind) < @backingInt(last)) return error.OutOfOrder;
-        last = kind;
+        if (@backingInt(kind) < @backingInt(container.last)) return error.OutOfOrder;
+        container.last = kind;
         if (importTarget(tree, member)) |target| {
-            if (!first_import and std.mem.eql(u8, target, "\"std\"")) return error.StdNotFirst;
-            first_import = false;
+            if (!container.first_import and std.mem.eql(u8, target, "\"std\"")) return error.StdNotFirst;
+            container.first_import = false;
         }
-        if (kind == .type) try checkLaterTypes(tree, members[i + 1 ..], member, finding);
-        try checkNested(tree, member, finding);
+        if (kind == .type) try checkLaterTypes(tree, container.members[i + 1 ..], member, finding);
+        if (!stack[depth].enter(tree, member)) continue;
+        if (depth == max_container_depth) return error.NestingTooDeep;
+        depth += 1;
     }
 }
 
@@ -145,14 +183,6 @@ fn checkLaterTypes(tree: *const Ast, later: []const Ast.Node.Index, member: Ast.
     }
 }
 
-fn checkNested(tree: *const Ast, member: Ast.Node.Index, finding: *Finding) OrderError!void {
-    const decl = tree.fullVarDecl(member) orelse return;
-    const init = decl.ast.init_node.unwrap() orelse return;
-    var buffer: [2]Ast.Node.Index = undefined;
-    const container = tree.fullContainerDecl(&buffer, init) orelse return;
-    try checkContainer(tree, container.ast.members, finding);
-}
-
 fn checkText(text: [:0]const u8) !void {
     const allocator = testing.allocator;
     var source = parsed: {
@@ -167,7 +197,14 @@ fn checkText(text: [:0]const u8) !void {
 
 fn checkDeclarations(allocator: Allocator, tree: *const Ast, finding: *Finding) CheckError!void {
     try checkImportNames(allocator, tree, finding);
-    try checkContainer(tree, tree.rootDecls(), finding);
+    try checkContainers(tree, tree.rootDecls(), finding);
+}
+
+/// Source that nests `count` structs inside the file.
+fn nestedStructs(comptime count: usize) [:0]const u8 {
+    comptime var text: [:0]const u8 = "";
+    inline for (0..count) |_| text = "const S = struct {\n" ++ text ++ "};\n";
+    return text;
 }
 
 fn checkSource(allocator: Allocator, source: *const Source, comptime check: fn (Allocator, *const Ast, *Finding) CheckError!void) CheckError!void {
@@ -214,6 +251,8 @@ test "the order check rejects each kind of misplacement" {
         .{ .text = "const a = @import(\"a.zig\");\nconst b = @import(\"b.zig\");\n" },
         .{ .text = "const Member = @import(\"dir/file.zig\").Member;\n" },
         .{ .text = "const file = @import(\"dir/\\x66ile.zig\");\n" },
+        .{ .text = nestedStructs(max_container_depth), .refused = error.NestingTooDeep },
+        .{ .text = nestedStructs(max_container_depth - 1) },
         .{ .text = "const std = @import(\"std\");\nconst a = @import(\"a.zig\");\nconst B = struct {};\nconst A = struct { b: B, c: a.C };\nconst max = 1;\nfn init() void {}\npub fn g() void {}\nexport fn h() void {}\nfn f() void {}\ntest {}\n" },
     };
     for (cases) |case| {
