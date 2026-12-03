@@ -72,7 +72,7 @@ const Labels = struct {
     body_size: usize,
 };
 
-const DetailPlacement = struct { pane_layout: PaneLayout, scale: value.Scale, panes: geometry.SideRects, top: usize, slot: usize, x: std.EnumArray(value.Side, usize) };
+const DetailPlacement = struct { pane_layout: PaneLayout, scale: value.Scale, panes: geometry.SideRects, top: usize, slot_width: usize, detail_x: std.EnumArray(value.Side, usize) };
 const DetailPlan = struct { details: []Detail, focuses: []Focus, end: usize };
 
 /// Owns placements and borrows the source images. Release with deinit.
@@ -110,18 +110,18 @@ pub const Plan = struct {
         reserveBadgeLanes(&panes, &size, pane_layout, pair, regions);
         const pane_end = @max(panes.get(.before).bottom(), panes.get(.after).bottom());
         size.height = pane_end + pane_layout.toSheet(margin);
-        const detail_x = pane_layout.toSheet(margin) + pane_layout.toSheet(detail_label_width);
-        const slot = pane_layout.toSheet(max_crop_width);
-        const after_detail_x = detail_x + slot + pane_layout.toSheet(crop_gap);
-        if (regions.len != 0) size.width = @max(size.width, after_detail_x + slot + pane_layout.toSheet(margin));
-        const detail_columns: std.EnumArray(value.Side, usize) = .init(.{ .before = detail_x, .after = after_detail_x });
+        const before_detail_x = pane_layout.toSheet(margin) + pane_layout.toSheet(detail_label_width);
+        const slot_width = pane_layout.toSheet(max_crop_width);
+        const after_detail_x = before_detail_x + slot_width + pane_layout.toSheet(crop_gap);
+        if (regions.len != 0) size.width = @max(size.width, after_detail_x + slot_width + pane_layout.toSheet(margin));
+        const detail_x: std.EnumArray(value.Side, usize) = .init(.{ .before = before_detail_x, .after = after_detail_x });
         const content = try planDetails(allocator, pair, regions, .{
             .pane_layout = pane_layout,
             .scale = findings.scale,
             .panes = panes,
             .top = pane_end + pane_layout.toSheet(detail_header),
-            .slot = slot,
-            .x = detail_columns,
+            .slot_width = slot_width,
+            .detail_x = detail_x,
         });
         const details = content.details;
         const focuses = content.focuses;
@@ -155,8 +155,8 @@ pub const Plan = struct {
             .pane_layout = pane_layout,
             .panes = panes,
             .pane_end = pane_end,
-            .detail_slot_width = slot,
-            .detail_x = detail_columns,
+            .detail_slot_width = slot_width,
+            .detail_x = detail_x,
             .captions = captions,
             .labels = layoutLabels(pane_layout, panes.get(.before).x, pane_end, shown),
             .heading = layoutHeading(regions.len, moves),
@@ -227,7 +227,7 @@ fn checkSize(size: Size) error{SheetTooLarge}!void {
 fn planDetails(allocator: Allocator, pair: value.Pair, regions: []const Region, placement: DetailPlacement) RenderError!DetailPlan {
     const pane_layout = placement.pane_layout;
     const panes = placement.panes;
-    const slot = placement.slot;
+    const slot_width = placement.slot_width;
     const details = try allocator.alloc(Detail, regions.len);
     errdefer allocator.free(details);
     var top = placement.top;
@@ -240,7 +240,7 @@ fn planDetails(allocator: Allocator, pair: value.Pair, regions: []const Region, 
         const after_mark = offsetMark(after_box, panes.get(.after), pair.after.size());
         const view: DetailView = switch (pane_layout.arrangement) {
             .side_by_side => close_ups: {
-                const crops = cropPair(pair, .init(.{ .before = before_box, .after = after_box }), placement.x, top, slot, pane_layout, placement.scale);
+                const crops = cropPair(pair, .init(.{ .before = before_box, .after = after_box }), placement.detail_x, top, slot_width, pane_layout, placement.scale);
                 const height = @max(pane_layout.toSheet(min_slot_height), if (crops.get(.before)) |crop| framedHeight(crop, pane_layout) else 0, if (crops.get(.after)) |crop| framedHeight(crop, pane_layout) else 0);
                 const close_ups: CloseUps = .{ .crops = crops, .rows = .{ .y = top, .height = height } };
                 top = try geometry.sheetAdd(top, height + pane_layout.toSheet(detail_gap));
