@@ -11,9 +11,9 @@ from tempfile import TemporaryDirectory
 import zipfile
 
 from package import (
-    CHECKSUMS, DOWNLOADS, FORMULA_ASSET, INSTALLERS, LATEST, LAUNCHER, NOTICES, NPM_PACKAGE, PROGRAM, ROOT,
-    TARGETS, VERSION_PATTERN, digest, finalize, mirror, tag_path, tagged_dir, with_version, npm_packages, pack,
-    version,
+    CHECKSUMS, DOWNLOADS, FORMULA_ASSET, INSTALLERS, LATEST, LAUNCHER, NATIVE_ENTRY, NOTICES, NPM_PACKAGE, PROGRAM,
+    README, ROOT, TARGETS, VERSION_PATTERN, ZON, digest, finalize, mirror, tag_path, tagged_dir, with_version,
+    npm_packages, pack, version,
 )
 
 
@@ -113,7 +113,7 @@ def check_installed_notices(prefix):
 
 
 def check_with_version():
-    zon = (ROOT / "build.zig.zon").read_text()
+    zon = ZON.read_text()
     assert with_version(zon, "v1.2.3-rc.1").count('.version = "1.2.3-rc.1",') == 1
     assert with_version(zon, version()) == zon
     for bad in ("1.2", "v1.2.3 ", "1.2.3+build"):
@@ -159,15 +159,16 @@ def main():
         assert manifest["optionalDependencies"] == {target.npm_name: release_version for target in TARGETS}
         assert manifest["name"] == NPM_PACKAGE
         assert manifest["bin"] == {PROGRAM: LAUNCHER}
-        assert (launcher.parent / "README.md").read_bytes() == (ROOT / "README.md").read_bytes()
+        assert (launcher.parent / README).read_bytes() == (ROOT / README).read_bytes()
         assert manifest["uidiffNative"] == {target.npm_platform: target.npm_name for target in TARGETS}
-        assert f"npm install --save-dev {NPM_PACKAGE}" in (ROOT / "README.md").read_text()
+        assert f"npm install --save-dev {NPM_PACKAGE}" in (ROOT / README).read_text()
         # Exercise Node package resolution for all six staged native packages.
         resolve = "process.stdout.write(require.resolve(process.argv[1], {paths: [process.argv[2]]}))"
+        entry = NATIVE_ENTRY.removeprefix("./")
         for target in TARGETS:
             target_dir = packages / target.npm_name
             executable = subprocess.check_output(
-                ["node", "-e", resolve, f"{manifest['uidiffNative'][target.npm_platform]}/native", launcher.parent],
+                ["node", "-e", resolve, f"{manifest['uidiffNative'][target.npm_platform]}/{entry}", launcher.parent],
                 text=True,
             )
             assert Path(executable).samefile(target_dir / target.binary)
