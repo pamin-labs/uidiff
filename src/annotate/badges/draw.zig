@@ -47,9 +47,10 @@ pub noinline fn drawMark(line: Line, box: ?SheetRect, route: Badge, mark: Mark, 
 pub fn drawFrame(line: Line, rect: SheetRect, mark: Mark, pane_layout: PaneLayout) void {
     const width = 2;
     const frame = rect.outset(frame_outset);
-    if (line.y < frame.y -| halo or line.y >= frame.bottom() + halo) return;
+    const halo_frame = frame.outset(halo);
+    if (!halo_frame.containsRow(line.y)) return;
     const radius = pane_layout.toSheet(frame_radius);
-    strokeOutside(line, frame.outset(halo), radius + halo, halo, white, rect);
+    strokeOutside(line, halo_frame, radius + halo, halo, white, rect);
     strokeOutside(line, frame, radius, width, mark.tint(), rect);
 }
 

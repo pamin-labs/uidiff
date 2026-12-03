@@ -22,7 +22,7 @@ pub const Crop = struct {
     /// equal the target's length, giving the source's end. The target is
     /// nonempty along the axis.
     pub fn sourceAt(self: Crop, axis: Axis, at: usize) usize {
-        const first, const source_length, const target_length = self.along(axis);
+        const first, const source_length, _, const target_length = self.along(axis);
         return first + sampleAt(at, source_length, target_length);
     }
 
@@ -30,15 +30,85 @@ pub const Crop = struct {
     /// target positions cover, rounding up. The target is nonempty along the
     /// axis.
     pub fn sourceEnd(self: Crop, axis: Axis, end: usize) usize {
-        const first, const source_length, const target_length = self.along(axis);
+        const first, const source_length, _, const target_length = self.along(axis);
         return first + @divCeil(end * source_length, target_length);
     }
 
-    fn along(self: Crop, axis: Axis) struct { usize, usize, usize } {
-        return switch (axis) {
-            .column => .{ self.source.x, self.source.width, self.target.width },
-            .row => .{ self.source.y, self.source.height, self.target.height },
+    /// Returns the target column or row at which source position `at` (0 is
+    /// the source's first column or row) starts, rounding down. `at` may
+    /// equal the source's length, giving the target's end. The source is
+    /// nonempty along the axis.
+    pub fn targetAt(self: Crop, axis: Axis, at: usize) usize {
+        _, const source_length, const first, const target_length = self.along(axis);
+        return first + @divFloor(at * target_length, source_length);
+    }
+
+    /// Returns the end of the target columns or rows that the first `end`
+    /// source positions cover, rounding up. The source is nonempty along the
+    /// axis.
+    pub fn targetEnd(self: Crop, axis: Axis, end: usize) usize {
+        _, const source_length, const first, const target_length = self.along(axis);
+        return first + @divCeil(end * target_length, source_length);
+    }
+
+    /// Projects a source rectangle onto the target, clipped to the source:
+    /// its first column and row round down, its ends round up. Null when the
+    /// rectangle and the source share no pixel. The source is nonempty.
+    pub fn project(self: Crop, region: PixelRect) ?SheetRect {
+        const shown = region.intersect(self.source) orelse return null;
+        const x = self.targetAt(.column, shown.x - self.source.x);
+        const y = self.targetAt(.row, shown.y - self.source.y);
+        return .{
+            .x = x,
+            .y = y,
+            .width = self.targetEnd(.column, shown.right() - self.source.x) - x,
+            .height = self.targetEnd(.row, shown.bottom() - self.source.y) - y,
         };
+    }
+
+    // The source's first index and length, then the target's, along axis.
+    fn along(self: Crop, axis: Axis) struct { usize, usize, usize, usize } {
+        return switch (axis) {
+            .column => .{ self.source.x, self.source.width, self.target.x, self.target.width },
+            .row => .{ self.source.y, self.source.height, self.target.y, self.target.height },
+        };
+    }
+};
+
+/// A common source-to-sheet scale, before rounding pane edges to whole pixels.
+pub const Zoom = struct {
+    numerator: usize,
+    denominator: usize = 1,
+
+    /// Scales a source length by the zoom, rounding down.
+    pub fn scaled(self: Zoom, length: usize) usize {
+        return @divFloor(length * self.numerator, self.denominator);
+    }
+
+    /// Lowers the zoom, never raises it, so source scaled by it is no larger
+    /// than available on either axis, before apply's one-pixel minimum.
+    pub fn fit(self: Zoom, source: PixelRect, available: value.Size) Zoom {
+        return self.limitedBy(available.width, source.width).limitedBy(available.height, source.height);
+    }
+
+    /// Places source, scaled by the zoom and at least one pixel per axis, at
+    /// x and y on the sheet.
+    pub fn apply(self: Zoom, source: PixelRect, x: usize, y: usize) Crop {
+        return .{
+            .source = source,
+            .target = .{
+                .x = x,
+                .y = y,
+                .width = @max(1, self.scaled(source.width)),
+                .height = @max(1, self.scaled(source.height)),
+            },
+        };
+    }
+
+    /// Lowers the zoom to numerator over denominator if that is smaller.
+    pub fn limitedBy(self: Zoom, numerator: usize, denominator: usize) Zoom {
+        if (numerator * self.denominator >= self.numerator * denominator) return self;
+        return .{ .numerator = numerator, .denominator = denominator };
     }
 };
 
@@ -70,8 +140,8 @@ pub const BaseUnit = enum(usize) {
 /// Preview scale, UI scale, and pane arrangement for a sheet.
 pub const PaneLayout = struct {
     percent: usize,
-    numerator: usize,
-    denominator: usize,
+    /// Scales device pixels to preview pixels.
+    zoom: Zoom,
     arrangement: Arrangement,
 
     /// Chooses the preview scale and pane arrangement from source dimensions.
@@ -83,17 +153,16 @@ pub const PaneLayout = struct {
         const source_height = @max(before.height, after.height);
         const limit = max_side_pane_width;
         // Callers pass sizes that passed Size.pixelCount, so no side is zero.
-        const scale: [2]usize = if (source_height > max_preview_height and source_height * limit > source_width * max_preview_height)
-            .{ max_preview_height, source_height }
+        const zoom: Zoom = if (source_height > max_preview_height and source_height * limit > source_width * max_preview_height)
+            .{ .numerator = max_preview_height, .denominator = source_height }
         else if (source_width > limit)
-            .{ limit, source_width }
+            .{ .numerator = limit, .denominator = source_width }
         else
-            .{ @min(@divCeil(min_preview_side, shortest), @divFloor(limit, source_width), @divFloor(max_preview_height, source_height)), 1 };
-        const view_width = @max(1, @divFloor(source_width * scale[0], scale[1]));
+            .{ .numerator = @min(@divCeil(min_preview_side, shortest), @divFloor(limit, source_width), @divFloor(max_preview_height, source_height)) };
+        const view_width = @max(1, zoom.scaled(source_width));
         return .{
             .percent = if (panoramic) 100 else @min(max_ui_percent, @max(100, value.divRound(view_width * 100, ui_base_width))),
-            .numerator = scale[0],
-            .denominator = scale[1],
+            .zoom = zoom,
             .arrangement = if (panoramic) .panoramic else .side_by_side,
         };
     }
@@ -105,7 +174,7 @@ pub const PaneLayout = struct {
 
     /// Projects a device coordinate into preview pixels.
     pub fn toPreview(self: PaneLayout, n: usize) usize {
-        return @divFloor(n * self.numerator, self.denominator);
+        return self.zoom.scaled(n);
     }
 
     /// Returns the scaled dimensions of a source pane.
@@ -258,38 +327,20 @@ pub fn focusColumn(pane_layout: PaneLayout, side: value.Side) usize {
     return pane_layout.toSheet(margin) + @as(usize, @backingInt(side)) * (focus_slot_width + focus_gap);
 }
 
-/// Reports whether sheet row y lies in rows.
-pub fn containsRow(rows: value.SheetRowRange, y: usize) bool {
-    return y >= rows.y and y - rows.y < rows.height;
-}
-
 /// Returns the rectangle covering a whole image of the given size.
 pub fn wholeImage(size: Size) PixelRect {
     return .{ .x = 0, .y = 0, .width = size.width, .height = size.height };
 }
 
-/// Projects a source rectangle onto a pane showing the complete image.
-pub fn offsetMark(box: ?PixelRect, pane: SheetRect, size: Size) ?SheetRect {
-    const source = box orelse return null;
-    return mapMark(source, wholeImage(size), pane);
+/// Returns the crop that draws a whole image of the given size over a pane.
+pub fn paneCrop(size: Size, pane: SheetRect) Crop {
+    return .{ .source = wholeImage(size), .target = pane };
 }
 
-/// Projects a source rectangle onto the sheet, clipping to the shown window.
-pub fn mapMark(region: PixelRect, source: PixelRect, pane: SheetRect) ?SheetRect {
-    if (!region.overlaps(source)) return null;
-    const left = @divFloor((region.x -| source.x) * pane.width, source.width);
-    const top = @divFloor((region.y -| source.y) * pane.height, source.height);
-    const right = (@min(region.right(), source.right()) - source.x) * pane.width;
-    const bottom = (@min(region.bottom(), source.bottom()) - source.y) * pane.height;
-    // source is never empty: it is a whole image that passed Image.valid
-    // (offsetMark) or a focus window, which keeps at least one column and row
-    // around a checked, non-empty region box (focusWindow).
-    return .{
-        .x = pane.x + left,
-        .y = pane.y + top,
-        .width = @divCeil(right, source.width) - left,
-        .height = @divCeil(bottom, source.height) - top,
-    };
+/// Projects a source rectangle onto a pane showing the complete image.
+pub fn offsetMark(box: ?PixelRect, pane: SheetRect, size: Size) ?SheetRect {
+    // A whole image passed Image.valid, so the crop's source is nonempty.
+    return paneCrop(size, pane).project(box orelse return null);
 }
 
 /// Converts a box that passed Region.check to whole pixels. Out of line

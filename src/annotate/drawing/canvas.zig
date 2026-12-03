@@ -56,14 +56,14 @@ pub const Line = struct {
     pub fn badgeText(self: Line, inner: SheetRect, number: []const u8, color: Pixel) void {
         if (number.len == 0) return;
         const em = Face.bold.em();
-        var ink_width = 2 * (number.len - 1);
+        var ink_width = digit_gap * (number.len - 1);
         var ink_height: usize = 0;
         for (number) |digit| {
             const g = glyph(.bold, digit);
             ink_width += g.width;
             ink_height = @max(ink_height, g.height);
         }
-        const size = @min(em, @divFloor((inner.width -| 4) * em, ink_width));
+        const size = @min(em, @divFloor((inner.width -| digit_margin) * em, ink_width));
         if (size == 0) return;
         const height = @max(1, @divFloor(ink_height * size, em));
         const top = inner.y + @divFloor(inner.height - height, 2);
@@ -75,7 +75,7 @@ pub const Line = struct {
             const g = glyph(.bold, digit);
             const first = start + @divFloor(pen * size, em);
             const end = start + @divFloor((pen + g.width) * size, em);
-            pen += @as(usize, g.width) + 2;
+            pen += @as(usize, g.width) + digit_gap;
             const glyph_height = @max(1, @divFloor(@as(usize, g.height) * size, em));
             const baseline = top + height;
             if (self.y < baseline - glyph_height or first == end) continue;
@@ -103,6 +103,13 @@ pub const Line = struct {
         }
     }
 };
+
+/// Atlas columns between two badge digits, measured and drawn alike.
+const digit_gap = 2;
+
+/// Sheet columns of a badge's inner disc kept clear beside its digits, both
+/// sides together.
+const digit_margin = 4;
 
 /// Finds the covered sheet columns of a rounded rectangle on one row. Out of
 /// line because inlining measured larger on the x86_64 Windows CLI with Zig

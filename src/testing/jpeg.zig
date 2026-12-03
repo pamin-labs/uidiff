@@ -10,6 +10,8 @@ pub const soi = "\xff\xd8".*;
 pub const eoi = "\xff\xd9".*;
 /// A single grayscale block with one Huffman code each for DC zero and EOB.
 pub const gray = frame(.baseline) ++ "\xff\xda\x00\x08\x01\x01\x00\x00\x3f\x00\x3f".* ++ eoi;
+/// `gray` cut before its end-of-image marker.
+pub const truncated_gray = gray[0 .. gray.len - eoi.len];
 
 const scan_bytes = 11;
 const most_significant_bit = 13;
