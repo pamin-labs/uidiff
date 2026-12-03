@@ -56,9 +56,10 @@ pub fn buildBands(row_keys: *const band.KeyPair, bounds: band.Bounds, anchors: A
         }
         const past_anchors = i == count;
         const m = if (past_anchors) band.Match{ .before = before.len, .after = after.len, .height = 0 } else content[i];
-        const removed = m.before - before_y;
-        const inserted = m.after - after_y;
-        const paired = @min(removed, inserted);
+        const unmatched: band.Band = .{ .before = before_y, .after = after_y, .removed = m.before - before_y, .inserted = m.after - after_y };
+        const removed = unmatched.removed;
+        const inserted = unmatched.inserted;
+        const paired = unmatched.paired();
         const shift = value.shift(removed, inserted);
         const under_header = i == 1 and first_displacement == 0 and shift <= scroll_px and
             (paired < shift or !std.mem.eql(u64, before[before_y..][0..shift], after[after_y..][0..shift]));
@@ -117,7 +118,7 @@ pub fn buildBands(row_keys: *const band.KeyPair, bounds: band.Bounds, anchors: A
             }
             band.append(bands, &len, .{ .before = before_y, .after = after_y, .removed = m.before - before_y, .inserted = m.after - after_y });
             if (shift != 0) {
-                const side: value.Side = if (inserted > removed) .after else .before;
+                const side = unmatched.surplusSide();
                 chrome.tagSpacing(bands[first_band..len], row_keys.get(side), backgrounds.get(side), side);
             }
         }
