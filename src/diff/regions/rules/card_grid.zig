@@ -60,16 +60,15 @@ fn boxLeftOf(_: void, a: Box, b: Box) bool {
 }
 
 fn shiftedGrid(pair: value.Pair, slots: []const Box, first: usize, end: usize) bool {
-    const width: usize = device.index(slots[0].width);
-    const last_x: usize = device.index(slots[slots.len - 1].x);
-    // Slots are nonempty whole-pixel boxes, so the band holds a row and a
-    // column.
-    if (!pixel.blankBand(pair.after, first, end - first, .{ .x = last_x, .width = width })) return false;
+    // Slots are nonempty whole-pixel boxes of one width, so the band holds a
+    // row and a column, and source and target columns are equally wide.
+    const last = pixel.columnsOf(device.wholePixels(slots[slots.len - 1]));
+    if (!pixel.blankBand(pair.after, first, end - first, last)) return false;
     for (slots[1..], slots[0 .. slots.len - 1]) |before_slot, after_slot| {
-        const source: usize = device.index(before_slot.x);
-        const target: usize = device.index(after_slot.x);
+        const source = pixel.columnsOf(device.wholePixels(before_slot));
+        const target = pixel.columnsOf(device.wholePixels(after_slot));
         for (first..end) |y| {
-            if (!pixel.sameRun(pair.before.rowRun(y, .{ .x = source, .width = width }), pair.after.rowRun(y, .{ .x = target, .width = width }))) return false;
+            if (!pixel.sameRun(pair.before.rowRun(y, source), pair.after.rowRun(y, target))) return false;
         }
     }
     return true;
