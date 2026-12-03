@@ -302,6 +302,9 @@ pub const focus_slot_width = @divExact(overview_width - focus_gap, 2);
 /// Space reserved above a focus crop for its caption.
 pub const focus_caption_height = 36;
 
+/// Body size for focus captions and absent-side notices.
+pub const caption_size: BaseUnit = .init(22);
+
 /// Vertical space between consecutive detail rows.
 pub const detail_gap: BaseUnit = .init(30);
 

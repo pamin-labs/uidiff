@@ -107,8 +107,6 @@ const absent_radius: BaseUnit = .init(12);
 const absent_border: BaseUnit = .init(2);
 /// Sheet pixels of the absent-side slot kept free around its label.
 const absent_label_room = 8;
-/// Largest size of the absent-side label, which shrinks to fit its slot.
-const absent_label_size: BaseUnit = .init(text.caption_size);
 const detail_zoom_target: BaseUnit = .init(120);
 // The context around an edit is measured in CSS pixels and cut from the
 // capture in device pixels, so a denser capture keeps the same content around
@@ -169,7 +167,9 @@ pub fn drawDetail(line: Line, detail_crop: ?Crop, image: Image, slot: *const She
     } else {
         line.stroke(slot.*, pane_layout.toSheet(absent_radius), pane_layout.toSheet(absent_border), outline_gray);
         const label = copy.not_on_side;
-        const size = @max(1, @min(pane_layout.toSheet(absent_label_size), @divFloor(text.caption_size * (slot.width -| absent_label_room), textWidth(.regular, text.caption_size, label))));
+        // The label is drawn at the caption size, shrunk to fit its slot.
+        const largest = pane_layout.toSheet(geometry.caption_size);
+        const size = @max(1, @min(largest, @divFloor(largest * (slot.width -| absent_label_room), textWidth(.regular, largest, label))));
         line.text(slot.x + @divFloor(slot.width -| textWidth(.regular, size, label), 2), slot.y + @divFloor(slot.height - Face.regular.height(size), 2), label, .regular, size, muted);
     }
 }

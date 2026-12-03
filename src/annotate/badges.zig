@@ -162,7 +162,7 @@ fn nearestOutside(mark: SheetRect, bounds: []const SheetRect, diameter: usize, o
 fn placeFocus(details: []Detail, storage: []SheetRect, image: Image, focus: *const Focus, side: value.Side, group: usize, pane_layout: PaneLayout) void {
     const crop = focus.crops.get(side) orelse return;
     const pane = crop.target;
-    const caption_width = textWidth(.regular, text.caption_size, focus.captions.get(side).bytes()) + text.caption_padding;
+    const caption_width = textWidth(.regular, pane_layout.toSheet(geometry.caption_size), focus.captions.get(side).bytes()) + text.caption_padding;
     const row_bottom = focus.rows.end();
     const diameter = badgeDiameter(pane_layout);
     const reach = focusHeaderReach(pane_layout);
