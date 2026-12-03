@@ -26,8 +26,9 @@ pub fn centeredAlong(axis: Axis, mark: SheetRect, lane: SheetRect, diameter: usi
     return std.math.clamp((first + @divFloor(end - first, 2)) -| @divFloor(diameter, 2), low, lane_end - diameter);
 }
 
-/// Reports whether rect overlaps any of the obstacles.
-pub fn overlapsAny(rect: SheetRect, obstacles: []const SheetRect) bool {
+/// Reports whether rect overlaps any of the obstacles. Inline: measured
+/// smaller inlined into the badge search; see PR #119.
+pub inline fn overlapsAny(rect: SheetRect, obstacles: []const SheetRect) bool {
     for (obstacles) |obstacle| if (rect.overlaps(obstacle)) return true;
     return false;
 }

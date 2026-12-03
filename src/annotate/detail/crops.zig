@@ -227,8 +227,9 @@ fn growContext(image: Image, initial: PixelRect, edit: PixelRect, reach: Reach) 
 }
 
 // Moves both of grown's edges along axis to the nearest band of empty paint,
-// searching across grown as it stands.
-fn setCropAxis(axis: Axis, image: Image, grown: *PixelRect, initial: PixelRect, edit: PixelRect, reach: Reach) void {
+// searching across grown as it stands. A comptime axis measured smaller; see
+// PR #119.
+fn setCropAxis(comptime axis: Axis, image: Image, grown: *PixelRect, initial: PixelRect, edit: PixelRect, reach: Reach) void {
     const initial_first, const initial_end = axis.extent(initial);
     const edit_first, const edit_end = axis.extent(edit);
     const first = backgroundEdge(axis, .lower, image, grown.*, initial_first, edit_first, reach);
