@@ -82,8 +82,11 @@ pub fn placeBadges(allocator: Allocator, details: []Detail, focuses: []const Foc
     const storage = try allocator.alloc(SheetRect, 4 * details.len + layout.panes.values.len);
     defer allocator.free(storage);
     placeOverview(details, storage, pair, layout);
+    // Scaled once here rather than per side in placeFocus: measured smaller;
+    // see PR #122.
+    const caption_size = layout.pane_layout.toSheet(geometry.caption_size);
     for (focuses, 0..) |*focus, group| {
-        for (std.enums.values(value.Side)) |side| placeFocus(details, storage, pair.get(side), focus, side, group, layout.pane_layout);
+        for (std.enums.values(value.Side)) |side| placeFocus(details, storage, pair.get(side), focus, side, group, caption_size, layout.pane_layout);
     }
 }
 
@@ -159,10 +162,10 @@ fn nearestOutside(mark: SheetRect, bounds: []const SheetRect, diameter: usize, o
 }
 
 // Places the badges of focus window `group` on one side, if it shows that side.
-fn placeFocus(details: []Detail, storage: []SheetRect, image: Image, focus: *const Focus, side: value.Side, group: usize, pane_layout: PaneLayout) void {
+fn placeFocus(details: []Detail, storage: []SheetRect, image: Image, focus: *const Focus, side: value.Side, group: usize, caption_size: usize, pane_layout: PaneLayout) void {
     const crop = focus.crops.get(side) orelse return;
     const pane = crop.target;
-    const caption_width = textWidth(.regular, pane_layout.toSheet(geometry.caption_size), focus.captions.get(side).bytes()) + text.caption_padding;
+    const caption_width = textWidth(.regular, caption_size, focus.captions.get(side).bytes()) + text.caption_padding;
     const row_bottom = focus.rows.end();
     const diameter = badgeDiameter(pane_layout);
     const reach = focusHeaderReach(pane_layout);
