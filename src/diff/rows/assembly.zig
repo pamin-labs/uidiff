@@ -55,25 +55,25 @@ pub fn buildBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anch
         const end = i == count;
         const m = if (end) band.Match{ .before = before.len, .after = after.len, .height = 0 } else content[i];
         const removed = m.before - before_y;
-        const added = m.after - after_y;
-        const paired = @min(removed, added);
-        const shift = @max(removed, added) - paired;
+        const inserted = m.after - after_y;
+        const paired = @min(removed, inserted);
+        const shift = @max(removed, inserted) - paired;
         const under_header = i == 1 and first_displacement == 0 and shift <= scroll_px and
             (paired < shift or !std.mem.eql(u64, before[before_y..][0..shift], after[after_y..][0..shift]));
         const blank_leading = viewport and i == 1 and first_displacement == 0 and before_y == after_y and
-            removed > added and shift <= leading_scroll_multiplier * scroll_px and
+            removed > inserted and shift <= leading_scroll_multiplier * scroll_px and
             chrome.inHeaderZone(before_y, before.len) and chrome.scrollPersists(content[0..footer], i) and
             chrome.fixedHeaderPadding(bounds, before_y, m.before);
         // A leading scroll remains in the displacement until the viewport
         // ends. A later insertion can add to that displacement.
         const leading = blank_leading or (viewport and (i == 0 and shift <= scroll_px or under_header) and
             chrome.scrollPersists(content[0..footer], i));
-        if (removed == added) {
+        if (removed == inserted) {
             band.append(bands, &len, .{
                 .before = before_y,
                 .after = after_y,
                 .removed = removed,
-                .inserted = added,
+                .inserted = inserted,
                 .mode = if (i != 0 and !end and (before_y != after_y or viewport) and removed <= replacement_rows) .replacement else .regular,
             });
         } else if (viewport and (leading or end or i == footer)) {
@@ -96,7 +96,7 @@ pub fn buildBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anch
             // most replacement_px rows stays unreported, and a footer strip
             // taller than replacement_px gets a spurious removed box.
             if (!chrome.joinsFooter(bounds, paired - visible)) band.append(bands, &len, trimmedRemoval(before, after, bounds.sample, before_y + visible, after_y + visible, paired - visible));
-            if ((end or i == footer) and added > paired) {
+            if ((end or i == footer) and inserted > paired) {
                 // A blank tail of paint already shown is dropped by the span's
                 // compare, which owns that rule; every tail is revealed here.
                 reveal(bands, &len, after[0..m.after], before_y + paired, after_y + paired, backgrounds.after);
@@ -108,14 +108,14 @@ pub fn buildBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anch
             const gap = if (edits) |found| problem.matches(found, frontier, raw) orelse &.{} else &.{};
             for (gap) |row| {
                 const match_before_y = m.before - removed + row.before;
-                const match_after_y = m.after - added + row.after;
+                const match_after_y = m.after - inserted + row.after;
                 band.append(bands, &len, .{ .before = before_y, .after = after_y, .removed = match_before_y - before_y, .inserted = match_after_y - after_y });
                 before_y = match_before_y + 1;
                 after_y = match_after_y + 1;
             }
             band.append(bands, &len, .{ .before = before_y, .after = after_y, .removed = m.before - before_y, .inserted = m.after - after_y });
             if (shift != 0) {
-                const side: value.Side = if (added > removed) .after else .before;
+                const side: value.Side = if (inserted > removed) .after else .before;
                 const row_keys: band.KeyPair = .{ .before = before, .after = after };
                 chrome.tagSpacing(bands[first_band..len], row_keys.get(side), backgrounds.get(side), side);
             }
