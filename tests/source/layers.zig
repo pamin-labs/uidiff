@@ -440,7 +440,7 @@ test "every source imports only its layer and permitted lower layers" {
     try testing.expect(seen > 0);
 }
 
-test "the guard rejects reverse imports, submodule imports and foreign bindings" {
+test "the guard rejects reverse imports, submodule imports, foreign bindings and non-literal imports" {
     const cases = [_]struct { path: []const u8, text: [:0]const u8, refused: ?anyerror = null }{
         .{ .path = "src/diff/span.zig", .text = "const fill = @import(\"regions/fill.zig\");", .refused = error.ForbiddenImport },
         .{ .path = "src/diff/regions/collector.zig", .text = "const regions = @import(\"../regions.zig\");", .refused = error.ForbiddenImport },
@@ -484,6 +484,9 @@ test "the guard rejects reverse imports, submodule imports and foreign bindings"
         .{ .path = "src/codec/webp.zig", .text = "extern \"c\" fn decode() void;", .refused = error.ForeignDeclaration },
         .{ .path = "src/codec.zig", .text = "const c = @cImport(@cInclude(\"image.h\"));", .refused = error.ForeignDeclaration },
         .{ .path = "src/diff.zig", .text = "export fn hook() void {}", .refused = error.ForeignDeclaration },
+        .{ .path = "src/root.zig", .text = "const name = \"diff.zig\";\nconst diff = @import(name);", .refused = error.InvalidImport },
+        .{ .path = "src/root.zig", .text = "const diff = @import(\"diff.zig\", \"value.zig\");", .refused = error.InvalidImport },
+        .{ .path = "src/root.zig", .text = "const diff = @import();", .refused = error.InvalidImport },
         .{ .path = "src/annotate/drawing/canvas.zig", .text = "const ribbons = @import(\"../ribbons.zig\");", .refused = error.ForbiddenImport },
         .{ .path = "src/annotate/geometry.zig", .text = "const drawing = @import(\"drawing.zig\");", .refused = error.ForbiddenImport },
         .{ .path = "src/annotate/ribbons.zig", .text = "const badges = @import(\"badges.zig\");", .refused = error.ForbiddenImport },
