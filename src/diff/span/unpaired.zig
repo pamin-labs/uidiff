@@ -26,14 +26,21 @@ pub const Against = union(enum) {
     element,
 };
 
+/// The side unpaired rows are on.
+pub const Side = union(value.Side) {
+    /// Removed rows, with the after-side row where their gap lands, if any.
+    before: ?usize,
+    /// Inserted rows. They carry no landing row: only removed rows are
+    /// checked against the after-side rows where their gap lands.
+    after,
+};
+
 /// Rows one side has and the other does not.
 pub const Rows = struct {
-    side: value.Side,
+    side: Side,
     y: usize,
     height: usize,
     against: Against = .plain,
-    /// For removed rows, the after-side row where their gap lands.
-    opposite: ?usize = null,
 };
 
 /// The rows scrolled into view that `revealed` bounds, and its limits.
@@ -56,13 +63,14 @@ const min_bar_rows = 2;
 /// Collects changes for rows aligned to a gap.
 pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows: Rows) void {
     if (rows.height == 0) return;
-    const source = scope.pair.get(rows.side);
+    const side: value.Side = rows.side;
+    const source = scope.pair.get(side);
     const left = scope.span.x;
     const width = scope.span.width;
     const y = rows.y;
     if (rows.against == .element) {
         if (cards.enclosingCard(source, scope.span, scope.lane, y, cards.CardSearch.motion(scope.span, rows.height))) |card| {
-            collector.addSide(rows.side, Box.fromRect(card));
+            collector.addSide(side, Box.fromRect(card));
             return;
         }
     }
@@ -84,7 +92,10 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
     const mask_cells = scratch.cells[0 .. width * rows.height];
     const at: regions.Placement = .{
         .left = left,
-        .rows = if (rows.side == .before) .{ .before = y } else .{ .after = y },
+        .rows = switch (side) {
+            .before => .{ .before = y },
+            .after => .{ .after = y },
+        },
     };
     if (detect.writeMask(raster, backdrop, 0, rows.height, mask_cells)) {
         const cells: mask.Mask = .{ .cells = mask_cells, .width = width };
@@ -97,14 +108,17 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
     const blank = pixel.blankBand(source, y, rows.height, scope_bounds);
     // An empty band that changes layout spans its column.
     const bounds = if (blank) scope_bounds else scope.span;
-    if (rows.side == .before) if (rows.opposite) |opposite| {
-        // Unchanged columns outside the reported span can contain unrelated
-        // paint. Test the same columns that the fallback would report.
-        if ((blank or (bounds.width != scope_bounds.width and pixel.blankBand(source, y, rows.height, bounds))) and
-            unchangedBlank(scope, bounds, y, opposite, rows.height)) return;
-    };
+    switch (rows.side) {
+        .before => |maybe_opposite| if (maybe_opposite) |opposite| {
+            // Unchanged columns outside the reported span can contain unrelated
+            // paint. Test the same columns that the fallback would report.
+            if ((blank or (bounds.width != scope_bounds.width and pixel.blankBand(source, y, rows.height, bounds))) and
+                unchangedBlank(scope, bounds, y, opposite, rows.height)) return;
+        },
+        .after => {},
+    }
     const box = Box.fromPixels(bounds.x, y, bounds.width, rows.height);
-    collector.addSide(rows.side, box);
+    collector.addSide(side, box);
 }
 
 /// In rows scrolled into view on the after side, appends one box per block
@@ -258,7 +272,7 @@ test "blank space above a fixed input bar does not inherit unrelated sidebar pai
     var collector: Collector = .{ .boxes = &boxes, .gap_px = 0, .merge_gap_px = 0, .max_gap_px = 144 };
     var mask_cells: [96 * 20]mask.Cell = undefined;
     var seeds: [20]u32 = undefined;
-    collect(&collector, scope, .{ .cells = &mask_cells, .seeds = &seeds }, .{ .side = .before, .y = 110, .height = 20, .opposite = 130 });
+    collect(&collector, scope, .{ .cells = &mask_cells, .seeds = &seeds }, .{ .side = .{ .before = 130 }, .y = 110, .height = 20 });
     try std.testing.expectEqual(@as(usize, 0), collector.count);
 }
 
@@ -283,7 +297,7 @@ test "an equal unpaired bottom margin does not produce a removal" {
         var collector: Collector = .{ .boxes = &boxes, .gap_px = 0, .merge_gap_px = 0, .max_gap_px = 64 };
         var mask_cells: [64 * 6]mask.Cell = undefined;
         var seeds: [6]u32 = undefined;
-        const margin: Rows = .{ .side = .before, .y = 34, .height = 6, .opposite = 44 };
+        const margin: Rows = .{ .side = .{ .before = 44 }, .y = 34, .height = 6 };
         collect(&collector, scope, .{ .cells = &mask_cells, .seeds = &seeds }, margin);
         try std.testing.expectEqual(@as(usize, 0), collector.count);
         @memset(after.pixels, .{ 96, 67, 77, 255 });

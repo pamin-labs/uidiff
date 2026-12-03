@@ -25,7 +25,9 @@ const detour_scroll_multiplier = 2;
 const leading_scroll_multiplier = 4;
 
 /// Writes paired and one-sided comparison bands from verified row anchors.
-pub fn buildBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anchors: Anchors, frontier: []search.Diagonal, raw: []band.Match, bands: []band.Band) []band.Band {
+pub fn buildBands(row_keys: *const band.KeyPair, bounds: band.Bounds, anchors: Anchors, frontier: []search.Diagonal, raw: []band.Match, bands: []band.Band) []band.Band {
+    const before = row_keys.before;
+    const after = row_keys.after;
     const content = anchors.rows;
     const footer = anchors.footer;
     const first_displacement = anchors.first_displacement;
@@ -116,7 +118,6 @@ pub fn buildBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anch
             band.append(bands, &len, .{ .before = before_y, .after = after_y, .removed = m.before - before_y, .inserted = m.after - after_y });
             if (shift != 0) {
                 const side: value.Side = if (inserted > removed) .after else .before;
-                const row_keys: band.KeyPair = .{ .before = before, .after = after };
                 chrome.tagSpacing(bands[first_band..len], row_keys.get(side), backgrounds.get(side), side);
             }
         }
@@ -222,7 +223,7 @@ test "fixed-header scroll reveals its tail, blank or new paint" {
             @memset(row[4..36], .{ 112, 96, 60, 255 });
         };
         row_key.keys(scrolled, .{ .x = 0, .width = width }, &after_keys);
-        const result = buildBands(&before_keys, &after_keys, .{ .scroll_px = 2, .replacement_rows = 24, .sample = &.{ .pair = .{ .before = original, .after = scrolled }, .columns = .{ .x = 0, .width = width } } }, .{
+        const result = buildBands(&.{ .before = &before_keys, .after = &after_keys }, .{ .scroll_px = 2, .replacement_rows = 24, .sample = &.{ .pair = .{ .before = original, .after = scrolled }, .columns = .{ .x = 0, .width = width } } }, .{
             .rows = &matches,
             .footer = matches.len,
             .first_displacement = 0,

@@ -69,8 +69,8 @@ pub fn gatherMoves(allocator: Allocator, moves: *std.ArrayList(value.Move), scop
 fn columnMotion(scope: Scope, aligned: rows.Aligned, move: value.Move) bool {
     // A matching edge that remains at its old position gives no evidence
     // that the column moved. Require several content rows at the new offset.
-    const before = aligned.before;
-    const after = aligned.after;
+    const before = aligned.keys.before;
+    const after = aligned.keys.after;
     const minimum: usize = @max(min_column_motion_rows, column_motion_scroll_factor * scope.limits.scroll_px);
     var supported: usize = 0;
     for (0..move.before.height) |i| {
