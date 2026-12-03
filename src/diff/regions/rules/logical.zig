@@ -101,11 +101,13 @@ noinline fn commonCard(a: Region, b: Region, pair: value.Pair, scale: value.Scal
     const max_height = scale.toDevice(compact_card_height);
     const max_width = scale.toDevice(compact_card_width);
     if (ink.height >= max_height or ink.width >= max_width) return null;
-    const ink_columns: value.ColumnRange = .{ .x = device.index(ink.x), .width = device.index(ink.width) };
-    const y: usize = device.index(ink.y);
+    // Collector boxes are whole pixels, so their union converts exactly.
+    const ink_area = device.wholePixels(ink);
+    const ink_columns: value.ColumnRange = .{ .x = ink_area.x, .width = ink_area.width };
+    const y = ink_area.y;
     const search = cards.CardSearch.compact(ink_columns, max_height, scale.toDevice(card_corner_reach));
     const before_card = cards.enclosingCard(pair.before, ink_columns, pixel.fullWidth(pair.before), y, search) orelse return null;
-    if (before_card.bottom() < @as(usize, device.index(ink.bottom())) or
+    if (before_card.bottom() < ink_area.bottom() or
         @as(f64, @floatFromInt(before_card.width)) > max_width) return null;
     const after_card = cards.enclosingCard(pair.after, ink_columns, pixel.fullWidth(pair.after), y, search) orelse return null;
     if (!std.meta.eql(before_card, after_card)) return null;
