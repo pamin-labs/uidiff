@@ -36,10 +36,13 @@ def build(step, variant="all_levels", *options):
     return result.stdout
 
 
-def installed(prefix):
-    """Return the one file a build step installed into an empty prefix."""
-    (path,) = Path(prefix).iterdir()
-    return path
+def build_file(step, variant, prefix, *options):
+    """Run a step that installs one file into the empty prefix, and return that file."""
+    build(step, variant, *options, "--prefix", str(prefix))
+    files = sorted(Path(prefix).iterdir())
+    if len(files) != 1:
+        raise RuntimeError(f"zig build {step} installed {[path.name for path in files]}, expected one file")
+    return files[0]
 
 
 def bench_simd():
@@ -47,8 +50,7 @@ def bench_simd():
     # Target names its binary by the OS field alone.
     executable = Target(f"x86_64-{platform.system().lower()}").binary
     with tempfile.TemporaryDirectory(prefix="uidiff-simd-") as scratch:
-        build("bench-variants", "shipped", "--prefix", scratch)
-        variants = tuple(json.loads(installed(scratch).read_text()))
+        variants = tuple(json.loads(build_file("bench-variants", "shipped", scratch).read_text()))
         if not variants:
             raise RuntimeError("Build has no x86 SIMD variants")
         for variant in variants:
@@ -105,9 +107,8 @@ def bench_lto():
 
     with tempfile.TemporaryDirectory(prefix="uidiff-lto-") as scratch:
         root = Path(scratch)
-        build("bench-inputs", "all_levels", target, "--prefix", str(root))
         workloads = [
-            line.split("\t") for line in installed(root).read_text().splitlines()
+            line.split("\t") for line in build_file("bench-inputs", "all_levels", root, target).read_text().splitlines()
         ]
         if not workloads:
             raise RuntimeError("No CLI benchmark workloads")
