@@ -2,6 +2,7 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const value = @import("../../value.zig");
+const types = @import("../types.zig");
 const format = @import("png_format");
 const memory = @import("codec_memory");
 const zlib = @import("zlib.zig");
@@ -236,7 +237,6 @@ fn decodeInPlace(idat: []const u8, size: value.Size) memory.Error!?[]value.Pixel
 
 fn decodeRows(idat: []const u8, size: value.Size, samples: RowSamples) memory.Error!?[]value.Pixel {
     const width = size.width;
-    const count = width * size.height;
     const stride = width * channels;
     const input_bytes, const expansion_bytes = switch (samples) {
         .rgb => .{ width * rgb_samples + 1, stride },
@@ -244,7 +244,7 @@ fn decodeRows(idat: []const u8, size: value.Size, samples: RowSamples) memory.Er
     };
     // Inflate writes the whole accepted pixel buffer. Scratch is consumed only
     // through rows written by inflate, the split-row copy or the unfilter.
-    const pixels = memory.allocBytes(count * channels) orelse return memory.failure();
+    const pixels = memory.allocBytes(types.pixelBytes(size)) orelse return memory.failure();
     var keep = false;
     defer if (!keep) memory.uidiff_codec_free(pixels.ptr);
     const scratch = memory.allocBytes(inflate_bytes + input_bytes + expansion_bytes) orelse return memory.failure();

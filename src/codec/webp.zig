@@ -27,14 +27,13 @@ pub fn probe(bytes: []const u8) DecodeError!Header {
     return .{ .size = try dimensions(bytes) };
 }
 
-/// Decodes RGBA8 pixels of the header's probed size. Assumes
-/// size.pixelCount() is not null and asserts the pixels fit budget_bytes, as the codec
-/// registry checked. The caller owns the returned codec block and frees it
-/// with memory.freeBlock.
+/// Decodes RGBA8 pixels of the header's probed size. Asserts that
+/// size.pixelCount() is not null and that the pixels fit budget_bytes, as
+/// the codec registry checked. The caller owns the returned codec block and
+/// frees it with memory.freeBlock.
 pub fn decode(allocator: Allocator, bytes: []const u8, header: Header, budget_bytes: usize) DecodeError![]Pixel {
     const size = header.size;
-    const count = size.width * size.height;
-    const output_bytes = count * @sizeOf(Pixel);
+    const output_bytes = types.pixelBytes(size);
     std.debug.assert(output_bytes <= budget_bytes);
     // WebPDecodeRGBAInto writes every byte on success. Failure releases the
     // block before it escapes. The output is charged against budget_bytes above, so

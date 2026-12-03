@@ -16,7 +16,6 @@ const Decode = struct {
     bytes: []const u8,
     length: c_ulong,
     size: Size,
-    count: usize,
     pixels: ?[]Pixel = null,
 };
 
@@ -84,11 +83,10 @@ pub fn probe(bytes: []const u8) DecodeError!Header {
 /// Decodes RGBA8 with the size and budget_bytes validated by the codec registry.
 /// The caller frees the returned codec block with memory.freeBlock.
 pub fn decode(allocator: Allocator, bytes: []const u8, header: Header, budget_bytes: usize) DecodeError![]Pixel {
-    const count = header.size.width * header.size.height;
     const length = std.math.cast(c_ulong, bytes.len) orelse return error.ImageTooLarge;
     memory.begin(allocator, budget_bytes);
     defer memory.end();
-    var run: Decode = .{ .bytes = bytes, .length = length, .size = header.size, .count = count };
+    var run: Decode = .{ .bytes = bytes, .length = length, .size = header.size };
     var decoder = std.mem.zeroes(c.jpeg_decompress_struct);
     if (c.uidiff_jpeg_guard(&decoder, decodeRows, &run) == 0) {
         if (run.pixels) |pixels| memory.uidiff_codec_free(pixels.ptr);
@@ -121,7 +119,7 @@ fn decodeRows(pointer: c.j_decompress_ptr, context: ?*anyopaque) callconv(.c) c_
     decoder.progress = null;
 
     // libjpeg initializes every scanline before successful completion.
-    const bytes = memory.allocBytes(run.count * @sizeOf(Pixel)) orelse return 0;
+    const bytes = memory.allocBytes(types.pixelBytes(run.size)) orelse return 0;
     const pixels = std.mem.bytesAsSlice(Pixel, bytes);
     run.pixels = pixels;
     while (decoder.output_scanline < run.size.height) {
