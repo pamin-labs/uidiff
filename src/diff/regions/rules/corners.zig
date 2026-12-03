@@ -111,12 +111,14 @@ fn tracedOutline(pair: value.Pair, top: Box, right: Box, bottom: Box, lower_righ
     const left_end: usize = device.index(top.right());
     const right_x: usize = device.index(right.x);
     const right_end: usize = device.index(right.right());
+    const left_run = pair.before.rowRun(mid_y, .{ .x = left_x, .width = left_end - left_x });
+    const right_run = pair.before.rowRun(mid_y, .{ .x = right_x, .width = right_end - right_x });
     const above = pair.before.row(top_y -| 1)[mid_x];
     const outside = row[left_x -| 1];
     for (top_y..top_end) |y| {
         const ink = pair.before.row(y)[mid_x];
         if ((value.samePixel(ink, above) and value.samePixel(ink, outside)) or
-            !hasInk(row[left_x..left_end], ink) or !hasInk(row[right_x..right_end], ink)) continue;
+            !hasInk(left_run, ink) or !hasInk(right_run, ink)) continue;
         for (bottom_y..bottom_end) |row_y| {
             if (value.samePixel(pair.before.row(row_y)[mid_x], ink)) return true;
         }

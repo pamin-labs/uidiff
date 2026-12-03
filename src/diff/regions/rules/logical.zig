@@ -141,11 +141,12 @@ fn stacked(a: Region, b: Region, pair: value.Pair, max_gap_px: f64) bool {
     // The collector has already bounded these whole pixel boxes to their image.
     const left: usize = device.index(@min(box_a.x, box_b.x));
     const right: usize = device.index(@max(box_a.right(), box_b.right()));
+    const columns: value.ColumnRange = .{ .x = left, .width = right - left };
     // Edge coverage can finish one row beyond the component bounds.
     const first: usize = device.index(upper.bottom() + 1);
     const end: usize = device.index(@max(upper.bottom() + 1, lower.y - 1));
     for (first..end) |y| {
-        const row = image.row(y)[left..right];
+        const row = image.rowRun(y, columns);
         for (row[1..]) |p_ink| if (detect.channelDelta(p_ink, row[0]) > blank_tolerance) return false;
     }
     return true;
