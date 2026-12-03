@@ -135,7 +135,7 @@ fn encodeSerial(allocator: Allocator, size: value.Size, source: anytype, output:
 }
 
 fn encodeStrips(io: ?Io, allocator: Allocator, size: value.Size, source: anytype, output: *Writer, rgb_only: bool, encoded_row_bytes: usize, workers: usize) EncodeError!void {
-    const rows_per_strip = @max(1, target_strip_bytes / encoded_row_bytes);
+    const rows_per_strip = @max(1, @divFloor(target_strip_bytes, encoded_row_bytes));
     const strip_bytes = rows_per_strip * encoded_row_bytes;
     const compressed_bytes = zlib.Strip.outputBound(strip_bytes);
     const slot_bytes = zlib.strip_history_bytes + strip_bytes + compressed_bytes;
@@ -280,7 +280,7 @@ fn packRgb(comptime subtract: bool, bytes: []u8, current: []const u8, predictor:
         var block = @as(*align(1) const Blocks, @ptrCast(current[i..][0..lanes])).*;
         if (subtract) block -%= @as(*align(1) const Blocks, @ptrCast(predictor[i..][0..lanes])).*;
         @as(*align(1) Blocks, @ptrCast(bytes[out..][0..lanes])).* = @shuffle(u8, block, undefined, picks);
-        out += lanes / @sizeOf(value.Pixel) * rgb_samples;
+        out += @divExact(lanes, @sizeOf(value.Pixel)) * rgb_samples;
     }
     while (i < current.len) : (i += @sizeOf(value.Pixel)) {
         const block: @Vector(rgb_samples, u8) = current[i..][0..rgb_samples].*;
@@ -326,13 +326,13 @@ fn preferredFilter(row: []const u8, above: []const u8) png_format.Filter {
             paeth += @intFromBool(px != p);
         }
     }
-    if (paeth + paeth / filter_switch_margin < @min(up, sub)) return .paeth;
-    if (sub + sub / filter_switch_margin < up) return .sub;
+    if (paeth + @divFloor(paeth, filter_switch_margin) < @min(up, sub)) return .paeth;
+    if (sub + @divFloor(sub, filter_switch_margin) < up) return .sub;
     return .up;
 }
 
 fn filterPaeth(out: []u8, current: []const u8, above: []const u8) void {
-    const half = simd.byte_lanes / 2;
+    const half = @divExact(simd.byte_lanes, 2);
     const Bytes = @Vector(half, u8);
     const Wide = @Vector(half, i16);
     const pixel = @sizeOf(value.Pixel);
@@ -432,7 +432,7 @@ test "staged PNG rows preserve the predictor across two strip boundaries and a t
     for ([_]u8{ 255, 101 }) |alpha| {
         for (&pixels, 0..) |*pixel, i| {
             const x = i % width;
-            const y = i / width;
+            const y = @divFloor(i, width);
             pixel.* = .{ @intCast(3 * x + y), @intCast(y * 7), @intCast(x * 7), alpha };
         }
         var streamed: Writer.Allocating = .init(allocator);
@@ -453,7 +453,7 @@ test "sheets below the parallel threshold use the serial encoder" {
     const pixels = try allocator.alloc(value.Pixel, width * height);
     defer allocator.free(pixels);
     for (pixels, 0..) |*pixel, i| {
-        pixel.* = .{ @intCast(i % 179), @intCast(i / width % 227), @intCast(i % 211), 255 };
+        pixel.* = .{ @intCast(i % 179), @intCast(@divFloor(i, width) % 227), @intCast(i % 211), 255 };
     }
     const image: Image = .{ .width = width, .height = height, .pixels = pixels };
     const Source = struct {

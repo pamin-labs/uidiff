@@ -163,7 +163,7 @@ const InPlace = struct {
         self.inflated += len;
         const row_bytes = self.stride + 1;
         if (self.inflated > self.height * row_bytes) return false;
-        const ready = self.inflated / row_bytes;
+        const ready = @divFloor(self.inflated, row_bytes);
         while (self.unfiltered < ready) : (self.unfiltered += 1) {
             const y = self.unfiltered;
             const at = y * row_bytes;
@@ -183,7 +183,7 @@ const InPlace = struct {
 
 const channels = @sizeOf(value.Pixel);
 const rgb_samples = format.Color.rgb.samples();
-const rgb_block_bytes = scanline_bytes / channels * rgb_samples;
+const rgb_block_bytes = @divExact(scanline_bytes, channels) * rgb_samples;
 // The larger span amortizes dictionary updates on Apple silicon.
 const inflate_bytes = if (builtin.os.tag == .macos and builtin.cpu.arch == .aarch64) 64 * 1024 else 32 * 1024;
 /// Inflate output per call when inflating in place. Larger steps update
@@ -460,7 +460,8 @@ fn prefixAdd(comptime lanes: usize, dst: *BlockBytes, src: *const BlockBytes, ca
 
 fn expandRgb(dst: []u8, src: []const u8) void {
     const end = src.len - src.len % rgb_block_bytes;
-    const rgb_end = end / rgb_samples * channels;
+    // end is a whole number of RGB blocks, each a whole number of RGB pixels.
+    const rgb_end = @divExact(end, rgb_samples) * channels;
     const zero: @Vector(4, u8) = @splat(0);
     for (blocks(dst[0..rgb_end]), std.mem.bytesAsSlice([rgb_block_bytes]u8, src[0..end])) |*out, raw| {
         const rgb: @Vector(rgb_block_bytes, u8) = raw;
