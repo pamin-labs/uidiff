@@ -167,23 +167,23 @@ fn discardUnsupported(change_mask: Mask, minimum: usize) void {
         var read: usize = 0;
         var supported = len >= minimum;
         while (read < len and !supported) : (read += 1) {
-            const p = seen[read];
-            const x = p % change_mask.width;
+            const cell = seen[read];
+            const x = cell % change_mask.width;
             const adjacent = [_]?usize{
-                if (x > 0) p - 1 else null,
-                if (x + 1 < change_mask.width) p + 1 else null,
-                if (p >= change_mask.width) p - change_mask.width else null,
-                if (p + change_mask.width < change_mask.cells.len) p + change_mask.width else null,
+                if (x > 0) cell - 1 else null,
+                if (x + 1 < change_mask.width) cell + 1 else null,
+                if (cell >= change_mask.width) cell - change_mask.width else null,
+                if (cell + change_mask.width < change_mask.cells.len) cell + change_mask.width else null,
             };
-            for (adjacent) |maybe_q| {
-                const q = maybe_q orelse continue;
-                const state = change_mask.cells[q];
+            for (adjacent) |maybe_neighbor| {
+                const neighbor = maybe_neighbor orelse continue;
+                const state = change_mask.cells[neighbor];
                 if (state == .changed) {
                     supported = true;
                     break;
                 }
-                if (state != .needs_support or std.mem.indexOfScalar(usize, seen[0..len], q) != null) continue;
-                seen[len] = q;
+                if (state != .needs_support or std.mem.indexOfScalar(usize, seen[0..len], neighbor) != null) continue;
+                seen[len] = neighbor;
                 len += 1;
                 if (len == minimum) {
                     supported = true;
@@ -191,7 +191,7 @@ fn discardUnsupported(change_mask: Mask, minimum: usize) void {
                 }
             }
         }
-        for (seen[0..len]) |p| change_mask.cells[p] = if (supported) .changed else .clear;
+        for (seen[0..len]) |cell| change_mask.cells[cell] = if (supported) .changed else .clear;
     }
 }
 

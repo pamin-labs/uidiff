@@ -108,10 +108,10 @@ pub const Line = struct {
 /// 0.17.1; see PR #90.
 pub noinline fn roundedColumns(rect: SheetRect, radius: usize, y: usize) ?SheetColumnRange {
     if (!rect.containsRow(y) or rect.width == 0) return null;
-    const r = @min(radius, rect.width / 2, rect.height / 2);
+    const corner_radius = @min(radius, rect.width / 2, rect.height / 2);
     const distance = @min(y - rect.y, rect.bottom() - 1 - y);
-    const dy = r -| distance;
-    const cut = if (dy == 0) 0 else r - @as(usize, @intFromFloat(@sqrt(@as(f64, @floatFromInt(r * r - dy * dy)))));
+    const dy = corner_radius -| distance;
+    const cut = if (dy == 0) 0 else corner_radius - @as(usize, @intFromFloat(@sqrt(@as(f64, @floatFromInt(corner_radius * corner_radius - dy * dy)))));
     return .{ .x = rect.x + cut, .width = rect.width - 2 * cut };
 }
 

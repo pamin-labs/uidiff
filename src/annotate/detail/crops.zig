@@ -30,9 +30,9 @@ pub const Zoom = struct {
     denominator: usize = 1,
 
     /// Lowers the zoom, never raises it, so source scaled by it is no larger
-    /// than slot on either axis, before apply's one-pixel minimum.
-    pub fn fit(self: Zoom, source: PixelRect, slot: value.Size) Zoom {
-        return self.limitedBy(slot.width, source.width).limitedBy(slot.height, source.height);
+    /// than available on either axis, before apply's one-pixel minimum.
+    pub fn fit(self: Zoom, source: PixelRect, available: value.Size) Zoom {
+        return self.limitedBy(available.width, source.width).limitedBy(available.height, source.height);
     }
 
     /// Places source, scaled by the zoom and at least one pixel per axis, at
@@ -158,9 +158,9 @@ const text_column_gap = CssPx.init(24);
 const text_column_search = CssPx.init(360);
 
 /// Plans both detail crops at the largest common zoom that fits their slots.
-pub fn cropPair(pair: value.Pair, boxes: std.EnumArray(value.Side, ?PixelRect), x: std.EnumArray(value.Side, usize), y: usize, slot: usize, pane_layout: PaneLayout, scale: Scale) std.EnumArray(value.Side, ?Crop) {
+pub fn cropPair(pair: value.Pair, boxes: std.EnumArray(value.Side, ?PixelRect), detail_x: std.EnumArray(value.Side, usize), y: usize, slot_width: usize, pane_layout: PaneLayout, scale: Scale) std.EnumArray(value.Side, ?Crop) {
     const inset = pane_layout.toSheet(detail_inset);
-    const available: value.Size = .{ .width = slot - 2 * inset, .height = pane_layout.toSheet(max_crop_height) - 2 * inset };
+    const available: value.Size = .{ .width = slot_width - 2 * inset, .height = pane_layout.toSheet(max_crop_height) - 2 * inset };
     const target = pane_layout.toSheet(detail_zoom_target);
     var zoom: Zoom = .{ .numerator = target };
     var sources: std.EnumArray(value.Side, ?PixelRect) = .initFill(null);
@@ -168,7 +168,7 @@ pub fn cropPair(pair: value.Pair, boxes: std.EnumArray(value.Side, ?PixelRect), 
         const image = pair.get(side);
         const region = box orelse continue;
         const long = @max(region.width, region.height);
-        const bounds = cropBounds(image, region, slot, scale);
+        const bounds = cropBounds(image, region, slot_width, scale);
         source.* = bounds;
         // A checked region is never empty, so long is positive.
         zoom = zoom.limitedBy(@divCeil(target, long), 1).fit(bounds, available);
@@ -176,7 +176,7 @@ pub fn cropPair(pair: value.Pair, boxes: std.EnumArray(value.Side, ?PixelRect), 
     // Keep integer enlargement so text and edges stay crisp.
     if (zoom.numerator >= zoom.denominator) zoom = .{ .numerator = zoom.numerator / zoom.denominator };
     var crops: std.EnumArray(value.Side, ?Crop) = .initFill(null);
-    for (&crops.values, sources.values, x.values) |*crop, side_source, side_x| {
+    for (&crops.values, sources.values, detail_x.values) |*crop, side_source, side_x| {
         if (side_source) |source| crop.* = zoom.apply(source, side_x + inset, y + inset);
     }
     return crops;
@@ -305,21 +305,21 @@ fn uniformRow(image: Image, cut: PixelRect, at: usize) bool {
     return true;
 }
 
-/// Grows a box by CSS-pixel context for a close-up drawn into a slot `slot`
+/// Grows a box by CSS-pixel context for a close-up drawn into a slot `slot_width`
 /// sheet pixels wide.
-fn cropBounds(image: Image, box: PixelRect, slot: usize, scale: Scale) PixelRect {
+fn cropBounds(image: Image, box: PixelRect, slot_width: usize, scale: Scale) PixelRect {
     var source = box.outset(toWholeDevice(scale, base_context, image));
     source.width = @min(source.width, image.width - source.x);
     source.height = @min(source.height, image.height - source.y);
     // An edit at least as wide as its slot is drawn at or below its own size
     // and needs less surrounding paint. Skip a nearby partial line before it
     // makes the whole crop smaller to read.
-    const search = if (box.width >= slot) wide_crop_context else context_search;
+    const search = if (box.width >= slot_width) wide_crop_context else context_search;
     return growContext(image, source, box, .init(scale, search, image));
 }
 
-fn singleCrop(image: Image, box: PixelRect, slot: usize, pane_layout: PaneLayout) Crop {
-    return cropPair(.{ .before = image, .after = image }, .init(.{ .before = box, .after = null }), .initFill(0), 0, slot, pane_layout, .one).get(.before).?;
+fn singleCrop(image: Image, box: PixelRect, slot_width: usize, pane_layout: PaneLayout) Crop {
+    return cropPair(.{ .before = image, .after = image }, .init(.{ .before = box, .after = null }), .initFill(0), 0, slot_width, pane_layout, .one).get(.before).?;
 }
 
 test "paired close-ups render enlarged content at the same zoom" {

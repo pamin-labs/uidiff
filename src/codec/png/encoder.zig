@@ -54,6 +54,8 @@ const filter_switch_margin = 4;
 
 const rgb_samples = png_format.Color.rgb.samples();
 
+const channels = @sizeOf(value.Pixel);
+
 /// Encodes a valid image. Allocates the compressor and its row buffers.
 pub fn encode(allocator: Allocator, image: Image, output: *Writer) EncodeError!void {
     if (!image.valid()) return error.InvalidImage;
@@ -96,7 +98,7 @@ pub fn encodeRows(io: ?Io, allocator: Allocator, size: value.Size, source: anyty
 }
 
 fn encodeSerial(allocator: Allocator, size: value.Size, source: anytype, output: *Writer, rgb_only: bool, encoded_row_bytes: usize) EncodeError!void {
-    const row_bytes = size.width * @sizeOf(value.Pixel);
+    const row_bytes = size.width * channels;
     const staged_rows: usize = if (@TypeOf(source).staged) strip_rows + 1 else 0;
     const buffer_bytes = zlib.chunk_bytes + row_bytes + staged_rows * row_bytes;
     // filterRow writes each filtered row, staging is written row by row before
@@ -139,7 +141,7 @@ fn encodeStrips(io: ?Io, allocator: Allocator, size: value.Size, source: anytype
     const strip_bytes = rows_per_strip * encoded_row_bytes;
     const compressed_bytes = zlib.Strip.outputBound(strip_bytes);
     const slot_bytes = zlib.strip_history_bytes + strip_bytes + compressed_bytes;
-    const row_bytes = size.width * @sizeOf(value.Pixel);
+    const row_bytes = size.width * channels;
     // Each slot's output area is written only up to its compressed size, so
     // filled storage would touch pages the strip never reads.
     const buffer_bytes = 3 * row_bytes + workers * slot_bytes;
@@ -239,7 +241,6 @@ fn unfilledWords(bytes: usize) usize {
 /// filter used. Paeth works in scratch, which holds 4 bytes per pixel and
 /// either shares its start with out or does not overlap it.
 fn filterRow(row: []const u8, above: []const u8, out: []u8, scratch: []u8, rgb_only: bool) png_format.Filter {
-    const pixel = @sizeOf(value.Pixel);
     if (above.len == 0) {
         if (rgb_only) packRgb(false, out, row, &.{}) else @memcpy(out, row);
         return .up;
@@ -252,7 +253,7 @@ fn filterRow(row: []const u8, above: []const u8, out: []u8, scratch: []u8, rgb_o
     switch (method) {
         .sub => {
             out[0..rgb_samples].* = row[0..rgb_samples].*;
-            packRgb(true, out[rgb_samples..], row[pixel..], row[0 .. row.len - pixel]);
+            packRgb(true, out[rgb_samples..], row[channels..], row[0 .. row.len - channels]);
         },
         .paeth => {
             filterPaeth(scratch, row, above);
@@ -280,9 +281,9 @@ fn packRgb(comptime subtract: bool, bytes: []u8, current: []const u8, predictor:
         var block = @as(*align(1) const Blocks, @ptrCast(current[i..][0..lanes])).*;
         if (subtract) block -%= @as(*align(1) const Blocks, @ptrCast(predictor[i..][0..lanes])).*;
         @as(*align(1) Blocks, @ptrCast(bytes[out..][0..lanes])).* = @shuffle(u8, block, undefined, picks);
-        out += lanes / @sizeOf(value.Pixel) * rgb_samples;
+        out += lanes / channels * rgb_samples;
     }
-    while (i < current.len) : (i += @sizeOf(value.Pixel)) {
+    while (i < current.len) : (i += channels) {
         const block: @Vector(rgb_samples, u8) = current[i..][0..rgb_samples].*;
         bytes[out..][0..rgb_samples].* = if (subtract) block -% @as(@Vector(rgb_samples, u8), predictor[i..][0..rgb_samples].*) else block;
         out += rgb_samples;
@@ -305,25 +306,24 @@ fn filter(out: []u8, current: []const u8, predictor: []const u8) void {
 fn preferredFilter(row: []const u8, above: []const u8) png_format.Filter {
     // Nonzero residuals interrupt runs. Sample the row and favor Up when
     // choosing another predictor saves only a few of them.
-    const pixel = @sizeOf(value.Pixel);
     var up: usize = 0;
     var sub: usize = 0;
     var paeth: usize = 0;
-    var x: usize = 2 * pixel;
-    while (x + pixel < row.len) : (x += filter_sample_pixels * pixel) {
-        const middle = std.mem.readInt(u32, row[x..][0..pixel], .little);
-        if (middle == std.mem.readInt(u32, row[x - pixel ..][0..pixel], .little) and
-            middle == std.mem.readInt(u32, above[x..][0..pixel], .little)) continue;
+    var x: usize = 2 * channels;
+    while (x + channels < row.len) : (x += filter_sample_pixels * channels) {
+        const middle = std.mem.readInt(u32, row[x..][0..channels], .little);
+        if (middle == std.mem.readInt(u32, row[x - channels ..][0..channels], .little) and
+            middle == std.mem.readInt(u32, above[x..][0..channels], .little)) continue;
         for (0..rgb_samples) |c| {
             const i = x + c;
-            const left: i16 = row[i - pixel];
+            const left: i16 = row[i - channels];
             const top: i16 = above[i];
-            const corner: i16 = above[i - pixel];
-            const px: i16 = row[i];
+            const corner: i16 = above[i - channels];
+            const sample: i16 = row[i];
             const p = png_format.paeth(left, top, corner);
-            up += @intFromBool(px != top);
-            sub += @intFromBool(px != left);
-            paeth += @intFromBool(px != p);
+            up += @intFromBool(sample != top);
+            sub += @intFromBool(sample != left);
+            paeth += @intFromBool(sample != p);
         }
     }
     if (paeth + paeth / filter_switch_margin < @min(up, sub)) return .paeth;
@@ -335,11 +335,10 @@ fn filterPaeth(out: []u8, current: []const u8, above: []const u8) void {
     const half = simd.byte_lanes / 2;
     const Bytes = @Vector(half, u8);
     const Wide = @Vector(half, i16);
-    const pixel = @sizeOf(value.Pixel);
-    for (out[0..pixel], current[0..pixel], above[0..pixel]) |*dst, a, b| dst.* = a -% b;
-    var i: usize = pixel;
+    for (out[0..channels], current[0..channels], above[0..channels]) |*dst, a, b| dst.* = a -% b;
+    var i: usize = channels;
     while (i + half <= out.len) : (i += half) {
-        const left = i - pixel;
+        const left = i - channels;
         const a: Wide = @as(Bytes, current[left..][0..half].*);
         const b: Wide = @as(Bytes, above[i..][0..half].*);
         const c: Wide = @as(Bytes, above[left..][0..half].*);
@@ -350,9 +349,9 @@ fn filterPaeth(out: []u8, current: []const u8, above: []const u8) void {
         out[i..][0..half].* = @as(Bytes, current[i..][0..half].*) -% @as(Bytes, @intCast(predictor));
     }
     while (i < out.len) : (i += 1) {
-        const a: i16 = current[i - pixel];
+        const a: i16 = current[i - channels];
         const b: i16 = above[i];
-        const c: i16 = above[i - pixel];
+        const c: i16 = above[i - channels];
         out[i] = current[i] -% @as(u8, @intCast(png_format.paeth(a, b, c)));
     }
 }
@@ -568,7 +567,7 @@ test "strips copy a staged row that its source reuses" {
     var out: Writer.Allocating = .init(allocator);
     defer out.deinit();
     try png_format.writeHeader(zlib.chunk, &out.writer, width, height, .rgba);
-    try encodeStrips(null, allocator, image.size(), Source{ .image = image, .reused = &reused }, &out.writer, false, 1 + width * @sizeOf(value.Pixel), 1);
+    try encodeStrips(null, allocator, image.size(), Source{ .image = image, .reused = &reused }, &out.writer, false, 1 + width * channels, 1);
     try zlib.chunk(&out.writer, png_format.iend_type, "");
     try expectDecodes(allocator, out.written(), image.pixels);
 }
