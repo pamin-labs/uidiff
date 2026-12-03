@@ -200,10 +200,10 @@ fn checkDeclarations(allocator: Allocator, tree: *const Ast, finding: *Finding) 
     try checkContainers(tree, tree.rootDecls(), finding);
 }
 
-/// Source that nests `count` structs inside the file.
-fn nestedStructs(comptime count: usize) [:0]const u8 {
+/// Source whose containers nest `depth` deep, the file counting as one.
+fn nestedToDepth(comptime depth: usize) [:0]const u8 {
     comptime var text: [:0]const u8 = "";
-    inline for (0..count) |_| text = "const S = struct {\n" ++ text ++ "};\n";
+    inline for (1..depth) |_| text = "const S = struct {\n" ++ text ++ "};\n";
     return text;
 }
 
@@ -251,8 +251,8 @@ test "the order check rejects each kind of misplacement" {
         .{ .text = "const a = @import(\"a.zig\");\nconst b = @import(\"b.zig\");\n" },
         .{ .text = "const Member = @import(\"dir/file.zig\").Member;\n" },
         .{ .text = "const file = @import(\"dir/\\x66ile.zig\");\n" },
-        .{ .text = nestedStructs(max_container_depth), .refused = error.NestingTooDeep },
-        .{ .text = nestedStructs(max_container_depth - 1) },
+        .{ .text = nestedToDepth(max_container_depth + 1), .refused = error.NestingTooDeep },
+        .{ .text = nestedToDepth(max_container_depth) },
         .{ .text = "const std = @import(\"std\");\nconst a = @import(\"a.zig\");\nconst B = struct {};\nconst A = struct { b: B, c: a.C };\nconst max = 1;\nfn init() void {}\npub fn g() void {}\nexport fn h() void {}\nfn f() void {}\ntest {}\n" },
     };
     for (cases) |case| {
