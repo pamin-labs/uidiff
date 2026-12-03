@@ -130,11 +130,11 @@ def main():
         release = temp / "release"
         packages = temp / "node_modules"
         binary = ROOT / "zig-out/bin" / host.binary
-        # The build installs the notices the archives ship beside the binary:
-        # every other file there, except Windows debug info, is one.
-        installed = sorted(
-            path.name for path in binary.parent.iterdir() if path != binary and path.suffix != ".pdb"
-        )
+        # The build installs the notices the archives ship beside the binary.
+        # Every file there whose stem is not the program's is a notice: that
+        # stem covers any target's CLI and its Windows debug info, which Zig's
+        # install step puts beside the executable as <name>.pdb.
+        installed = sorted(path.name for path in binary.parent.iterdir() if path.stem != PROGRAM)
         assert installed == sorted(NOTICES), f"zig-out/bin holds notices {installed}, NOTICES lists {sorted(NOTICES)}"
         # Only the host package is executed. The other archives exercise the artifact layout.
         for target in TARGETS:
