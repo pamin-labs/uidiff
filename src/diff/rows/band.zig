@@ -83,8 +83,7 @@ pub const KeyPair = struct {
 /// Bands from row alignment, and the row keys of both images they pair rows by.
 pub const Aligned = struct {
     bands: []const Band,
-    before: Keys,
-    after: Keys,
+    keys: KeyPair,
 };
 
 /// The first row and the exclusive end of a gap on each side.

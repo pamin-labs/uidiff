@@ -35,12 +35,11 @@ const min_mixed_anchor_rows = 4;
 pub const max_replacement_rows = 64;
 
 /// Places a one-sided element at the best boundary among equivalent row matches.
-pub fn refineElements(before: band.Keys, after: band.Keys, bounds: band.Bounds, bands: []band.Band) void {
+pub fn refineElements(row_keys: *const band.KeyPair, bounds: band.Bounds, bands: []band.Band) void {
     const sample = bounds.sample;
     if (bands.len < 2) return;
     recoverGrowingEdits(sample.*, bounds.scroll_px, bands);
     refineMixedPaths(sample.*, bounds.scroll_px, bands);
-    const row_keys: band.KeyPair = .{ .before = before, .after = after };
     for (bands[0 .. bands.len - 1], bands[1..]) |*row_band, next| {
         if (row_band.mode != .regular or row_band.paired() != 0) continue;
         const side: value.Side = if (row_band.inserted != 0) .after else .before;
@@ -237,7 +236,7 @@ test "growth pairs an edited row head with its displaced body" {
         .{ .before = 70, .after = 70, .removed = 32, .inserted = 72 },
         .{ .before = 102, .after = 142, .removed = 78, .inserted = 78 },
     };
-    refineElements(&before_keys, &after_keys, .{ .scroll_px = 2, .replacement_rows = 24, .sample = &.{ .pair = .{ .before = before.view, .after = after.view }, .columns = .{ .x = 0, .width = 200 } } }, &bands);
+    refineElements(&.{ .before = &before_keys, .after = &after_keys }, .{ .scroll_px = 2, .replacement_rows = 24, .sample = &.{ .pair = .{ .before = before.view, .after = after.view }, .columns = .{ .x = 0, .width = 200 } } }, &bands);
     try std.testing.expectEqual(@as(usize, 0), bands[1].removed);
     try std.testing.expectEqual(@as(usize, 40), bands[1].inserted);
     try std.testing.expectEqual(@as(usize, 110), bands[2].after);
@@ -266,7 +265,7 @@ test "an inserted row precedes the moved recolor in an ambiguous alignment" {
         .{ .before = 90, .after = 40, .removed = 0, .inserted = 70 },
         .{ .before = 90, .after = 110, .removed = 12, .inserted = 12 },
     };
-    refineElements(&before_keys, &after_keys, .{
+    refineElements(&.{ .before = &before_keys, .after = &after_keys }, .{
         .scroll_px = 4,
         .replacement_rows = 48,
         .sample = &.{ .pair = .{ .before = before.view, .after = after.view }, .columns = .{ .x = 0, .width = 120 } },
