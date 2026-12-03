@@ -1,4 +1,4 @@
-//! Device-pixel indexes and the viewport shared by region rules.
+//! Device-pixel indexes, the viewport and box overlap shared by region rules.
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -16,6 +16,14 @@ pub fn sameSize(pair: value.Pair) bool {
 pub fn viewport(pair: value.Pair) ?value.Box {
     if (!sameSize(pair)) return null;
     return .fromPixels(0, 0, pair.before.width, pair.before.height);
+}
+
+/// Returns how far two boxes overlap along `axis`. A negative result is the
+/// gap between them.
+pub fn overlapAlong(axis: value.Axis, a: value.Box, b: value.Box) f64 {
+    const a_first, const a_end = axis.extent(a);
+    const b_first, const b_end = axis.extent(b);
+    return @min(a_end, b_end) - @max(a_first, b_first);
 }
 
 inline fn directIndex(coordinate: f64) usize {

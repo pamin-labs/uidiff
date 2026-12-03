@@ -55,8 +55,8 @@ fn betweenDividers(pair: value.Pair, before_a: Box, before_b: Box, after_a: Box,
 
 fn lineNeighbors(a: Box, b: Box, max_height: f64) bool {
     const tallest = @max(a.height, b.height);
-    const overlap = @min(a.bottom(), b.bottom()) - @max(a.y, b.y);
-    const gap_px = @max(a.x, b.x) - @min(a.right(), b.right());
+    const overlap = device.overlapAlong(.row, a, b);
+    const gap_px = -device.overlapAlong(.column, a, b);
     return tallest <= max_height and overlap >= line_overlap * @min(a.height, b.height) and gap_px <= line_gap_factor * tallest;
 }
 

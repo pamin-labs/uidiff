@@ -92,8 +92,8 @@ noinline fn commonCard(a: Region, b: Region, pair: value.Pair, scale: value.Scal
     const after_a = a.after orelse return null;
     const after_b = b.after orelse return null;
     if (!std.meta.eql(before_a, after_a) or !std.meta.eql(before_b, after_b)) return null;
-    const overlap = @min(before_a.right(), before_b.right()) - @max(before_a.x, before_b.x);
-    const gap_px = @max(before_a.y, before_b.y) - @min(before_a.bottom(), before_b.bottom());
+    const overlap = device.overlapAlong(.column, before_a, before_b);
+    const gap_px = -device.overlapAlong(.row, before_a, before_b);
     if (overlap <= 0 or gap_px < 0 or gap_px > scale.toDevice(stack_gap)) return null;
     const ink = Box.unite(before_a, before_b).?;
     const max_height = scale.toDevice(compact_card_height);
@@ -131,7 +131,7 @@ fn stacked(a: Region, b: Region, pair: value.Pair, max_gap_px: f64) bool {
     const box_a = a.before orelse a.after orelse return false;
     const box_b = b.before orelse b.after orelse return false;
     const image = if (a.before != null) pair.before else pair.after;
-    const shared = @min(box_a.right(), box_b.right()) - @max(box_a.x, box_b.x);
+    const shared = device.overlapAlong(.column, box_a, box_b);
     if (shared < stack_overlap * @min(box_a.width, box_b.width)) return false;
     const upper, const lower = if (box_a.y <= box_b.y) .{ box_a, box_b } else .{ box_b, box_a };
     const gap_px = lower.y - upper.bottom();
