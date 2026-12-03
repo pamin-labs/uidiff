@@ -605,7 +605,7 @@ test "panoramic sheets use bounded overviews and merge overlapping focus crops" 
     try std.testing.expectEqual(before.source.width, before.target.width);
     try std.testing.expectEqual(before.source.height, before.target.height);
     try std.testing.expect(after.target.x > before.target.right());
-    try std.testing.expectEqualStrings(copy.before ++ " | x 250-1180", first.captions.get(.before).bytes());
+    try std.testing.expectEqualStrings(std.fmt.comptimePrint(copy.focus_format, .{ copy.before, 250, 1180 }), first.captions.get(.before).bytes());
     const shrunk = plan.focuses[2].crops.get(.after).?;
     try std.testing.expectEqual(@as(usize, geometry.focus_slot_width), shrunk.target.width);
     try std.testing.expect(shrunk.target.height < shrunk.source.height);
@@ -635,7 +635,7 @@ test "wide removed strips get distinct focus badges and a scaled caption" {
     try std.testing.expect(!first.overlaps(second));
     try std.testing.expect(!first.overlaps(plan.details[1].focusMarks().marks.get(.before).?));
     try std.testing.expect(!second.overlaps(plan.details[0].focusMarks().marks.get(.before).?));
-    try std.testing.expect(std.mem.indexOf(u8, plan.focuses[0].captions.get(.before).bytes(), "scaled 35%") != null);
+    try std.testing.expectEqualStrings(std.fmt.comptimePrint(copy.scaled_focus_format, .{ copy.before, 0, 3400, 35 }), plan.focuses[0].captions.get(.before).bytes());
 }
 
 test "a move too small to draw a ribbon leaves the gutter to badges" {
