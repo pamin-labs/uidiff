@@ -7,6 +7,17 @@ const Size = value.Size;
 const Box = value.Box;
 const Region = value.Region;
 
+/// How absorb joins boxes of different kinds, which differ in the sides they
+/// hold.
+const Kinds = enum {
+    /// Joined only within half the gap, so a nearby edit of another kind
+    /// stays its own region.
+    apart,
+    /// Joined within the whole gap, as boxes of one kind are: expand and the
+    /// last pass at the widest gap make room this way.
+    across,
+};
+
 /// Accumulates nearby boxes in caller-provided scratch space.
 pub const Collector = struct {
     boxes: []candidate.Candidate,
@@ -21,7 +32,6 @@ pub const Collector = struct {
     max_gap_px: f64,
     /// Minimum changed pixels in a merged region, from minPixels.
     min_pixels: usize = min_region_pixels,
-    expanding: bool = false,
 
     /// Initializes collection over caller-owned storage and validated image
     /// dimensions. Asserts storage is not empty and gap_px is not negative
@@ -71,19 +81,19 @@ pub const Collector = struct {
     /// Adds a region supported by the given changed pixels; returns whether it
     /// is stored and meets the reporting minimum.
     pub fn addPixels(self: *Collector, region: Region, pixels: usize) bool {
-        var box = self.absorb(.{ .region = region, .pixels = @min(pixels, self.min_pixels) });
+        var box = self.absorb(.apart, .{ .region = region, .pixels = @min(pixels, self.min_pixels) });
         if (self.count == self.boxes.len) self.discardSparse();
         while (self.count == self.boxes.len) {
             const widest = self.gap_px >= self.max_gap_px;
             self.expand();
-            box = self.absorb(box);
+            box = self.absorb(.apart, box);
             // At the widest gap, stored boxes of different kinds that share no
             // side can still fill the storage, and no further pass would make
             // room. Stored boxes are never sparse, so a box that is not sparse
             // joins one of them across kinds, as expand does. A sparse box that
             // still finds no room is dropped, as growGap would drop it.
             if (widest and self.count == self.boxes.len) {
-                box = self.absorbAcrossKinds(box);
+                box = self.absorb(.across, box);
                 if (self.count == self.boxes.len) {
                     std.debug.assert(box.pixels < self.min_pixels);
                     return false;
@@ -117,7 +127,7 @@ pub const Collector = struct {
         return @divCeil(size.width, gap_px + 1) * @divCeil(size.height, gap_px + 1);
     }
 
-    fn absorb(self: *Collector, incoming: candidate.Candidate) candidate.Candidate {
+    fn absorb(self: *Collector, comptime kinds: Kinds, incoming: candidate.Candidate) candidate.Candidate {
         var box = incoming;
         var i: usize = 0;
         while (i < self.count) {
@@ -128,7 +138,7 @@ pub const Collector = struct {
             const b = other.region;
             const same_kind = (a.before == null) == (b.before == null) and (a.after == null) == (b.after == null);
             const supported_gap = if (box.pixels < self.min_pixels or other.pixels < self.min_pixels) @min(self.gap_px, evidence_gap_px) else self.gap_px;
-            const gap_px = if (!same_kind and !self.expanding) @min(supported_gap, self.gap_px / 2) else supported_gap;
+            const gap_px = if (!same_kind and kinds == .apart) @min(supported_gap, self.gap_px / 2) else supported_gap;
             if (nearby(box.region.before, other.region.before, gap_px) or nearby(box.region.after, other.region.after, gap_px)) {
                 candidate.unite(&box.region, other.region);
                 box.pixels = @min(self.min_pixels, box.pixels + other.pixels);
@@ -139,22 +149,14 @@ pub const Collector = struct {
         return box;
     }
 
-    fn absorbAcrossKinds(self: *Collector, incoming: candidate.Candidate) candidate.Candidate {
-        self.expanding = true;
-        defer self.expanding = false;
-        return self.absorb(incoming);
-    }
-
     fn expand(self: *Collector) void {
         // The maximum spans either image. At that gap all boxes sharing a
         // side merge, leaving at most one box per side.
         self.gap_px = if (self.gap_px < 0.5) std.math.frexp(self.gap_px).significand else @min(self.gap_px * 2, self.max_gap_px);
-        self.expanding = true;
-        defer self.expanding = false;
         const input = self.boxes[0..self.count];
         self.count = 0;
         for (input) |region| {
-            const box = self.absorb(region);
+            const box = self.absorb(.across, region);
             self.boxes[self.count] = box;
             self.count += 1;
         }
