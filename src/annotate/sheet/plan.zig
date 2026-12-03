@@ -289,6 +289,7 @@ fn planRibbons(allocator: Allocator, moves: []const Move, details: []const Detai
                 Text.format(copy.shift_format, .{displacement}) });
         }
     };
+    // realloc rather than toOwnedSlice: measured smaller; see PR #112.
     const kept = try allocator.realloc(storage, planned_ribbons.items.len);
     std.sort.heap(Ribbon, kept, {}, earlierRibbonEnd);
     ribbons.placeLabels(kept, pane_layout, panes);
@@ -303,6 +304,7 @@ fn planRevealed(allocator: Allocator, revealed: []const value.Revealed, pane: Sh
         const frame = offsetMark(content.after, pane, size) orelse continue;
         frames.appendAssumeCapacity(frame);
     }
+    // realloc rather than toOwnedSlice, as in planRibbons.
     return allocator.realloc(storage, frames.items.len);
 }
 
