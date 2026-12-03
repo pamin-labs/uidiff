@@ -10,9 +10,9 @@ pub const MainError = std.process.Args.ToSliceError || uidiff.FileCompareError |
 
 /// Per-round timings of each stage, in milliseconds.
 const Stages = struct {
-    decode: [rounds]f64 = undefined,
-    compare: [rounds]f64 = undefined,
-    sheet: [rounds]f64 = undefined,
+    decode_ms: [rounds]f64 = undefined,
+    compare_ms: [rounds]f64 = undefined,
+    sheet_ms: [rounds]f64 = undefined,
     /// The annotated sheet's encoded size in bytes.
     sheet_bytes: usize = 0,
 };
@@ -65,9 +65,9 @@ pub fn main(init: std.process.Init) MainError!void {
         .workload = args[1],
         .clock = if (clock == .cpu_process) .cpu else .wall,
         .rounds = rounds,
-        .decode_ms = median(&stages.decode),
-        .compare_ms = median(&stages.compare),
-        .sheet_ms = median(&stages.sheet),
+        .decode_ms = median(&stages.decode_ms),
+        .compare_ms = median(&stages.compare_ms),
+        .sheet_ms = median(&stages.sheet_ms),
         .sheet_bytes = stages.sheet_bytes,
         .pipeline_ms = median(&pipeline_ms),
         .peak_rss_bytes = peakRss(),
@@ -84,7 +84,7 @@ fn measureStages(io: Io, clock: Io.Clock, allocator: std.mem.Allocator, before_p
     var encoded: Io.Writer.Allocating = .init(allocator);
     defer encoded.deinit();
 
-    for (&stages.decode, &stages.compare) |*decode_ms, *compare_ms| {
+    for (&stages.decode_ms, &stages.compare_ms) |*decode_ms, *compare_ms| {
         const start = Io.Clock.Timestamp.now(io, clock);
         var before = try uidiff.decode(allocator, before_bytes, uidiff.max_decode_bytes);
         defer before.deinit();
@@ -105,7 +105,7 @@ fn measureStages(io: Io, clock: Io.Clock, allocator: std.mem.Allocator, before_p
     defer after.deinit();
     var result = try uidiff.compare(allocator, .{ .before = before.image, .after = after.image }, options);
     defer result.deinit(allocator);
-    for (&stages.sheet) |*sheet_ms| {
+    for (&stages.sheet_ms) |*sheet_ms| {
         encoded.clearRetainingCapacity();
         const sheet_start = Io.Clock.Timestamp.now(io, clock);
         try uidiff.encodeSheet(io, allocator, .{ .before = before.image, .after = after.image }, result.findings(), &encoded.writer);

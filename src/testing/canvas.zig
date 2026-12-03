@@ -163,8 +163,8 @@ pub fn Painters(comptime Image: type) type {
                             if (@abs(distance) < 6 * samples) covered += 1;
                         }
                     }
-                    const grey: u8 = @intCast((255 * (samples * samples - covered) + samples * samples / 2) / (samples * samples));
-                    pixel.* = .{ grey, grey, grey, 255 };
+                    const gray: u8 = @intCast((255 * (samples * samples - covered) + samples * samples / 2) / (samples * samples));
+                    pixel.* = .{ gray, gray, gray, 255 };
                 }
             }
             return page;
