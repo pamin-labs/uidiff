@@ -46,7 +46,7 @@ const shift_min_pixels = 16;
 
 /// Joins the retained boxes that together describe a single visible edit.
 /// Applies to more than one candidate. Asserts count is within storage.
-pub noinline fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize) usize {
+pub fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize) usize {
     std.debug.assert(count <= storage.len);
     if (count <= 1) return count;
     const boxes = storage[0..count];
@@ -190,7 +190,7 @@ noinline fn shiftedSideways(a: Region, b: Region, pair: value.Pair) bool {
     return false;
 }
 
-noinline fn shiftEvidence(before_row: []const value.Pixel, after_row: []const value.Pixel, start: usize, end: usize, source: usize, stride: usize) struct { changed: usize, explained: usize, same: usize } {
+fn shiftEvidence(before_row: []const value.Pixel, after_row: []const value.Pixel, start: usize, end: usize, source: usize, stride: usize) struct { changed: usize, explained: usize, same: usize } {
     const original = before_row[start..end];
     const shifted = before_row[source..][0..original.len];
     const current = after_row[start..end];

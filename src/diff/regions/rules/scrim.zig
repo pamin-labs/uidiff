@@ -14,12 +14,12 @@ pub const Scrim = struct {
     }
 
     /// Reports whether the pixel matches the predicted shade within rounding.
-    pub noinline fn matches(self: Scrim, before: value.Pixel, after: value.Pixel) bool {
+    pub fn matches(self: Scrim, before: value.Pixel, after: value.Pixel) bool {
         return value.bothOpaque(before, after) and self.residual(before, after) <= rounding;
     }
 
     /// Reports whether a pixel matches additional shadow on the predicted shade.
-    pub noinline fn shadow(self: Scrim, before: value.Pixel, after: value.Pixel) bool {
+    pub fn shadow(self: Scrim, before: value.Pixel, after: value.Pixel) bool {
         if (!value.bothOpaque(before, after)) return false;
         const predicted = self.predict(before);
         const actual = tone(after);

@@ -99,7 +99,7 @@ pub fn closesRoundedPanel(image: Image, ink: ColumnRange, y: usize, pitch: usize
         followsCorner(image, y, edge.right - 1, edge.color, reach, .right);
 }
 
-noinline fn followsCorner(image: Image, y: usize, start: usize, ink: Pixel, reach: usize, flank: Flank) bool {
+fn followsCorner(image: Image, y: usize, start: usize, ink: Pixel, reach: usize, flank: Flank) bool {
     var traced_dx: usize = 0;
     var gap: usize = 0;
     var vertical: usize = 0;

@@ -96,7 +96,7 @@ fn panelBounds(pair: value.Pair, shade: scrim.Scrim) ?value.PixelRect {
 }
 
 // Takes a validated ray from a pixel to its row or column boundary.
-noinline fn scrimReach(pair: value.Pair, shade: scrim.Scrim, origin: usize, extent: usize, step: isize) usize {
+fn scrimReach(pair: value.Pair, shade: scrim.Scrim, origin: usize, extent: usize, step: isize) usize {
     var pos: isize = @intCast(origin);
     for (0..extent) |distance| {
         pos += step;
@@ -106,7 +106,7 @@ noinline fn scrimReach(pair: value.Pair, shade: scrim.Scrim, origin: usize, exte
     return extent;
 }
 
-noinline fn fitScrim(pair: value.Pair) ?scrim.Scrim {
+fn fitScrim(pair: value.Pair) ?scrim.Scrim {
     if (pair.before.width < min_scrim_extent_px or pair.before.height < min_scrim_extent_px) return null;
     // Sample through the outer page bands so low-contrast viewport chrome
     // cannot determine the transmission for high-contrast content.
