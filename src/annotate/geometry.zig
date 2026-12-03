@@ -88,8 +88,8 @@ pub const PaneLayout = struct {
         else if (source_width > limit)
             .{ limit, source_width }
         else
-            .{ @min(@divCeil(min_preview_side, shortest), limit / source_width, max_preview_height / source_height), 1 };
-        const view_width = @max(1, source_width * scale[0] / scale[1]);
+            .{ @min(@divCeil(min_preview_side, shortest), @divFloor(limit, source_width), @divFloor(max_preview_height, source_height)), 1 };
+        const view_width = @max(1, @divFloor(source_width * scale[0], scale[1]));
         return .{
             .percent = if (panoramic) 100 else @min(max_ui_percent, @max(100, divRound(view_width * 100, ui_base_width))),
             .numerator = scale[0],
@@ -105,7 +105,7 @@ pub const PaneLayout = struct {
 
     /// Projects a device coordinate into preview pixels.
     pub fn toPreview(self: PaneLayout, n: usize) usize {
-        return n * self.numerator / self.denominator;
+        return @divFloor(n * self.numerator, self.denominator);
     }
 
     /// Returns the scaled dimensions of a source pane.
@@ -115,10 +115,10 @@ pub const PaneLayout = struct {
             .panoramic => {
                 if (size.width * overview_max_height >= size.height * overview_width) return .{
                     .width = overview_width,
-                    .height = @max(1, size.height * overview_width / size.width),
+                    .height = @max(1, @divFloor(size.height * overview_width, size.width)),
                 };
                 return .{
-                    .width = @max(1, size.width * overview_max_height / size.height),
+                    .width = @max(1, @divFloor(size.width * overview_max_height, size.height)),
                     .height = overview_max_height,
                 };
             },
@@ -140,7 +140,7 @@ pub const PaneLayout = struct {
     }
 
     fn gutterFor(self: PaneLayout, before: usize, after: usize) usize {
-        return @max(min_gutter, @min(self.toSheet(gutter), @min(before, after) / 4));
+        return @max(min_gutter, @min(self.toSheet(gutter), @divFloor(@min(before, after), 4)));
     }
     fn extent(self: PaneLayout, n: usize) usize {
         return @max(1, self.toPreview(n));
@@ -227,7 +227,8 @@ pub const overview_caption_gap = 64;
 const focus_gap = 40;
 
 /// Width reserved for one pane of a panoramic focus row.
-pub const focus_slot_width = (overview_width - focus_gap) / 2;
+// The two slots and the gap between them fill the overview width.
+pub const focus_slot_width = @divExact(overview_width - focus_gap, 2);
 
 /// Space reserved above a focus crop for its caption.
 pub const focus_caption_height = 36;
@@ -249,7 +250,7 @@ pub fn divRound(numerator: anytype, denominator: @TypeOf(numerator)) @TypeOf(num
 /// sampling rule of panes, close-ups and leader checks. `at` may equal
 /// target_length, giving source_length. target_length is positive.
 pub fn sampleAt(at: usize, source_length: usize, target_length: usize) usize {
-    return at * source_length / target_length;
+    return @divFloor(at * source_length, target_length);
 }
 
 /// Returns the sheet row height rows below top, or SheetTooLarge when that
@@ -285,8 +286,8 @@ pub fn offsetMark(box: ?PixelRect, pane: SheetRect, size: Size) ?SheetRect {
 /// Projects a source rectangle onto the sheet, clipping to the shown window.
 pub fn mapMark(region: PixelRect, source: PixelRect, pane: SheetRect) ?SheetRect {
     if (!region.overlaps(source)) return null;
-    const left = (region.x -| source.x) * pane.width / source.width;
-    const top = (region.y -| source.y) * pane.height / source.height;
+    const left = @divFloor((region.x -| source.x) * pane.width, source.width);
+    const top = @divFloor((region.y -| source.y) * pane.height, source.height);
     const right = (@min(region.right(), source.right()) - source.x) * pane.width;
     const bottom = (@min(region.bottom(), source.bottom()) - source.y) * pane.height;
     // source is never empty: it is a whole image that passed Image.valid

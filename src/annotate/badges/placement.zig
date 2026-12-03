@@ -24,7 +24,7 @@ pub fn placeOutside(mark: SheetRect, bounds: SheetRect, diameter: usize, obstacl
 pub fn centeredAlong(axis: Axis, mark: SheetRect, lane: SheetRect, diameter: usize) usize {
     const low, const lane_end = axis.extent(lane);
     const first, const end = axis.extent(mark);
-    return std.math.clamp((first + (end - first) / 2) -| (diameter / 2), low, lane_end - diameter);
+    return std.math.clamp((first + @divFloor(end - first, 2)) -| @divFloor(diameter, 2), low, lane_end - diameter);
 }
 
 fn placeWithin(mark: SheetRect, bounds: SheetRect, diameter: usize, obstacles: []const SheetRect, limit: usize) ?SheetRect {
@@ -52,8 +52,8 @@ fn placeWithin(mark: SheetRect, bounds: SheetRect, diameter: usize, obstacles: [
         // across columns.
         for ([_]Axis{ .column, .row, .column, .row }, 0..) |axis, side| {
             const low, const high, const cross_low, const cross_high, const edge, const points = switch (axis) {
-                .column => .{ low_x, max_x, low_y, max_y, sides_y[side / 2], xs },
-                .row => .{ low_y, max_y, low_x, max_x, sides_x[side / 2], ys },
+                .column => .{ low_x, max_x, low_y, max_y, sides_y[@divFloor(side, 2)], xs },
+                .row => .{ low_y, max_y, low_x, max_x, sides_x[@divFloor(side, 2)], ys },
             };
             const at = if (clamp_edges) std.math.clamp(edge, cross_low, cross_high) else edge;
             for (points) |point| {
@@ -82,7 +82,7 @@ fn placeWithin(mark: SheetRect, bounds: SheetRect, diameter: usize, obstacles: [
 
 fn axisEdge(obstacles: []const SheetRect, i: usize, min: isize, max: isize, diameter: isize, axis: Axis) isize {
     if (i < 2) return if (i == 0) min else max;
-    const first, const end = extent(obstacles[(i - 2) / 2], axis);
+    const first, const end = extent(obstacles[@divFloor(i - 2, 2)], axis);
     return std.math.clamp(if (i % 2 == 0) first - diameter else end, min, max);
 }
 

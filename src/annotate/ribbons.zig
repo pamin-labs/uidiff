@@ -174,7 +174,7 @@ pub fn drawGutter(line: Line, y: usize, pane_layout: PaneLayout, panes: geometry
     const overlap = @min(before_height, after_height);
     if (y >= overlap and before_height != after_height) {
         const height_difference = @max(before_height, after_height) - overlap;
-        const tail_width = (height_difference - (y - overlap)) * width / height_difference;
+        const tail_width = @divFloor((height_difference - (y - overlap)) * width, height_difference);
         if (after_height > before_height) {
             line.fill(x + width - tail_width, x + width, insert_band);
         } else {
@@ -203,14 +203,14 @@ fn findLabelPlace(move: PreviewMove, width: usize, box: LabelBox) ?LabelPlace {
     std.debug.assert(box.width > 0);
     const ribbon_height = shift + height;
     if (ribbon_height < box.height) return null;
-    const centered = (ribbon_height - box.height) / 2;
+    const centered = @divFloor(ribbon_height - box.height, 2);
     // A single signed value leaves space on either side of the ribbon.
     if (height >= box.height) {
         const first = edgeColumn((centered + box.height) -| height, shift, width);
         const end = edgeColumn(centered + 1, shift, width);
         if (end >= first + box.width + 2 * box.margin) {
             const left = move.gutterColumns(first, end, width).x;
-            return .{ .rows = .{ .y = low + centered, .height = box.height }, .column = left + (end - first - box.width) / 2 };
+            return .{ .rows = .{ .y = low + centered, .height = box.height }, .column = left + @divFloor(end - first - box.width, 2) };
         }
     }
     // The wedge lies past the leading edge, so the label keeps to its near
@@ -219,7 +219,7 @@ fn findLabelPlace(move: PreviewMove, width: usize, box: LabelBox) ?LabelPlace {
     if (room > width) return null;
     // room <= width keeps the first clearing row at or above the ribbon's
     // last leading-edge row.
-    const clearing = (room - 1) * shift / (width - 1);
+    const clearing = @divFloor((room - 1) * shift, width - 1);
     std.debug.assert(clearing <= shift);
     const local = @max(centered, clearing);
     if (local + box.height > ribbon_height) return null;
@@ -366,8 +366,8 @@ test "a label beside a ribbon keeps the centered row when the leading edge alrea
     const shift = 1000;
     const height = box.height;
     const move = testMove(0, shift, height);
-    const centered = (shift + height - box.height) / 2;
-    try std.testing.expect(centered > (box.width + 2 * box.margin - 1) * shift / (width - 1));
+    const centered = @divFloor(shift + height - box.height, 2);
+    try std.testing.expect(centered > @divFloor((box.width + 2 * box.margin - 1) * shift, width - 1));
     const place = labelPlace(move, width, box) orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(centered, place.rows.y);
     // The band is too narrow at that row, so the label sits beside it.

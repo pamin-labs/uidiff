@@ -310,7 +310,7 @@ test "the streaming gutter connects shifted rows and shows the insertion wedge" 
     try std.testing.expectEqual(moved_band, in_wedge[x + 10]);
     try std.testing.expectEqual(insert_band, in_wedge[x + gap - 10]);
     const fixed = rows.row(rows.plan.panes.get(.before).y + rows.plan.pane_layout.toPreview(125), storage);
-    try std.testing.expectEqual(stationary, fixed[x + gap / 2]);
+    try std.testing.expectEqual(stationary, fixed[x + @divFloor(gap, 2)]);
 }
 
 test "revealed content gets a neutral frame on the after pane and a legend entry" {
@@ -333,7 +333,7 @@ test "revealed content gets a neutral frame on the after pane and a legend entry
     const storage = try allocator.alloc(Pixel, rows.plan.size.width);
     defer allocator.free(storage);
     // The frame's left stroke crosses the middle row of the marked rows.
-    const line = rows.row(frame.y + frame.height / 2, storage);
+    const line = rows.row(frame.y + @divFloor(frame.height, 2), storage);
     const tint = Mark.revealed.tint();
     var found = false;
     for (line[after.x .. frame.x + 1]) |pixel| found = found or std.meta.eql(pixel, tint);
@@ -382,7 +382,7 @@ test "panoramic focus rows close the crop outline and mark frames below the crop
     const mark = rows.plan.details[0].focusMarks().marks.get(.after).?;
     try std.testing.expectEqual(crop.bottom(), mark.bottom());
     try std.testing.expectEqual(outline_gray, rows.row(crop.bottom(), storage)[crop.x + 10]);
-    const middle = mark.x + mark.width / 2;
+    const middle = mark.x + @divFloor(mark.width, 2);
     try std.testing.expectEqual(white, rows.row(mark.bottom() + mark_overhang - 1, storage)[middle]);
     try std.testing.expectEqual(page, rows.row(crop.bottom() + focus_reach_below, storage)[middle]);
     // drawFocus draws only the first window a row falls in, so the reach
@@ -407,7 +407,7 @@ test "the pane shadow's last row is drawn when its scaled parts round up" {
     const pane = rows.plan.panes.get(.before);
     // drawPane offsets the outermost tone by its spread and its drop, each scaled on its own.
     const last = pane.bottom() + pane_layout.toSheet(pane_shadow_spreads[0]) + pane_layout.toSheet(pane_shadow_drop) - 1;
-    try std.testing.expectEqual(palette.pane_shadow[0], rows.row(last, storage)[pane.x + pane.width / 2]);
+    try std.testing.expectEqual(palette.pane_shadow[0], rows.row(last, storage)[pane.x + @divFloor(pane.width, 2)]);
 }
 
 test {
