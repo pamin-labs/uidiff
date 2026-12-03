@@ -5,29 +5,29 @@ const types = @import("detail/types.zig");
 const crops = @import("detail/crops.zig");
 const focus = @import("detail/focus.zig");
 
-/// One numbered region's marks, badges and how its detail is shown.
+/// The plan for one numbered region: its overview marks, badges and close-up or focus view.
 pub const Detail = types.Detail;
-/// A detail's own close-up row or its marks on a shared focus window.
+/// Close-ups on a side-by-side sheet, marks on a shared focus window on a panoramic one.
 pub const View = types.View;
-/// A detail row's paired close-up crops and the sheet rows it covers.
+/// A side-by-side detail's crops, one per side, and the sheet rows they take.
 pub const CloseUps = types.CloseUps;
-/// A positioned badge, with a leader only when its route is clear.
+/// Where a badge landed: nowhere, alone, or joined to its mark by a leader whose route is clear.
 pub const Badge = types.Badge;
-/// Maximum detail column width.
+/// Widest a close-up may be, in base units; the plan scales it to sheet pixels.
 pub const max_crop_width = crops.max_crop_width;
-/// Plans both close-up crops at the largest common zoom that fits.
+/// Plans both sides' crops at one zoom, the largest that fits each slot, so both show at one scale.
 pub const cropPair = crops.cropPair;
-/// A close-up crop's sheet height with its border above and below.
+/// Sheet rows a close-up takes, counting its border above and below.
 pub const framedHeight = crops.framedHeight;
-/// Draws one row of a close-up crop, or its absent-side label.
+/// Draws one sheet row of a close-up, or of the label saying the region is not on that side.
 pub const drawDetail = crops.drawDetail;
-/// Draws one row of a mapped crop without allocating pixels.
+/// Draws one sheet row of a crop, sampled straight from the source image without a copy.
 pub const drawCrop = crops.drawCrop;
-/// A grouped pair of source windows and their planned sheet crops.
+/// One panoramic focus row: the merged source windows of nearby changes and their crops.
 pub const Focus = focus.Focus;
-/// The source window with CSS-pixel context around a reported region.
+/// A region's source window, widened by context in CSS pixels; null without a box or off the image.
 pub const focusWindow = focus.focusWindow;
-/// Groups overlapping source windows and lays out the focus rows.
+/// Merges focus windows that overlap, lays out their rows from start and returns the next free row.
 pub const layoutFocus = focus.layoutFocus;
 
 test {

@@ -13,13 +13,13 @@ const SharedAllocator = @import("pipeline/shared_allocator.zig").SharedAllocator
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
 
-/// The files one comparison reads and writes.
+/// Paths of both inputs and the optional sheet, borrowed from the caller; root exports it.
 pub const Paths = types.Paths;
-/// Holds the path of the file a failure concerns.
+/// Set on failure to the path at fault, borrowed from Paths, so a caller can name it.
 pub const Diagnostics = types.Diagnostics;
-/// Failures laying out or encoding a streamed comparison sheet.
+/// Errors of encodeSheet: rendering the sheet or encoding its PNG.
 pub const EncodeSheetError = sheet.EncodeError;
-/// Streams a comparison sheet as PNG into a caller-supplied writer.
+/// Streams the sheet's PNG to a writer, byte for byte what compareFiles writes to a file.
 pub const encodeSheet = sheet.encode;
 
 /// Configures the comparison and limits each file decode.

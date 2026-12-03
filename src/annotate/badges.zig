@@ -19,13 +19,13 @@ const focus_slot_width = geometry.focus_slot_width;
 const Allocator = std.mem.Allocator;
 const Image = value.Image;
 
-/// Draws a mark's halo and its badge on one sheet row.
+/// Draws one sheet row of a mark's halo and its badge, with the leader its route allows.
 pub const drawMark = draw.drawMark;
-/// Draws a mark's tinted frame and halo on one sheet row.
+/// Draws one sheet row of a mark's frame, tinted by its kind, inside a white halo.
 pub const drawFrame = draw.drawFrame;
-/// Rows a mark's frame and halo reach beyond its rectangle on each side.
+/// Sheet rows a mark's frame and halo reach past its rectangle on each side.
 pub const mark_overhang = draw.mark_overhang;
-/// Draws one row of a numbered badge.
+/// Draws one sheet row of a badge: a white ring around a disc tinted by kind, and its number.
 pub const drawBadge = draw.drawBadge;
 
 /// Whether the gutter carries an alignment ribbon.
