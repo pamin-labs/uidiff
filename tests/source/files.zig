@@ -83,6 +83,23 @@ pub fn isZig(path: []const u8) bool {
     return std.mem.endsWith(u8, path, ".zig");
 }
 
+/// Reports whether a node is an @import call, whatever its arguments.
+pub fn isImport(tree: *const Ast, node: Ast.Node.Index) bool {
+    var buffer: [2]Ast.Node.Index = undefined;
+    _ = tree.builtinCallParams(&buffer, node) orelse return false;
+    return std.mem.eql(u8, tree.tokenSlice(tree.nodeMainToken(node)), "@import");
+}
+
+/// Returns the string-literal token, as written, of an @import call with
+/// exactly one string-literal argument, or null for any other node.
+pub fn importLiteral(tree: *const Ast, node: Ast.Node.Index) ?[]const u8 {
+    if (!isImport(tree, node)) return null;
+    var buffer: [2]Ast.Node.Index = undefined;
+    const params = tree.builtinCallParams(&buffer, node).?;
+    if (params.len != 1 or tree.nodeTag(params[0]) != .string_literal) return null;
+    return tree.tokenSlice(tree.nodeMainToken(params[0]));
+}
+
 /// Tests whether a normalized source path belongs to a named directory.
 pub fn inDirectory(path: []const u8, directory: []const u8) bool {
     return std.mem.endsWith(u8, directory, "/") and std.mem.startsWith(u8, path, directory);

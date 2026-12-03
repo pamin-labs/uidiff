@@ -80,31 +80,19 @@ fn functionKind(tree: *const Ast, node: Ast.Node.Index) Kind {
 fn isAlias(tree: *const Ast, node: Ast.Node.Index) bool {
     return switch (tree.nodeTag(node)) {
         .field_access => isChain(tree, tree.nodeData(node).node_and_token[0]),
-        else => isImport(tree, node),
+        else => files.isImport(tree, node),
     };
 }
 
 fn isChain(tree: *const Ast, node: Ast.Node.Index) bool {
     var link = node;
     while (tree.nodeTag(link) == .field_access) link = tree.nodeData(link).node_and_token[0];
-    return tree.nodeTag(link) == .identifier or isImport(tree, link);
-}
-
-fn isImport(tree: *const Ast, node: Ast.Node.Index) bool {
-    return switch (tree.nodeTag(node)) {
-        .builtin_call_two, .builtin_call_two_comma => std.mem.eql(u8, tree.tokenSlice(tree.nodeMainToken(node)), "@import"),
-        else => false,
-    };
+    return tree.nodeTag(link) == .identifier or files.isImport(tree, link);
 }
 
 fn importTarget(tree: *const Ast, node: Ast.Node.Index) ?[]const u8 {
     const decl = tree.fullVarDecl(node) orelse return null;
-    const init = decl.ast.init_node.unwrap() orelse return null;
-    var buffer: [2]Ast.Node.Index = undefined;
-    const params = tree.builtinCallParams(&buffer, init) orelse return null;
-    if (!std.mem.eql(u8, tree.tokenSlice(tree.nodeMainToken(init)), "@import") or params.len != 1 or
-        tree.nodeTag(params[0]) != .string_literal) return null;
-    return tree.tokenSlice(tree.nodeMainToken(params[0]));
+    return files.importLiteral(tree, decl.ast.init_node.unwrap() orelse return null);
 }
 
 fn checkImportNames(allocator: Allocator, tree: *const Ast, finding: *Finding) CheckError!void {

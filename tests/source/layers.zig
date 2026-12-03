@@ -344,9 +344,8 @@ fn checkSource(allocator: Allocator, rules: Rules, source: *const Source) !void 
         var buffer: [2]Ast.Node.Index = undefined;
         if (tree.builtinCallParams(&buffer, node)) |params| {
             const name = tree.tokenSlice(tree.nodeMainToken(node));
-            if (std.mem.eql(u8, name, "@import")) {
-                if (params.len != 1 or tree.nodeTag(params[0]) != .string_literal) return error.InvalidImport;
-                const literal = tree.tokenSlice(tree.nodeMainToken(params[0]));
+            if (files.isImport(tree, node)) {
+                const literal = files.importLiteral(tree, node) orelse return error.InvalidImport;
                 const target = try std.zig.string_literal.parseAlloc(allocator, literal);
                 defer allocator.free(target);
                 if (!try allowedImport(allocator, rules, source, node, target)) return error.ForbiddenImport;
