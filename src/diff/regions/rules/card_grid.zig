@@ -60,8 +60,9 @@ fn boxLeftOf(_: void, a: Box, b: Box) bool {
 }
 
 fn shiftedGrid(pair: value.Pair, slots: []const Box, first: usize, end: usize) bool {
-    // Slots are nonempty whole-pixel boxes of one width, so the band holds a
-    // row and a column, and source and target columns are equally wide.
+    // The caller passes nonempty whole-pixel slots of one width, so the band
+    // holds a row and a column, and source and target columns are equally
+    // wide.
     const last = pixel.columnsOf(device.wholePixels(slots[slots.len - 1]));
     if (!pixel.blankBand(pair.after, first, end - first, last)) return false;
     for (slots[1..], slots[0 .. slots.len - 1]) |before_slot, after_slot| {
