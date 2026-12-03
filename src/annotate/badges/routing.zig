@@ -109,17 +109,12 @@ fn adjacentOnPaint(mark: SheetRect, image: Image, crop: Crop, diameter: usize, o
             }
             const gap = candidate.distanceSquared(mark);
             if (gap >= distance or gap > diameter * diameter) continue;
-            if (overlapsAny(candidate, obstacles) or !badgeOnPaint(image, crop, candidate)) continue;
+            if (placement.overlapsAny(candidate, obstacles) or !badgeOnPaint(image, crop, candidate)) continue;
             best = candidate;
             distance = gap;
         }
     }
     return best;
-}
-
-fn overlapsAny(rect: SheetRect, obstacles: []const SheetRect) bool {
-    for (obstacles) |obstacle| if (rect.overlaps(obstacle)) return true;
-    return false;
 }
 
 fn badgeOnPaint(image: Image, crop: Crop, badge_box: SheetRect) bool {
@@ -143,7 +138,7 @@ fn leaderClearance(mark: SheetRect, badge_box: SheetRect, image: Image, crop: Cr
     for (leader.upper_y..leader.lower_y + 1) |y| {
         const columns = leader.columns(mark, y) orelse continue;
         const row_rect: SheetRect = .{ .x = columns.x, .y = y, .width = columns.width, .height = 1 };
-        obstructed = obstructed or overlapsAny(row_rect, obstacles);
+        obstructed = obstructed or placement.overlapsAny(row_rect, obstacles);
         if (!row_rect.overlaps(crop.target)) continue;
         var first = columns.x -| padding;
         var end = columns.end() + padding;
