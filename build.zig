@@ -27,6 +27,17 @@ const Runner = struct {
     imports: []const Build.Module.Import,
     fuzz: bool,
 };
+/// The import names of the named modules the build wires in more than one
+/// place.
+const module_names = struct {
+    const library = "uidiff";
+    const testing = "uidiff_testing";
+    const test_canvas = "uidiff_test_canvas";
+    const fixtures = "fixtures";
+    const png_format = "png_format";
+    const codec_memory = "codec_memory";
+    const cli_options = "cli_options";
+};
 
 // The shipped Zig binary retains runtime safety checks. The C decoders
 // run with UBSan in the checked test build and in fuzzing.
@@ -71,7 +82,7 @@ pub fn build(b: *Build) void {
         std.process.fatal("uidiff requires Debug or ReleaseSafe for Zig code", .{});
     const test_mode = override orelse release orelse .debug;
     const decoders = codecs.addDecoders(b, target);
-    const uidiff = b.addModule("uidiff", libraryOptions(b, target, optimize, decoders, .published));
+    const uidiff = b.addModule(module_names.library, libraryOptions(b, target, optimize, decoders, .published));
     const shipped_codecs = codecs.linkShippedCodecs(b, uidiff, target, x86_simd, .objects);
     // Enable LTO for the Linux musl and Windows release targets.
     const os = target.result.os.tag;
@@ -110,8 +121,8 @@ pub fn build(b: *Build) void {
             // the unwind metadata used by its exception machinery.
             .unwind_tables = if (stripped and target.result.os.tag != .windows) .none else null,
             .imports = &.{
-                .{ .name = "uidiff", .module = cli_library },
-                .{ .name = "cli_options", .module = cli_config },
+                .{ .name = module_names.library, .module = cli_library },
+                .{ .name = module_names.cli_options, .module = cli_config },
             },
         }),
     });
@@ -162,8 +173,8 @@ fn libraryOptions(b: *Build, target: Build.ResolvedTarget, optimize: Optimize, d
             .{ .name = "jpeg_c", .module = decoders.jpeg },
             .{ .name = "webp_c", .module = decoders.webp },
             .{ .name = "zlib_c", .module = decoders.zlib },
-            .{ .name = "codec_memory", .module = decoders.memory },
-            .{ .name = "png_format", .module = decoders.png_format },
+            .{ .name = module_names.codec_memory, .module = decoders.memory },
+            .{ .name = module_names.png_format, .module = decoders.png_format },
             .{ .name = "library_options", .module = options.createModule() },
         }) catch @panic("OOM"),
     };
@@ -173,11 +184,8 @@ fn addCheckedLibrary(b: *Build, target: Build.ResolvedTarget, optimize: Optimize
     const module = b.createModule(libraryOptions(b, target, optimize, decoders, .command));
     codecs.addCheckedDecoders(b, module, target, x86_simd);
     // Only the library's test runners read this; addRequiredTest sets the filters.
-    const defaults = b.addOptions();
-    defaults.addOption([]const []const u8, "filters", &.{});
-    defaults.addOption([]const u8, "selection", required_selection);
-    module.addImport("required_test_options", defaults.createModule());
-    module.addImport("uidiff_test_canvas", b.createModule(.{
+    importRequiredTestOptions(b, module, &.{});
+    module.addImport(module_names.test_canvas, b.createModule(.{
         .root_source_file = b.path("src/testing/canvas.zig"),
         .target = target,
         .optimize = optimize,
@@ -214,16 +222,17 @@ fn addTests(b: *Build, checked: CheckedBuild, install_cli: *Build.Step.InstallAr
             .target = target,
             .optimize = optimize,
             .imports = &.{
-                .{ .name = "uidiff", .module = uidiff },
-                .{ .name = "uidiff_testing", .module = uidiff_testing },
+                .{ .name = module_names.library, .module = uidiff },
+                .{ .name = module_names.testing, .module = uidiff_testing },
             },
         });
         step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = scenarios, .filters = filters })).step);
     }
     if (filter != null) return;
     const inventory = b.addSystemCommand(&.{ "bash", "scripts/count-fuzz-targets.sh" });
-    const fuzz_count = inventory.addOutputFileArg("fuzz-target-count.txt");
-    const fuzz_count_install = b.addInstallFile(fuzz_count, "fuzz-target-count.txt");
+    const fuzz_count_file = "fuzz-target-count.txt";
+    const fuzz_count = inventory.addOutputFileArg(fuzz_count_file);
+    const fuzz_count_install = b.addInstallFile(fuzz_count, fuzz_count_file);
     b.step("fuzz-target-count", "Discover fuzz tests from the compiled runners").dependOn(&fuzz_count_install.step);
     addFuzzInventory(b, inventory, uidiff);
     const fuzz_sources = fuzzSources(b);
@@ -236,14 +245,14 @@ fn addTests(b: *Build, checked: CheckedBuild, install_cli: *Build.Step.InstallAr
         runners.append(b.allocator, .{
             .source = source,
             .optimize = if (styled) .safe else optimize,
-            .imports = if (cli) b.allocator.dupe(Build.Module.Import, &.{.{ .name = "cli_options", .module = cli_config }}) catch @panic("OOM") else &.{},
+            .imports = if (cli) b.allocator.dupe(Build.Module.Import, &.{.{ .name = module_names.cli_options, .module = cli_config }}) catch @panic("OOM") else &.{},
             .fuzz = true,
         }) catch @panic("OOM");
     }
     runners.append(b.allocator, .{
         .source = "tests/decode.zig",
         .optimize = optimize,
-        .imports = b.allocator.dupe(Build.Module.Import, &.{.{ .name = "png_format", .module = decoders.png_format }}) catch @panic("OOM"),
+        .imports = b.allocator.dupe(Build.Module.Import, &.{.{ .name = module_names.png_format, .module = decoders.png_format }}) catch @panic("OOM"),
         .fuzz = false,
     }) catch @panic("OOM");
     for (runners.items) |runner| {
@@ -254,9 +263,9 @@ fn addTests(b: *Build, checked: CheckedBuild, install_cli: *Build.Step.InstallAr
             .target = target,
             .optimize = runner.optimize,
             .imports = &.{
-                .{ .name = "uidiff", .module = tested },
-                .{ .name = "uidiff_testing", .module = fuzz_helpers },
-                .{ .name = "fixtures", .module = fixtures_module },
+                .{ .name = module_names.library, .module = tested },
+                .{ .name = module_names.testing, .module = fuzz_helpers },
+                .{ .name = module_names.fixtures, .module = fixtures_module },
             },
         });
         for (runner.imports) |import| test_module.addImport(import.name, import.module);
@@ -280,7 +289,7 @@ fn addTests(b: *Build, checked: CheckedBuild, install_cli: *Build.Step.InstallAr
         .root_source_file = b.path(bench_source),
         .target = target,
         .optimize = optimize,
-        .imports = &.{.{ .name = "uidiff", .module = uidiff }},
+        .imports = &.{.{ .name = module_names.library, .module = uidiff }},
     }) })).step);
     step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = b.createModule(.{
         .root_source_file = b.path(size_source),
@@ -297,8 +306,8 @@ fn addTestingModule(b: *Build, uidiff: *Build.Module) *Build.Module {
         .optimize = uidiff.optimize,
         // Zig assigns the painter source to one module across both test roots.
         .imports = &.{
-            .{ .name = "uidiff", .module = uidiff },
-            .{ .name = "uidiff_test_canvas", .module = uidiff.import_table.get("uidiff_test_canvas").? },
+            .{ .name = module_names.library, .module = uidiff },
+            .{ .name = module_names.test_canvas, .module = uidiff.import_table.get(module_names.test_canvas).? },
         },
     });
 }
@@ -359,12 +368,18 @@ fn addPngTestGates(b: *Build, target: Build.ResolvedTarget, optimize: Optimize, 
 /// Runs the library tests whose names contain any of the filters, and fails
 /// when a filter selects none.
 fn addRequiredTest(b: *Build, library: *Build.Module, name: []const u8, description: []const u8, required: []const []const u8) void {
-    const options = b.addOptions();
-    options.addOption([]const []const u8, "filters", required);
-    options.addOption([]const u8, "selection", required_selection);
-    library.addImport("required_test_options", options.createModule());
+    importRequiredTestOptions(b, library, required);
     const filters = std.mem.concat(b.allocator, []const u8, &.{ required, &.{required_selection} }) catch @panic("OOM");
     b.step(name, description).dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = library, .filters = filters })).step);
+}
+
+/// Gives a library's test runner the filters src/testing/required.zig
+/// counts the matches of.
+fn importRequiredTestOptions(b: *Build, library: *Build.Module, filters: []const []const u8) void {
+    const options = b.addOptions();
+    options.addOption([]const []const u8, "filters", filters);
+    options.addOption([]const u8, "selection", required_selection);
+    library.addImport("required_test_options", options.createModule());
 }
 
 fn addE2e(b: *Build, target: Build.ResolvedTarget, optimize: Optimize, uidiff: *Build.Module, uidiff_testing: *Build.Module, fixtures_module: *Build.Module, png_format: *Build.Module, install_cli: *Build.Step.InstallArtifact, version: []const u8) void {
@@ -378,11 +393,11 @@ fn addE2e(b: *Build, target: Build.ResolvedTarget, optimize: Optimize, uidiff: *
             .target = target,
             .optimize = optimize,
             .imports = &.{
-                .{ .name = "uidiff", .module = uidiff },
-                .{ .name = "uidiff_testing", .module = uidiff_testing },
-                .{ .name = "fixtures", .module = fixtures_module },
+                .{ .name = module_names.library, .module = uidiff },
+                .{ .name = module_names.testing, .module = uidiff_testing },
+                .{ .name = module_names.fixtures, .module = fixtures_module },
                 .{ .name = "e2e_options", .module = options.createModule() },
-                .{ .name = "png_format", .module = png_format },
+                .{ .name = module_names.png_format, .module = png_format },
             },
         }),
     });
@@ -394,8 +409,9 @@ fn addE2e(b: *Build, target: Build.ResolvedTarget, optimize: Optimize, uidiff: *
 
 fn addBenchmark(b: *Build, target: Build.ResolvedTarget, optimize: Optimize, uidiff: *Build.Module) void {
     const variants = std.json.Stringify.valueAlloc(b.allocator, std.meta.tags(X86Simd), .{}) catch @panic("OOM");
-    const manifest = b.addWriteFiles().add("x86-simd-variants.json", variants);
-    const install_variants = b.addInstallFile(manifest, "x86-simd-variants.json");
+    const variants_file = "x86-simd-variants.json";
+    const manifest = b.addWriteFiles().add(variants_file, variants);
+    const install_variants = b.addInstallFile(manifest, variants_file);
     b.step("bench-variants", "Write the selectable x86 SIMD variants").dependOn(&install_variants.step);
     const bench = b.addExecutable(.{
         .name = "uidiff-bench",
@@ -404,7 +420,7 @@ fn addBenchmark(b: *Build, target: Build.ResolvedTarget, optimize: Optimize, uid
             .target = target,
             .optimize = optimize,
             .strip = optimize != .debug,
-            .imports = &.{.{ .name = "uidiff", .module = uidiff }},
+            .imports = &.{.{ .name = module_names.library, .module = uidiff }},
         }),
     });
     const step = b.step("bench", "Measure fixture decode, compare, sheet, file pipeline, and peak RSS");
@@ -434,8 +450,9 @@ fn addBenchmark(b: *Build, target: Build.ResolvedTarget, optimize: Optimize, uid
         previous = &run.step;
     }
     if (previous) |dependency| step.dependOn(dependency);
-    const list = b.addWriteFiles().add("bench-inputs.tsv", inputs.items);
-    const install_list = b.addInstallFile(list, "bench-inputs.tsv");
+    const inputs_file = "bench-inputs.tsv";
+    const list = b.addWriteFiles().add(inputs_file, inputs.items);
+    const install_list = b.addInstallFile(list, inputs_file);
     b.step("bench-inputs", "Write the fixture workloads used by the benchmark").dependOn(&install_list.step);
 }
 
@@ -447,12 +464,12 @@ fn fixtureGenerator(b: *Build, target: Build.ResolvedTarget, decoders: Decoders)
         .optimize = codecs.fixture_mode,
         .link_libc = true,
         .imports = &.{
-            .{ .name = "uidiff", .module = library },
-            .{ .name = "png_format", .module = decoders.png_format },
+            .{ .name = module_names.library, .module = library },
+            .{ .name = module_names.png_format, .module = decoders.png_format },
         },
     });
     library.linkLibrary(codecs.addFixtureCodecs(b, target, module));
-    module.addImport("codec_memory", decoders.memory);
+    module.addImport(module_names.codec_memory, decoders.memory);
     module.addImport("fixture_cases", b.createModule(.{ .root_source_file = b.path("tests/fixtures/cases.zig") }));
     return b.addExecutable(.{ .name = "uidiff-fixtures", .root_module = module });
 }

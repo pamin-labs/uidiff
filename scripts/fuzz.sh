@@ -7,9 +7,11 @@ mkdir -p "$cache_dir/tmp" "$cache_dir/f"
 # Zig can fail to create its log when the fuzzer starts from a cold cache.
 touch "$cache_dir/tmp/libfuzzer.log"
 run_dir=$(mktemp -d "$cache_dir/tmp/uidiff-fuzz.XXXXXX")
-trap 'rm -f -- "$run_dir/fuzz-target-count.txt" "$run_dir/report.log"; rmdir -- "$run_dir"' EXIT
-zig build fuzz-target-count --prefix "$run_dir"
-expected=$(cat "$run_dir/fuzz-target-count.txt")
+count_dir="$run_dir/count"
+trap 'rm -f -- "$count_dir"/* "$run_dir/report.log"; rmdir -- "$count_dir" "$run_dir"' EXIT
+# The step installs one file, the count, so this script does not name it.
+zig build fuzz-target-count --prefix "$count_dir"
+expected=$(cat "$count_dir"/*)
 # Workers lock a numbered input file, so precreate their cold-cache slots.
 for ((worker=0; worker<expected; worker++)); do
     printf -v input 'in%x' "$worker"
