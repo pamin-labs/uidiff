@@ -8,6 +8,7 @@ const text_lines = @import("text_lines.zig");
 const value = @import("../../../value.zig");
 const cards = @import("../../cards.zig");
 const detect = @import("../../detect.zig");
+const pixel = @import("../../pixel.zig");
 const Scale = value.Scale;
 const Box = value.Box;
 const Region = value.Region;
@@ -102,10 +103,10 @@ noinline fn commonCard(a: Region, b: Region, pair: value.Pair, scale: value.Scal
     const ink_columns: value.ColumnRange = .{ .x = device.index(ink.x), .width = device.index(ink.width) };
     const y: usize = device.index(ink.y);
     const search = cards.CardSearch.compact(ink_columns, max_height, scale.toDevice(card_corner_reach));
-    const before_card = cards.enclosingCard(pair.before, ink_columns, .{ .x = 0, .width = pair.before.width }, y, search) orelse return null;
+    const before_card = cards.enclosingCard(pair.before, ink_columns, pixel.fullWidth(pair.before), y, search) orelse return null;
     if (before_card.bottom() < @as(usize, device.index(ink.bottom())) or
         @as(f64, @floatFromInt(before_card.width)) > max_width) return null;
-    const after_card = cards.enclosingCard(pair.after, ink_columns, .{ .x = 0, .width = pair.after.width }, y, search) orelse return null;
+    const after_card = cards.enclosingCard(pair.after, ink_columns, pixel.fullWidth(pair.after), y, search) orelse return null;
     if (!std.meta.eql(before_card, after_card)) return null;
     return Box.fromRect(before_card);
 }

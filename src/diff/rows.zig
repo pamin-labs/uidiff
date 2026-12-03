@@ -218,7 +218,7 @@ fn sharedBackgrounds(allocator: Allocator, counts: *std.AutoHashMapUnmanaged(u64
 fn localEditWins(edit: recolor.LocalEdit, before: band.Keys, after: band.Keys, backgrounds: *const anchors.Backgrounds, image: Image, distance: usize) bool {
     for (before[edit.end..], after[edit.end..], edit.end..) |before_key, after_key, y| {
         if (before_key != after_key or !backgrounds.isContent(before_key)) continue;
-        if (chrome.inFooterZone(y, before.len) and pixel.blankBand(image, y, 1, .{ .x = 0, .width = image.width })) return false;
+        if (chrome.inFooterZone(y, before.len) and pixel.blankBand(image, y, 1, pixel.fullWidth(image))) return false;
         return edit.cost <= distance + 2 * edit.replacement_rows;
     }
     return false;
