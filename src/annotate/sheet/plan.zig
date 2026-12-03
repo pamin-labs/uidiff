@@ -514,7 +514,7 @@ test "edge badges stay near their numbered boxes and avoid all other marks" {
         .fromPixels(0, 296, 4, 4), .fromPixels(396, 296, 4, 4),
     };
     var regions: [boxes.len]Region = undefined;
-    for (&regions, boxes, 1..) |*r, box, i| r.* = .{ .number = i, .before = box, .after = box };
+    for (&regions, boxes, 1..) |*region, box, i| region.* = .{ .number = i, .before = box, .after = box };
     var plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &regions });
     defer plan.deinit(allocator);
     for (plan.details, 0..) |region_detail, i| {
@@ -608,8 +608,8 @@ test "panoramic sheets use bounded overviews and merge overlapping focus crops" 
     try std.testing.expect(shrunk.target.height < shrunk.source.height);
     for (plan.details) |region_detail| {
         const shown = region_detail.focusMarks();
-        if (region_detail.badges.get(.after).position()) |b| try std.testing.expect(!b.overlaps(region_detail.marks.get(.after).?));
-        if (shown.badges.get(.after).position()) |b| try std.testing.expect(!b.overlaps(shown.marks.get(.after).?));
+        if (region_detail.badges.get(.after).position()) |badge| try std.testing.expect(!badge.overlaps(region_detail.marks.get(.after).?));
+        if (shown.badges.get(.after).position()) |badge| try std.testing.expect(!badge.overlaps(shown.marks.get(.after).?));
     }
 }
 

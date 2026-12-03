@@ -129,14 +129,14 @@ pub const PaneLayout = struct {
     pub fn panes(self: PaneLayout, before: Size, after: Size) SideRects {
         const x = self.toSheet(margin);
         const y = self.toSheet(pane_top);
-        const a = paneRect(x, y, self.preview(before));
+        const before_pane = paneRect(x, y, self.preview(before));
         const after_size = self.preview(after);
-        const b = paneRect(
-            if (self.arrangement == .panoramic) x else a.right() + self.gutterFor(a.width, after_size.width),
-            if (self.arrangement == .panoramic) a.bottom() + overview_caption_gap else y,
+        const after_pane = paneRect(
+            if (self.arrangement == .panoramic) x else before_pane.right() + self.gutterFor(before_pane.width, after_size.width),
+            if (self.arrangement == .panoramic) before_pane.bottom() + overview_caption_gap else y,
             after_size,
         );
-        return .init(.{ .before = a, .after = b });
+        return .init(.{ .before = before_pane, .after = after_pane });
     }
 
     fn gutterFor(self: PaneLayout, before: usize, after: usize) usize {
