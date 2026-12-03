@@ -37,16 +37,16 @@ fn pairCardGrid(boxes: []candidate.Candidate, pass: *const Pass) void {
     const min_extent = scale.toDevice(min_grid_card_extent);
     if (gutter <= 0 or gutter > scale.toDevice(max_grid_gutter) or first.width < min_extent) return;
     const slack = pass.padding_px;
-    var top = first.y;
-    var bottom = first.bottom();
+    var slots_union = first;
     for (row, 0..) |slot, index| {
         if (slot.x != first.x + pitch * @as(f64, @floatFromInt(index)) or slot.width != first.width or
             slot.height < min_extent or @abs(slot.y - first.y) > slack or @abs(slot.bottom() - first.bottom()) > slack) return;
-        top = @min(top, slot.y);
-        bottom = @max(bottom, slot.bottom());
+        slots_union = Box.unite(slots_union, slot).?;
     }
-    const before_to_left = shiftedGrid(pair, row, device.index(top), device.index(bottom));
-    if (!before_to_left and !shiftedGrid(value.reversePair(pair), row, device.index(top), device.index(bottom))) return;
+    // Collector boxes are whole pixels, so their union converts exactly.
+    const band = device.wholePixels(slots_union);
+    const before_to_left = shiftedGrid(pair, row, band.y, band.bottom());
+    if (!before_to_left and !shiftedGrid(value.reversePair(pair), row, band.y, band.bottom())) return;
     // Each translated slot has an exact counterpart. The only unpaired
     // slot is the card at the start of the row, in either direction.
     boxes[0].region = if (before_to_left) .{ .before = first } else .{ .after = first };

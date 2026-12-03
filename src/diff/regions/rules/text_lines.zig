@@ -33,8 +33,10 @@ fn betweenDividers(pair: value.Pair, before_a: Box, before_b: Box, after_a: Box,
     const left: usize = @max(1, @as(usize, device.index(start)));
     const right: usize = device.index(end);
     if (left >= right) return false;
-    const top: usize = device.index(@min(before_a.y, before_b.y, after_a.y, after_b.y));
-    const bottom: usize = device.index(@max(before_a.bottom(), before_b.bottom(), after_a.bottom(), after_b.bottom()));
+    // Collector boxes are whole pixels, so their union converts exactly.
+    const lines = device.wholePixels(Box.unite(Box.unite(before_a, before_b), Box.unite(after_a, after_b)).?);
+    const top = lines.y;
+    const bottom = lines.bottom();
     const height = pair.common().height;
     if (top < divider_context_rows or bottom + divider_context_rows >= height) return false;
     const samples = [_]usize{ top - divider_context_rows, @divFloor(top + bottom, 2), bottom + divider_context_rows };

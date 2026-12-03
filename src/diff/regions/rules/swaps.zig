@@ -38,8 +38,10 @@ fn reciprocalMove(boxes: []candidate.Candidate, move: value.Move, pair: value.Pa
     const inserted = after_region.after orelse return null;
     const pitch = move.shift();
     if (pitch == 0 or move.before.height != pitch or move.after.height != pitch) return null;
-    const x: usize = @min(move.columns.x, @as(usize, device.index(@min(removed.x, inserted.x))));
-    const right: usize = @max(move.columns.end(), @as(usize, device.index(@max(removed.right(), inserted.right()))));
+    // Collector boxes are whole pixels, so their union converts exactly.
+    const ink = device.wholePixels(Box.unite(removed, inserted).?);
+    const x = @min(move.columns.x, ink.x);
+    const right = @max(move.columns.end(), ink.right());
     const upper = @min(move.before.y, move.after.y);
     const cover = Box.fromPixels(x, upper, right - x, 2 * pitch);
     if (!cover.contains(removed) or !cover.contains(inserted)) return null;
