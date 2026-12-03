@@ -132,7 +132,7 @@ fn changedLanes(before: SampledRaster, after: SampledRaster, before_row: []const
 
 // Keep the sparse walk out of the hot mask and share one copy between the
 // classifiers, which a comptime classifier would duplicate.
-noinline fn writeChangedLanes(a: SampledRaster, b: SampledRaster, x: usize, y: usize, policy: change.EdgePolicy, classifier: Classifier, bits: LaneBits, output: *[lanes]mask.Cell) bool {
+noinline fn writeChangedLanes(before: SampledRaster, after: SampledRaster, x: usize, y: usize, policy: change.EdgePolicy, classifier: Classifier, bits: LaneBits, output: *[lanes]mask.Cell) bool {
     @branchHint(.cold);
     output.* = @splat(.clear);
     var remaining = bits;
@@ -141,8 +141,8 @@ noinline fn writeChangedLanes(a: SampledRaster, b: SampledRaster, x: usize, y: u
         const lane = @ctz(remaining);
         remaining &= remaining - 1;
         const cell = switch (classifier) {
-            .past_threshold => change.classifyCell(a, b, x + lane, y, policy),
-            .differing => change.scalarChange(a, b, x + lane, y, policy),
+            .past_threshold => change.classifyCell(before, after, x + lane, y, policy),
+            .differing => change.scalarChange(before, after, x + lane, y, policy),
         };
         output[lane] = cell;
         changed = changed or cell != .clear;
