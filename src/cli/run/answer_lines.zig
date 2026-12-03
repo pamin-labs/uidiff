@@ -6,7 +6,7 @@ const Failed = @import("answers.zig").Failed;
 /// Decodes each line of output into a `Failed` and checks it against
 /// expected; a failure without a path leaves the key out rather than
 /// writing null.
-pub fn expectFailures(expected: []const Failed, output: []const u8) !void {
+pub fn expectFailures(expected: []const Failed, output: []const u8) (std.json.ParseError(std.json.Scanner) || error{TestExpectedEqual})!void {
     const allocator = std.testing.allocator;
     var lines = std.mem.splitScalar(u8, output, '\n');
     for (expected) |want| {
