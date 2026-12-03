@@ -91,7 +91,7 @@ pub const PaneLayout = struct {
             .{ @min(@divCeil(min_preview_side, shortest), limit / source_width, max_preview_height / source_height), 1 };
         const view_width = @max(1, source_width * scale[0] / scale[1]);
         return .{
-            .percent = if (panoramic) 100 else @min(max_ui_percent, @max(100, (view_width * 100 + ui_base_width / 2) / ui_base_width)),
+            .percent = if (panoramic) 100 else @min(max_ui_percent, @max(100, divRound(view_width * 100, ui_base_width))),
             .numerator = scale[0],
             .denominator = scale[1],
             .arrangement = if (panoramic) .panoramic else .side_by_side,
@@ -100,7 +100,7 @@ pub const PaneLayout = struct {
 
     /// Converts a base UI length into sheet pixels.
     pub fn toSheet(self: PaneLayout, length: BaseUnit) usize {
-        return (@backingInt(length) * self.percent + 50) / 100;
+        return divRound(@backingInt(length) * self.percent, 100);
     }
 
     /// Projects a device coordinate into preview pixels.
@@ -235,6 +235,15 @@ pub const focus_caption_height = 36;
 /// Vertical space between consecutive detail rows.
 pub const detail_gap: BaseUnit = .init(30);
 
+/// Divides rounding to the nearest integer, a half up: the one rounding of
+/// UI scales, glyph advances, color blends and averaged close-up pixels.
+/// Vectors divide lane by lane. The denominator is positive.
+pub fn divRound(numerator: anytype, denominator: @TypeOf(numerator)) @TypeOf(numerator) {
+    const T = @TypeOf(numerator);
+    const two: T = if (@typeInfo(T) == .vector) @splat(2) else 2;
+    return @divFloor(numerator + @divFloor(denominator, two), denominator);
+}
+
 /// Returns the source index at which target position `at` starts when
 /// source_length pixels are drawn over target_length, rounding down: the one
 /// sampling rule of panes, close-ups and leader checks. `at` may equal
@@ -331,6 +340,14 @@ test "sheetAdd refuses rows past the tallest sheet" {
     try std.testing.expectEqual(value.max_extent, try sheetAdd(value.max_extent - 1, 1));
     try std.testing.expectError(error.SheetTooLarge, sheetAdd(value.max_extent, 1));
     try std.testing.expectError(error.SheetTooLarge, sheetAdd(1, std.math.maxInt(usize)));
+}
+
+test "divRound rounds a half up, lane by lane on vectors" {
+    try std.testing.expectEqual(@as(usize, 2), divRound(@as(usize, 7), 4));
+    try std.testing.expectEqual(@as(usize, 2), divRound(@as(usize, 6), 4));
+    try std.testing.expectEqual(@as(usize, 1), divRound(@as(usize, 5), 4));
+    const totals: @Vector(4, u32) = .{ 0, 7, 8, 22 };
+    try std.testing.expectEqual(@Vector(4, u32){ 0, 0, 1, 1 }, divRound(totals, @splat(15)));
 }
 
 test {

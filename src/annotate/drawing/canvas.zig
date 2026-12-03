@@ -2,6 +2,7 @@
 const std = @import("std");
 const value = @import("../../value.zig");
 const text = @import("text.zig");
+const geometry = @import("../geometry.zig");
 const SheetRect = value.SheetRect;
 const SheetColumnRange = value.SheetColumnRange;
 const Pixel = value.Pixel;
@@ -96,7 +97,7 @@ pub const Line = struct {
             const end = @min(clip.end(), self.pixels.len, origin + ((bearing + gx + 1) * width + rounding) / denominator);
             if (first >= end) continue;
             for (self.pixels[first..end]) |*pixel| {
-                inline for (0..3) |k| pixel[k] = @intCast((@as(u16, pixel[k]) * (15 - alpha) + @as(u16, color[k]) * alpha + 7) / 15);
+                inline for (0..3) |k| pixel[k] = @intCast(geometry.divRound(@as(u16, pixel[k]) * (15 - alpha) + @as(u16, color[k]) * alpha, 15));
                 pixel[3] = 255;
             }
         }
