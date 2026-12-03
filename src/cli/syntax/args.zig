@@ -96,8 +96,7 @@ pub fn parse(arena: Allocator, args: []const [:0]const u8) Allocator.Error!Parse
         if (std.mem.eql(u8, args[1], Flag.version.spelling())) return .{ .command = .version };
     }
     // Each group takes at least its two paths.
-    const list = try arena.alloc(Request, @divFloor(args.len - 1, 2));
-    var count: usize = 0;
+    var list: std.ArrayList(Request) = .initBuffer(try arena.alloc(Request, @divFloor(args.len - 1, 2)));
     var seen: std.EnumSet(Flag) = .empty;
     var i: usize = 1;
     while (i < args.len) : (i += 1) {
@@ -105,14 +104,13 @@ pub fn parse(arena: Allocator, args: []const [:0]const u8) Allocator.Error!Parse
         if (!isFlag(arg)) {
             const after = if (i + 1 < args.len) args[i + 1] else return invalid(arg, .missing_paths);
             if (isFlag(after)) return refuseFlag(after, .flag_before_paths);
-            list[count] = .{ .paths = .{ .before = arg, .after = after } };
-            count += 1;
+            list.appendAssumeCapacity(.{ .paths = .{ .before = arg, .after = after } });
             seen = .empty;
             i += 1;
             continue;
         }
-        if (count == 0) return refuseFlag(arg, .flag_before_paths);
-        const group = &list[count - 1];
+        if (list.items.len == 0) return refuseFlag(arg, .flag_before_paths);
+        const group = &list.items[list.items.len - 1];
         const flag = Flag.fromArgument(arg) orelse return invalid(arg, .unknown_flag);
         // A standalone flag is never inserted, so it falls through to its refusal.
         if (seen.contains(flag)) return invalid(arg, .repeated_flag);
@@ -130,7 +128,7 @@ pub fn parse(arena: Allocator, args: []const [:0]const u8) Allocator.Error!Parse
         }
         seen.insert(flag);
     }
-    return .{ .command = .{ .compare = list[0..count] } };
+    return .{ .command = .{ .compare = list.items } };
 }
 
 /// Parses arguments the fuzzer builds; the CLI's one fuzz target calls it.
