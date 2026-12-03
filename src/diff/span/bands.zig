@@ -37,8 +37,8 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
     const before = scope.pair.before;
     var after = scope.pair.after;
     if (aligned) |alignment| {
-        std.debug.assert(alignment.before.len == before.height);
-        std.debug.assert(alignment.after.len == after.height);
+        std.debug.assert(alignment.keys.before.len == before.height);
+        std.debug.assert(alignment.keys.after.len == after.height);
     }
     const left = scope.span.x;
     const width = scope.span.width;
@@ -230,7 +230,7 @@ fn appendCollisions(scope: Scope, aligned: rows.Aligned, gap: rows.Band, out: []
     var end: usize = 0;
     for (0..gap.removed) |row| {
         const row_band: rows.Band = .{ .before = gap.before + row, .after = gap.after + row, .removed = 1, .inserted = 1 };
-        if (aligned.before[row_band.before] != aligned.after[row_band.after] or sameBandPixels(scope, row_band)) continue;
+        if (aligned.keys.before[row_band.before] != aligned.keys.after[row_band.after] or sameBandPixels(scope, row_band)) continue;
         if (maybe_first == null) maybe_first = row;
         end = row + 1;
     }
@@ -319,7 +319,7 @@ fn CollisionScene(comptime width: usize, comptime before_height: usize, comptime
             const after_keys = self.keys[before_height..];
             var storage: [value.max_regions]regions.Candidate = undefined;
             var collector: Collector = .{ .boxes = &storage, .gap_px = test_gap_px, .merge_gap_px = test_gap_px, .max_gap_px = test_max_gap_px };
-            const aligned = (try rows.alignKeys(allocator, scope, before_keys, after_keys, &bands, &filtered, &alignment)) orelse return error.NoAlignment;
+            const aligned = (try rows.alignKeys(allocator, scope, .{ .before = before_keys, .after = after_keys }, &bands, &filtered, &alignment)) orelse return error.NoAlignment;
             var workspace: Workspace = .{};
             defer workspace.deinit(allocator);
             var revealed: std.ArrayList(value.Revealed) = .empty;
@@ -361,7 +361,7 @@ test "pruneMatched keeps a hash-matched band whose pixels differ" {
     };
     const keys = [_]u64{ 0, 1 };
     var out: [3 * bands.len + 2]rows.Band = undefined;
-    const kept = pruneMatched(scope, .{ .bands = &bands, .before = &keys, .after = &keys }, &out);
+    const kept = pruneMatched(scope, .{ .bands = &bands, .keys = .{ .before = &keys, .after = &keys } }, &out);
     try std.testing.expectEqual(@as(usize, 1), kept.len);
     try std.testing.expectEqual(@as(usize, 1), kept[0].before);
 }
@@ -508,7 +508,7 @@ test "a taller button excludes unchanged card borders on unpaired rows" {
     var keys: [2 * height]u64 = undefined;
     rows.keys(scope.pair.before, span, keys[0..height]);
     rows.keys(scope.pair.after, span, keys[height..]);
-    try compareSpan(allocator, &collector, &revealed, scope, .{ .bands = &bands, .before = keys[0..height], .after = keys[height..] }, &workspace);
+    try compareSpan(allocator, &collector, &revealed, scope, .{ .bands = &bands, .keys = .{ .before = keys[0..height], .after = keys[height..] } }, &workspace);
     const retained = collector.retain();
     try std.testing.expectEqual(@as(usize, 1), retained.count);
     const region = retained.buffer[0].region;
