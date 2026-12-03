@@ -6,7 +6,7 @@ const search = @import("search.zig");
 const cards = @import("../cards.zig");
 const pixel = @import("../pixel.zig");
 
-const min_panel_evidence = 4;
+const min_panel_evidence_rows = 4;
 
 /// Maximum row displacement examined for a clipped or compact panel.
 pub const max_panel_shift_rows = 512;
@@ -55,9 +55,9 @@ pub fn panelInsertion(before: band.Keys, after: band.Keys, first: usize, bounds:
         var moved_rows: usize = 0;
         for (before[first..][0..height], before[start..edge]) |source, stationary| {
             moved_rows += @intFromBool(source != stationary);
-            if (moved_rows >= min_panel_evidence) break;
+            if (moved_rows >= min_panel_evidence_rows) break;
         }
-        if (moved_rows < min_panel_evidence) continue;
+        if (moved_rows < min_panel_evidence_rows) continue;
         bands[0] = .{ .before = 0, .after = 0, .removed = first, .inserted = first, .mode = .hash_match };
         bands[1] = .{ .before = first, .after = first, .removed = 0, .inserted = shift, .mode = if (closed_panel) .element else .regular };
         bands[2] = .{ .before = first, .after = start, .removed = height, .inserted = height, .mode = .hash_match };
