@@ -128,11 +128,11 @@ fn removeCardParts(boxes: []candidate.Candidate, card: usize, cover: Box) usize 
 }
 
 fn stacked(a: Region, b: Region, pair: value.Pair, max_gap_px: f64) bool {
-    if ((a.before == null) != (b.before == null) or (a.after == null) != (b.after == null)) return false;
-    if (a.before != null and a.after != null) return false;
+    const kind = a.kind();
+    if (kind != b.kind() or kind == .changed) return false;
     const box_a = a.before orelse a.after orelse return false;
     const box_b = b.before orelse b.after orelse return false;
-    const image = if (a.before != null) pair.before else pair.after;
+    const image = if (kind == .removed) pair.before else pair.after;
     const shared = device.overlapAlong(.column, box_a, box_b);
     if (shared < stack_overlap * @min(box_a.width, box_b.width)) return false;
     const upper, const lower = if (box_a.y <= box_b.y) .{ box_a, box_b } else .{ box_b, box_a };
