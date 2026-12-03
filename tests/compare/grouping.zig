@@ -183,11 +183,11 @@ test "many spaced edits still obey the region cap on a dark page" {
     before.text(10, 180, 10, 5, 220);
     @memcpy(after.pixels, before.pixels);
     for (0..42) |i| {
-        after.fill(60 + i % 6 * 190, 60 + i / 6 * 250, 11, 11, .{ 240, 240, 240, 255 });
+        after.fill(60 + i % 6 * 190, 60 + @divFloor(i, 6) * 250, 11, 11, .{ 240, 240, 240, 255 });
     }
     var found = try expect.compareCanvases(before, after, .one);
     defer found.deinit(std.testing.allocator);
     try std.testing.expect(found.regions.len <= max_regions);
     try std.testing.expectEqual(@as(usize, 0), found.moves.len);
-    for (0..42) |i| try std.testing.expect(expect.hasRegion(found.regions, .after, 65 + i % 6 * 190, 65 + i / 6 * 250, .changed));
+    for (0..42) |i| try std.testing.expect(expect.hasRegion(found.regions, .after, 65 + i % 6 * 190, 65 + @divFloor(i, 6) * 250, .changed));
 }
