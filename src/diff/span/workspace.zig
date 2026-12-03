@@ -51,7 +51,8 @@ pub const Workspace = struct {
 
     /// Borrows both images' row keys, before's rows first.
     pub fn rowKeys(self: Workspace) []u64 {
-        return self.keys[0 .. self.keys.len / 2];
+        // init allocates the keys as two halves of row_count.
+        return self.keys[0..@divExact(self.keys.len, 2)];
     }
 
     /// Hashes the scope's span into the row keys and aligns them into the

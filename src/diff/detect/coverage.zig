@@ -24,7 +24,7 @@ pub fn clearMovedCoverage(before_raster: Raster, after_raster: Raster, y: usize,
     var changed: mask.Cells = .{ .cells = cells, .state = .changed };
     while (changed.next()) |index| {
         const x = index % before.width;
-        const row_y = y + index / before.width;
+        const row_y = y + @divFloor(index, before.width);
         if (redistributedCoverage(before, after, x, row_y)) {
             cells[index] = .clear;
         } else if (recoloredStroke(before.row(row_y), after.row(row_y), x)) |stroke| {
@@ -164,7 +164,7 @@ fn coverageBlend(sample: Pixel, dark: Pixel, light: Pixel, channel_index: usize,
 test "moved coverage clears a balanced edge redraw and keeps a stroke weight edit" {
     const width = 13;
     const height = 8;
-    const y = height / 2;
+    const y = @divFloor(height, 2);
     const edge_x = 5;
     const left = y * width + edge_x;
     const right = left + 2;

@@ -52,7 +52,7 @@ pub fn nextCell(cells: []const Cell, start: usize, state: Cell) ?usize {
 pub fn extent(change_mask: Mask, minimum: usize) ?value.PixelRect {
     var bounds: value.PixelBounds = .empty;
     var count: usize = 0;
-    for (0..change_mask.cells.len / change_mask.width) |y| {
+    for (0..@divFloor(change_mask.cells.len, change_mask.width)) |y| {
         const row = change_mask.cells[y * change_mask.width ..][0..change_mask.width];
         const first = nextCell(row, 0, .changed) orelse continue;
         const last = std.mem.lastIndexOfScalar(u8, std.mem.sliceAsBytes(row[first..]), @backingInt(Cell.changed)) orelse 0;

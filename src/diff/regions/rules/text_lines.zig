@@ -37,7 +37,7 @@ fn betweenDividers(pair: value.Pair, before_a: Box, before_b: Box, after_a: Box,
     const bottom: usize = device.index(@max(before_a.bottom(), before_b.bottom(), after_a.bottom(), after_b.bottom()));
     const height = pair.common().height;
     if (top < divider_context_rows or bottom + divider_context_rows >= height) return false;
-    const samples = [_]usize{ top - divider_context_rows, (top + bottom) / 2, bottom + divider_context_rows };
+    const samples = [_]usize{ top - divider_context_rows, @divFloor(top + bottom, 2), bottom + divider_context_rows };
     for (left..right) |x| {
         const row = pair.before.row(samples[0]);
         const edge_left = row[x - 1];

@@ -25,7 +25,7 @@ pub const Partition = struct {
             const end = std.mem.indexOfScalarPos(bool, self.stationary, at + 1, false) orelse self.stationary.len;
             self.start = end;
             if (end - at >= min_gutter_px or end == self.stationary.len) {
-                const lane_end = if (end == self.stationary.len) self.extent else self.left + at + (end - at) / 2;
+                const lane_end = if (end == self.stationary.len) self.extent else self.left + at + @divFloor(end - at, 2);
                 return self.take(first, at, lane_end);
             }
         }

@@ -490,7 +490,7 @@ test "a taller button excludes unchanged card borders on unpaired rows" {
         image.fill(24, 164 + growth, 298, 2, border);
         image.line(48, 222, 48, 2, 28);
         image.fill(48, 107, 100 + growth, 26 + growth, button);
-        image.line(60, 126, 114 + growth / 2, 4, 255);
+        image.line(60, 126, 114 + @divFloor(growth, 2), 4, 255);
         image.line(40, 305, 199 + growth, 5, 28);
         image.line(40, 300, 220 + growth, 6, 28);
     }
