@@ -44,29 +44,29 @@ pub fn positionalPaintBands(before: band.Keys, after: band.Keys, first: usize, b
     const sample_columns = sample.columns;
     const max_width = @divFloor(sample.pair.common().width, narrow_paint_width_divisor);
     var len: usize = 0;
-    var start = first;
+    var run_first = first;
     var interrupted_ink = false;
-    while (start < before.len) {
-        var end = start + 1;
+    while (run_first < before.len) {
+        var scan_end = run_first + 1;
         var stable: usize = 0;
-        while (end < before.len and stable < paint_anchor_rows) : (end += 1) {
-            stable = if (before[end] == after[end]) stable + 1 else 0;
-            if (end - stable - start >= max_rows) return null;
+        while (scan_end < before.len and stable < paint_anchor_rows) : (scan_end += 1) {
+            stable = if (before[scan_end] == after[scan_end]) stable + 1 else 0;
+            if (scan_end - stable - run_first >= max_rows) return null;
         }
-        const bottom = end - stable;
-        if (bottom == before.len) return null;
-        const changed = columns.spanRows(sample.pair, sample_columns, start, bottom);
+        const run_end = scan_end - stable;
+        if (run_end == before.len) return null;
+        const changed = columns.spanRows(sample.pair, sample_columns, run_first, run_end);
         if (changed.width == 0 or changed.width > max_width) return null;
-        const before_flat = pixel.blankBand(sample.pair.before, start, bottom - start, changed);
-        const after_flat = pixel.blankBand(sample.pair.after, start, bottom - start, changed);
+        const before_flat = pixel.blankBand(sample.pair.before, run_first, run_end - run_first, changed);
+        const after_flat = pixel.blankBand(sample.pair.after, run_first, run_end - run_first, changed);
         // Two distant overpaints can overlap vertically. In that case the
         // bounding rectangle includes paint and untouched space between them.
-        if (!before_flat and !after_flat and !flatChanges(sample.pair, changed, start, bottom) and
-            (changed.width > @divFloor(sample.pair.common().width, repeated_badge_width_divisor) or bottom - start > @divFloor(bounds.replacement_px, repeated_badge_height_divisor) or
-                !stationaryContour(sample.pair, changed, start, bottom))) return null;
+        if (!before_flat and !after_flat and !flatChanges(sample.pair, changed, run_first, run_end) and
+            (changed.width > @divFloor(sample.pair.common().width, repeated_badge_width_divisor) or run_end - run_first > @divFloor(bounds.replacement_px, repeated_badge_height_divisor) or
+                !stationaryContour(sample.pair, changed, run_first, run_end))) return null;
         interrupted_ink = interrupted_ink or !(before_flat and after_flat);
-        band.append(bands, &len, .{ .before = start, .after = start, .removed = bottom - start, .inserted = bottom - start });
-        start = end + (std.mem.indexOfDiff(u64, before[end..], after[end..]) orelse break);
+        band.append(bands, &len, .{ .before = run_first, .after = run_first, .removed = run_end - run_first, .inserted = run_end - run_first });
+        run_first = scan_end + (std.mem.indexOfDiff(u64, before[scan_end..], after[scan_end..]) orelse break);
     }
     return if (len > 1 and interrupted_ink) bands[0..len] else null;
 }

@@ -150,11 +150,11 @@ fn trimmedRemoval(before: band.Keys, after: band.Keys, sample: *const band.Sampl
     const dropped = @min(count, edge - first_y);
     std.debug.assert(first_y + dropped <= before.len);
     std.debug.assert(edge + dropped <= after.len);
-    var top: usize = 0;
-    while (top < dropped and sameLanding(before, after, sample, first_y + top, edge + top)) top += 1;
+    var first: usize = 0;
+    while (first < dropped and sameLanding(before, after, sample, first_y + first, edge + first)) first += 1;
     var end = dropped;
-    while (end > top and sameLanding(before, after, sample, first_y + end - 1, edge + end - 1)) end -= 1;
-    return .{ .before = first_y + top, .after = edge, .removed = end - top, .inserted = 0 };
+    while (end > first and sameLanding(before, after, sample, first_y + end - 1, edge + end - 1)) end -= 1;
+    return .{ .before = first_y + first, .after = edge, .removed = end - first, .inserted = 0 };
 }
 
 // Keys first, so the bytes are read only for rows the keys cannot tell apart.

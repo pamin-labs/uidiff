@@ -118,26 +118,26 @@ pub fn revealed(allocator: std.mem.Allocator, list: *std.ArrayList(value.Reveale
     const raster: Raster = .{ .image = scope.pair.after, .x = scope.span.x, .y = y, .width = width, .height = count };
     const cells = scratch.cells[0 .. width * count];
     if (!detect.writeMask(raster, raster.rowBackdrop(rows.background), 0, count, cells)) return;
-    var top: usize = 0;
-    while (top < count) {
-        while (top < count and clearRow(cells, width, top)) top += 1;
-        if (top == count) break;
-        var bottom = top;
+    var first: usize = 0;
+    while (first < count) {
+        while (first < count and clearRow(cells, width, first)) first += 1;
+        if (first == count) break;
+        var end = first;
         var clear: usize = 0;
-        for (top..count) |row| {
+        for (first..count) |row| {
             if (!clearRow(cells, width, row)) {
-                bottom = row + 1;
+                end = row + 1;
                 clear = 0;
             } else {
                 clear += 1;
                 if (clear > rows.gap_px) break;
             }
         }
-        const block: mask.Mask = .{ .cells = cells[top * width .. bottom * width], .width = width };
+        const block: mask.Mask = .{ .cells = cells[first * width .. end * width], .width = width };
         if (mask.extent(block, rows.min_pixels)) |found| {
-            try list.append(allocator, .{ .after = .{ .x = scope.span.x + found.x, .y = y + top + found.y, .width = found.width, .height = found.height } });
+            try list.append(allocator, .{ .after = .{ .x = scope.span.x + found.x, .y = y + first + found.y, .width = found.width, .height = found.height } });
         }
-        top = bottom;
+        first = end;
     }
 }
 

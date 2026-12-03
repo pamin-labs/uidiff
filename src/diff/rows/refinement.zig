@@ -100,23 +100,23 @@ fn prefersGrowthOffset(sample: band.Sample, row_band: band.Band, growth: usize) 
 fn compactElement(image: Image, first: usize, last: usize, count: usize, sample_columns: value.ColumnRange) usize {
     if (first == last) return last;
     var best = last;
-    var best_top = image.height;
+    var best_ink_first = image.height;
     var best_height = count + 1;
-    var top = first;
-    var end = first;
-    var bottom_ink = first;
+    var ink_first = first;
+    var scan_end = first;
+    var ink_end = first;
     for (first..last + 1) |y| {
-        const bottom = y + count;
-        while (end < bottom) : (end += 1) {
-            if (!pixel.blankBand(image, end, 1, sample_columns)) bottom_ink = end + 1;
+        const candidate_end = y + count;
+        while (scan_end < candidate_end) : (scan_end += 1) {
+            if (!pixel.blankBand(image, scan_end, 1, sample_columns)) ink_end = scan_end + 1;
         }
-        top = @max(y, top);
-        while (top < bottom_ink and pixel.blankBand(image, top, 1, sample_columns)) : (top += 1) {}
-        if (bottom_ink <= top) continue;
-        const height = bottom_ink - top;
-        if (height < best_height or (height == best_height and top <= best_top)) {
+        ink_first = @max(y, ink_first);
+        while (ink_first < ink_end and pixel.blankBand(image, ink_first, 1, sample_columns)) : (ink_first += 1) {}
+        if (ink_end <= ink_first) continue;
+        const height = ink_end - ink_first;
+        if (height < best_height or (height == best_height and ink_first <= best_ink_first)) {
             best = y;
-            best_top = top;
+            best_ink_first = ink_first;
             best_height = height;
         }
     }
