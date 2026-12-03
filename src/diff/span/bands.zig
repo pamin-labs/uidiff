@@ -85,11 +85,10 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
         const before_tail = band.before + paired;
         const after_tail = band.after + paired;
         unpaired.collect(collector, scope, scratch, .{
-            .side = .before,
+            .side = .{ .before = after_tail },
             .y = before_tail,
             .height = band.removed - paired,
             .against = unpairedAgainst(scope, band, grouped, .before),
-            .opposite = after_tail,
         });
         if (band.mode == .revealed) {
             const count = band.inserted - paired;
@@ -116,7 +115,10 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
             .group => {
                 const shorter = scope.pair.get(taller_side.other());
                 unpaired.collect(collector, scope, scratch, .{
-                    .side = taller_side,
+                    .side = switch (taller_side) {
+                        .before => .{ .before = null },
+                        .after => .after,
+                    },
                     .y = common,
                     .height = extension,
                     .against = .{ .backdrop = shorter.row(common - 1) },
