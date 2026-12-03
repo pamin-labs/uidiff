@@ -25,7 +25,7 @@ pub const Pass = struct {
     line_height_px: f64,
 
     /// Starts a pass over one comparison's collected edits, with the
-    /// collector's min_pixels. Asserts the scale is valid.
+    /// collector's minimum for this comparison. Asserts the scale is valid.
     pub fn init(pair: value.Pair, scale: value.Scale, moves: []const value.Move, min_pixels: usize) Pass {
         std.debug.assert(scale.isValid());
         return .{

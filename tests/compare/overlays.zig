@@ -62,7 +62,7 @@ test "a colored edit next to a floating panel remains visible on both sides" {
 }
 
 test "a two-pixel mark next to a floating panel on a tiny capture remains visible" {
-    // 80 x 12 is within the area whose reporting minimum is one pixel.
+    // 80 x 12 has at most 1024 pixels, so single-pixel regions can be reported.
     var before = try canvas.Canvas.init(80, 12);
     defer before.deinit();
     var after = try canvas.Canvas.init(80, 12);
