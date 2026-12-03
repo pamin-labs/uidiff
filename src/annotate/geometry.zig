@@ -226,8 +226,8 @@ pub const overview_caption_gap = 64;
 
 const focus_gap = 40;
 
-/// Width reserved for one pane of a panoramic focus row.
-// The two slots and the gap between them fill the overview width.
+/// Width reserved for one pane of a panoramic focus row: the two slots and
+/// the gap between them fill the overview width exactly.
 pub const focus_slot_width = @divExact(overview_width - focus_gap, 2);
 
 /// Space reserved above a focus crop for its caption.
