@@ -17,9 +17,9 @@ pub const Line = struct {
 
     /// Draws the columns from first to end, clipped to this row.
     pub fn fill(self: Line, first: usize, end: usize, color: Pixel) void {
-        const a = @min(first, self.pixels.len);
-        const b = @min(end, self.pixels.len);
-        if (a < b) @memset(self.pixels[a..b], color);
+        const clipped_first = @min(first, self.pixels.len);
+        const clipped_end = @min(end, self.pixels.len);
+        if (clipped_first < clipped_end) @memset(self.pixels[clipped_first..clipped_end], color);
     }
 
     /// Draws one row of a rounded rectangle.

@@ -13,7 +13,6 @@ const badges = @import("badges.zig");
 const ribbons = @import("ribbons.zig");
 const PaneLayout = geometry.PaneLayout;
 const BaseUnit = geometry.BaseUnit;
-const gutter = geometry.gutter;
 const max_sheet_width = geometry.max_sheet_width;
 const overview_caption_gap = geometry.overview_caption_gap;
 const page = palette.page;
@@ -114,10 +113,10 @@ pub const Rows = struct {
         if (y < before_pane.y) {
             const title = labels.title;
             if (title.rows.containsRow(y)) line.text(title.x, title.rows.y, sheet_plan.heading.bytes(), .bold, title.size, ink);
-            for (labels.legend) |entry| if (entry) |e| {
-                if (e.box.containsRow(y)) line.rounded(e.box, e.radius, e.mark.tint());
-                const label = e.label;
-                if (label.rows.containsRow(y)) line.text(label.x, label.rows.y, e.mark.name(), .regular, label.size, secondary);
+            for (labels.legend) |entry| if (entry) |legend_entry| {
+                if (legend_entry.box.containsRow(y)) line.rounded(legend_entry.box, legend_entry.radius, legend_entry.mark.tint());
+                const label = legend_entry.label;
+                if (label.rows.containsRow(y)) line.text(label.x, label.rows.y, legend_entry.mark.name(), .regular, label.size, secondary);
             };
             const caption = sheet_plan.captions.bounds.get(.before);
             if (caption.containsRow(y)) line.text(caption.x, caption.y, copy.before, .bold, sheet_plan.captions.size, secondary);
@@ -160,7 +159,7 @@ pub const Rows = struct {
                 if (!rows.containsRow(y)) continue;
                 const diameter = labels.detail_badge;
                 drawBadge(line, .{ .x = left_x, .y = rows.y, .width = diameter, .height = diameter }, region_detail.mark(), region_detail.number.bytes(), pane_layout);
-                line.text(labels.detail_kind_x, rows.y + labels.detail_kind_offset, region_detail.mark().name(), .regular, labels.body_size, secondary);
+                line.text(labels.detail_kind_x, rows.y + labels.detail_kind_top, region_detail.mark().name(), .regular, labels.body_size, secondary);
                 for (&close_ups.crops.values, &sheet_plan.sources.values, &sheet_plan.detail_x.values) |crop, *source, x| {
                     const slot: value.SheetRect = .{ .x = x, .y = rows.y, .width = sheet_plan.detail_slot_width, .height = rows.height };
                     drawDetail(line, crop, source.image, &slot, region_detail.mark(), pane_layout);

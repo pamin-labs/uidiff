@@ -67,7 +67,8 @@ const Labels = struct {
     legend: [legend_marks.len]?LegendEntry,
     details: Label,
     detail_kind_x: usize,
-    detail_kind_offset: usize,
+    /// Rows from a detail row's top to its kind label's top.
+    detail_kind_top: usize,
     detail_badge: usize,
     body_size: usize,
 };
@@ -159,7 +160,7 @@ pub const Plan = struct {
             .detail_x = detail_x,
             .captions = captions,
             .labels = layoutLabels(pane_layout, panes.get(.before).x, pane_end, shown),
-            .heading = layoutHeading(regions.len, moves),
+            .heading = buildHeading(regions.len, moves),
         };
     }
 
@@ -185,7 +186,8 @@ const detail_header: BaseUnit = .init(82);
 const crop_gap: BaseUnit = .init(40);
 const min_slot_height: BaseUnit = .init(68);
 const caption_gap: BaseUnit = .init(16);
-const caption_offset: BaseUnit = .init(48);
+// How far a pane caption's top sits above its pane.
+const caption_rise: BaseUnit = .init(48);
 const pane_caption_size: BaseUnit = .init(24);
 
 const legend_marks = std.enums.values(Mark);
@@ -308,7 +310,7 @@ fn planRevealed(allocator: Allocator, revealed: []const value.Revealed, pane: Sh
     return allocator.realloc(storage, frames.items.len);
 }
 
-fn layoutHeading(region_count: usize, moves: []const Move) Text {
+fn buildHeading(region_count: usize, moves: []const Move) Text {
     var down: usize = 0;
     for (moves) |move| if (move.displacement() > 0) {
         down += 1;
@@ -327,7 +329,7 @@ fn layoutLabels(pane_layout: PaneLayout, left: usize, pane_end: usize, shown: st
         .legend = @splat(null),
         .details = buildLabel(if (pane_layout.arrangement == .panoramic) pane_layout.toSheet(margin) else left, pane_end + pane_layout.toSheet(detail_title_gap), pane_layout.toSheet(detail_title_size), .bold),
         .detail_kind_x = left + pane_layout.toSheet(detail_kind_gap),
-        .detail_kind_offset = @divFloor(diameter, 2) - @divFloor(text.Face.regular.height(body), 2),
+        .detail_kind_top = @divFloor(diameter, 2) - @divFloor(text.Face.regular.height(body), 2),
         .detail_badge = diameter,
         .body_size = body,
     };
@@ -357,7 +359,7 @@ fn layoutCaptions(pane_layout: PaneLayout, panes: geometry.SideRects, width: usi
         textWidth(.bold, size, copy.after) > width - panes.get(.after).x)) size -= 1;
     var result: Captions = .{ .size = size, .bounds = undefined };
     for (panes.values, copy.side_names.values, &result.bounds.values) |pane, label, *bounds| {
-        bounds.* = .{ .x = pane.x, .y = pane.y - pane_layout.toSheet(caption_offset), .width = textWidth(.bold, size, label), .height = text.Face.bold.height(size) };
+        bounds.* = .{ .x = pane.x, .y = pane.y - pane_layout.toSheet(caption_rise), .width = textWidth(.bold, size, label), .height = text.Face.bold.height(size) };
     }
     return result;
 }
@@ -645,11 +647,11 @@ test "a move too small to draw a ribbon leaves the gutter to badges" {
     const image: Image = .{ .width = size.width, .height = size.height, .pixels = pixels };
     const pair: value.Pair = .{ .before = image, .after = image };
     // Rows 35 and 36 share preview row 34 at 1360/1400, so the move has no ribbon.
-    const shift: Move = .{ .before = .{ .y = 35, .height = 200 }, .after = .{ .y = 36, .height = 200 }, .columns = .{ .x = 0, .width = size.width } };
+    const small_move: Move = .{ .before = .{ .y = 35, .height = 200 }, .after = .{ .y = 36, .height = 200 }, .columns = .{ .x = 0, .width = size.width } };
     const regions = [_]Region{.{ .number = 1, .before = .fromPixels(1395, 500, 5, 10) }};
     var plain = try Plan.init(allocator, pair, .{ .regions = &regions });
     defer plain.deinit(allocator);
-    var moved = try Plan.init(allocator, pair, .{ .regions = &regions, .moves = &.{shift} });
+    var moved = try Plan.init(allocator, pair, .{ .regions = &regions, .moves = &.{small_move} });
     defer moved.deinit(allocator);
     try std.testing.expectEqual(@as(usize, 0), moved.ribbons.len);
     const badge = moved.details[0].badges.get(.before).position().?;
