@@ -326,7 +326,7 @@ fn layoutLabels(pane_layout: PaneLayout, left: usize, pane_end: usize, shown: st
         .legend = @splat(null),
         .details = buildLabel(if (pane_layout.arrangement == .panoramic) pane_layout.toSheet(margin) else left, pane_end + pane_layout.toSheet(detail_title_gap), pane_layout.toSheet(detail_title_size), .bold),
         .detail_kind_x = left + pane_layout.toSheet(detail_kind_gap),
-        .detail_kind_offset = diameter / 2 - text.Face.regular.height(body) / 2,
+        .detail_kind_offset = @divFloor(diameter, 2) - @divFloor(text.Face.regular.height(body), 2),
         .detail_badge = diameter,
         .body_size = body,
     };
@@ -444,7 +444,7 @@ test "two stacked badges stay level with their own marks" {
     for (plan.details) |region_detail| {
         const badge = region_detail.badges.get(.after).position() orelse return error.TestUnexpectedResult;
         const mark = region_detail.marks.get(.after) orelse return error.TestUnexpectedResult;
-        try std.testing.expectEqual(mark.y + mark.height / 2, badge.y + badge.height / 2);
+        try std.testing.expectEqual(mark.y + @divFloor(mark.height, 2), badge.y + @divFloor(badge.height, 2));
     }
 }
 

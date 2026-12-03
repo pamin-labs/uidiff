@@ -26,7 +26,7 @@ fn checkTallInsertion(height: usize, inserted: usize, viewport: enum { fixed, gr
     const after_pixels = try std.testing.allocator.alloc(uidiff.Pixel, height);
     defer std.testing.allocator.free(after_pixels);
     for (before_pixels, 0..) |*pixel, row| {
-        pixel.* = .{ @intCast(row % 256), @intCast(row / 256), 0, 255 };
+        pixel.* = .{ @intCast(row % 256), @intCast(@divFloor(row, 256)), 0, 255 };
     }
     @memcpy(after_pixels[0..at], before_pixels[0..at]);
     @memset(after_pixels[at..][0..inserted], .{ 0, 0, 255, 255 });

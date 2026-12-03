@@ -94,7 +94,7 @@ const settings_shift = 304; // Keep the JPEG pair on an 8-device-pixel block bou
 const footer_height = 32;
 const repeated_height = 8;
 const heading_height = 12;
-const scroll_rows = 40 / cases.scale;
+const scroll_rows = @divFloor(40, cases.scale);
 const red: Pixel = .{ 224, 0, 0, 255 };
 const banner_text: LogicalRect = .{ .x = 16, .y = 12, .width = 96, .height = 8 };
 const banner_field: LogicalRect = .{ .x = 16, .y = 24, .width = 64, .height = 4 };
@@ -135,8 +135,8 @@ fn generate(io: Io, allocator: Allocator, out: Io.Dir, comptime spec: cases.Case
     }
     if (settings) {
         base.paint(.{ .x = 0, .y = 48, .width = 8, .height = spec.height - 48 }, palette.chrome);
-        base.paint(.{ .x = spec.sidebar / 2, .y = 48, .width = 8, .height = spec.height - 48 }, palette.background);
-        for (0..12) |i| base.paint(.{ .x = spec.sidebar / 2 + 16, .y = 56 + i * 24, .width = 32, .height = 8 }, palette.field);
+        base.paint(.{ .x = @divFloor(spec.sidebar, 2), .y = 48, .width = 8, .height = spec.height - 48 }, palette.background);
+        for (0..12) |i| base.paint(.{ .x = @divFloor(spec.sidebar, 2) + 16, .y = 56 + i * 24, .width = 32, .height = 8 }, palette.field);
     }
     const cutoff = spec.height -| inserted.height;
     const heading_x = spec.sidebar + margin + 304;
@@ -275,15 +275,15 @@ fn drawPage(canvas: Canvas, spec: cases.Case, palette: Palette) void {
     while (y + row_step <= spec.height) : (y += row_step) {
         const text_width = align4(@min(usable, 48 + random.random().uintLessThan(u32, 112)));
         canvas.paint(.{ .x = x, .y = y + 4, .width = text_width, .height = 4 }, palette.ink);
-        canvas.paint(.{ .x = x, .y = y + 12, .width = align4(text_width / 2 + 8), .height = 4 }, palette.field);
+        canvas.paint(.{ .x = x, .y = y + 12, .width = align4(@divFloor(text_width, 2) + 8), .height = 4 }, palette.field);
         canvas.paint(.{ .x = x, .y = y + input_offset, .width = input_width, .height = input_height }, palette.field);
         if (usable >= 240) canvas.paint(.{ .x = x + 160, .y = y + input_offset, .width = 80, .height = input_height }, palette.chrome);
     }
 }
 
 fn paintHeading(canvas: Canvas, x: usize, y: usize, palette: Palette, side: cases.Side) void {
-    const low: u8 = @intCast((5 * @as(u16, palette.ink) + 3 * @as(u16, palette.background)) / 8);
-    const high: u8 = @intCast((3 * @as(u16, palette.ink) + 5 * @as(u16, palette.background)) / 8);
+    const low: u8 = @intCast(@divFloor(5 * @as(u16, palette.ink) + 3 * @as(u16, palette.background), 8));
+    const high: u8 = @intCast(@divFloor(3 * @as(u16, palette.ink) + 5 * @as(u16, palette.background), 8));
     const left = if (side == .before) low else high;
     const right = if (side == .before) high else low;
     for (0..5) |glyph| {
@@ -324,7 +324,7 @@ fn gray(tone: u8) Pixel {
 }
 
 fn align4(n: usize) usize {
-    return n / 4 * 4;
+    return @divFloor(n, 4) * 4;
 }
 
 fn unite(a: LogicalRect, b: LogicalRect) LogicalRect {

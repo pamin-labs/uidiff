@@ -25,8 +25,8 @@ pub const Leader = struct {
 
     /// Finds the badge and mark endpoints.
     pub fn init(mark: SheetRect, badge_box: SheetRect) Leader {
-        const badge_x = badge_box.x + badge_box.width / 2;
-        const badge_y = badge_box.y + badge_box.height / 2;
+        const badge_x = badge_box.x + @divFloor(badge_box.width, 2);
+        const badge_y = badge_box.y + @divFloor(badge_box.height, 2);
         const mark_x = std.math.clamp(badge_x, mark.x, mark.right() - 1);
         const mark_y = std.math.clamp(badge_y, mark.y, mark.bottom() - 1);
         return .{
@@ -42,8 +42,8 @@ pub const Leader = struct {
         if (y < self.upper_y or y > self.lower_y) return null;
         const dx = @max(self.upper_x, self.lower_x) - @min(self.upper_x, self.lower_x);
         const dy = self.lower_y - self.upper_y;
-        const first = if (dy == 0) 0 else (y - self.upper_y) * dx / dy;
-        const end = if (dy == 0) dx else (@min(self.lower_y, y + 1) - self.upper_y) * dx / dy;
+        const first = if (dy == 0) 0 else @divFloor((y - self.upper_y) * dx, dy);
+        const end = if (dy == 0) dx else @divFloor((@min(self.lower_y, y + 1) - self.upper_y) * dx, dy);
         var left = if (self.upper_x <= self.lower_x) self.upper_x + first else self.upper_x - end;
         var right = 1 + if (self.upper_x <= self.lower_x) self.upper_x + end else self.upper_x - first;
         if (mark.containsRow(y)) {
@@ -68,7 +68,7 @@ pub fn routeBadge(mark: SheetRect, outside: ?SheetRect, image: Image, crop: Crop
             (position.y < mark.bottom() and mark.y < position.bottom());
         const pane = crop.target;
         const inset = @min(mark.x - pane.x, mark.y - pane.y, pane.right() - mark.right(), pane.bottom() - mark.bottom());
-        const near_edge = inset <= diameter / 4;
+        const near_edge = inset <= @divFloor(diameter, 4);
         if ((aligned or near_edge) and position.distanceSquared(mark) <= diameter * diameter) return .{ .plain = position };
         const clearance = leaderClearance(mark, position, image, crop, obstacles);
         if (clearance == .clear and (aligned or near_edge)) return .{ .linked = position };
@@ -94,7 +94,7 @@ fn adjacentOnPaint(mark: SheetRect, image: Image, crop: Crop, diameter: usize, o
         const initial = placement.place(mark, bounds, diameter, obstacles) orelse continue;
         // The probes step half a badge from the centered start and stay in
         // the lane centeredAlong clamps to.
-        const radius = diameter / 2;
+        const radius = @divFloor(diameter, 2);
         const low, const bounds_end = axis.extent(bounds);
         const high = bounds_end - diameter;
         const first, const end = axis.extent(mark);
@@ -126,7 +126,7 @@ fn badgeOnPaint(image: Image, crop: Crop, badge_box: SheetRect) bool {
     var remaining: usize = max_leader_samples;
     var background: ?Pixel = null;
     for (badge_box.y..badge_box.bottom()) |y| {
-        const columns = roundedColumns(badge_box, badge_box.width / 2, y) orelse continue;
+        const columns = roundedColumns(badge_box, @divFloor(badge_box.width, 2), y) orelse continue;
         const row_rect: SheetRect = .{ .x = columns.x, .y = y, .width = columns.width, .height = 1 };
         if (paintClearance(image, crop, row_rect, &remaining, &background) != .clear) return false;
     }
@@ -229,7 +229,7 @@ test "an in-pane badge avoids text directly above the edited box" {
         const badge = routeBadge(mark, outside, image, crop, diameter, &.{});
         try std.testing.expect(badge == .plain);
         try std.testing.expect(badge.plain.x >= mark.right());
-        try std.testing.expectEqual(mark.y + mark.height / 2, badge.plain.y + diameter / 2);
+        try std.testing.expectEqual(mark.y + @divFloor(mark.height, 2), badge.plain.y + @divFloor(diameter, 2));
         try std.testing.expect(badgeOnPaint(image, crop, badge.plain));
     }
 }

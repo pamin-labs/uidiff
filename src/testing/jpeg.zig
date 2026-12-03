@@ -49,7 +49,7 @@ pub fn progressive(comptime scans: usize) [progressive_header.len + scans * scan
     var bytes: [progressive_header.len + scans * scan_bytes + eoi.len]u8 = undefined;
     @memcpy(bytes[0..progressive_header.len], &progressive_header);
     for (0..scans) |index| {
-        const coefficient: u8 = @intCast(index / bit_planes);
+        const coefficient: u8 = @intCast(@divFloor(index, bit_planes));
         const low: u8 = @intCast(most_significant_bit - index % bit_planes);
         const high = if (low == most_significant_bit) 0 else low + 1;
         const start = progressive_header.len + index * scan_bytes;

@@ -176,7 +176,7 @@ noinline fn probeFormat(comptime probe: anytype, bytes: []const u8, budget_bytes
     const header = try probe(bytes);
     // The decoded pixels are the one allocation every format makes, so this
     // is where every format refuses an image past the budget.
-    if (try pixelCount(header.size) > clamped_bytes / @sizeOf(Pixel)) return error.ImageTooLarge;
+    if (try pixelCount(header.size) > @divFloor(clamped_bytes, @sizeOf(Pixel))) return error.ImageTooLarge;
     return .{ .header = header, .budget_bytes = clamped_bytes };
 }
 

@@ -37,8 +37,8 @@ test "streaming PNG matches procedural RGBA across dictionary wraps" {
     defer allocator.free(pixels);
     for (pixels, 0..) |*pixel, i| {
         const x = i % width;
-        const y = i / width;
-        pixel.* = .{ @intCast(x), @intCast(y % 256), @intCast((x + y / 2) % 256), @intCast(i % 256) };
+        const y = @divFloor(i, width);
+        pixel.* = .{ @intCast(x), @intCast(y % 256), @intCast((x + @divFloor(y, 2)) % 256), @intCast(i % 256) };
     }
     var output: Io.Writer.Allocating = .init(allocator);
     defer output.deinit();
@@ -55,7 +55,7 @@ test "RGB8 streaming preserves opaque partial rows" {
     const allocator = std.testing.allocator;
     var pixels: [width * height]Pixel = undefined;
     for (&pixels, 0..) |*pixel, i| {
-        pixel.* = .{ @intCast(i % 229), @intCast((3 * i) % 231), @intCast((i / width) % 233), 255 };
+        pixel.* = .{ @intCast(i % 229), @intCast((3 * i) % 231), @intCast(@divFloor(i, width) % 233), 255 };
     }
     var output: Io.Writer.Allocating = .init(allocator);
     defer output.deinit();

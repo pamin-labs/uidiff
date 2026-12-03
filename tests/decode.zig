@@ -51,7 +51,7 @@ test "PNG header rejects oversized dimensions before pixel data is needed" {
     const probe_bytes = png_format.header_end + png_format.chunk_prefix;
     var header = bytes[0..probe_bytes].*;
     const side = @min(uidiff.max_extent, std.math.sqrt(uidiff.max_pixels));
-    for ([_][2]u32{ .{ side, uidiff.max_pixels / side + 1 }, .{ uidiff.max_extent + 1, 1 }, .{ 1, uidiff.max_extent + 1 } }) |size| {
+    for ([_][2]u32{ .{ side, @divFloor(uidiff.max_pixels, side) + 1 }, .{ uidiff.max_extent + 1, 1 }, .{ 1, uidiff.max_extent + 1 } }) |size| {
         png_format.writeDimensions(header[png_format.dimensions_offset..][0..png_format.dimensions_bytes], size[0], size[1]);
         png_format.rewriteHeaderCrc(header[0..png_format.header_end]);
         try testing.expectError(error.ImageTooLarge, uidiff.decode(testing.allocator, &header, uidiff.max_decode_bytes));
@@ -63,7 +63,7 @@ test "a JPEG frame with representable dimensions over the pixel cap is refused" 
     var header = "\xff\xd8\xff\xc0\x00\x0b\x08\x00\x00\x00\x00\x01\x01\x11\x00".*;
     const height = std.math.maxInt(u16);
     std.mem.writeInt(u16, header[7..9], height, .big);
-    std.mem.writeInt(u16, header[9..11], @intCast(uidiff.max_pixels / height + 1), .big);
+    std.mem.writeInt(u16, header[9..11], @intCast(@divFloor(uidiff.max_pixels, height) + 1), .big);
     try testing.expectError(error.ImageTooLarge, uidiff.decode(testing.allocator, &header, uidiff.max_decode_bytes));
 }
 
@@ -81,7 +81,7 @@ test "WebP header rejects dimensions beyond the RGBA8 cap" {
     // VP8L stores width minus one and height minus one in adjacent 14-bit fields.
     const dimension_bits = 14;
     const width: u32 = 1 << dimension_bits;
-    const height_minus_one: u32 = uidiff.max_pixels / width;
+    const height_minus_one: u32 = @divFloor(uidiff.max_pixels, width);
     std.mem.writeInt(u32, oversized[21..25], (width - 1) | (height_minus_one << dimension_bits), .little);
     try testing.expectError(error.ImageTooLarge, uidiff.decode(testing.allocator, oversized, uidiff.max_decode_bytes));
 }

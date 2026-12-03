@@ -106,7 +106,7 @@ pub const pixel_lanes = std.simd.suggestVectorLength(u32) orelse 4;
 
 /// The largest encoded input accepted in bytes. The allowance over an RGBA8
 /// image of max_pixels covers container and row-filter overhead.
-pub const max_encoded_bytes = max_pixels * @sizeOf(Pixel) / 100 * 101;
+pub const max_encoded_bytes = @divFloor(max_pixels * @sizeOf(Pixel), 100) * 101;
 
 /// The most memory one decode may hold, in bytes. The PNG and JPEG binding
 /// refuses a header whose budget is larger and charges every allocation

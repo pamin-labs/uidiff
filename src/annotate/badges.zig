@@ -222,7 +222,7 @@ test "small panes enlarge by an integer and keep badges clear of their boxes" {
     try std.testing.expect(panes.get(.before).width >= min_preview_side and panes.get(.before).height >= min_preview_side);
     try std.testing.expectEqual(@as(usize, 0), panes.get(.before).height % source.height);
     const gap = panes.get(.after).x - panes.get(.before).right();
-    try std.testing.expect(gap >= geometry.min_gutter and gap <= panes.get(.before).width / 4);
+    try std.testing.expect(gap >= geometry.min_gutter and gap <= @divFloor(panes.get(.before).width, 4));
     for ([_][2]usize{ .{ 60, 50 }, .{ 60, 0 }, .{ 0, 0 } }) |at| {
         const mark = offsetMark(.{ .x = at[0], .y = at[1], .width = 2, .height = 2 }, panes.get(.after), source).?;
         const badge = placement.place(mark, panes.get(.after), badgeDiameter(pane_layout), &.{}).?;
@@ -246,15 +246,15 @@ test "badge digits preserve native bold bitmap coverage" {
     const base = palette.Mark.changed.tint();
     for ("0123456789") |digit| {
         const g = text.glyph(.bold, digit);
-        const x = (diameter - g.width) / 2;
-        const y = (diameter - g.height) / 2;
+        const x = @divFloor(diameter - g.width, 2);
+        const y = @divFloor(diameter - g.height, 2);
         for (0..g.height) |gy| {
             @memset(storage, page);
             drawBadge(.{ .pixels = storage, .y = y + gy }, bounds, .changed, &.{digit}, pane_layout);
             for (0..g.width) |gx| {
                 const alpha: u16 = g.alpha(gx, gy);
                 for (0..3) |channel| {
-                    const expected: u8 = @intCast((@as(u16, base[channel]) * (15 - alpha) + 255 * alpha + 7) / 15);
+                    const expected: u8 = @intCast(value.divRound(@as(u16, base[channel]) * (15 - alpha) + 255 * alpha, 15));
                     try std.testing.expectEqual(expected, storage[x + gx][channel]);
                 }
             }

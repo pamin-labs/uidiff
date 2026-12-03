@@ -1,6 +1,7 @@
 //! Bitmap glyphs, typographic metrics, and formatted sheet labels.
 const std = @import("std");
 const copy = @import("copy.zig");
+const value = @import("../../value.zig");
 
 /// An embedded glyph atlas and its metrics.
 pub const Face = enum {
@@ -61,7 +62,7 @@ pub const Glyph = struct {
     /// Returns the coverage at column gx of row gy, from 0 to 15.
     pub fn alpha(self: Glyph, gx: usize, gy: usize) u8 {
         const sample = gy * self.width + gx;
-        const byte = self.coverage[sample / 2];
+        const byte = self.coverage[@divFloor(sample, 2)];
         return if (sample % 2 == 0) byte & 15 else byte >> 4;
     }
 };
@@ -131,7 +132,7 @@ pub fn textWidth(face: Face, size: usize, label: []const u8) usize {
 /// to the nearest sheet pixel, so measured and drawn labels agree.
 pub fn advanceWidth(face: Face, g: Glyph, size: usize) usize {
     const em = face.em();
-    return (@as(usize, g.advance) * size + em / 2) / em;
+    return value.divRound(@as(usize, g.advance) * size, em);
 }
 
 /// Returns the metrics and coverage of a built-in sheet glyph.
@@ -169,7 +170,7 @@ fn parseFace(comptime table: []const u8) ParsedFace {
         if (offset == fallback and c != '?') continue;
         const found = table[font_index_bytes + offset ..];
         const advance, const bearing, const top, const width, const height = found[0..glyph_header_bytes].*;
-        const bytes = (@as(usize, width) * height + 1) / 2;
+        const bytes = @divCeil(@as(usize, width) * height, 2);
         if (advance == 0) @compileError("an atlas glyph has no advance");
         if (found.len < glyph_header_bytes + bytes) @compileError("glyph coverage runs past the atlas");
         var start: [2]u8 = undefined;

@@ -190,7 +190,7 @@ test "growing and shrinking columns keep their insertion and independent edits" 
         var result = try expect.compareCanvases(before, after, .one);
         defer result.deinit(std.testing.allocator);
         try std.testing.expect(expect.hasRegion(result.regions, .after, 120, 50, .inserted));
-        try std.testing.expect(expect.hasRegion(result.regions, .after, edit.x + edit.width / 2, edit.y + edit.height / 2, edit.kind));
+        try std.testing.expect(expect.hasRegion(result.regions, .after, edit.x + @divFloor(edit.width, 2), edit.y + @divFloor(edit.height, 2), edit.kind));
         if (edit.y != 20) try std.testing.expectEqual(@as(usize, 2), result.regions.len);
         if (edit.x == 200) {
             var reverse = try expect.compareCanvases(after, before, .one);
@@ -336,7 +336,7 @@ test "solid overpaints of repeated lines stay two-sided across column widths" {
         var after = try canvas.Canvas.init(400, height);
         defer after.deinit();
         var y: usize = 10;
-        while (y + 10 < height) : (y += 18) before.line(10, 170, y, y / 18, 30);
+        while (y + 10 < height) : (y += 18) before.line(10, 170, y, @divFloor(y, 18), 30);
         for ([_][2]usize{ .{ 50, 121 }, .{ 10, 191 }, .{ 10, 231 }, .{ 0, 400 } }) |columns| {
             y = 40;
             while (y < height - 80) : (y += 37) {
