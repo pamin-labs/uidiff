@@ -89,8 +89,14 @@ const webp_dependency = "libwebp";
 const stb_dependency = "stb";
 const jpeg_dependency = "libjpeg_turbo";
 const zlib_dependency = "zlib_ng";
+/// The codec layer's sources: the C memory hooks' header, the PNG
+/// directory and the libjpeg-turbo bridge.
+const codec_directory = "src/codec";
+/// The PNG codec's sources: the stb binding's C unit and header, and the
+/// format module.
+const png_directory = codec_directory ++ "/png";
 /// The libjpeg-turbo bridge, its header and its build configuration.
-const jpeg_bridge_directory = "src/codec/jpeg";
+const jpeg_bridge_directory = codec_directory ++ "/jpeg";
 /// Keeps the fixture codecs from fusing multiply-adds, whose rounding can
 /// differ from one host's compiler output to another's.
 const fixture_float_flag = "-ffp-contract=off";
@@ -213,7 +219,7 @@ pub fn addDecoders(b: *Build, target: Build.ResolvedTarget) Decoders {
     jpeg_c.addIncludePath(jpeg_config.getDirectory());
     jpeg_c.addIncludePath(jpeg.path("src"));
     jpeg_c.addIncludePath(b.path(jpeg_bridge_directory));
-    const stb_c = b.addTranslateC(.{ .root_source_file = b.path("src/codec/png/stb.h"), .target = target, .optimize = header_mode });
+    const stb_c = b.addTranslateC(.{ .root_source_file = b.path(png_directory ++ "/stb.h"), .target = target, .optimize = header_mode });
     stb_c.addIncludePath(stb.path(""));
     stb_c.defineCMacro("STBI_NO_STDIO", null);
     const webp_c = b.addTranslateC(.{ .root_source_file = webp.path("src/webp/decode.h"), .target = target, .optimize = header_mode });
@@ -223,8 +229,8 @@ pub fn addDecoders(b: *Build, target: Build.ResolvedTarget) Decoders {
         .stb = stb_c.createModule(),
         .webp = webp_c.createModule(),
         .zlib = zlib_c.createModule(),
-        .png_format = b.createModule(.{ .root_source_file = b.path("src/codec/png/format.zig"), .target = target }),
-        .memory = b.createModule(.{ .root_source_file = b.path("src/codec/memory.zig"), .target = target }),
+        .png_format = b.createModule(.{ .root_source_file = b.path(png_directory ++ "/format.zig"), .target = target }),
+        .memory = b.createModule(.{ .root_source_file = b.path(codec_directory ++ "/memory.zig"), .target = target }),
     };
 }
 
@@ -458,9 +464,9 @@ fn modifiedJpeg(b: *Build, source: []const u8) []const u8 {
 
 fn addStbDecoder(b: *Build, module: *Build.Module, legacy_flags: []const []const u8) void {
     module.addIncludePath(b.dependency(stb_dependency, .{}).path(""));
-    module.addIncludePath(b.path("src/codec"));
+    module.addIncludePath(b.path(codec_directory));
     module.addCSourceFile(.{
-        .file = b.path("src/codec/png/stb.c"),
+        .file = b.path(png_directory ++ "/stb.c"),
         .flags = std.mem.concat(b.allocator, []const u8, &.{
             &.{b.fmt("-DSTBI_MAX_DIMENSIONS={d}", .{value.max_extent})}, &codec_section_flags, &fuzz_coverage_flags, legacy_flags,
         }) catch @panic("OOM"),

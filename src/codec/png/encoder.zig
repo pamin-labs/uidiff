@@ -82,7 +82,7 @@ pub fn encodeRows(io: ?Io, allocator: Allocator, size: value.Size, source: anyty
     // Valid images have at most max_extent pixels per axis, which fits u32.
     try png_format.writeHeader(zlib.chunk, output, @intCast(size.width), @intCast(size.height), color);
 
-    const encoded_row_bytes = 1 + size.width * color.samples();
+    const encoded_row_bytes = encodedRowBytes(size.width, color);
     // The image's size alone picks the encoder, so a sheet's bytes do not
     // depend on the machine or on whether the caller passed an Io.
     if (encoded_row_bytes * size.height >= parallel_min_bytes) {
@@ -95,6 +95,11 @@ pub fn encodeRows(io: ?Io, allocator: Allocator, size: value.Size, source: anyty
         try encodeSerial(allocator, size, source, output, rgb_only, encoded_row_bytes);
     }
     try zlib.chunk(output, png_format.iend_type, "");
+}
+
+/// A filtered row's bytes: the filter byte and the row's samples.
+fn encodedRowBytes(width: usize, color: png_format.Color) usize {
+    return 1 + width * color.samples();
 }
 
 fn encodeSerial(allocator: Allocator, size: value.Size, source: anytype, output: *Writer, rgb_only: bool, encoded_row_bytes: usize) EncodeError!void {
@@ -455,6 +460,7 @@ test "sheets below the parallel threshold use the serial encoder" {
         pixel.* = .{ @intCast(i % 179), @intCast(@divFloor(i, width) % 227), @intCast(i % 211), 255 };
     }
     const image: Image = .{ .width = width, .height = height, .pixels = pixels };
+    try std.testing.expect(encodedRowBytes(width, .rgb) * height < parallel_min_bytes);
     const Source = struct {
         image: Image,
 
@@ -475,6 +481,13 @@ test "sheets below the parallel threshold use the serial encoder" {
     try encodeRows(std.testing.io, allocator, image.size(), Source{ .image = image }, &streamed.writer);
     try encode(allocator, image, &serial.writer);
     try std.testing.expectEqualSlices(u8, serial.written(), streamed.written());
+}
+
+test "the strip image reaches the strip threshold opaque or not" {
+    const size = @import("streams.zig").strip_size;
+    for ([_]png_format.Color{ .rgb, .rgba }) |color| {
+        try std.testing.expect(encodedRowBytes(size.width, color) * size.height >= parallel_min_bytes);
+    }
 }
 
 test "a sheet above the strip threshold has the same bytes with or without an Io" {

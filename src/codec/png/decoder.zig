@@ -317,7 +317,7 @@ test "Gray8 and indexed PNG reconstruct every filter across split IDATs" {
                 png.clearRetainingCapacity();
                 try streams.writeHeader(&png.writer, size, profile.color());
                 if (profile == .indexed) {
-                    try zlib.chunk(&png.writer, png_format.plte_type, colors[0 .. palette_len * 3]);
+                    try zlib.chunk(&png.writer, png_format.plte_type, colors[0 .. palette_len * png_format.palette_entry_bytes]);
                     if (first % 2 == 0) try zlib.chunk(&png.writer, png_format.trns_type, alphas[0..palette_len]);
                     if (first == 1) try zlib.chunk(&png.writer, png_format.trns_type, alphas[0..@divFloor(palette_len, 2)]);
                 }
@@ -373,30 +373,39 @@ test "the streaming probe agrees with the PNG header layout" {
         fn profile(bytes: []const u8) ?Profile {
             return scanlines.streamingProfile(png_format.Ihdr.read(bytes) orelse return null);
         }
+        fn header(fields: png_format.Ihdr) [png_format.header_bytes]u8 {
+            return png_format.header_prefix.* ++ fields.data();
+        }
+        fn fieldsProfile(fields: png_format.Ihdr) ?Profile {
+            const bytes = header(fields);
+            return profile(&bytes);
+        }
     };
-    var header: [png_format.header_bytes]u8 = @splat(0);
-    @memcpy(header[0..png_format.header_prefix.len], png_format.header_prefix);
-    const offset = png_format.dimensions_offset;
-    png_format.writeDimensions(header[offset..][0..png_format.dimensions_bytes], 253, 58);
-    const profile = header[png_format.profile_offset..];
-    const depth, const color, const interlace = .{ 0, 1, 4 };
-    profile[depth] = png_format.sample_depth;
-    profile[color] = @backingInt(png_format.Color.rgba);
+    const rgba: png_format.Ihdr = .{
+        .width = 253,
+        .height = 58,
+        .depth = png_format.sample_depth,
+        .color = @backingInt(png_format.Color.rgba),
+        .compression_method = 0,
+        .filter_method = 0,
+        .interlace_method = 0,
+    };
+    var header = read.header(rgba);
     try std.testing.expectEqual(@as(?Profile, .rgba), read.profile(&header));
     try std.testing.expectEqual(@as(?Profile, null), read.profile(header[0 .. header.len - 1]));
-    profile[color] = @backingInt(png_format.Color.rgb);
-    try std.testing.expectEqual(@as(?Profile, .rgb), read.profile(&header));
-    profile[depth] = 16;
-    try std.testing.expectEqual(@as(?Profile, null), read.profile(&header));
-    profile[depth] = png_format.sample_depth;
-    profile[interlace] = 1;
-    try std.testing.expectEqual(@as(?Profile, null), read.profile(&header));
-    profile[interlace] = 0;
+    var fields = rgba;
+    fields.color = @backingInt(png_format.Color.rgb);
+    try std.testing.expectEqual(@as(?Profile, .rgb), read.fieldsProfile(fields));
+    fields.depth = 16;
+    try std.testing.expectEqual(@as(?Profile, null), read.fieldsProfile(fields));
+    fields = rgba;
+    fields.interlace_method = 1;
+    try std.testing.expectEqual(@as(?Profile, null), read.fieldsProfile(fields));
     for ([_]Profile{ .indexed, .gray }) |kind| {
-        profile[color] = @backingInt(kind);
-        try std.testing.expectEqual(@as(?Profile, kind), read.profile(&header));
+        fields = rgba;
+        fields.color = @backingInt(kind);
+        try std.testing.expectEqual(@as(?Profile, kind), read.fieldsProfile(fields));
     }
-    profile[color] = @backingInt(png_format.Color.rgba);
     for (0..png_format.header_prefix.len) |i| {
         header[i] ^= 1;
         try std.testing.expectEqual(@as(?Profile, null), read.profile(&header));
@@ -421,7 +430,7 @@ test "fuzz streaming PNG reconstruction" {
             const height = smith.valueRangeAtMost(u8, 1, max_height);
             const size: value.Size = .{ .width = width, .height = height };
             const channels = profile.samples();
-            var rows: [max_height * (1 + max_width * 4)]u8 = undefined;
+            var rows: [max_height * (1 + max_width * Profile.rgba.samples())]u8 = undefined;
             const row_bytes = 1 + size.width * channels;
             const valid = rows[0 .. size.height * row_bytes];
             const length = if (smith.value(bool)) smith.slice(valid) else complete: {

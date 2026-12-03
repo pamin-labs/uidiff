@@ -21,7 +21,7 @@ const jpeg_quality = 100;
 
 /// Encodes one valid, nonempty image to the supplied writer.
 pub fn write(allocator: std.mem.Allocator, format: cases.Format, image: uidiff.Image, output: *Writer) EncodeError!void {
-    if (!image.valid() or image.width == 0 or image.height == 0) return error.EncodeFailed;
+    if (!image.valid()) return error.EncodeFailed;
     const width = std.math.cast(c_int, image.width) orelse return error.EncodeFailed;
     const height = std.math.cast(c_int, image.height) orelse return error.EncodeFailed;
     const stride = std.math.mul(c_int, width, channels) catch return error.EncodeFailed;

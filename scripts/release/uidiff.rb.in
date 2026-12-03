@@ -8,7 +8,7 @@ $platforms
 
   def install
     bin.install "uidiff"
-    pkgshare.install "LICENSE", "THIRD_PARTY_NOTICES"
+    pkgshare.install $notices
   end
 
   test do

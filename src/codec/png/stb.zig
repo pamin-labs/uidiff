@@ -57,11 +57,9 @@ fn loadStb(bytes: []const u8, expected: Size) DecodeError![]Pixel {
     errdefer c.stbi_image_free(data);
     const actual = try types.fromC(width, height);
     if (actual.width != expected.width or actual.height != expected.height) return error.InvalidImage;
-    // The matching probe dimensions have already passed the image limits.
-    const count = expected.width * expected.height;
     // stb allocates the returned block through our memory hooks.
     const allocation = memory.allocatedBytes(data);
-    const used = count * @sizeOf(Pixel);
+    const used = types.pixelBytes(expected);
     if (allocation.len < used) return error.InvalidImage;
     return std.mem.bytesAsSlice(Pixel, allocation[0..used]);
 }
@@ -95,7 +93,7 @@ fn oversizedPng(bytes: []const u8) bool {
 }
 
 test "a truncated PNG header is rejected" {
-    try std.testing.expectError(error.InvalidImage, probe("\x89PNG\r\n\x1a\n"));
+    try std.testing.expectError(error.InvalidImage, probe(png_format.signature));
 }
 
 test "PNG headers outside the image limits report ImageTooLarge" {

@@ -33,8 +33,7 @@ pub fn probe(bytes: []const u8) DecodeError!Header {
 /// with memory.freeBlock.
 pub fn decode(allocator: Allocator, bytes: []const u8, header: Header, budget_bytes: usize) DecodeError![]Pixel {
     const size = header.size;
-    const count = size.width * size.height;
-    const output_bytes = count * @sizeOf(Pixel);
+    const output_bytes = types.pixelBytes(size);
     std.debug.assert(output_bytes <= budget_bytes);
     // WebPDecodeRGBAInto writes every byte on success. Failure releases the
     // block before it escapes. The output is charged against budget_bytes above, so
@@ -62,11 +61,11 @@ fn dimensions(bytes: []const u8) (value.Image.Invalid || error{UnsupportedImageF
 }
 
 test "a RIFF header without a WebP image is rejected" {
-    try std.testing.expectError(error.InvalidImage, dimensions("RIFF\x04\x00\x00\x00WEBP"));
+    try std.testing.expectError(error.InvalidImage, dimensions(riff ++ "\x04\x00\x00\x00" ++ webp));
 }
 
 test "the animated WebP flag is rejected as unsupported" {
-    const animated = "RIFF\x16\x00\x00\x00WEBP" ++
+    const animated = riff ++ "\x16\x00\x00\x00" ++ webp ++
         "VP8X\x0a\x00\x00\x00\x02\x00\x00\x00\x00\x00\x00\x00\x00\x00";
     try std.testing.expectError(error.UnsupportedImageFormat, probe(animated));
 }

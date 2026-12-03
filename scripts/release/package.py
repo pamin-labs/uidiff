@@ -149,6 +149,7 @@ def finalize(release_version, output):
     template = Template(Path(__file__).with_name("uidiff.rb.in").read_text())
     formula = template.substitute(
         version=release_version, description=DESCRIPTION, repository=REPOSITORY,
+        notices=", ".join(f'"{name}"' for name in NOTICES),
         platforms=formula_platforms(release_version, output),
     )
     (output / FORMULA_ASSET).write_text(formula)

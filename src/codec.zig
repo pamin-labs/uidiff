@@ -265,10 +265,11 @@ test "header preflight handles JPEG metadata beyond its initial read" {
     defer tmp.cleanup();
     const metadata_len = probe_prefix_bytes + 128;
     const frame = @import("testing/jpeg.zig").startOfFrame(.baseline, 2, 1);
-    var bytes: [6 + metadata_len + frame.len]u8 = @splat(0);
-    bytes[0..4].* = "\xff\xd8\xff\xe1".*;
-    std.mem.writeInt(u16, bytes[4..6], metadata_len + 2, .big);
-    bytes[6 + metadata_len ..][0..frame.len].* = frame;
+    const app1 = @import("testing/jpeg.zig").soi ++ "\xff\xe1".*;
+    var bytes: [app1.len + @sizeOf(u16) + metadata_len + frame.len]u8 = @splat(0);
+    bytes[0..app1.len].* = app1;
+    std.mem.writeInt(u16, bytes[app1.len..][0..@sizeOf(u16)], metadata_len + @sizeOf(u16), .big);
+    bytes[app1.len + @sizeOf(u16) + metadata_len ..][0..frame.len].* = frame;
     try tmp.dir.writeFile(io, .{ .sub_path = "header.jpg", .data = &bytes });
     const path = try tmp.dir.realPathFileAlloc(io, "header.jpg", allocator);
     defer allocator.free(path);
