@@ -62,18 +62,18 @@ pub fn open(io: Io, allocator: Allocator, paths: Paths, budget_bytes: usize, dia
 pub fn decode(io: Io, shared: *SharedAllocator, opened: Opened, paths: Paths, budget_bytes: usize, diagnostics: *Diagnostics) LoadError!DecodedPair {
     const allocator = shared.backing;
     diagnostics.path = paths.before;
-    const first = opened.before;
-    const second = opened.after orelse
-        return decodeInOrder(io, allocator, first, null, paths, budget_bytes, diagnostics);
+    const before_input = opened.before;
+    const after_input = opened.after orelse
+        return decodeInOrder(io, allocator, before_input, null, paths, budget_bytes, diagnostics);
     // The caller decodes before while one worker decodes after. Keep the
     // shared allocator and both handles alive until the task has completed.
     const locked = shared.allocator();
-    var worker = io.concurrent(codec.FileInput.decode, .{ second, io, locked, budget_bytes }) catch
-        return decodeInOrder(io, allocator, first, second, paths, budget_bytes, diagnostics);
-    const first_result = first.decode(io, locked, budget_bytes);
-    const second_result = worker.await(io);
-    var before = first_result catch |err| {
-        if (second_result) |image| {
+    var worker = io.concurrent(codec.FileInput.decode, .{ after_input, io, locked, budget_bytes }) catch
+        return decodeInOrder(io, allocator, before_input, after_input, paths, budget_bytes, diagnostics);
+    const before_result = before_input.decode(io, locked, budget_bytes);
+    const after_result = worker.await(io);
+    var before = before_result catch |err| {
+        if (after_result) |image| {
             var unused = image;
             unused.deinit();
         } else |_| {}
@@ -81,15 +81,15 @@ pub fn decode(io: Io, shared: *SharedAllocator, opened: Opened, paths: Paths, bu
     };
     errdefer before.deinit();
     diagnostics.path = paths.after;
-    return .{ .before = before, .after = try second_result };
+    return .{ .before = before, .after = try after_result };
 }
 
-fn decodeInOrder(io: Io, allocator: Allocator, first: codec.FileInput, second: ?codec.FileInput, paths: Paths, budget_bytes: usize, diagnostics: *Diagnostics) LoadError!DecodedPair {
+fn decodeInOrder(io: Io, allocator: Allocator, before_input: codec.FileInput, after_input: ?codec.FileInput, paths: Paths, budget_bytes: usize, diagnostics: *Diagnostics) LoadError!DecodedPair {
     diagnostics.path = paths.before;
-    var before = try first.decode(io, allocator, budget_bytes);
+    var before = try before_input.decode(io, allocator, budget_bytes);
     errdefer before.deinit();
     diagnostics.path = paths.after;
-    const after = if (second) |input| try input.decode(io, allocator, budget_bytes) else try codec.decodeFile(io, allocator, paths.after, budget_bytes);
+    const after = if (after_input) |input| try input.decode(io, allocator, budget_bytes) else try codec.decodeFile(io, allocator, paths.after, budget_bytes);
     return .{ .before = before, .after = after };
 }
 

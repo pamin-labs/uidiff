@@ -117,9 +117,9 @@ pub fn gapBefore(bands: []const Band, index: usize, before_len: usize, after_len
 /// gapBefore then pairs those rows already.
 pub fn stationaryGap(bands: []const Band, index: usize, before_len: usize, after_len: usize) Band {
     const gap = gapBounds(bands, index, before_len, after_len);
-    const top_y = @max(gap.before_y, gap.after_y);
-    const count = if (gap.before_y == gap.after_y) 0 else @min(gap.before_end, gap.after_end) -| top_y;
-    return .{ .before = top_y, .after = top_y, .removed = count, .inserted = count };
+    const first_y = @max(gap.before_y, gap.after_y);
+    const count = if (gap.before_y == gap.after_y) 0 else @min(gap.before_end, gap.after_end) -| first_y;
+    return .{ .before = first_y, .after = first_y, .removed = count, .inserted = count };
 }
 
 /// Finds the exclusive end after skipping stationary keys in the supplied range.

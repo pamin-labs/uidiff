@@ -30,9 +30,9 @@ pub fn compactInsertion(before: band.Keys, after: band.Keys, scroll_px: usize, b
 pub fn panelInsertion(before: band.Keys, after: band.Keys, first: usize, bounds: band.Bounds, bands: []band.Band) ?[]band.Band {
     const sample = bounds.sample;
     const image = sample.pair.before;
-    const last = band.changedEnd(before, after, first, before.len);
-    if (last == before.len) return null;
-    const end = @min(last, first + max_panel_shift_rows + 1);
+    const changed_end = band.changedEnd(before, after, first, before.len);
+    if (changed_end == before.len) return null;
+    const end = @min(changed_end, first + max_panel_shift_rows + 1);
     var candidate = first + bounds.scroll_px + 1;
     for (0..max_panel_candidates) |_| {
         if (candidate >= end) return null;
@@ -42,12 +42,12 @@ pub fn panelInsertion(before: band.Keys, after: band.Keys, first: usize, bounds:
         const available = after.len - start;
         const height = std.mem.indexOfDiff(u64, before[first..][0..available], after[start..]) orelse available;
         const edge = start + height;
-        if (edge < last or height < shift or edge == after.len) continue;
+        if (edge < changed_end or height < shift or edge == after.len) continue;
 
         // A fixed closing rule explains displaced content falling behind
         // the frame. Without that rule, require the lost tail to be paint.
         const inset = sample.columns;
-        const closed_panel = edge == last and cards.closesRoundedPanel(image, inset, edge, shift);
+        const closed_panel = edge == changed_end and cards.closesRoundedPanel(image, inset, edge, shift);
         if (!closed_panel) {
             if (height < 2 * shift or before[edge - shift - 1] != before[edge - shift] or
                 !pixel.blankBand(image, edge - shift, shift, sample.columns)) continue;

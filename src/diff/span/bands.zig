@@ -132,11 +132,11 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
 // A uniform tail scrolled into view in paint already shown above it, such
 // as page backdrop below the last card, brings nothing new into view. A
 // tail of new paint is still compared against the band's backdrop row.
-fn knownPaint(image: value.Image, first: usize, count: usize, bounds: value.ColumnRange) bool {
-    if (count == 0 or !pixel.blankBand(image, first, count, bounds)) return false;
-    const paint = image.rowRun(first, bounds);
-    for (0..first) |y| {
-        if (pixel.sameRun(image.rowRun(y, bounds), paint)) return true;
+fn knownPaint(image: value.Image, y: usize, height: usize, bounds: value.ColumnRange) bool {
+    if (height == 0 or !pixel.blankBand(image, y, height, bounds)) return false;
+    const paint = image.rowRun(y, bounds);
+    for (0..y) |row_y| {
+        if (pixel.sameRun(image.rowRun(row_y, bounds), paint)) return true;
     }
     return false;
 }

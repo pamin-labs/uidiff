@@ -54,8 +54,8 @@ pub fn buildBands(row_keys: *const band.KeyPair, bounds: band.Bounds, anchors: A
                 continue;
             }
         }
-        const end = i == count;
-        const m = if (end) band.Match{ .before = before.len, .after = after.len, .height = 0 } else content[i];
+        const past_anchors = i == count;
+        const m = if (past_anchors) band.Match{ .before = before.len, .after = after.len, .height = 0 } else content[i];
         const removed = m.before - before_y;
         const inserted = m.after - after_y;
         const paired = @min(removed, inserted);
@@ -76,9 +76,9 @@ pub fn buildBands(row_keys: *const band.KeyPair, bounds: band.Bounds, anchors: A
                 .after = after_y,
                 .removed = removed,
                 .inserted = inserted,
-                .mode = if (i != 0 and !end and (before_y != after_y or viewport) and removed <= replacement_rows) .replacement else .regular,
+                .mode = if (i != 0 and !past_anchors and (before_y != after_y or viewport) and removed <= replacement_rows) .replacement else .regular,
             });
-        } else if (viewport and (leading or end or i == footer)) {
+        } else if (viewport and (leading or past_anchors or i == footer)) {
             var visible = paired;
             if (!leading and before_y < after_y and !chrome.hasVisibleStripe(before, backgrounds.before, bounds, before_y, paired)) {
                 // Some stationary footer rows share the body's backdrop.
@@ -98,7 +98,7 @@ pub fn buildBands(row_keys: *const band.KeyPair, bounds: band.Bounds, anchors: A
             // most replacement_rows rows stays unreported, and a footer strip
             // taller than replacement_rows gets a spurious removed box.
             if (!chrome.joinsFooter(bounds, paired - visible)) band.append(bands, &len, trimmedRemoval(before, after, bounds.sample, before_y + visible, after_y + visible, paired - visible));
-            if ((end or i == footer) and inserted > paired) {
+            if ((past_anchors or i == footer) and inserted > paired) {
                 // A blank tail of paint already shown is dropped by the span's
                 // compare, which owns that rule; every tail is revealed here.
                 reveal(bands, &len, after[0..m.after], before_y + paired, after_y + paired, backgrounds.after);
