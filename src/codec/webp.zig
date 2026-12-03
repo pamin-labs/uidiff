@@ -61,11 +61,11 @@ fn dimensions(bytes: []const u8) (value.Image.Invalid || error{UnsupportedImageF
 }
 
 test "a RIFF header without a WebP image is rejected" {
-    try std.testing.expectError(error.InvalidImage, dimensions("RIFF\x04\x00\x00\x00WEBP"));
+    try std.testing.expectError(error.InvalidImage, dimensions(riff ++ "\x04\x00\x00\x00" ++ webp));
 }
 
 test "the animated WebP flag is rejected as unsupported" {
-    const animated = "RIFF\x16\x00\x00\x00WEBP" ++
+    const animated = riff ++ "\x16\x00\x00\x00" ++ webp ++
         "VP8X\x0a\x00\x00\x00\x02\x00\x00\x00\x00\x00\x00\x00\x00\x00";
     try std.testing.expectError(error.UnsupportedImageFormat, probe(animated));
 }

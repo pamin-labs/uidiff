@@ -93,7 +93,7 @@ fn oversizedPng(bytes: []const u8) bool {
 }
 
 test "a truncated PNG header is rejected" {
-    try std.testing.expectError(error.InvalidImage, probe("\x89PNG\r\n\x1a\n"));
+    try std.testing.expectError(error.InvalidImage, probe(png_format.signature));
 }
 
 test "PNG headers outside the image limits report ImageTooLarge" {
