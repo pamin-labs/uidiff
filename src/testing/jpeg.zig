@@ -9,7 +9,7 @@ pub const soi = "\xff\xd8".*;
 /// End-of-image marker.
 pub const eoi = "\xff\xd9".*;
 /// A single grayscale block with one Huffman code each for DC zero and EOB.
-pub const gray = frame(.baseline) ++ "\xff\xda\x00\x08\x01\x01\x00\x00\x3f\x00\x3f".* ++ eoi;
+pub const gray = frame(.baseline) ++ startOfScan(0, coefficient_count - 1, 0, 0x3f) ++ eoi;
 /// `gray` cut before its end-of-image marker.
 pub const truncated_gray = gray[0 .. gray.len - eoi.len];
 
@@ -38,6 +38,13 @@ pub fn startOfFrame(kind: Frame, width: u16, height: u16) [start_of_frame_bytes]
     return segment;
 }
 
+/// A start-of-scan segment for the one grayscale component with Huffman
+/// tables 0, over coefficients first through last with the given successive
+/// approximation bits, followed by one byte of entropy-coded data.
+pub fn startOfScan(first: u8, last: u8, approximation: u8, data: u8) [scan_bytes]u8 {
+    return .{ 0xff, 0xda, 0x00, 0x08, 0x01, 0x01, 0x00, first, last, approximation, data };
+}
+
 /// A start-of-image marker and a start-of-frame segment, the least a
 /// header probe reads.
 pub fn header(kind: Frame, width: u16, height: u16) [soi.len + start_of_frame_bytes]u8 {
@@ -56,7 +63,7 @@ pub fn progressive(comptime scans: usize) [progressive_header.len + scans * scan
         const high = if (low == most_significant_bit) 0 else low + 1;
         const start = progressive_header.len + index * scan_bytes;
         // The only Huffman symbol (or DC refinement bit) is zero; pad with ones.
-        bytes[start..][0..scan_bytes].* = .{ 0xff, 0xda, 0, 8, 1, 1, 0, coefficient, coefficient, high << 4 | low, 0x7f };
+        bytes[start..][0..scan_bytes].* = startOfScan(coefficient, coefficient, high << 4 | low, 0x7f);
     }
     @memcpy(bytes[bytes.len - eoi.len ..], &eoi);
     return bytes;
