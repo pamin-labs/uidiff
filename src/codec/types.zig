@@ -14,10 +14,12 @@ pub fn fromC(width: c_int, height: c_int) value.Image.Invalid!value.Size {
     };
 }
 
-/// The bytes of a probed size's RGBA8 pixels. Asserts that the size has a
+/// The bytes of a probed size's RGBA8 pixels. Assumes that the size has a
 /// pixel count, which the codec registry checked before any decoder runs.
 pub fn pixelBytes(size: value.Size) usize {
-    return size.pixelCount().? * @sizeOf(value.Pixel);
+    // Not size.pixelCount().?: checking again measured larger on the Linux
+    // CLIs; see PR #113.
+    return size.width * size.height * @sizeOf(value.Pixel);
 }
 
 test "decoder dimensions reject either negative axis" {

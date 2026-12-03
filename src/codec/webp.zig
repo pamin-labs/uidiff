@@ -27,9 +27,9 @@ pub fn probe(bytes: []const u8) DecodeError!Header {
     return .{ .size = try dimensions(bytes) };
 }
 
-/// Decodes RGBA8 pixels of the header's probed size. Asserts that
-/// size.pixelCount() is not null and that the pixels fit budget_bytes, as
-/// the codec registry checked. The caller owns the returned codec block and
+/// Decodes RGBA8 pixels of the header's probed size. Assumes that
+/// size.pixelCount() is not null and asserts that the pixels fit
+/// budget_bytes, as the codec registry checked. The caller owns the returned codec block and
 /// frees it with memory.freeBlock.
 pub fn decode(allocator: Allocator, bytes: []const u8, header: Header, budget_bytes: usize) DecodeError![]Pixel {
     const size = header.size;
