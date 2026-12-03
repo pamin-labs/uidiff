@@ -45,33 +45,33 @@ pub fn footerStart(content_matches: []const band.Match, before: band.Keys, after
         next -= 1;
         const anchor = content_matches[next];
         if (anchor.displacement() != 0) continue;
-        const start = anchor.before + anchor.height;
-        const end = content_matches[first].before;
-        if (!joinsFooter(bounds, end - start)) break;
+        const gap_first = anchor.before + anchor.height;
+        const gap_end = content_matches[first].before;
+        if (!joinsFooter(bounds, gap_end - gap_first)) break;
         first = next;
     }
     // A return to offset zero can be a deletion in the body. Require
     // separate viewport chrome at the boundary before clipping any rows.
     const sample = bounds.sample;
-    const start = content_matches[first].before;
-    if (first == 0 or !inFooterZone(start, before.len)) return content_matches.len;
+    const footer_y = content_matches[first].before;
+    if (first == 0 or !inFooterZone(footer_y, before.len)) return content_matches.len;
     const image = sample.pair.before;
     // Chrome begins at a shared horizontal edge. Compare the paint on
     // either side of that edge instead of assuming a single backdrop.
     const shared_width = sample.pair.common().width;
     const shared: value.ColumnRange = .{ .x = 0, .width = shared_width };
     var edge: usize = 0;
-    for (image.rowRun(start - 1, shared), image.rowRun(start, shared), sample.pair.after.rowRun(start - 1, shared), sample.pair.after.rowRun(start, shared)) |old_above, old_below, new_above, new_below| {
+    for (image.rowRun(footer_y - 1, shared), image.rowRun(footer_y, shared), sample.pair.after.rowRun(footer_y - 1, shared), sample.pair.after.rowRun(footer_y, shared)) |old_above, old_below, new_above, new_below| {
         edge += @intFromBool(!value.samePixel(old_above, old_below) and !value.samePixel(new_above, new_below));
     }
-    if (sample.columns.width != 0 and cards.closesPanel(image, sample.columns, start)) return first;
-    if (insetStripe(before, backgrounds.before, image, start)) return content_matches.len;
+    if (sample.columns.width != 0 and cards.closesPanel(image, sample.columns, footer_y)) return first;
+    if (insetStripe(before, backgrounds.before, image, footer_y)) return content_matches.len;
     if (footer_edge_divisor * edge >= shared_width) return first;
     // Clipping can put paint from the moving pane immediately above the
     // fixed edge on one side. Compare the footer with the body's backdrop.
     const background_y = std.mem.indexOfScalar(u64, before, backgrounds.before orelse return content_matches.len) orelse return content_matches.len;
     var changed: usize = 0;
-    for (image.row(start), image.row(background_y)) |chrome, body| {
+    for (image.row(footer_y), image.row(background_y)) |chrome, body| {
         changed += @intFromBool(!value.samePixel(chrome, body));
     }
     return if (changed >= @divFloor(image.width, footer_edge_divisor)) first else content_matches.len;
@@ -142,25 +142,25 @@ pub fn scrollPersists(remaining: []const band.Match, first: usize) bool {
     return true;
 }
 
-fn insetStripe(row_keys: band.Keys, background_key: ?u64, image: Image, start: usize) bool {
+fn insetStripe(row_keys: band.Keys, background_key: ?u64, image: Image, y: usize) bool {
     const background_y = std.mem.indexOfScalar(u64, row_keys, background_key orelse return false) orelse return false;
     const body = image.row(background_y);
-    const stripe = image.row(start);
+    const stripe = image.row(y);
     if (!value.samePixel(stripe[0], body[0]) or !value.samePixel(stripe[image.width - 1], body[image.width - 1])) return false;
-    const end = @min(row_keys.len, start + max_inset_stripe_rows + 1);
-    for (row_keys[start + 1 .. end]) |key| {
-        if (key != row_keys[start]) return key == background_key.?;
+    const end = @min(row_keys.len, y + max_inset_stripe_rows + 1);
+    for (row_keys[y + 1 .. end]) |key| {
+        if (key != row_keys[y]) return key == background_key.?;
     }
     return false;
 }
 
-fn stationaryFooter(before: band.Keys, after: band.Keys, start: usize, backgrounds: *const anchors.Backgrounds, scroll_px: usize) bool {
-    if (std.mem.eql(u64, before[start..], after[start..])) return true;
+fn stationaryFooter(before: band.Keys, after: band.Keys, first: usize, backgrounds: *const anchors.Backgrounds, scroll_px: usize) bool {
+    if (std.mem.eql(u64, before[first..], after[first..])) return true;
     // A button or label can change inside an otherwise fixed footer.
     // Require a stationary run of content beyond its last changed row.
     var matched: usize = 0;
     var y = before.len;
-    while (y > start) {
+    while (y > first) {
         y -= 1;
         if (before[y] != after[y]) break;
         if (backgrounds.isContent(before[y])) matched += 1;
