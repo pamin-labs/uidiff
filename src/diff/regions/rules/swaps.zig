@@ -81,10 +81,11 @@ fn inSwapBands(boxes: []const Box, upper: f64, lower: f64, height: f64) bool {
 fn exchangedRows(pair: value.Pair, bands: Box, pitch: usize, rows: usize) bool {
     const x: usize = device.index(bands.x);
     const right: usize = device.index(bands.right());
+    const columns: value.ColumnRange = .{ .x = x, .width = right - x };
     const first: usize = device.index(bands.y);
     for (first..first + rows) |y| {
-        if (!pixel.sameRun(pair.before.row(y)[x..right], pair.after.row(y + pitch)[x..right]) or
-            !pixel.sameRun(pair.after.row(y)[x..right], pair.before.row(y + pitch)[x..right])) return false;
+        if (!pixel.sameRun(pair.before.rowRun(y, columns), pair.after.rowRun(y + pitch, columns)) or
+            !pixel.sameRun(pair.after.rowRun(y, columns), pair.before.rowRun(y + pitch, columns))) return false;
     }
     return true;
 }

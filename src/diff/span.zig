@@ -30,9 +30,9 @@ pub fn collect(allocator: Allocator, evidence: *Evidence, scope: Scope) Allocato
         defer value.freeUnfilled(bool, allocator, stationary);
         var parts = columns.partition(scope.pair, scope.span, stationary);
         if (parts.next()) |first| if (first.span.width != scope.span.width and
-            (ambiguous or hasFlatColumn(scope.pair, first, parts)))
+            (ambiguous or anyGroup(first, parts, scope.pair, flatColumn)))
         {
-            if (before.height == after.height and !hasColumnWiderThanLimit(first, parts, scope.limits.local_px)) {
+            if (before.height == after.height and !anyGroup(first, parts, scope.limits.local_px, widerThanLimit)) {
                 workspace.releaseAlignment(allocator);
                 return bands.compareSpan(allocator, &evidence.collector, &evidence.revealed, scope, null, &workspace);
             }
@@ -80,7 +80,7 @@ fn mixedShifts(aligned_bands: []const rows.Band) bool {
     var brief = false;
     var different = false;
     for (aligned_bands) |band| {
-        const height = @min(band.removed, band.inserted);
+        const height = band.paired();
         if (height == 0 or band.before == band.after) continue;
         const displacement = value.displacement(band.before, band.after);
         if (first_displacement == null) first_displacement = displacement;
@@ -104,22 +104,37 @@ fn hasFlatEdge(scope: Scope) bool {
     return false;
 }
 
-// A group with the same row throughout one image supplies no evidence of
-// motion. It must not take its displacement from adjacent content.
-fn hasFlatColumn(pair: value.Pair, first: columns.Group, trailing: columns.Partition) bool {
+// Reports whether `first` or a group still to come in `rest` satisfies
+// `predicate`. `rest` is a copy, so the caller's partition does not advance.
+fn anyGroup(first: columns.Group, rest: columns.Partition, context: anytype, comptime predicate: fn (@TypeOf(context), columns.Group) bool) bool {
     var group = first;
-    var rest = trailing;
-    while (true) {
-        if (pixel.uniformRows(pair.before, group.span) or pixel.uniformRows(pair.after, group.span)) return true;
-        group = rest.next() orelse return false;
-    }
+    var remaining = rest;
+    while (!predicate(context, group)) group = remaining.next() orelse return false;
+    return true;
 }
 
-fn hasColumnWiderThanLimit(first: columns.Group, tail: columns.Partition, local_px: usize) bool {
-    var group = first;
-    var rest = tail;
-    while (group.span.width <= local_px) group = rest.next() orelse return false;
-    return true;
+// A group with the same row throughout one image supplies no evidence of
+// motion. It must not take its displacement from adjacent content.
+fn flatColumn(pair: value.Pair, group: columns.Group) bool {
+    return pixel.uniformRows(pair.before, group.span) or pixel.uniformRows(pair.after, group.span);
+}
+
+fn widerThanLimit(local_px: usize, group: columns.Group) bool {
+    return group.span.width > local_px;
+}
+
+test "any group tests the first group and the rest without advancing the partition" {
+    // Changed columns 4, 30 and 4 wide, split by two minimum-width gutters.
+    var stationary: [4 + columns.min_gutter_px + 30 + columns.min_gutter_px + 4]bool = @splat(false);
+    @memset(stationary[4..][0..columns.min_gutter_px], true);
+    @memset(stationary[4 + columns.min_gutter_px + 30 ..][0..columns.min_gutter_px], true);
+    var parts: columns.Partition = .{ .left = 0, .stationary = &stationary, .extent = stationary.len };
+    const first = parts.next().?;
+    try std.testing.expectEqual(@as(usize, 4), first.span.width);
+    try std.testing.expect(anyGroup(first, parts, @as(usize, 3), widerThanLimit));
+    try std.testing.expect(anyGroup(first, parts, @as(usize, 20), widerThanLimit));
+    try std.testing.expect(!anyGroup(first, parts, @as(usize, 30), widerThanLimit));
+    try std.testing.expectEqual(@as(usize, 30), parts.next().?.span.width);
 }
 
 test {

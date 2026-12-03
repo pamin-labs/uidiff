@@ -69,8 +69,9 @@ fn labelInk(image: Image, label: Box, indicator: Box, background: value.Pixel) v
     var ink = background;
     var contrast: f32 = 0;
     if (x >= right) return ink;
+    const columns: value.ColumnRange = .{ .x = x, .width = right - x };
     for (@as(usize, device.index(label.y))..@as(usize, device.index(label.bottom()))) |y| {
-        for (image.row(y)[x..right]) |p| {
+        for (image.rowRun(y, columns)) |p| {
             const distance = scrim.toneDistance(p, background);
             if (distance > contrast) {
                 contrast = distance;

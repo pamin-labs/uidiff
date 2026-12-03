@@ -74,6 +74,8 @@ pub const max_decode_bytes = image.max_decode_bytes;
 
 /// Returns the signed displacement from a before row to an after row.
 pub const displacement = geometry.displacement;
+/// Returns the absolute distance between two rows, or between two row counts.
+pub const shift = geometry.shift;
 /// Returns the same borrowed images with their sides exchanged.
 pub const reversePair = image.reversePair;
 /// Divides rounding to the nearest integer, a half up; vectors lane by lane.

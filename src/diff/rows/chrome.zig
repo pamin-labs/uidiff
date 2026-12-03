@@ -59,8 +59,9 @@ pub fn footerStart(content_matches: []const band.Match, before: band.Keys, after
     // Chrome begins at a shared horizontal edge. Compare the paint on
     // either side of that edge instead of assuming a single backdrop.
     const shared_width = sample.pair.common().width;
+    const shared: value.ColumnRange = .{ .x = 0, .width = shared_width };
     var edge: usize = 0;
-    for (image.row(start - 1)[0..shared_width], image.row(start)[0..shared_width], sample.pair.after.row(start - 1)[0..shared_width], sample.pair.after.row(start)[0..shared_width]) |old_above, old_below, new_above, new_below| {
+    for (image.rowRun(start - 1, shared), image.rowRun(start, shared), sample.pair.after.rowRun(start - 1, shared), sample.pair.after.rowRun(start, shared)) |old_above, old_below, new_above, new_below| {
         edge += @intFromBool(!value.samePixel(old_above, old_below) and !value.samePixel(new_above, new_below));
     }
     if (sample.columns.width != 0 and cards.closesPanel(image, sample.columns, start)) return first;
@@ -99,7 +100,7 @@ pub fn tagSpacing(bands: []band.Band, row_keys: band.Keys, background_key: ?u64,
     const key = background_key orelse return;
     var content = false;
     for (bands) |row_band| {
-        const paired = @min(row_band.removed, row_band.inserted);
+        const paired = row_band.paired();
         const rows = row_band.rows(side);
         if (rows.height > paired and !std.mem.allEqual(u64, row_keys[rows.y + paired .. rows.end()], key)) {
             content = true;

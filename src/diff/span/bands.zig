@@ -59,7 +59,7 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
     const seeds = scratch.seeds;
 
     for (changes) |band| {
-        const paired = @min(band.removed, band.inserted);
+        const paired = band.paired();
         var grouped = false;
         if (paired != 0) {
             const moved = band.before != band.after;
@@ -143,7 +143,7 @@ fn knownPaint(image: value.Image, first: usize, count: usize, bounds: value.Colu
 // regular band's paired rows kept a component, its unpaired rows may share a
 // card edge with the other image.
 fn unpairedAgainst(scope: Scope, band: rows.Band, grouped: bool, side: value.Side) unpaired.Against {
-    const paired = @min(band.removed, band.inserted);
+    const paired = band.paired();
     return switch (band.mode) {
         .element => .element,
         .regular => if (!grouped) .plain else switch (side) {

@@ -196,6 +196,11 @@ pub fn displacement(before: usize, after: usize) isize {
     return @as(isize, @intCast(after)) - @as(isize, @intCast(before));
 }
 
+/// Returns the absolute distance between two rows, or between two row counts.
+pub fn shift(before: usize, after: usize) usize {
+    return @max(before, after) - @min(before, after);
+}
+
 fn PixelColumns(comptime space: PixelSpace) type {
     return struct {
         const pixel_space = space;
@@ -331,6 +336,12 @@ test "displacement is after minus before" {
     try std.testing.expectEqual(@as(isize, 3), displacement(2, 5));
     try std.testing.expectEqual(@as(isize, -4), displacement(9, 5));
     try std.testing.expectEqual(@as(isize, 0), displacement(7, 7));
+}
+
+test "shift is the absolute displacement" {
+    try std.testing.expectEqual(@as(usize, 3), shift(2, 5));
+    try std.testing.expectEqual(@as(usize, 4), shift(9, 5));
+    try std.testing.expectEqual(@as(usize, 0), shift(7, 7));
 }
 
 test "other names the opposite side" {

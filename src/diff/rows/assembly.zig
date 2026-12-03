@@ -57,7 +57,7 @@ pub fn buildBands(before: band.Keys, after: band.Keys, bounds: band.Bounds, anch
         const removed = m.before - before_y;
         const inserted = m.after - after_y;
         const paired = @min(removed, inserted);
-        const shift = @max(removed, inserted) - paired;
+        const shift = value.shift(removed, inserted);
         const under_header = i == 1 and first_displacement == 0 and shift <= scroll_px and
             (paired < shift or !std.mem.eql(u64, before[before_y..][0..shift], after[after_y..][0..shift]));
         const blank_leading = viewport and i == 1 and first_displacement == 0 and before_y == after_y and
@@ -166,7 +166,7 @@ fn sameLanding(before: band.Keys, after: band.Keys, sample: *const band.Sample, 
 fn shortDetour(next: band.Match, before_y: usize, after_y: usize, scroll_px: usize) bool {
     const removed = next.before - before_y;
     const inserted = next.after - after_y;
-    const shift = @max(removed, inserted) - @min(removed, inserted);
+    const shift = value.shift(removed, inserted);
     // A returned shift can still be a real insertion and deletion.
     // Fold only shifts small enough to be alternate matches for one stroke.
     return shift != 0 and (before_y != after_y or shift <= @max(min_detour_rows, detour_scroll_multiplier * scroll_px));

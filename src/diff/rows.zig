@@ -218,7 +218,7 @@ fn sharedBackgrounds(allocator: Allocator, counts: *std.AutoHashMapUnmanaged(u64
 fn localEditWins(edit: recolor.LocalEdit, before: band.Keys, after: band.Keys, backgrounds: *const anchors.Backgrounds, image: Image, distance: usize) bool {
     for (before[edit.end..], after[edit.end..], edit.end..) |before_key, after_key, y| {
         if (before_key != after_key or !backgrounds.isContent(before_key)) continue;
-        if (chrome.inFooterZone(y, before.len) and pixel.blankBand(image, y, 1, .{ .x = 0, .width = image.width })) return false;
+        if (chrome.inFooterZone(y, before.len) and pixel.blankBand(image, y, 1, pixel.fullWidth(image))) return false;
         return edit.cost <= distance + 2 * edit.replacement_rows;
     }
     return false;
@@ -337,7 +337,7 @@ test "a two-row alias does not hide a thirty-row scroll through periodic content
     const sample: band.Sample = .{ .pair = .{ .before = before_rows.view, .after = after_rows.view }, .columns = .{ .x = 0, .width = 1 } };
     const bands = (try matchBands(std.testing.allocator, before, after, .{ .scroll_px = 2, .replacement_rows = 48, .sample = &sample }, &storage, &filtered, &workspace)) orelse return error.NoAlignment;
     for (bands) |row_band| {
-        if (row_band.before == 46 and row_band.after == 16 and @min(row_band.removed, row_band.inserted) > 0) break;
+        if (row_band.before == 46 and row_band.after == 16 and row_band.paired() > 0) break;
     } else return error.AnchorMisaligned;
     const revealed = bands[bands.len - 1];
     try std.testing.expectEqual(@as(usize, 0), revealed.removed);

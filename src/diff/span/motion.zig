@@ -30,7 +30,7 @@ pub fn gatherMoves(allocator: Allocator, moves: *std.ArrayList(value.Move), scop
     const first = moves.items.len;
     var previous: ?usize = null;
     for (bands, 0..) |band, i| {
-        var height = @min(band.removed, band.inserted);
+        var height = band.paired();
         if (height == 0 or band.before == band.after) {
             previous = null;
             continue;

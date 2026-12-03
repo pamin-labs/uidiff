@@ -12,7 +12,7 @@ const Neighborhood = @import("raster.zig").Neighborhood;
 /// Neighboring samples that can establish the shared palette of a moved edge.
 pub const moved_radius_px = 6;
 /// A channel delta this many times smaller than the edge contrast is coverage.
-pub const divisor = 3;
+const divisor = 3;
 const blend_rounding = 2;
 const min_recolored_stroke_px = 9;
 
@@ -37,25 +37,15 @@ pub fn clearMovedCoverage(before_raster: Raster, after_raster: Raster, y: usize,
     }
 }
 
-/// Returns the largest channel contrast across the edge on the sample's own
-/// row. A nearby darker stroke must not lend its contrast to a lighter stroke.
-pub fn edgeContrast(raster: SampledRaster, x: usize, y: usize) i32 {
-    const cx = raster.x + x;
-    const cy = raster.y + y;
-    const middle = raster.sample(cx, cy);
-    var min = middle;
-    var max = middle;
-    const columns: Neighborhood.Interval = .around(cx, 2, raster.image.width);
-    for (columns.first..columns.end) |nx| {
-        const sample = raster.sample(nx, cy);
-        inline for (0..3) |c| {
-            min[c] = @min(min[c], sample[c]);
-            max[c] = @max(max[c], sample[c]);
-        }
-    }
-    var contrast: i32 = 0;
-    inline for (0..3) |c| contrast = @max(contrast, @as(i32, max[c]) - min[c]);
-    return contrast;
+/// Returns the larger of the two rasters' edge contrasts at (x, y).
+pub fn pairContrast(before: SampledRaster, after: SampledRaster, x: usize, y: usize) i32 {
+    return @max(edgeContrast(before, x, y), edgeContrast(after, x, y));
+}
+
+/// Reports whether a largest channel delta is small enough beside an edge's
+/// contrast to be coverage the edge redistributes.
+pub fn withinContrast(delta_max: i32, contrast: i32) bool {
+    return delta_max * divisor <= contrast;
 }
 
 /// Reports whether the change at (x, y) only redistributes coverage within
@@ -72,6 +62,27 @@ pub fn stationaryCoverage(before: SampledRaster, after: SampledRaster, x: usize,
     const before_around = SampledRaster.init(.{ .image = before.image, .x = origin_x, .y = origin_y, .width = width, .height = height });
     const after_around = SampledRaster.init(.{ .image = after.image, .x = origin_x, .y = origin_y, .width = width, .height = height });
     return redistributedCoverage(before_around, after_around, image_x - origin_x, image_y - origin_y);
+}
+
+// Returns the largest channel contrast across the edge on the sample's own
+// row. A nearby darker stroke must not lend its contrast to a lighter stroke.
+fn edgeContrast(raster: SampledRaster, x: usize, y: usize) i32 {
+    const cx = raster.x + x;
+    const cy = raster.y + y;
+    const middle = raster.sample(cx, cy);
+    var min = middle;
+    var max = middle;
+    const columns: Neighborhood.Interval = .around(cx, 2, raster.image.width);
+    for (columns.first..columns.end) |nx| {
+        const sample = raster.sample(nx, cy);
+        inline for (0..3) |c| {
+            min[c] = @min(min[c], sample[c]);
+            max[c] = @max(max[c], sample[c]);
+        }
+    }
+    var contrast: i32 = 0;
+    inline for (0..3) |c| contrast = @max(contrast, @as(i32, max[c]) - min[c]);
+    return contrast;
 }
 
 fn recoloredStroke(before_row: []const Pixel, after_row: []const Pixel, x: usize) ?value.ColumnRange {
@@ -91,7 +102,7 @@ fn redistributedCoverage(before: SampledRaster, after: SampledRaster, x: usize, 
     if (!value.bothOpaque(old, new)) return false;
 
     const delta_max = distance.channelDelta(old, new);
-    if (delta_max * divisor > @max(edgeContrast(before, x, y), edgeContrast(after, x, y)) or
+    if (!withinContrast(delta_max, pairContrast(before, after, x, y)) or
         !coverageEdge(before, x, y, old) or !coverageEdge(after, x, y, new)) return false;
 
     const around: Neighborhood = .init(x, y, moved_radius_px, .{ .width = before.width, .height = before.height });
@@ -136,7 +147,7 @@ fn redistributedCoverage(before: SampledRaster, after: SampledRaster, x: usize, 
             channel_index = c;
         }
     }
-    if (delta_max * divisor > max_contrast) return false;
+    if (!withinContrast(delta_max, max_contrast)) return false;
     return coverageBlend(old, dark, light, channel_index, max_contrast) and coverageBlend(new, dark, light, channel_index, max_contrast);
 }
 

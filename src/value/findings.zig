@@ -38,7 +38,7 @@ pub const Move = struct {
 
     /// Returns the absolute vertical displacement in source pixels.
     pub fn shift(self: Move) usize {
-        return @max(self.before.y, self.after.y) - @min(self.before.y, self.after.y);
+        return geometry.shift(self.before.y, self.after.y);
     }
 
     /// Checks a caller-built move against the per-side image sizes. A
