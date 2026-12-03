@@ -98,7 +98,7 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
                 .y = after_tail,
                 .height = count,
                 .background = after.row(band.mode.revealed),
-                .gap_px = collector.merge_gap_px,
+                .merge_gap_px = collector.merge_gap_px,
                 .min_pixels = collector.min_pixels,
             });
             continue;
