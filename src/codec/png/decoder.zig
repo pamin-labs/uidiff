@@ -76,19 +76,19 @@ test "RGB8 accepts every legal IDAT split and refuses a truncated DEFLATE body" 
     const allocator = std.testing.allocator;
     var encoded = try streams.singleRgbPng(allocator);
     defer encoded.deinit();
-    const payload = streams.firstIdat(encoded.written()[streams.header_end..]);
+    const payload = streams.firstIdat(encoded.written()[png_format.header_end..]);
 
     var rebuilt: Writer.Allocating = .init(allocator);
     defer rebuilt.deinit();
     for (0..payload.len + 1) |at| {
         rebuilt.clearRetainingCapacity();
-        try streams.splitIdat(&rebuilt.writer, encoded.written()[0..streams.header_end], payload, at);
+        try streams.splitIdat(&rebuilt.writer, encoded.written()[0..png_format.header_end], payload, at);
         const found = try decode(allocator, rebuilt.written(), streams.single_rgb_header, value.max_decode_bytes);
         defer memory.freeBlock(@constCast(found.ptr));
         try std.testing.expectEqual(streams.single_rgb_pixel, found[0]);
     }
     rebuilt.clearRetainingCapacity();
-    try streams.splitIdat(&rebuilt.writer, encoded.written()[0..streams.header_end], payload[0..3], 1);
+    try streams.splitIdat(&rebuilt.writer, encoded.written()[0..png_format.header_end], payload[0..3], 1);
     try std.testing.expectError(error.InvalidImage, decode(allocator, rebuilt.written(), streams.single_rgb_header, value.max_decode_bytes));
     try std.testing.expectError(error.ImageTooLarge, decode(allocator, encoded.written(), streams.single_rgb_header, @sizeOf(value.Pixel)));
 }
@@ -137,12 +137,12 @@ test "RGBA8 accepts every legal IDAT split and refuses short, long and corrupt s
     try streams.writePng(allocator, &encoded.writer, size, .rgba, exact);
     const expected = try stb.loadLegacy(allocator, encoded.written(), header, value.max_decode_bytes);
     defer memory.freeBlock(@constCast(expected.ptr));
-    const payload = streams.firstIdat(encoded.written()[streams.header_end..]);
+    const payload = streams.firstIdat(encoded.written()[png_format.header_end..]);
     var rebuilt: Writer.Allocating = .init(allocator);
     defer rebuilt.deinit();
     for (0..payload.len + 1) |at| {
         rebuilt.clearRetainingCapacity();
-        try streams.splitIdat(&rebuilt.writer, encoded.written()[0..streams.header_end], payload, at);
+        try streams.splitIdat(&rebuilt.writer, encoded.written()[0..png_format.header_end], payload, at);
         const found = try decode(allocator, rebuilt.written(), header, value.max_decode_bytes);
         defer memory.freeBlock(@constCast(found.ptr));
         try std.testing.expectEqualSlices(value.Pixel, expected, found);
@@ -161,7 +161,7 @@ test "RGBA8 accepts every legal IDAT split and refuses short, long and corrupt s
     }
     // A truncated DEFLATE body, and one whose first block has the reserved type.
     rebuilt.clearRetainingCapacity();
-    try streams.splitIdat(&rebuilt.writer, encoded.written()[0..streams.header_end], payload[0..3], 1);
+    try streams.splitIdat(&rebuilt.writer, encoded.written()[0..png_format.header_end], payload[0..3], 1);
     try std.testing.expectEqual(@as(?[]value.Pixel, null), try loadStreaming(allocator, rebuilt.written(), header, value.max_decode_bytes));
     try std.testing.expectError(error.InvalidImage, decode(allocator, rebuilt.written(), header, value.max_decode_bytes));
     const corrupt = try allocator.dupe(u8, payload);
@@ -169,7 +169,7 @@ test "RGBA8 accepts every legal IDAT split and refuses short, long and corrupt s
     // The block header follows the zlib header: BFINAL, then BTYPE 3.
     corrupt[zlib.stream_header_bytes] |= 0b111;
     rebuilt.clearRetainingCapacity();
-    try streams.splitIdat(&rebuilt.writer, encoded.written()[0..streams.header_end], corrupt, corrupt.len);
+    try streams.splitIdat(&rebuilt.writer, encoded.written()[0..png_format.header_end], corrupt, corrupt.len);
     try std.testing.expectEqual(@as(?[]value.Pixel, null), try loadStreaming(allocator, rebuilt.written(), header, value.max_decode_bytes));
     // The filter bytes are charged with the pixels.
     try std.testing.expectError(error.ImageTooLarge, loadStreaming(allocator, encoded.written(), header, expected.len * @sizeOf(value.Pixel)));
@@ -200,8 +200,8 @@ test "RGB8 preserves legacy checksum tolerance" {
     const allocator = std.testing.allocator;
     var encoded = try streams.singleRgbPng(allocator);
     defer encoded.deinit();
-    const idat = streams.header_end;
-    const len = streams.firstIdat(encoded.written()[streams.header_end..]).len;
+    const idat = png_format.header_end;
+    const len = streams.firstIdat(encoded.written()[png_format.header_end..]).len;
     const changed = try allocator.dupe(u8, encoded.written());
     defer allocator.free(changed);
     // Alter both the zlib checksum payload and the following PNG CRC.
@@ -222,9 +222,9 @@ test "RGB8 transparent color keys use the legacy decoder" {
 
     var keyed: Writer.Allocating = .init(allocator);
     defer keyed.deinit();
-    try keyed.writer.writeAll(png.written()[0..streams.header_end]);
+    try keyed.writer.writeAll(png.written()[0..png_format.header_end]);
     try zlib.chunk(&keyed.writer, png_format.trns_type, &.{ 0, raw[1], 0, raw[2], 0, raw[3] });
-    try keyed.writer.writeAll(png.written()[streams.header_end..]);
+    try keyed.writer.writeAll(png.written()[png_format.header_end..]);
 
     const header = try stb.probe(keyed.written());
     try std.testing.expectEqual(@as(?[]value.Pixel, null), try loadStreaming(allocator, keyed.written(), header, value.max_decode_bytes));
@@ -255,7 +255,7 @@ test "Scanline decoding leaves gray-alpha, packed indices, wide samples and inte
         defer encoded.deinit();
         try streams.writePng(allocator, &encoded.writer, size, profile.color, profile.raw);
 
-        var header = encoded.written()[0..streams.header_end].*;
+        var header = encoded.written()[0..png_format.header_end].*;
         var fields = png_format.Ihdr.read(&header).?;
         fields.depth = profile.depth;
         fields.interlace_method = profile.interlace;
@@ -267,7 +267,7 @@ test "Scanline decoding leaves gray-alpha, packed indices, wide samples and inte
         defer patched.deinit();
         try patched.writer.writeAll(&header);
         if (profile.palette) |palette| try zlib.chunk(&patched.writer, png_format.plte_type, palette);
-        try patched.writer.writeAll(encoded.written()[streams.header_end..]);
+        try patched.writer.writeAll(encoded.written()[png_format.header_end..]);
 
         const metadata = try stb.probe(patched.written());
         try std.testing.expectEqual(@as(?[]value.Pixel, null), try loadStreaming(allocator, patched.written(), metadata, value.max_decode_bytes));
