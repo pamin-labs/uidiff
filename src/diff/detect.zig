@@ -130,9 +130,9 @@ fn changedLanes(before: SampledRaster, after: SampledRaster, before_row: []const
     }
 }
 
-// Keep the sparse walk out of the hot mask and share one copy between the
-// classifiers, which a comptime classifier would duplicate.
-noinline fn writeChangedLanes(before: SampledRaster, after: SampledRaster, x: usize, y: usize, policy: change.EdgePolicy, classifier: Classifier, bits: LaneBits, output: *[lanes]mask.Cell) bool {
+// One copy serves both classifiers, which a comptime classifier would
+// duplicate. The cold hint keeps the sparse walk out of the hot mask.
+fn writeChangedLanes(before: SampledRaster, after: SampledRaster, x: usize, y: usize, policy: change.EdgePolicy, classifier: Classifier, bits: LaneBits, output: *[lanes]mask.Cell) bool {
     @branchHint(.cold);
     output.* = @splat(.clear);
     var remaining = bits;

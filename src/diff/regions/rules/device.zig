@@ -1,11 +1,14 @@
 //! Device-pixel indexes, the viewport and box overlap shared by region rules.
 
 const std = @import("std");
-const builtin = @import("builtin");
 const value = @import("../../../value.zig");
 
-/// Converts a validated device coordinate to a pixel index.
-pub const index = if (builtin.cpu.arch == .x86_64) sharedIndex else directIndex;
+/// Converts a validated device coordinate to a pixel index. Out of line
+/// because one shared copy measured smaller than inlining at every call on
+/// the release targets; see PR #116.
+pub noinline fn index(coordinate: f64) usize {
+    return @intFromFloat(coordinate);
+}
 
 /// Reports whether both images have one size.
 pub fn sameSize(pair: value.Pair) bool {
@@ -24,14 +27,6 @@ pub fn overlapAlong(axis: value.Axis, a: value.Box, b: value.Box) f64 {
     const a_first, const a_end = axis.extent(a);
     const b_first, const b_end = axis.extent(b);
     return @min(a_end, b_end) - @max(a_first, b_first);
-}
-
-inline fn directIndex(coordinate: f64) usize {
-    return @intFromFloat(coordinate);
-}
-
-noinline fn sharedIndex(coordinate: f64) usize {
-    return directIndex(coordinate);
 }
 
 test "overlap along an axis is negative across a gap" {
