@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const candidate = @import("../candidate.zig");
+const collector = @import("../collector.zig");
 const device = @import("device.zig");
 const Pass = @import("pass.zig").Pass;
 const text_lines = @import("text_lines.zig");
@@ -227,7 +228,7 @@ test "one-sided stacks join across a blank seam but keep painted rows separate" 
         .{ .region = .{ .after = Box.fromPixels(6, 29, 36, 15) }, .pixels = 540 },
     };
     var boxes = parts;
-    var pass = Pass.init(.{ .before = image, .after = image }, .one, &.{});
+    var pass = Pass.init(.{ .before = image, .after = image }, .one, &.{}, collector.min_region_pixels);
     try std.testing.expectEqual(@as(usize, 1), apply(&pass, &boxes, boxes.len));
     boxes = parts;
     page.row(20)[20] = ink;
@@ -251,7 +252,7 @@ test "joined compact card edits leave the row move beside them" {
         .after = .{ .y = 74, .height = 32 },
         .columns = .{ .x = 160, .width = 24 },
     }};
-    var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &row_moves);
+    var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &row_moves, collector.min_region_pixels);
     const count = apply(&pass, &candidates, candidates.len);
     var edits: [candidates.len]value.Region = undefined;
     for (edits[0..count], candidates[0..count]) |*edit, entry| edit.* = entry.region;

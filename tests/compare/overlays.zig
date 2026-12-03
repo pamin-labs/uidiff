@@ -61,6 +61,20 @@ test "a colored edit next to a floating panel remains visible on both sides" {
     try std.testing.expect(hasSeparateMark(result.regions, 26, 52, 100, 70));
 }
 
+test "a two-pixel mark next to a floating panel on a tiny capture remains visible" {
+    // 80 x 12 has at most 1024 pixels, so single-pixel regions can be reported.
+    var before = try canvas.Canvas.init(80, 12);
+    defer before.deinit();
+    var after = try canvas.Canvas.init(80, 12);
+    defer after.deinit();
+    after.fill(4, 1, 72, 10, canvas.inkShade(220, 4));
+    after.fill(8, 3, 64, 7, canvas.inkShade(36, 4));
+    after.fill(5, 1, 2, 1, .{ 168, 31, 48, 255 });
+    var result = try expect.compareCanvases(before, after, .one);
+    defer result.deinit(std.testing.allocator);
+    try std.testing.expect(hasSeparateMark(result.regions, 5, 1, 40, 6));
+}
+
 test "a gray label turning black beside a toast remains two-sided" {
     var before = try canvas.Canvas.init(256, 144);
     defer before.deinit();
