@@ -79,16 +79,16 @@ pub fn footerStart(content_matches: []const band.Match, before: band.Keys, after
 
 /// Reports whether a stationary run this many rows tall, directly above
 /// footer chrome, can belong to that chrome rather than to the body.
-pub fn joinsFooter(bounds: band.Bounds, rows: usize) bool {
-    return rows <= bounds.replacement_rows;
+pub fn joinsFooter(bounds: band.Bounds, height: usize) bool {
+    return height <= bounds.replacement_rows;
 }
 
 /// Reports whether a short run contains visible foreground paint.
-pub fn hasVisibleStripe(row_keys: band.Keys, background_key: ?u64, bounds: band.Bounds, start: usize, count: usize) bool {
+pub fn hasVisibleStripe(row_keys: band.Keys, background_key: ?u64, bounds: band.Bounds, y: usize, height: usize) bool {
     const image = bounds.sample.pair.before;
     const background_row = background_key orelse return false;
-    for (row_keys[start..][0..count], start..) |key, y| {
-        if (key != background_row) return insetStripe(row_keys, background_row, image, y);
+    for (row_keys[y..][0..height], y..) |key, row_y| {
+        if (key != background_row) return insetStripe(row_keys, background_row, image, row_y);
     }
     return false;
 }
@@ -117,14 +117,14 @@ pub fn tagSpacing(bands: []band.Band, row_keys: band.Keys, background_key: ?u64,
 }
 
 /// Checks whether the leading clipped rows are fixed header paint.
-pub fn fixedHeaderPadding(bounds: band.Bounds, start: usize, end: usize) bool {
+pub fn fixedHeaderPadding(bounds: band.Bounds, first: usize, end: usize) bool {
     const sample = bounds.sample;
-    if (sample.columns.width < 2 or start == 0 or !pixel.blankBand(sample.pair.before, start, end - start, sample.columns)) return false;
+    if (sample.columns.width < 2 or first == 0 or !pixel.blankBand(sample.pair.before, first, end - first, sample.columns)) return false;
     const left = sample.columns.x;
     const right = sample.columns.end() - 1;
-    const header = sample.pair.before.row(start - 1);
-    const before_row = sample.pair.before.row(start);
-    const after_row = sample.pair.after.row(start);
+    const header = sample.pair.before.row(first - 1);
+    const before_row = sample.pair.before.row(first);
+    const after_row = sample.pair.after.row(first);
     if (value.samePixel(header[left], before_row[left]) or value.samePixel(header[right], before_row[right])) return false;
     // The stationary header and the unclipped paint meet at the same
     // position on both sides of the moving content.
