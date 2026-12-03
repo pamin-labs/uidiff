@@ -4,12 +4,19 @@ const std = @import("std");
 const args = @import("syntax/args.zig");
 const request = @import("syntax/request.zig");
 
+/// The files and options of one comparison.
 pub const Request = request.Request;
+/// Why a request line names no request.
 pub const ParseError = request.ParseError;
+/// Parses one JSON request line.
 pub const parseLine = request.parseLine;
+/// The offending argument and why it could not be used.
 pub const Issue = args.Issue;
+/// Parses process arguments into a command.
 pub const parse = args.parse;
+/// What a bare command is told when standard input is a terminal.
 pub const no_paths = args.no_paths;
+/// Usage text for help and malformed arguments.
 pub const usage = args.usage;
 
 /// Parses arguments or a request line the fuzzer builds. The fuzzer runs one
