@@ -164,11 +164,11 @@ noinline fn shiftedSideways(a: Region, b: Region, pair: value.Pair) bool {
     if (@abs(before_a.y - before_b.y) > 1 or @abs(before_a.bottom() - before_b.bottom()) > 1 or before_a.y != after_a.y or before_b.y != after_b.y) return false;
     // The collector has already bounded these whole pixel boxes to their
     // image, so their union converts exactly.
-    const ink = device.wholePixels(Box.unite(before_a, before_b).?);
-    const left = ink.x;
-    const right = @min(ink.right(), pair.common().width);
-    const top = ink.y;
-    const height = ink.height;
+    const ink_area = device.wholePixels(Box.unite(before_a, before_b).?);
+    const left = ink_area.x;
+    const right = @min(ink_area.right(), pair.common().width);
+    const top = ink_area.y;
+    const height = ink_area.height;
     if (right <= left + 2 or height == 0 or top + height > pair.common().height) return false;
     const reach: usize = device.index(@min(max_sideways_shift_px, @max(before_a.width, before_b.width)));
     const count: usize = @min(shift_samples, height);

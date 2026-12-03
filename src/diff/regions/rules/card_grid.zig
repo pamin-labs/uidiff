@@ -44,9 +44,9 @@ fn pairCardGrid(boxes: []candidate.Candidate, pass: *const Pass) void {
         slots_union = Box.unite(slots_union, slot).?;
     }
     // Collector boxes are whole pixels, so their union converts exactly.
-    const band = device.wholePixels(slots_union);
-    const before_to_left = shiftedGrid(pair, row, band.y, band.bottom());
-    if (!before_to_left and !shiftedGrid(value.reversePair(pair), row, band.y, band.bottom())) return;
+    const slots_area = device.wholePixels(slots_union);
+    const before_to_left = shiftedGrid(pair, row, slots_area.y, slots_area.bottom());
+    if (!before_to_left and !shiftedGrid(value.reversePair(pair), row, slots_area.y, slots_area.bottom())) return;
     // Each translated slot has an exact counterpart. The only unpaired
     // slot is the card at the start of the row, in either direction.
     boxes[0].region = if (before_to_left) .{ .before = first } else .{ .after = first };
