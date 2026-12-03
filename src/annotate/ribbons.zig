@@ -43,7 +43,7 @@ const PreviewMove = struct {
 
     /// Returns how many rows the copies' first rows are apart.
     fn shift(self: PreviewMove) usize {
-        return @max(self.before.y, self.after.y) - self.first();
+        return value.shift(self.before.y, self.after.y);
     }
 
     /// Reports whether the rows moved down.
