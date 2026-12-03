@@ -6,7 +6,6 @@ const copy = drawing.copy;
 const value = @import("../value.zig");
 const geometry = @import("geometry.zig");
 const palette = drawing.palette;
-const text = drawing.text;
 const canvas = drawing.canvas;
 const detail = @import("detail.zig");
 const badges = @import("badges.zig");
@@ -176,6 +175,7 @@ pub const Rows = struct {
     noinline fn drawFocus(self: Rows, line: Line) void {
         const sheet_plan = &self.plan;
         const badge_reach = focusHeaderReach(sheet_plan.pane_layout) -| focus_caption_height;
+        const caption_size = sheet_plan.pane_layout.toSheet(geometry.caption_size);
         for (sheet_plan.focuses, 0..) |*focus, index| {
             // A badge placed above a short crop can extend into the gap
             // before the caption, and the crop outline and mark frames extend
@@ -185,12 +185,12 @@ pub const Rows = struct {
             for (std.enums.values(value.Side)) |side| {
                 const x = focusColumn(sheet_plan.pane_layout, side);
                 const caption = focus.captions.getPtrConst(side);
-                line.text(x, rows.y, caption.bytes(), .regular, text.caption_size, secondary);
+                line.text(x, rows.y, caption.bytes(), .regular, caption_size, secondary);
                 if (focus.crops.get(side)) |crop| {
                     drawCrop(line, crop, sheet_plan.sources.getPtrConst(side).image);
                     line.stroke(crop.target.outset(crop_outline_outset), 2, crop_outline_outset, outline_gray);
                 } else {
-                    line.text(x, rows.y + focus_caption_height, copy.not_on_side, .regular, text.caption_size, muted);
+                    line.text(x, rows.y + focus_caption_height, copy.not_on_side, .regular, caption_size, muted);
                 }
             }
             for (sheet_plan.details) |*region_detail| {
