@@ -35,8 +35,8 @@ const PreviewMove = struct {
     /// Returns the row past the lower copy's last row.
     fn end(self: PreviewMove) usize {
         // Both copies have one height, so the lower copy is the later row
-        // and that height; a select between the copies grew aarch64-linux
-        // by 64 bytes and x86_64-linux by 240.
+        // and that height; a select between the copies measured larger;
+        // see PR #87.
         const lower: value.SheetRowRange = .{ .y = @max(self.before.y, self.after.y), .height = self.before.height };
         return lower.end();
     }
