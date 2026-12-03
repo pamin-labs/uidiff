@@ -11,33 +11,61 @@ pub const Request = struct {
     options: uidiff.FileCompareOptions = .{},
 };
 
-/// One input line's fields. Unknown fields are ignored.
-const Line = struct {
-    before: []const u8,
-    after: []const u8,
-    /// The `--scale` grammar; the command line's default when absent.
-    scale: ?[]const u8 = null,
-    /// Where to write the annotated sheet, if wanted.
-    annotate: ?[]const u8 = null,
+/// A request line field that must be a JSON string. std.json would also
+/// read a byte slice from an array of numbers, which no request field
+/// holds. Its bytes are a copy in the parse arena only because
+/// `line_options.allocate` is `.alloc_always`; under `.alloc_if_needed`
+/// they could borrow the line.
+const RequestString = struct {
+    bytes: []const u8,
+
+    /// Reads one string token and refuses any other.
+    pub fn jsonParse(allocator: Allocator, source: anytype, options: std.json.ParseOptions) !RequestString {
+        return switch (try source.nextAllocMax(allocator, options.allocate.?, options.max_value_len.?)) {
+            // Under line_options only `.allocated_string` arrives; `.string`
+            // is kept so the arm stays correct under other options.
+            inline .string, .allocated_string => |bytes| .{ .bytes = bytes },
+            else => error.UnexpectedToken,
+        };
+    }
 };
 
-const LineField = std.meta.FieldEnum(Line);
+/// One input line's fields.
+const Line = struct {
+    before: RequestString,
+    after: RequestString,
+    /// The `--scale` grammar; the command line's default when absent.
+    scale: ?RequestString = null,
+    /// Where to write the annotated sheet, if wanted.
+    annotate: ?RequestString = null,
+};
 
 /// Why a line names no request.
 pub const ParseError = error{ InvalidInput, InvalidScale, OutOfMemory };
 
 const max_fuzz_line_bytes = 64;
 
+/// Copies strings into the arena, so the line's bytes may be reused; skips
+/// unknown fields and refuses a repeated one.
+const line_options: std.json.ParseOptions = .{
+    .ignore_unknown_fields = true,
+    .duplicate_field_behavior = .@"error",
+    .allocate = .alloc_always,
+};
+
 /// Parses a request line. Its strings live in arena, so the caller may
 /// reuse line's bytes once it returns.
 pub fn parseLine(arena: Allocator, line: []const u8) ParseError!Request {
-    var scanner: std.json.Scanner = .initCompleteInput(arena, line);
-    const fields = readLine(arena, &scanner) catch |err| switch (err) {
+    const fields = std.json.parseFromSliceLeaky(Line, arena, line, line_options) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         else => return error.InvalidInput,
     };
-    var request: Request = .{ .paths = .{ .before = fields.before, .after = fields.after, .sheet = fields.annotate } };
-    if (fields.scale) |text| request.options.compare.scale = uidiff.Scale.parse(text) orelse return error.InvalidScale;
+    var request: Request = .{ .paths = .{
+        .before = fields.before.bytes,
+        .after = fields.after.bytes,
+        .sheet = if (fields.annotate) |sheet| sheet.bytes else null,
+    } };
+    if (fields.scale) |text| request.options.compare.scale = uidiff.Scale.parse(text.bytes) orelse return error.InvalidScale;
     return request;
 }
 
@@ -49,49 +77,6 @@ pub fn fuzzParseLine(_: void, smith: *std.testing.Smith) error{TestUnexpectedRes
     defer arena.deinit();
     const request = parseLine(arena.allocator(), line) catch return;
     try std.testing.expect(request.options.compare.scale.isValid());
-}
-
-/// Reads one object of string fields into a Line, skipping unknown
-/// fields. Driving the scanner directly keeps std.json's generic parser,
-/// and the number parsing it brings for byte arrays, out of the binary.
-fn readLine(arena: Allocator, scanner: *std.json.Scanner) !Line {
-    var values: std.EnumArray(LineField, ?[]const u8) = .initFill(null);
-    var seen: std.EnumSet(LineField) = .empty;
-    if (try scanner.next() != .object_begin) return error.InvalidInput;
-    while (true) {
-        const name = switch (try scanner.nextAlloc(arena, .alloc_if_needed)) {
-            .object_end => break,
-            .string, .allocated_string => |name| name,
-            else => return error.InvalidInput,
-        };
-        const field = lineField(name) orelse {
-            try scanner.skipValue();
-            continue;
-        };
-        if (seen.contains(field)) return error.InvalidInput;
-        seen.insert(field);
-        // null reads as absent, as std.json reads it into an optional field.
-        values.set(field, switch (try scanner.nextAlloc(arena, .alloc_always)) {
-            .string, .allocated_string => |text| text,
-            .null => null,
-            else => return error.InvalidInput,
-        });
-    }
-    if (try scanner.next() != .end_of_document) return error.InvalidInput;
-    return .{
-        .before = values.get(.before) orelse return error.InvalidInput,
-        .after = values.get(.after) orelse return error.InvalidInput,
-        .scale = values.get(.scale),
-        .annotate = values.get(.annotate),
-    };
-}
-
-/// A plain scan over four names, as the argument flags are found.
-fn lineField(name: []const u8) ?LineField {
-    for (std.enums.values(LineField), std.meta.fieldNames(Line)) |field, field_name| {
-        if (std.mem.eql(u8, field_name, name)) return field;
-    }
-    return null;
 }
 
 test "a request line names the files and scale of one comparison" {
@@ -109,6 +94,13 @@ test "a request line names the files and scale of one comparison" {
     const defaults: Request = .{ .paths = .{ .before = "a", .after = "b" } };
     try std.testing.expectEqual(defaults.options.compare.scale.factor, plain.options.compare.scale.factor);
     try std.testing.expectEqual(@as(?[]const u8, null), plain.paths.sheet);
+    // Unknown fields are skipped whatever they hold, even when repeated,
+    // and an escaped name matches its field.
+    const extra = try parseLine(arena.allocator(),
+        \\{"note":{"a":[1,null]},"note":2,"\u0062efore":"a","after":"b"}
+    );
+    try std.testing.expectEqualStrings("a", extra.paths.before);
+    try std.testing.expectEqualStrings("b", extra.paths.after);
     // The pipeline, not the line, refuses an empty sheet path.
     const empty = try parseLine(arena.allocator(), try std.json.Stringify.valueAlloc(arena.allocator(), .{ .before = "a", .after = "b", .annotate = "" }, .{}));
     try std.testing.expectEqualStrings("", empty.paths.sheet.?);
@@ -126,6 +118,12 @@ test "malformed lines are refused with a code" {
         "{\"before\":\"a\",\"after\":\"b\",\"scale\":null,\"scale\":\"2\"}",
         "{\"before\":\"a\",\"after\":\"b\",\"after\":\"c\"}",
         "{\"before\":\"a\",\"after\":\"b\"} {}",
+        "[\"a\",\"b\"]",
+        // A path is a JSON string, never an array of byte values.
+        "{\"before\":\"a\",\"after\":[98]}",
+        "{\"before\":[],\"after\":\"b\"}",
+        "{\"before\":\"a\",\"after\":\"b\",\"scale\":[\"2\"]}",
+        "{\"before\":\"a\",\"after\":\"b\",\"annotate\":true}",
     }) |line| try std.testing.expectError(error.InvalidInput, parseLine(arena.allocator(), line));
     for ([_][]const u8{ "", "0", "1e2", "2x" }) |scale| {
         const line = try std.json.Stringify.valueAlloc(arena.allocator(), .{ .before = "a", .after = "b", .scale = scale }, .{});
