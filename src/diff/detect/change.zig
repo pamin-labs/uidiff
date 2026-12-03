@@ -34,50 +34,51 @@ pub const EdgePolicy = enum {
     stationary,
 
     /// Returns the policy for comparing the rows of `a` with those of `b`.
+    /// Symmetric: swapping the two rasters gives the same policy.
     pub fn of(a: SampledRaster, b: SampledRaster) EdgePolicy {
         return if (a.y == b.y and a.real and b.real) .stationary else .normal;
     }
 };
 
 /// Classifies the pixel at (x, y) of two rasters, testing the color threshold first.
-pub fn scalarChange(a: SampledRaster, b: SampledRaster, x: usize, y: usize, policy: EdgePolicy) mask.Cell {
+pub fn scalarChange(before: SampledRaster, after: SampledRaster, x: usize, y: usize, policy: EdgePolicy) mask.Cell {
     // The mask loop bounds x and y to both rasters and their validated pixel count.
 
-    if (!distance.aboveThreshold(a.at(x, y), b.at(x, y), distance.checkerboardIndex(a.image, a.x + x, a.y + y))) return .clear;
-    return classifyCell(a, b, x, y, policy);
+    if (!distance.aboveThreshold(before.at(x, y), after.at(x, y), distance.checkerboardIndex(before.image, before.x + x, before.y + y))) return .clear;
+    return classifyCell(before, after, x, y, policy);
 }
 
 /// Classifies the pixel at (x, y) of two rasters once it is past the color threshold.
-pub fn classifyCell(a: SampledRaster, b: SampledRaster, x: usize, y: usize, policy: EdgePolicy) mask.Cell {
-    if (!realChange(a, b, x, y)) return .clear;
+pub fn classifyCell(before: SampledRaster, after: SampledRaster, x: usize, y: usize, policy: EdgePolicy) mask.Cell {
+    if (!realChange(before, after, x, y)) return .clear;
     if (policy == .stationary) {
-        const old = a.at(x, y);
-        const new = b.at(x, y);
+        const old = before.at(x, y);
+        const new = after.at(x, y);
         if (value.bothOpaque(old, new)) {
             const delta_max = distance.channelDelta(old, new);
             // Isolated changes at the edge of the color threshold are
             // speck noise even on a flat field.
             if (delta_max <= distance.faint_speck_delta) return .needs_support;
             const difference = delta_max * coverage.divisor;
-            if (difference <= 255 and difference <= @max(coverage.edgeContrast(a, x, y), coverage.edgeContrast(b, x, y))) {
-                if (coverage.stationaryCoverage(a, b, x, y)) return .clear;
-                if (betweenNeighbors(a, x, y, old) and betweenNeighbors(b, x, y, new)) return .needs_support;
+            if (difference <= 255 and difference <= @max(coverage.edgeContrast(before, x, y), coverage.edgeContrast(after, x, y))) {
+                if (coverage.stationaryCoverage(before, after, x, y)) return .clear;
+                if (betweenNeighbors(before, x, y, old) and betweenNeighbors(after, x, y, new)) return .needs_support;
             }
         }
     }
     return .changed;
 }
 
-fn betweenNeighbors(a: SampledRaster, x: usize, y: usize, color: Pixel) bool {
-    const cx = a.x + x;
-    const cy = a.y + y;
+fn betweenNeighbors(raster: SampledRaster, x: usize, y: usize, color: Pixel) bool {
+    const cx = raster.x + x;
+    const cy = raster.y + y;
     const lightness = distance.brightness(color);
     var darker = false;
     var lighter = false;
-    const around: Neighborhood = .init(cx, cy, 1, a.image.size());
+    const around: Neighborhood = .init(cx, cy, 1, raster.image.size());
     for (around.y.first..around.y.end) |ny| {
         for (around.x.first..around.x.end) |nx| {
-            const neighbor = a.sample(nx, ny);
+            const neighbor = raster.sample(nx, ny);
             if (!value.isOpaquePixel(neighbor)) continue;
             const level = distance.brightness(neighbor);
             darker = darker or level < lightness;
@@ -88,51 +89,51 @@ fn betweenNeighbors(a: SampledRaster, x: usize, y: usize, color: Pixel) bool {
     return false;
 }
 
-fn realChange(a: SampledRaster, b: SampledRaster, x: usize, y: usize) bool {
-    if (!antialiased(a, b, x, y) and !antialiased(b, a, x, y)) return true;
-    const contrast = @max(coverage.edgeContrast(a, x, y), coverage.edgeContrast(b, x, y));
-    if (distance.channelDelta(a.at(x, y), b.at(x, y)) * coverage.divisor <= contrast) return false;
+fn realChange(before: SampledRaster, after: SampledRaster, x: usize, y: usize) bool {
+    if (!antialiased(before, after, x, y) and !antialiased(after, before, x, y)) return true;
+    const contrast = @max(coverage.edgeContrast(before, x, y), coverage.edgeContrast(after, x, y));
+    if (distance.channelDelta(before.at(x, y), after.at(x, y)) * coverage.divisor <= contrast) return false;
     // Preserve solid stroke edits that touch an anti-aliased edge.
-    if (straightStroke(a, x, y) and straightStroke(b, x, y)) return true;
-    if (!a.real or !b.real) return false;
-    return solidPatch(a, b, x, y, contrast) or solidPatch(b, a, x, y, contrast);
+    if (straightStroke(before, x, y) and straightStroke(after, x, y)) return true;
+    if (!before.real or !after.real) return false;
+    return solidPatch(before, after, x, y, contrast) or solidPatch(after, before, x, y, contrast);
 }
 
-fn solidPatch(a: SampledRaster, b: SampledRaster, x: usize, y: usize, contrast: i32) bool {
-    const color = a.at(x, y);
+fn solidPatch(raster: SampledRaster, other: SampledRaster, x: usize, y: usize, contrast: i32) bool {
+    const color = raster.at(x, y);
     if (!value.isOpaquePixel(color)) return false;
-    const left: usize = if (@min(a.x, b.x) + x != 0) 1 else 0;
-    const above: usize = if (@min(a.y, b.y) + y != 0) 1 else 0;
-    const right = @intFromBool(x + 1 < @min(a.image.width - a.x, b.image.width - b.x));
-    const below = @intFromBool(y + 1 < @min(a.image.height - a.y, b.image.height - b.y));
+    const left: usize = if (@min(raster.x, other.x) + x != 0) 1 else 0;
+    const above: usize = if (@min(raster.y, other.y) + y != 0) 1 else 0;
+    const right = @intFromBool(x + 1 < @min(raster.image.width - raster.x, other.image.width - other.x));
+    const below = @intFromBool(y + 1 < @min(raster.image.height - raster.y, other.image.height - other.y));
     for (0..above + below) |dy| {
         for (0..left + right) |dx| {
-            const ax = a.x + x + dx - left;
-            const ay = a.y + y + dy - above;
-            const bx = b.x + x + dx - left;
-            const by = b.y + y + dy - above;
-            if (changedPatch(a, b, ax, ay, bx, by, color, contrast)) return true;
+            const raster_x = raster.x + x + dx - left;
+            const raster_y = raster.y + y + dy - above;
+            const other_x = other.x + x + dx - left;
+            const other_y = other.y + y + dy - above;
+            if (changedPatch(raster, other, raster_x, raster_y, other_x, other_y, color, contrast)) return true;
         }
     }
     return false;
 }
 
-fn changedPatch(a: SampledRaster, b: SampledRaster, ax: usize, ay: usize, bx: usize, by: usize, color: Pixel, contrast: i32) bool {
+fn changedPatch(raster: SampledRaster, other: SampledRaster, raster_x: usize, raster_y: usize, other_x: usize, other_y: usize, color: Pixel, contrast: i32) bool {
     for (0..2) |dy| {
         for (0..2) |dx| {
-            if (!value.samePixel(a.sample(ax + dx, ay + dy), color) or
-                distance.channelDelta(color, b.sample(bx + dx, by + dy)) * coverage.divisor <= contrast) return false;
+            if (!value.samePixel(raster.sample(raster_x + dx, raster_y + dy), color) or
+                distance.channelDelta(color, other.sample(other_x + dx, other_y + dy)) * coverage.divisor <= contrast) return false;
         }
     }
     return true;
 }
 
-fn straightStroke(a: SampledRaster, x: usize, y: usize) bool {
-    const cx = a.x + x;
-    const cy = a.y + y;
-    if (cy == 0 or cy + 1 == a.image.height) return false;
-    const p = a.sample(cx, cy);
-    return value.isOpaquePixel(p) and (value.samePixel(p, a.sample(cx, cy - 1)) or value.samePixel(p, a.sample(cx, cy + 1)));
+fn straightStroke(raster: SampledRaster, x: usize, y: usize) bool {
+    const cx = raster.x + x;
+    const cy = raster.y + y;
+    if (cy == 0 or cy + 1 == raster.image.height) return false;
+    const center = raster.sample(cx, cy);
+    return value.isOpaquePixel(center) and (value.samePixel(center, raster.sample(cx, cy - 1)) or value.samePixel(center, raster.sample(cx, cy + 1)));
 }
 
 test {

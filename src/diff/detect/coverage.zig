@@ -39,15 +39,15 @@ pub fn clearMovedCoverage(before_raster: Raster, after_raster: Raster, y: usize,
 
 /// Returns the largest channel contrast across the edge on the sample's own
 /// row. A nearby darker stroke must not lend its contrast to a lighter stroke.
-pub fn edgeContrast(a: SampledRaster, x: usize, y: usize) i32 {
-    const cx = a.x + x;
-    const cy = a.y + y;
-    const middle = a.sample(cx, cy);
+pub fn edgeContrast(raster: SampledRaster, x: usize, y: usize) i32 {
+    const cx = raster.x + x;
+    const cy = raster.y + y;
+    const middle = raster.sample(cx, cy);
     var min = middle;
     var max = middle;
-    const columns: Neighborhood.Interval = .around(cx, 2, a.image.width);
+    const columns: Neighborhood.Interval = .around(cx, 2, raster.image.width);
     for (columns.first..columns.end) |nx| {
-        const sample = a.sample(nx, cy);
+        const sample = raster.sample(nx, cy);
         inline for (0..3) |c| {
             min[c] = @min(min[c], sample[c]);
             max[c] = @max(max[c], sample[c]);
