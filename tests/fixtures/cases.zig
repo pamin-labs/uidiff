@@ -104,11 +104,20 @@ pub const Claim = struct {
 
 /// Device pixels per logical pixel used in every fixture.
 pub const scale = 2;
+// The fixture set's directory inside tests/.
+const in_tests = "fixtures";
+// Generated data's directory inside the fixture set.
+const images = "/images";
+/// Repository directory of the fixture set: its metadata, its committed
+/// samples and the generated data.
+pub const root = "tests/" ++ in_tests;
 /// Generated data's directory inside tests/, where the test runners embed
 /// files from.
-pub const embedded_directory = "fixtures/images";
+pub const embedded_directory = in_tests ++ images;
 /// Repository directory for generated data.
-pub const directory = "tests/" ++ embedded_directory;
+pub const directory = root ++ images;
+/// A committed file in no supported image format.
+pub const unsupported_path = root ++ "/unsupported.txt";
 
 /// Page insertions, top banners, and changed and identical controls.
 pub const all = [_]Case{

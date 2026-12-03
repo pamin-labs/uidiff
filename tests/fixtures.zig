@@ -17,6 +17,8 @@ pub const Claim = cases.Claim;
 pub const scale = cases.scale;
 /// Repository directory for generated data.
 pub const directory = cases.directory;
+/// A committed file in no supported image format.
+pub const unsupported_path = cases.unsupported_path;
 /// Generated data's directory inside tests/, where the test runners embed
 /// files from.
 pub const embedded_directory = cases.embedded_directory;

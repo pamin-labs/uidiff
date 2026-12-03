@@ -1,5 +1,6 @@
 //! Small procedural JPEG profiles shared by the decoder gate and fuzzer.
 const std = @import("std");
+const cases = @import("cases.zig");
 
 /// Encoder settings used by the pinned fixture generator.
 pub const Encoding = struct {
@@ -24,7 +25,7 @@ pub const Profile = struct {
 // The profiles' directory beside this file, which @embedFile resolves against.
 const subdirectory = "jpeg";
 /// Source directory that stores the generated profiles.
-pub const directory = "tests/fixtures/" ++ subdirectory;
+pub const directory = cases.root ++ "/" ++ subdirectory;
 /// The generator's frame width, in pixels.
 pub const width = 37;
 /// The generator's frame height, in pixels.
