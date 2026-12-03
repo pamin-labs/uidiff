@@ -104,6 +104,7 @@ fn placeOverview(details: []Detail, storage: []SheetRect, pair: value.Pair, layo
     }
     for (layout.panes.values, std.enums.values(value.Side)) |pane, side| {
         const image = pair.get(side);
+        const crop = geometry.paneCrop(image.size(), pane);
         const left_edge = @min(pane.x, clearance + if (layout.pane_layout.arrangement == .side_by_side and side == .after) layout.panes.get(.before).right() else 0);
         const right_edge = @max(pane.right(), (if (layout.pane_layout.arrangement == .side_by_side and side == .before) layout.panes.get(.after).x else layout.size.width) -| clearance);
         const inner_left = pane.x -| clearance;
@@ -126,10 +127,7 @@ fn placeOverview(details: []Detail, storage: []SheetRect, pair: value.Pair, layo
                 placement.placeOutside(mark, outside[0], diameter, used)
             else
                 levelWithMark(mark, lanes, diameter, used);
-            const route = routing.routeBadge(mark, preferred orelse nearestOutside(mark, &outside, diameter, used), image, .{
-                .source = geometry.wholeImage(image.size()),
-                .target = pane,
-            }, diameter, used);
+            const route = routing.routeBadge(mark, preferred orelse nearestOutside(mark, &outside, diameter, used), image, crop, diameter, used);
             region_detail.badges.set(side, route);
             if (route.position()) |position| {
                 storage[len] = position;

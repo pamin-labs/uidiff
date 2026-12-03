@@ -22,7 +22,7 @@ pub const Crop = struct {
     /// equal the target's length, giving the source's end. The target is
     /// nonempty along the axis.
     pub fn sourceAt(self: Crop, axis: Axis, at: usize) usize {
-        const first, const source_length, const target_length = self.along(axis);
+        const first, const source_length, _, const target_length = self.along(axis);
         return first + sampleAt(at, source_length, target_length);
     }
 
@@ -30,14 +30,47 @@ pub const Crop = struct {
     /// target positions cover, rounding up. The target is nonempty along the
     /// axis.
     pub fn sourceEnd(self: Crop, axis: Axis, end: usize) usize {
-        const first, const source_length, const target_length = self.along(axis);
+        const first, const source_length, _, const target_length = self.along(axis);
         return first + @divCeil(end * source_length, target_length);
     }
 
-    fn along(self: Crop, axis: Axis) struct { usize, usize, usize } {
+    /// Returns the target column or row at which source position `at` (0 is
+    /// the source's first column or row) starts, rounding down. `at` may
+    /// equal the source's length, giving the target's end. The source is
+    /// nonempty along the axis.
+    pub fn targetAt(self: Crop, axis: Axis, at: usize) usize {
+        _, const source_length, const first, const target_length = self.along(axis);
+        return first + @divFloor(at * target_length, source_length);
+    }
+
+    /// Returns the end of the target columns or rows that the first `end`
+    /// source positions cover, rounding up. The source is nonempty along the
+    /// axis.
+    pub fn targetEnd(self: Crop, axis: Axis, end: usize) usize {
+        _, const source_length, const first, const target_length = self.along(axis);
+        return first + @divCeil(end * target_length, source_length);
+    }
+
+    /// Projects a source rectangle onto the target, clipped to the source:
+    /// its first column and row round down, its ends round up. Null when the
+    /// rectangle and the source share no pixel. The source is nonempty.
+    pub fn project(self: Crop, region: PixelRect) ?SheetRect {
+        const shown = region.intersect(self.source) orelse return null;
+        const x = self.targetAt(.column, shown.x - self.source.x);
+        const y = self.targetAt(.row, shown.y - self.source.y);
+        return .{
+            .x = x,
+            .y = y,
+            .width = self.targetEnd(.column, shown.right() - self.source.x) - x,
+            .height = self.targetEnd(.row, shown.bottom() - self.source.y) - y,
+        };
+    }
+
+    // The source's first index and length, then the target's, along axis.
+    fn along(self: Crop, axis: Axis) struct { usize, usize, usize, usize } {
         return switch (axis) {
-            .column => .{ self.source.x, self.source.width, self.target.width },
-            .row => .{ self.source.y, self.source.height, self.target.height },
+            .column => .{ self.source.x, self.source.width, self.target.x, self.target.width },
+            .row => .{ self.source.y, self.source.height, self.target.y, self.target.height },
         };
     }
 };
@@ -268,28 +301,15 @@ pub fn wholeImage(size: Size) PixelRect {
     return .{ .x = 0, .y = 0, .width = size.width, .height = size.height };
 }
 
-/// Projects a source rectangle onto a pane showing the complete image.
-pub fn offsetMark(box: ?PixelRect, pane: SheetRect, size: Size) ?SheetRect {
-    const source = box orelse return null;
-    return mapMark(source, wholeImage(size), pane);
+/// Returns the crop that draws a whole image of the given size over a pane.
+pub fn paneCrop(size: Size, pane: SheetRect) Crop {
+    return .{ .source = wholeImage(size), .target = pane };
 }
 
-/// Projects a source rectangle onto the sheet, clipping to the shown window.
-pub fn mapMark(region: PixelRect, source: PixelRect, pane: SheetRect) ?SheetRect {
-    const shown = region.intersect(source) orelse return null;
-    const left = @divFloor((shown.x - source.x) * pane.width, source.width);
-    const top = @divFloor((shown.y - source.y) * pane.height, source.height);
-    const right = (shown.right() - source.x) * pane.width;
-    const bottom = (shown.bottom() - source.y) * pane.height;
-    // source is never empty: it is a whole image that passed Image.valid
-    // (offsetMark) or a focus window, which keeps at least one column and row
-    // around a checked, non-empty region box (focusWindow).
-    return .{
-        .x = pane.x + left,
-        .y = pane.y + top,
-        .width = @divCeil(right, source.width) - left,
-        .height = @divCeil(bottom, source.height) - top,
-    };
+/// Projects a source rectangle onto a pane showing the complete image.
+pub fn offsetMark(box: ?PixelRect, pane: SheetRect, size: Size) ?SheetRect {
+    // A whole image passed Image.valid, so the crop's source is nonempty.
+    return paneCrop(size, pane).project(box orelse return null);
 }
 
 /// Converts a box that passed Region.check to whole pixels. Out of line

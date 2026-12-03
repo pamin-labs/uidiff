@@ -12,7 +12,6 @@ const focus_caption_height = geometry.focus_caption_height;
 const detail_gap = geometry.detail_gap;
 const focusColumn = geometry.focusColumn;
 const sourceRect = geometry.sourceRect;
-const mapMark = geometry.mapMark;
 const Text = text.Text;
 const Crop = geometry.Crop;
 const Zoom = crops.Zoom;
@@ -105,7 +104,9 @@ pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize, pane_layou
         for (focus_crops.values, &shown.marks.values, std.enums.values(value.Side)) |maybe_crop, *mark, side| {
             const crop = maybe_crop orelse continue;
             const source = sourceRect(region_detail.region.boxOn(side)) orelse continue;
-            mark.* = mapMark(source, crop.source, crop.target);
+            // A focus window keeps at least one column and row around a
+            // checked, nonempty region box, so the crop's source is nonempty.
+            mark.* = crop.project(source);
         }
     }
     return top;

@@ -191,10 +191,7 @@ test "overview leaders move a blocked badge near the edited box" {
     var page = try painters.Canvas.init(width, height);
     defer page.deinit();
     const image = page.view;
-    const crop: Crop = .{
-        .source = geometry.wholeImage(image.size()),
-        .target = .{ .x = 60, .y = 0, .width = width, .height = height },
-    };
+    const crop = geometry.paneCrop(image.size(), .{ .x = 60, .y = 0, .width = width, .height = height });
     const mark: SheetRect = .{ .x = 330, .y = 70, .width = 20, .height = 20 };
     const aligned: SheetRect = .{ .x = 0, .y = 60, .width = 40, .height = 40 };
     const diagonal: SheetRect = .{ .x = 0, .y = 39, .width = 40, .height = 40 };
@@ -216,10 +213,7 @@ test "an in-pane badge avoids text directly above the edited box" {
     var page = try painters.Canvas.init(width, height);
     defer page.deinit();
     const image = page.view;
-    const crop: Crop = .{
-        .source = geometry.wholeImage(image.size()),
-        .target = .{ .x = 0, .y = 0, .width = width, .height = height },
-    };
+    const crop = geometry.paneCrop(image.size(), .{ .x = 0, .y = 0, .width = width, .height = height });
     const mark: SheetRect = .{ .x = 20, .y = 104, .width = 80, .height = 30 };
     page.fill(22, 90, 84, 10, palette.ink);
     page.fill(20, 140, 82, 40, palette.ink);

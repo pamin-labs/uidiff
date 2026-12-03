@@ -343,7 +343,7 @@ test "paired close-ups render enlarged content at the same zoom" {
     const output = try std.testing.allocator.alloc(Pixel, pane_layout.toSheet(max_crop_width));
     defer std.testing.allocator.free(output);
     for ([_]Crop{ before_crop, after_crop }, [_]Image{ before, after }, [_]PixelRect{ before_box, after_box }, &counts) |crop, image, box, *count| {
-        const y = @divFloor((box.y - crop.source.y) * crop.target.height, crop.source.height);
+        const y = crop.targetAt(.row, box.y - crop.source.y) - crop.target.y;
         cropRow(crop, image, y, output[0..crop.target.width]);
         for (output[0..crop.target.width]) |pixel| count.* += @intFromBool(value.samePixel(pixel, palette.ink));
     }
