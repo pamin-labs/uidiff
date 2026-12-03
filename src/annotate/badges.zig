@@ -92,7 +92,7 @@ fn placeOverview(details: []Detail, storage: []SheetRect, pair: value.Pair, layo
     const reach = overviewReach(layout.pane_layout);
     const clearance = thinPaneClearance(layout.panes, layout.pane_layout);
     var placed: std.ArrayList(SheetRect) = .initBuffer(storage);
-    placed.appendSliceAssumeCapacity(&layout.captions.values);
+    for (layout.captions.values) |caption| placed.appendAssumeCapacity(caption);
     for (details) |region_detail| {
         for (region_detail.marks.values) |maybe| if (maybe) |mark| placed.appendAssumeCapacity(mark);
     }

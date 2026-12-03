@@ -274,8 +274,9 @@ fn planRibbons(allocator: Allocator, moves: []const Move, details: []const Detai
             widest = move;
         }
     }
-    var planned_ribbons: std.ArrayList(Ribbon) = try .initCapacity(allocator, moves.len);
-    errdefer planned_ribbons.deinit(allocator);
+    const storage = try allocator.alloc(Ribbon, moves.len);
+    errdefer allocator.free(storage);
+    var planned_ribbons: std.ArrayList(Ribbon) = .initBuffer(storage);
     if (pane_layout.arrangement == .side_by_side) if (widest) |chosen| {
         for (moves) |move| {
             if (!std.meta.eql(move.columns, chosen.columns)) continue;
@@ -288,20 +289,21 @@ fn planRibbons(allocator: Allocator, moves: []const Move, details: []const Detai
                 Text.format(copy.shift_format, .{displacement}) });
         }
     };
-    const kept = try planned_ribbons.toOwnedSlice(allocator);
+    const kept = try allocator.realloc(storage, planned_ribbons.items.len);
     std.sort.heap(Ribbon, kept, {}, earlierRibbonEnd);
     ribbons.placeLabels(kept, pane_layout, panes);
     return kept;
 }
 
 fn planRevealed(allocator: Allocator, revealed: []const value.Revealed, pane: SheetRect, size: Size) Allocator.Error![]SheetRect {
-    var frames: std.ArrayList(SheetRect) = try .initCapacity(allocator, revealed.len);
-    errdefer frames.deinit(allocator);
+    const storage = try allocator.alloc(SheetRect, revealed.len);
+    errdefer allocator.free(storage);
+    var frames: std.ArrayList(SheetRect) = .initBuffer(storage);
     for (revealed) |content| {
         const frame = offsetMark(content.after, pane, size) orelse continue;
         frames.appendAssumeCapacity(frame);
     }
-    return frames.toOwnedSlice(allocator);
+    return allocator.realloc(storage, frames.items.len);
 }
 
 fn layoutHeading(region_count: usize, moves: []const Move) Text {
