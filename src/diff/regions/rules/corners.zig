@@ -103,23 +103,18 @@ fn tracedOutline(pair: value.Pair, top: Box, right: Box, bottom: Box, lower_righ
     // Collector boxes use whole non-negative coordinates within the source image.
     const mid_x: usize = device.index((top.right() + right.x) / 2);
     const mid_y: usize = device.index((top.bottom() + bottom.y) / 2);
-    const top_y: usize = device.index(top.y);
-    const top_end: usize = device.index(top.bottom());
-    const bottom_y: usize = device.index(bottom.y);
-    const bottom_end: usize = device.index(bottom.bottom());
+    const top_area = device.wholePixels(top);
+    const right_area = device.wholePixels(right);
+    const bottom_area = device.wholePixels(bottom);
     const row = pair.before.row(mid_y);
-    const left_x: usize = device.index(top.x);
-    const left_end: usize = device.index(top.right());
-    const right_x: usize = device.index(right.x);
-    const right_end: usize = device.index(right.right());
-    const above = pair.before.row(top_y -| 1)[mid_x];
-    const outside = row[left_x -| 1];
-    for (top_y..top_end) |y| {
+    const above = pair.before.row(top_area.y -| 1)[mid_x];
+    const outside = row[top_area.x -| 1];
+    for (top_area.y..top_area.bottom()) |y| {
         const ink = pair.before.row(y)[mid_x];
         if ((value.samePixel(ink, above) and value.samePixel(ink, outside)) or
-            !hasInk(pair.before.rowRun(mid_y, .{ .x = left_x, .width = left_end - left_x }), ink) or
-            !hasInk(pair.before.rowRun(mid_y, .{ .x = right_x, .width = right_end - right_x }), ink)) continue;
-        for (bottom_y..bottom_end) |row_y| {
+            !hasInk(pair.before.rowRun(mid_y, .{ .x = top_area.x, .width = top_area.width }), ink) or
+            !hasInk(pair.before.rowRun(mid_y, .{ .x = right_area.x, .width = right_area.width }), ink)) continue;
+        for (bottom_area.y..bottom_area.bottom()) |row_y| {
             if (value.samePixel(pair.before.row(row_y)[mid_x], ink)) return true;
         }
     }
@@ -178,13 +173,14 @@ fn inside(image: Image, box: Box) bool {
 }
 
 fn railTurns(image: Image, corner_box: Box, y: usize, ink: value.Pixel, flank: cards.Flank, exterior: RailEnd) bool {
-    const left: usize = device.index(corner_box.x);
-    const right: usize = device.index(corner_box.right());
+    const area = device.wholePixels(corner_box);
+    const left = area.x;
+    const right = area.right();
     const outside = switch (flank) {
         .left => if (left != 0) left - 1 else return false,
         .right => if (right < image.width) right else return false,
     };
-    const interior_y: usize = device.index(if (exterior == .start) corner_box.bottom() - 1 else corner_box.y);
+    const interior_y = if (exterior == .start) area.bottom() - 1 else area.y;
     const leg_y = @min(y, interior_y) + @divCeil(value.shift(y, interior_y), 2);
     if (leg_y == y) return false;
     const leg = image.row(leg_y);

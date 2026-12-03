@@ -46,10 +46,11 @@ pub const min_gutter_px = 16;
 const gutter_check_rows = 32;
 
 /// Finds the shared-width interval containing every changed column.
-/// Assumes both images are valid and width is at most the narrower one.
-pub fn span(pair: value.Pair, width: usize) ColumnRange {
-    if (pair.before.height != pair.after.height) return .{ .x = 0, .width = width };
-    return spanRows(pair, .{ .x = 0, .width = width }, 0, pair.before.height);
+/// Assumes both images are valid.
+pub fn span(pair: value.Pair) ColumnRange {
+    const common = pixel.commonColumns(pair);
+    if (pair.before.height != pair.after.height) return common;
+    return spanRows(pair, common, 0, pair.before.height);
 }
 
 /// Finds stationary gutters across common rows and any unchanged extension.
@@ -111,7 +112,7 @@ test "the last row includes both changed edges around a vector tail" {
     var after_pixels = before_pixels;
     after_pixels[lanes + 1][0] = 0;
     after_pixels[after_pixels.len - 1][3] = 128;
-    const found = span(.{ .before = .{ .width = lanes + 1, .height = 2, .pixels = &before_pixels }, .after = .{ .width = lanes + 1, .height = 2, .pixels = &after_pixels } }, lanes + 1);
+    const found = span(.{ .before = .{ .width = lanes + 1, .height = 2, .pixels = &before_pixels }, .after = .{ .width = lanes + 1, .height = 2, .pixels = &after_pixels } });
     try std.testing.expectEqual(@as(usize, 0), found.x);
     try std.testing.expectEqual(@as(usize, lanes + 1), found.width);
 }

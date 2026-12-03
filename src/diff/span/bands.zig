@@ -213,7 +213,7 @@ fn pruneMatched(scope: Scope, aligned: rows.Aligned, out: []rows.Band) []rows.Ba
                 if (sameSpacing(scope, band, background_y)) continue;
                 kept.mode = .regular;
             },
-            else => {},
+            .regular, .replacement, .element, .revealed => {},
         }
         out[len] = kept;
         len += 1;
@@ -248,7 +248,7 @@ fn bandContext(pair: value.Pair, band: rows.Band, paired: usize, context: usize)
 }
 
 fn sameSpacing(scope: Scope, band: rows.Band, background_y: usize) bool {
-    const side: value.Side = if (band.inserted != 0) .after else .before;
+    const side = band.surplusSide();
     const image = scope.pair.get(side);
     const spacing = band.rows(side);
     return pixel.sameRows(image, spacing.y, spacing.height, scope.span, image.rowRun(background_y, scope.span));

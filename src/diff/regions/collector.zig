@@ -136,9 +136,7 @@ pub const Collector = struct {
             const other = self.boxes[i];
             // Sparse evidence may join across one empty device pixel. The
             // larger reporting gap is for regions that already have evidence.
-            const a = box.region;
-            const b = other.region;
-            const same_kind = (a.before == null) == (b.before == null) and (a.after == null) == (b.after == null);
+            const same_kind = box.region.kind() == other.region.kind();
             const supported_gap = if (box.pixels < self.min_pixels or other.pixels < self.min_pixels) @min(self.gap_px, evidence_gap_px) else self.gap_px;
             const gap_px = if (!same_kind and kinds == .apart) @min(supported_gap, self.gap_px / 2) else supported_gap;
             if (nearby(box.region.before, other.region.before, gap_px) or nearby(box.region.after, other.region.after, gap_px)) {

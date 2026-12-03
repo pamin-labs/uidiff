@@ -1,6 +1,7 @@
-//! An image's full column range, rows that repeat across a column range,
-//! bands of one paint, and the pixel kernels: equality and the first or last
-//! difference of a run, a 64-byte block and one vector step.
+//! An image's full column range and a pair's common columns, rows that
+//! repeat across a column range, bands of one paint, and the pixel kernels:
+//! equality and the first or last difference of a run, a 64-byte block and
+//! one vector step.
 const std = @import("std");
 const value = @import("../value.zig");
 const Image = value.Image;
@@ -45,6 +46,11 @@ pub fn findDiff(comptime from: From, a: []const Pixel, b: []const Pixel) ?usize 
 /// Gives every column of the image as one range.
 pub fn fullWidth(image: Image) ColumnRange {
     return .{ .x = 0, .width = image.width };
+}
+
+/// Gives the columns both images of the pair hold as one range.
+pub fn commonColumns(pair: value.Pair) ColumnRange {
+    return .{ .x = 0, .width = pair.common().width };
 }
 
 /// Reports whether rows [y, y + height) of a valid image all show `expected`

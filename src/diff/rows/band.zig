@@ -27,6 +27,12 @@ pub const Band = struct {
     pub fn paired(self: Band) usize {
         return @min(self.removed, self.inserted);
     }
+
+    /// Gives the side that holds the band's surplus: the side with more
+    /// rows, or before when both sides hold as many.
+    pub fn surplusSide(self: Band) value.Side {
+        return if (self.inserted > self.removed) .after else .before;
+    }
 };
 
 /// The source pixels available to refine hash-based row alignment.
@@ -177,6 +183,12 @@ test "a band pairs as many rows as both sides hold" {
     try std.testing.expectEqual(@as(usize, 3), (Band{ .before = 0, .after = 0, .removed = 3, .inserted = 5 }).paired());
     try std.testing.expectEqual(@as(usize, 2), (Band{ .before = 0, .after = 0, .removed = 4, .inserted = 2 }).paired());
     try std.testing.expectEqual(@as(usize, 0), (Band{ .before = 0, .after = 0, .removed = 0, .inserted = 7 }).paired());
+}
+
+test "a band's surplus is on the side with more rows" {
+    try std.testing.expectEqual(value.Side.after, (Band{ .before = 0, .after = 0, .removed = 3, .inserted = 5 }).surplusSide());
+    try std.testing.expectEqual(value.Side.before, (Band{ .before = 0, .after = 0, .removed = 4, .inserted = 0 }).surplusSide());
+    try std.testing.expectEqual(value.Side.before, (Band{ .before = 0, .after = 0, .removed = 2, .inserted = 2 }).surplusSide());
 }
 
 test {

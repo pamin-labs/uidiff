@@ -2,6 +2,7 @@
 const std = @import("std");
 const value = @import("value.zig");
 const columns = @import("diff/columns.zig");
+const pixel = @import("diff/pixel.zig");
 const rows = @import("diff/rows.zig");
 const regions = @import("diff/regions.zig");
 const span = @import("diff/span.zig");
@@ -91,8 +92,8 @@ pub fn compareChecked(allocator: Allocator, pair: value.Pair, options: Checked) 
         .scroll_px = regions.scrollLimit(options.scale, max_gap_px),
         .local_px = regions.localLimit(gap_px, max_gap_px),
     };
-    const common_width = pair.common().width;
-    const changed = columns.span(pair, common_width);
+    const lane = pixel.commonColumns(pair);
+    const changed = columns.span(pair);
     if (changed.width == 0 and before.width == after.width) {
         return .{ .regions = &.{}, .width = width, .height = height, .scale = options.scale };
     }
@@ -101,12 +102,12 @@ pub fn compareChecked(allocator: Allocator, pair: value.Pair, options: Checked) 
     var evidence: span.Evidence = try .init(allocator, capacity, before.size(), after.size(), gap_px, max_gap_px);
     defer evidence.deinit(allocator);
     if (changed.width != 0) {
-        const scope: Scope = .{ .pair = pair, .span = changed, .limits = limits, .lane = .{ .x = 0, .width = common_width }, .part = .whole };
+        const scope: Scope = .{ .pair = pair, .span = changed, .limits = limits, .lane = lane, .part = .whole };
         try span.collect(allocator, &evidence, scope);
     }
     if (before.width != after.width) {
         const wider: value.Side = if (before.width > after.width) .before else .after;
-        const box = Box.fromPixels(common_width, 0, width - common_width, pair.get(wider).height);
+        const box = Box.fromPixels(lane.width, 0, width - lane.width, pair.get(wider).height);
         evidence.collector.addSide(wider, box);
     }
     const out = try regions.resolve(allocator, &evidence.collector, &evidence.moves, pair, options.scale, limits.scroll_px);

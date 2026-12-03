@@ -1,4 +1,5 @@
-//! Device-pixel indexes, the viewport and box overlap shared by region rules.
+//! Device-pixel indexes and whole-pixel boxes, the viewport and box overlap
+//! shared by region rules.
 
 const std = @import("std");
 const value = @import("../../../value.zig");
@@ -8,6 +9,13 @@ const value = @import("../../../value.zig");
 /// target and smaller on Linux and Windows; see PR #116.
 pub noinline fn index(coordinate: f64) usize {
     return @intFromFloat(coordinate);
+}
+
+/// Converts a validated box to whole pixels, as `Box.wholePixels` does. Out
+/// of line because one shared copy measured smaller than inlining on x86_64
+/// Linux and Windows and no larger on macOS and aarch64 Windows; see PR #120.
+pub noinline fn wholePixels(box: value.Box) value.PixelRect {
+    return box.wholePixels();
 }
 
 /// Reports whether both images have one size.
