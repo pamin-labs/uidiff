@@ -84,7 +84,7 @@ pub fn alignKeys(allocator: Allocator, scope: Scope, before_keys: []const u64, a
         .replacement_px = 2 * scope.limits.local_px,
         // Unchanged columns on the same rows are additional evidence of a
         // local overwrite, especially when repeating lines can match at a pitch.
-        .narrow_edit = scope.span.width <= scope.pair.common().width / 2,
+        .narrow_edit = scope.span.width <= @divFloor(scope.pair.common().width, 2),
         .sample = &.{ .pair = scope.pair, .columns = scope.span },
     };
     const aligned = try matchBands(allocator, before_keys, after_keys, band_bounds, bands, filtered, workspace) orelse return null;
@@ -363,7 +363,7 @@ test "inserting and deleting above a divider preserves the deletion" {
     for (after_rows[first .. first + pitch]) |*row| @memset(row[24..72], .{ 224, 36, 80, 255 });
     for ([_]*[height][width]value.Pixel{ &before_rows, &after_rows }) |pixels| {
         @memset(pixels[edge][20..76], rule);
-        for (edge - pitch / 2..edge - pitch / 2 + 2) |y| {
+        for (edge - @divFloor(pitch, 2)..edge - @divFloor(pitch, 2) + 2) |y| {
             pixels[y][12] = rule;
             pixels[y][83] = rule;
         }

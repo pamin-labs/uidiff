@@ -73,12 +73,12 @@ fn overlaid(pair: value.Pair, radius: usize) bool {
 }
 
 fn panelBounds(pair: value.Pair, shade: scrim.Scrim) ?value.PixelRect {
-    const y = pair.before.height / 2;
-    const center = pair.before.width / 2;
+    const y = @divFloor(pair.before.height, 2);
+    const center = @divFloor(pair.before.width, 2);
     const before_row = pair.before.row(y);
     const after_row = pair.after.row(y);
     const panel = after_row[center];
-    const inset = pair.before.width / panel_center_inset_divisor;
+    const inset = @divFloor(pair.before.width, panel_center_inset_divisor);
     const center_samples = [_]usize{ center - inset, center, center + inset };
     for (center_samples) |x| {
         if (!value.samePixel(panel, after_row[x]) or shade.residual(before_row[x], after_row[x]) < scrim_window_contrast) return null;
@@ -115,7 +115,7 @@ fn fitScrim(pair: value.Pair) ?scrim.Scrim {
     var darkest: Channels = @splat(255);
     var bright_overlay: Channels = undefined;
     var dark_overlay: Channels = undefined;
-    const margin = pair.before.height / scrim_fit_margin_divisor;
+    const margin = @divFloor(pair.before.height, scrim_fit_margin_divisor);
     var y: usize = 0;
     while (y < pair.before.height) : (y += scrim_fit_pitch_px) {
         if (y >= margin and y < pair.before.height - margin) continue;

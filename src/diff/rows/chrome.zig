@@ -22,13 +22,13 @@ const max_inset_stripe_rows = 32;
 
 /// Reports whether row y of an image height rows tall lies where footer chrome may begin.
 pub fn inFooterZone(y: usize, height: usize) bool {
-    return y >= height - height / footer_zone_divisor;
+    return y >= height - @divFloor(height, footer_zone_divisor);
 }
 
 /// Reports whether row y of an image height rows tall lies where a fixed header's
 /// leading scroll may begin.
 pub fn inHeaderZone(y: usize, height: usize) bool {
-    return y < height / header_zone_divisor;
+    return y < @divFloor(height, header_zone_divisor);
 }
 
 /// Finds the first stationary footer anchor, or the end of the anchor list.
@@ -73,7 +73,7 @@ pub fn footerStart(content_matches: []const band.Match, before: band.Keys, after
     for (image.row(start), image.row(background_y)) |chrome, body| {
         changed += @intFromBool(!value.samePixel(chrome, body));
     }
-    return if (changed >= image.width / footer_edge_divisor) first else content_matches.len;
+    return if (changed >= @divFloor(image.width, footer_edge_divisor)) first else content_matches.len;
 }
 
 /// Reports whether a stationary run this many rows tall, directly above

@@ -45,7 +45,7 @@ pub fn refineElements(before: band.Keys, after: band.Keys, bounds: band.Bounds, 
         if (row_band.mode != .regular or @min(row_band.removed, row_band.inserted) != 0) continue;
         const side: value.Side = if (row_band.inserted != 0) .after else .before;
         const count = @max(row_band.removed, row_band.inserted);
-        if (count <= 2 * bounds.scroll_px or @min(next.removed, next.inserted) < count / 2) continue;
+        if (count <= 2 * bounds.scroll_px or @min(next.removed, next.inserted) < @divFloor(count, 2)) continue;
         if (next.before != row_band.rows(.before).end() or next.after != row_band.rows(.after).end()) continue;
         const shorter = row_keys.get(side.other());
         const longer = row_keys.get(side);
@@ -187,8 +187,8 @@ fn sampleBand(sampling: Sampling, pair: value.Pair, sample_columns: value.Column
         .color => color_sample_columns,
         .silhouette => silhouette_sample_columns,
     };
-    const x_step = @max(1, sample_columns.width / columns_target);
-    const y_step = @max(1, pixel_band.height / sample_rows);
+    const x_step = @max(1, @divFloor(sample_columns.width, columns_target));
+    const y_step = @max(1, @divFloor(pixel_band.height, sample_rows));
     var totals: PixelSamples = .{};
     var y: usize = 0;
     while (y < pixel_band.height) : (y += y_step) {

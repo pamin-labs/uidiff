@@ -51,9 +51,9 @@ fn shadeMargin(pair: value.Pair, area: value.PixelRect, extent: usize, edge: Mar
     const width = area.width;
     const area_right = area.right();
     const area_bottom = area.bottom();
-    const center = area.x + width / 2;
-    const max_mark_width = width / shade_mark_width_divisor;
-    const min_support = width / shade_support_divisor;
+    const center = area.x + @divFloor(width, 2);
+    const max_mark_width = @divFloor(width, shade_mark_width_divisor);
+    const min_support = @divFloor(width, shade_support_divisor);
     var mark: value.PixelBounds = .empty;
     var evidence: usize = 0;
     var strongest: f32 = 0;

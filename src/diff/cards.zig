@@ -63,7 +63,7 @@ pub fn enclosingCard(image: Image, ink: ColumnRange, lane: ColumnRange, y: usize
                 value.samePixel(image.row(bottom - 1)[center], edge.color)) continue;
             const lower = horizontalEdge(image, bottom, ink, lane, search.minimum_width) orelse continue;
             if (edge.left != lower.left or edge.right != lower.right or !value.samePixel(edge.color, lower.color)) continue;
-            const middle = top + (bottom - top) / 2;
+            const middle = top + @divFloor(bottom - top, 2);
             const box = outlineSides(image, middle, edge, lane, search.corner_reach) orelse continue;
             return .{ .x = box.x, .y = top, .width = box.width, .height = bottom - top + 1 };
         }
@@ -91,7 +91,7 @@ pub fn closesPanel(image: Image, ink: ColumnRange, y: usize) bool {
 pub fn closesRoundedPanel(image: Image, ink: ColumnRange, y: usize, pitch: usize) bool {
     const lane: ColumnRange = .{ .x = 0, .width = image.width };
     const edge = horizontalEdge(image, y, ink, lane, ink.width) orelse return false;
-    const reach = @min(pitch / panel_corner_pitch_divisor, max_panel_corner_radius_px);
+    const reach = @min(@divFloor(pitch, panel_corner_pitch_divisor), max_panel_corner_radius_px);
     if (reach < 2 or y < reach) return false;
     const center = centerColumn(ink);
     if (value.samePixel(image.row(y - 1)[center], edge.color)) return false;
@@ -141,7 +141,7 @@ fn horizontalEdge(image: Image, y: usize, ink: ColumnRange, lane: ColumnRange, m
 fn outlineSides(image: Image, middle: usize, edge: Edge, lane: ColumnRange, reach: usize) ?ColumnRange {
     const row = image.row(middle);
     const other = image.row(middle + 1);
-    if (value.samePixel(row[edge.left + (edge.right - edge.left) / 2], edge.color)) return null;
+    if (value.samePixel(row[edge.left + @divFloor(edge.right - edge.left, 2)], edge.color)) return null;
     const left_limit = @max(lane.x, edge.left -| reach);
     const right_limit = @min(lane.end(), edge.right + reach);
     const left = for (left_limit..edge.left + 1) |x| {
@@ -156,7 +156,7 @@ fn outlineSides(image: Image, middle: usize, edge: Edge, lane: ColumnRange, reac
 
 // The column at the middle of the ink, where card edges are traced from.
 fn centerColumn(ink: ColumnRange) usize {
-    return ink.x + ink.width / 2;
+    return ink.x + @divFloor(ink.width, 2);
 }
 
 test "a one pixel offset cannot establish rounded sides at the bottom row" {

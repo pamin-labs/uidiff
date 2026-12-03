@@ -174,14 +174,14 @@ noinline fn shiftedSideways(a: Region, b: Region, pair: value.Pair) bool {
             const source = if (rightward) left -| distance else left + distance;
             // start < end, so every sampled column count and stride is positive.
             const stride: usize = @divCeil(end - start, shift_columns);
-            const middle = shiftEvidence(pair.before.row(top + height / 2), pair.after.row(top + height / 2), start, end, source, stride);
+            const middle = shiftEvidence(pair.before.row(top + @divFloor(height, 2)), pair.after.row(top + @divFloor(height, 2)), start, end, source, stride);
             if (2 * middle.explained < middle.changed or middle.same == 0) continue;
             var seen: usize = 0;
             var same: usize = 0;
             var changed: usize = 0;
             var explained: usize = 0;
             for (0..count) |i| {
-                const y = top + (2 * i + 1) * height / (2 * count);
+                const y = top + @divFloor((2 * i + 1) * height, 2 * count);
                 const row = shiftEvidence(pair.before.row(y), pair.after.row(y), start, end, source, stride);
                 seen += @divCeil(end - start, stride);
                 same += row.same;

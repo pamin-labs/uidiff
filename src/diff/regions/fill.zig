@@ -60,7 +60,7 @@ const Fill = struct {
             self.len += 1;
             return;
         }
-        const y = index / self.mask.width;
+        const y = @divFloor(index, self.mask.width);
         self.pending = widen(self.pending, .{ .first = y, .last = y });
     }
 
@@ -137,7 +137,7 @@ pub fn group(collector: *Collector, change_mask: Mask, seeds: []u32, at: Placeme
         while (fill.pop()) |index| {
             const columns = fill.run(index) orelse continue;
             count += columns.last + 1 - columns.first;
-            extent.includeRun(columns.first, columns.last + 1, index / change_mask.width);
+            extent.includeRun(columns.first, columns.last + 1, @divFloor(index, change_mask.width));
         }
         // The start cell is changed, so its run is included.
         if (collector.addPixels(at.place(extent.rect().?), count)) {

@@ -79,7 +79,7 @@ pub fn clippedInsertion(problem: search.Problem, scroll_px: usize, bands: []band
     const at = std.mem.indexOfScalarPos(u64, after_keys, marker + 1, before_keys[marker]) orelse return null;
     const shift = at - marker;
     const budget = search.editBudget(before_keys.len + problem.prefix);
-    if (shift <= scroll_px or shift > budget / 2 or !std.mem.eql(u64, before_keys[0 .. before_keys.len - shift], after_keys[shift..])) return null;
+    if (shift <= scroll_px or shift > @divFloor(budget, 2) or !std.mem.eql(u64, before_keys[0 .. before_keys.len - shift], after_keys[shift..])) return null;
     const prefix = problem.prefix;
     bands[0] = .{ .before = 0, .after = 0, .removed = prefix, .inserted = prefix, .mode = .hash_match };
     bands[1] = .{ .before = prefix, .after = prefix, .removed = 0, .inserted = shift };

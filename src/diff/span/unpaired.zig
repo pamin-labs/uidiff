@@ -151,7 +151,7 @@ pub fn sharedBackdrop(scope: Scope, before_y: usize, after_y: usize) Against {
     // The ordinary gap comparison already handles flat paint. Reuse a row
     // across the edit when both sides of the span show the same card edge.
     const edge = after_row[0];
-    const fill = after_row[after_row.len / 2];
+    const fill = after_row[@divFloor(after_row.len, 2)];
     if (value.samePixel(edge, fill) or !value.samePixel(edge, after_row[after_row.len - 1])) return .plain;
     var border: usize = 1;
     while (value.samePixel(edge, after_row[border])) : (border += 1) {}

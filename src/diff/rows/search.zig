@@ -34,7 +34,9 @@ pub const Problem = struct {
 
     /// Writes the exact row matches for a known edit distance.
     pub fn matches(self: Problem, edits: usize, frontier: []Diagonal, out: []band.Match) ?[]const band.Match {
-        const len = self.prefix + (self.before.len + self.after.len - edits) / 2;
+        // Each edit takes one row of one side and each match one of both, so the
+        // lengths less the edits are twice the matches.
+        const len = self.prefix + @divExact(self.before.len + self.after.len - edits, 2);
         if (!self.recover(edits, frontier, out[0..len], 0, 0)) return null;
         return out[0..len];
     }
@@ -52,12 +54,12 @@ pub const Problem = struct {
         // that coordinate, then reuse the frontier. Each half has at most
         // ceil(edits / 2) edits, and one edit always takes the base case.
         std.debug.assert(edits <= max_edits);
-        const half = edits / 2;
+        const half = @divFloor(edits, 2);
         const result = search(true, self.before, self.after, edits, half, frontier) orelse return false;
         const x: usize = result.middle.x;
         const y: usize = result.middle.y;
         // Each edit advances one coordinate, and each equal row advances both.
-        const first_len = (x + y - half) / 2;
+        const first_len = @divExact(x + y - half, 2);
         return Problem.init(self.before[0..x], self.after[0..y]).recover(half, frontier, tail[0..first_len], tail_before_y, tail_after_y) and
             Problem.init(self.before[x..], self.after[y..]).recover(edits - half, frontier, tail[first_len..], tail_before_y + x, tail_after_y + y);
     }
@@ -104,7 +106,7 @@ pub fn frontierLen(edits: usize) usize {
 }
 
 fn search(comptime track_middle: bool, a: band.Keys, b: band.Keys, budget: usize, half: usize, frontier: []Diagonal) ?SearchResult {
-    const center = frontier.len / 2;
+    const center = @divFloor(frontier.len, 2);
     frontier[center] = .{ .x = 0 };
     for (1..budget + 1) |d| {
         const start = center - d;

@@ -183,7 +183,7 @@ fn railTurns(image: Image, corner_box: Box, y: usize, ink: value.Pixel, flank: c
         .right => if (right < image.width) right else return false,
     };
     const interior_y: usize = device.index(if (exterior == .start) corner_box.bottom() - 1 else corner_box.y);
-    const leg_y = @min(y, interior_y) + (@max(y, interior_y) - @min(y, interior_y) + 1) / 2;
+    const leg_y = @min(y, interior_y) + @divCeil(@max(y, interior_y) - @min(y, interior_y), 2);
     if (leg_y == y) return false;
     const leg = image.row(leg_y);
     if (scrim.toneDistance(ink, leg[outside]) < corner_rail_contrast) return false;

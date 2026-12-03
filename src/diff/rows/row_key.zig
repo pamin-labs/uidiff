@@ -100,9 +100,9 @@ test "row keys separate every one-bit change and every length" {
     var seen: [len * 8 + 1 + len]u64 = undefined;
     seen[0] = rowKey(&row);
     for (0..len * 8) |bit| {
-        row[bit / 8] ^= @as(u8, 1) << @intCast(bit % 8);
+        row[@divFloor(bit, 8)] ^= @as(u8, 1) << @intCast(bit % 8);
         seen[1 + bit] = rowKey(&row);
-        row[bit / 8] ^= @as(u8, 1) << @intCast(bit % 8);
+        row[@divFloor(bit, 8)] ^= @as(u8, 1) << @intCast(bit % 8);
     }
     const zeros: [len]u8 = @splat(0);
     for (0..len) |prefix| seen[1 + len * 8 + prefix] = rowKey(zeros[0..prefix]);
