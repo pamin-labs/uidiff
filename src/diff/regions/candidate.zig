@@ -14,10 +14,18 @@ pub const merge_gap = value.CssPx.init(12);
 /// Space added around each reported box, in CSS pixels.
 pub const padding = value.CssPx.init(4);
 
-/// Merges two candidates and removes the second from the active slice.
-pub fn merge(boxes: []Candidate, count: usize, i: usize, j: usize) usize {
+/// Merges two candidates and removes the second from the active slice. Out
+/// of line because inlining measured larger on the x86_64 targets with Zig
+/// 0.17.1; see PR #111.
+pub noinline fn merge(boxes: []Candidate, count: usize, i: usize, j: usize) usize {
     unite(&boxes[i].region, boxes[j].region);
-    std.mem.copyForwards(Candidate, boxes[j .. count - 1], boxes[j + 1 .. count]);
+    return remove(boxes, count, j);
+}
+
+/// Removes a candidate from the active slice, keeping the others' order, and
+/// returns the new count.
+pub fn remove(boxes: []Candidate, count: usize, index: usize) usize {
+    std.mem.copyForwards(Candidate, boxes[index .. count - 1], boxes[index + 1 .. count]);
     return count - 1;
 }
 
