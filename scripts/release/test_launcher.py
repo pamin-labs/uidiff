@@ -101,6 +101,17 @@ def check_mirror(release, release_version, temp):
     assert [p.name for p in pre.iterdir()] == ["download"]
 
 
+def check_installed_notices(prefix):
+    # Only the install step installs the notices beside the CLI; the CLI's own
+    # install, which e2e runs, does not. Install into an empty prefix, where
+    # every file whose stem is not the program's is a notice: that stem covers
+    # the CLI and its Windows debug info, which Zig's install step puts beside
+    # the executable as <name>.pdb.
+    subprocess.run(["zig", "build", "install", "--prefix", str(prefix)], cwd=ROOT, check=True)
+    installed = sorted(path.name for path in (prefix / "bin").iterdir() if path.stem != PROGRAM)
+    assert installed == sorted(NOTICES), f"zig build install put notices {installed} in bin, NOTICES lists {sorted(NOTICES)}"
+
+
 def check_with_version():
     zon = (ROOT / "build.zig.zon").read_text()
     assert with_version(zon, "v1.2.3-rc.1").count('.version = "1.2.3-rc.1",') == 1
@@ -130,12 +141,7 @@ def main():
         release = temp / "release"
         packages = temp / "node_modules"
         binary = ROOT / "zig-out/bin" / host.binary
-        # The build installs the notices the archives ship beside the binary.
-        # Every file there whose stem is not the program's is a notice: that
-        # stem covers any target's CLI and its Windows debug info, which Zig's
-        # install step puts beside the executable as <name>.pdb.
-        installed = sorted(path.name for path in binary.parent.iterdir() if path.stem != PROGRAM)
-        assert installed == sorted(NOTICES), f"zig-out/bin holds notices {installed}, NOTICES lists {sorted(NOTICES)}"
+        check_installed_notices(temp / "install")
         # Only the host package is executed. The other archives exercise the artifact layout.
         for target in TARGETS:
             shutil.copy2(binary, bin_dir / target.binary)
