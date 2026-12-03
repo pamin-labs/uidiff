@@ -130,9 +130,12 @@ def main():
         release = temp / "release"
         packages = temp / "node_modules"
         binary = ROOT / "zig-out/bin" / host.binary
-        # The build installs the notices the archives ship beside the binary.
-        installed = {path.name for path in binary.parent.iterdir()}
-        assert set(NOTICES) <= installed, "zig-out/bin lacks a release notice"
+        # The build installs the notices the archives ship beside the binary:
+        # every other file there, except Windows debug info, is one.
+        installed = sorted(
+            path.name for path in binary.parent.iterdir() if path != binary and path.suffix != ".pdb"
+        )
+        assert installed == sorted(NOTICES), f"zig-out/bin holds notices {installed}, NOTICES lists {sorted(NOTICES)}"
         # Only the host package is executed. The other archives exercise the artifact layout.
         for target in TARGETS:
             shutil.copy2(binary, bin_dir / target.binary)
