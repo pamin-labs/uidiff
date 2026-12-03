@@ -24,11 +24,6 @@ const huffman_segment = "\xff\xc4\x00\x26\x00\x01".* ++ huffman_tail ++ "\x10\x0
 const frame_bytes = soi.len + quantization_segment.len + start_of_frame_bytes + huffman_segment.len;
 const progressive_header = frame(.progressive);
 
-/// Builds the common quantization and Huffman tables for a one-block frame.
-pub fn frame(kind: Frame) [frame_bytes]u8 {
-    return soi ++ quantization_segment ++ startOfFrame(kind, 1, 1) ++ huffman_segment;
-}
-
 /// A start-of-frame segment for one 8-bit grayscale component of the given
 /// size, sampled 1×1 with quantization table 0.
 pub fn startOfFrame(kind: Frame, width: u16, height: u16) [start_of_frame_bytes]u8 {
@@ -36,13 +31,6 @@ pub fn startOfFrame(kind: Frame, width: u16, height: u16) [start_of_frame_bytes]
     std.mem.writeInt(u16, segment[5..7], height, .big);
     std.mem.writeInt(u16, segment[7..9], width, .big);
     return segment;
-}
-
-/// A start-of-scan segment for the one grayscale component with Huffman
-/// tables 0, over coefficients first through last with the given successive
-/// approximation bits, followed by one byte of entropy-coded data.
-pub fn startOfScan(first: u8, last: u8, approximation: u8, data: u8) [scan_bytes]u8 {
-    return .{ 0xff, 0xda, 0x00, 0x08, 0x01, 0x01, 0x00, first, last, approximation, data };
 }
 
 /// A start-of-image marker and a start-of-frame segment, the least a
@@ -67,6 +55,18 @@ pub fn progressive(comptime scans: usize) [progressive_header.len + scans * scan
     }
     @memcpy(bytes[bytes.len - eoi.len ..], &eoi);
     return bytes;
+}
+
+// Builds the common quantization and Huffman tables for a one-block frame.
+fn frame(kind: Frame) [frame_bytes]u8 {
+    return soi ++ quantization_segment ++ startOfFrame(kind, 1, 1) ++ huffman_segment;
+}
+
+// A start-of-scan segment for the one grayscale component with Huffman
+// tables 0, over coefficients first through last with the given successive
+// approximation bits, followed by one byte of entropy-coded data.
+fn startOfScan(first: u8, last: u8, approximation: u8, data: u8) [scan_bytes]u8 {
+    return .{ 0xff, 0xda, 0x00, 0x08, 0x01, 0x01, 0x00, first, last, approximation, data };
 }
 
 test {
