@@ -12,6 +12,9 @@ const Writer = std.Io.Writer;
 pub const single_rgb_header: stb.Header = .{ .size = .{ .width = 1, .height = 1 }, .sample_bytes = 1 };
 /// Expected opaque pixel in the one-pixel RGB fixture.
 pub const single_rgb_pixel: value.Pixel = .{ 23, 57, 91, 255 };
+/// The size of stripImage, whose encoded rows reach the encoder's strip
+/// threshold opaque or not, as an encoder test checks.
+pub const strip_size: value.Size = .{ .width = 1291, .height = 1633 };
 
 /// Builds the one-pixel RGB fixture. The caller owns the output writer.
 pub fn singleRgbPng(allocator: Allocator) zlib.CompressError!Writer.Allocating {
@@ -85,14 +88,13 @@ pub fn splitIdat(out: *Writer, prefix: []const u8, data: []const u8, at: usize) 
     try zlib.chunk(out, png_format.iend_type, "");
 }
 
-/// A sheet above the encoder's strip threshold, patterned so its rows
-/// differ. The caller owns the pixels.
+/// A sheet of strip_size, patterned so its rows differ. The caller owns the
+/// pixels.
 pub fn stripImage(allocator: Allocator, alpha: u8) Allocator.Error!value.Image {
-    const width = 1291;
-    const height = 1633;
-    const pixels = try allocator.alloc(value.Pixel, width * height);
+    const width = strip_size.width;
+    const pixels = try allocator.alloc(value.Pixel, width * strip_size.height);
     for (pixels, 0..) |*pixel, i| pixel.* = .{ @intCast(i % 251), @intCast(@divFloor(i, width) % 199), @intCast(i % 149), alpha };
-    return .{ .width = width, .height = height, .pixels = pixels };
+    return .{ .width = width, .height = strip_size.height, .pixels = pixels };
 }
 
 test {
