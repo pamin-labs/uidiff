@@ -35,8 +35,10 @@ pub fn sameRows(image: Image, y: usize, height: usize, columns: ColumnRange, exp
 /// show the same pixels as its after image's rows from `after_y` across the
 /// columns. Asserts both bands are within their images.
 pub fn sameBand(pair: value.Pair, before_y: usize, after_y: usize, height: usize, columns: ColumnRange) bool {
-    std.debug.assert(before_y <= pair.before.height and height <= pair.before.height - before_y);
-    std.debug.assert(after_y <= pair.after.height and height <= pair.after.height - after_y);
+    std.debug.assert(before_y <= pair.before.height);
+    std.debug.assert(height <= pair.before.height - before_y);
+    std.debug.assert(after_y <= pair.after.height);
+    std.debug.assert(height <= pair.after.height - after_y);
     for (0..height) |row| {
         if (!value.sameRun(pair.before.rowRun(before_y + row, columns), pair.after.rowRun(after_y + row, columns))) return false;
     }
