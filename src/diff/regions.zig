@@ -20,6 +20,9 @@ pub const Placement = fill.Placement;
 pub const merge_gap = candidate.merge_gap;
 /// Space added around each reported box, in CSS pixels.
 pub const padding = candidate.padding;
+/// Fewest changed pixels a merged region needs, unless either image is at
+/// most the collector's single-pixel area.
+pub const min_region_pixels = @import("regions/collector.zig").min_region_pixels;
 /// Seeds the flood fill keeps at once (4 bytes each); more are found again by
 /// rescanning their rows, so memory stays fixed however large the mask.
 pub const max_fill_seeds = fill.max_seeds;

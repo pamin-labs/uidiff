@@ -6,6 +6,7 @@ const uidiff_testing = @import("uidiff_testing");
 const expect = uidiff_testing.expect;
 const canvas = uidiff_testing.canvas;
 const Pixel = uidiff.Pixel;
+const region_min_pixels = uidiff.region_min_pixels;
 const Kind = uidiff.Kind;
 const region_padding = uidiff.region_padding;
 
@@ -106,7 +107,7 @@ test "edited moved lines still report narrow changes when matching nearby stroke
                 for (y..y + size[1]) |row| {
                     for (base.row(row)[150..][0..size[0]]) |pixel| hits += @intFromBool(!std.meta.eql(pixel, tone));
                 }
-                if (hits < canvas.min_region_pixels) continue;
+                if (hits < region_min_pixels) continue;
                 after.fill(150, y, size[0], size[1], tone);
                 var result = try expect.compareCanvases(before, after, .one);
                 defer result.deinit(std.testing.allocator);

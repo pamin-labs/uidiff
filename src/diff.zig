@@ -17,6 +17,8 @@ const Scale = value.Scale;
 pub const padding = regions.padding;
 /// Initial distance within which changed groups merge, in CSS pixels.
 pub const merge_gap = regions.merge_gap;
+/// Fewest changed pixels a merged region needs, unless either image is small.
+pub const min_region_pixels = regions.min_region_pixels;
 
 /// The validated scale consumed by compareChecked.
 pub const Checked = struct { scale: Scale };

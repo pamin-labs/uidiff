@@ -163,7 +163,9 @@ pub const Collector = struct {
     }
 };
 
-/// Merged regions with fewer changed pixels are ignored as noise.
+/// Merged regions with fewer changed pixels are ignored as noise, except in a
+/// comparison where either image holds at most `single_pixel_area` pixels,
+/// which keeps regions of one changed pixel (minPixels).
 pub const min_region_pixels = 4;
 
 const single_pixel_area = 1024;
