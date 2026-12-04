@@ -47,9 +47,10 @@ pub fn collect(allocator: Allocator, evidence: *Evidence, scope: Scope) Allocato
             while (true) {
                 const local: Scope = .{ .pair = scope.pair, .span = part.span, .limits = scope.limits, .lane = part.lane, .part = .group };
                 // A strip as narrow as the replacement gap may be only the
-                // edge of a card. Give it the same positional comparison as
-                // a stationary group unless the whole span explains a move.
-                const local_aligned = if (widerThanLimit(scope.limits.local_px, part))
+                // edge of a card, and a flat group has no motion of its own.
+                // Give both positional comparison unless the whole span
+                // explains a move.
+                const local_aligned = if (widerThanLimit(scope.limits.local_px, part) and !flatColumn(scope.pair, part))
                     try workspace.alignScope(allocator, local)
                 else
                     null;
