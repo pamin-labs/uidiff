@@ -34,8 +34,9 @@ def atlas(source, size, height, weight, labels, first, last, bits):
     font = ImageFont.truetype(io.BytesIO(source), size)
     axes = font.get_variation_axes()
     font.set_variation_by_axes([weight if axis["name"] == b"Weight" else axis["default"] for axis in axes])
-    # Each 8-bit sample rounds to the nearest coverage level. A depth that
-    # divides 8 makes 255 a multiple of the top level, so the step is exact.
+    # Each 8-bit sample rounds to the nearest coverage level. main refuses a
+    # depth that does not divide 8, and any that does makes 255 a multiple of
+    # the top level, so the step is exact.
     step = 255 // ((1 << bits) - 1)
     per_byte = 8 // bits
     table = bytearray()
@@ -66,6 +67,8 @@ def main():
     parser.add_argument("--verify-generated", action="store_true")
     args = parser.parse_args()
     layout = metrics()
+    if layout[-1] not in (1, 2, 4, 8):
+        parser.error("text.zig's coverage_bits must divide 8 (1, 2, 4 or 8), so samples pack whole bytes")
     if args.check:
         if hashlib.sha256(bytes(layout) + args.output.read_bytes()).hexdigest() != ATLAS_SHA256:
             parser.error("the committed glyph table differs from the pinned rasterization")
