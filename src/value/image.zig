@@ -92,7 +92,7 @@ pub const Pair = struct {
 
     /// Returns the common part: the smaller width and height of the two images.
     pub fn common(self: Pair) Size {
-        return .{ .width = @min(self.before.width, self.after.width), .height = @min(self.before.height, self.after.height) };
+        return geometry.commonSize(self.sizes());
     }
 
     /// Returns the side with more rows, after when both have as many.

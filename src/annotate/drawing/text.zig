@@ -94,7 +94,7 @@ const Metrics = struct {
     glyphs: *const ParsedFace,
 };
 
-// scripts/generate-font.py reads these four and the ASCII bounds by name.
+// scripts/generate-font.py reads these four, the ASCII bounds and coverage_bits by name.
 const regular_em = 24;
 const regular_height = 32;
 const bold_em = 34;
