@@ -140,10 +140,7 @@ fn rail(pair: value.Pair, start: Box, end: Box, direction: RailDirection, max_ra
         .row => pair.before.height,
         .column => pair.before.width,
     };
-    const outside = switch (direction.exterior) {
-        .start => if (shared_first != 0) shared_first - 1 else return false,
-        .end => if (shared_end < line_count) shared_end else return false,
-    };
+    const outside = beyond(shared_first, shared_end, line_count, direction.exterior) orelse return false;
     for (shared_first..shared_end) |line| {
         for (rail_start..rail_end) |x| {
             const ink = railPixel(pair.before, direction.axis, line, x);
@@ -173,14 +170,24 @@ fn inside(image: Image, box: Box) bool {
     return box.right() <= @as(f64, @floatFromInt(image.width)) and box.bottom() <= @as(f64, @floatFromInt(image.height));
 }
 
+/// The index just outside the half-open range [first, end) at one of its
+/// ends, or null when none lies below limit there: first is 0, or end is
+/// limit or more.
+fn beyond(first: usize, end: usize, limit: usize, at: RailEnd) ?usize {
+    return switch (at) {
+        .start => if (first != 0) first - 1 else null,
+        .end => if (end < limit) end else null,
+    };
+}
+
 fn railTurns(image: Image, corner_box: Box, y: usize, ink: value.Pixel, flank: cards.Flank, exterior: RailEnd) bool {
     const area = device.wholePixels(corner_box);
     const left = area.x;
     const right = area.right();
-    const outside = switch (flank) {
-        .left => if (left != 0) left - 1 else return false,
-        .right => if (right < image.width) right else return false,
-    };
+    const outside = beyond(left, right, image.width, switch (flank) {
+        .left => .start,
+        .right => .end,
+    }) orelse return false;
     const interior_y = if (exterior == .start) area.bottom() - 1 else area.y;
     const leg_y = @min(y, interior_y) + @divCeil(value.shift(y, interior_y), 2);
     if (leg_y == y) return false;
