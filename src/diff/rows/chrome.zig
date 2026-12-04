@@ -13,7 +13,8 @@ const footer_zone_divisor = 4;
 // A fixed header's leading scroll must begin within the first quarter.
 const header_zone_divisor = 4;
 
-// A footer edge should cross at least half the image.
+// A footer edge should cross at least half the image; `crossesHalf` is the
+// one test that applies it.
 const footer_edge_divisor = 2;
 
 // An inset paint stripe that returns to the body within this many rows
@@ -141,8 +142,8 @@ pub fn scrollPersists(remaining: []const band.Match, first: usize) bool {
     return true;
 }
 
-/// Reports whether `count` columns are at least half of `width`, rounding
-/// half of an odd width up.
+/// Reports whether `count` columns are at least half of `width`, that is, at
+/// least ⌈width / 2⌉ columns.
 fn crossesHalf(count: usize, width: usize) bool {
     return footer_edge_divisor * count >= width;
 }
@@ -176,7 +177,9 @@ fn stationaryFooter(before: band.Keys, after: band.Keys, first: usize, backgroun
 test "a footer on an odd width differs from the body across more than half the row" {
     // Width 5: two differing columns are fewer than half, three are not.
     // The row above the footer shares its first column, so the edge crosses
-    // too few columns on both cases and the body backdrop decides.
+    // too few columns in both cases and the body backdrop decides. Row 0 is
+    // the body row because its key is the first one equal to the before
+    // background key.
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
     const keys = [_]u64{ 1, 1, 1, 1, 1, 1, 2, 2 };
     const backgrounds: anchors.Backgrounds = .{ .before = 1, .after = 1 };
