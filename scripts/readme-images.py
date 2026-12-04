@@ -47,13 +47,14 @@ def check(root):
 
 
 def render(args):
+    binary = args.binary or ROOT / "zig-out/bin" / Target.host().binary
     IMAGES.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=IMAGES) as directory:
         work = Path(directory)
         for name in SHEETS:
             pair = args.pairs / getattr(args, name.replace("-", "_"))
             output = work / f"{name}.png"
-            argv = [args.binary, pair / "before.png", pair / "after.png",
+            argv = [binary, pair / "before.png", pair / "after.png",
                     "--scale", SCALE, "--annotate", output]
             result = subprocess.run(argv, stdout=subprocess.DEVNULL, check=False)
             if result.returncode not in (0, 1):
@@ -69,7 +70,7 @@ def main():
     commands.add_parser("check")
     generate = commands.add_parser("render")
     generate.add_argument("pairs", type=Path)
-    generate.add_argument("--binary", type=Path, default=ROOT / "zig-out/bin" / Target.host().binary)
+    generate.add_argument("--binary", type=Path, help="default: this host's build in zig-out/bin")
     for name in SHEETS:
         generate.add_argument(f"--{name}", required=True, help="pair directory relative to the corpus")
     args = parser.parse_args()
