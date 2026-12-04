@@ -309,6 +309,11 @@ pub fn panesEnd(panes: SideRects) usize {
     return @max(panes.get(.before).bottom(), panes.get(.after).bottom());
 }
 
+/// Returns the column past the pane that reaches further right.
+pub fn panesRight(panes: SideRects) usize {
+    return @max(panes.get(.before).right(), panes.get(.after).right());
+}
+
 /// Returns the columns between side-by-side panes, where the after pane
 /// starts right of the before pane.
 pub fn gutterWidth(panes: SideRects) usize {
