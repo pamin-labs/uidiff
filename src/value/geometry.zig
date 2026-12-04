@@ -300,7 +300,7 @@ fn PixelRectFor(comptime space: PixelSpace) type {
         /// Reports a positive-area overlap in the same pixel space.
         pub fn overlaps(self: Self, other: Self) bool {
             // extentsOverlap's test on each axis, written out: calling it
-            // measured larger on the Linux CLIs; see PR #125.
+            // measured larger on the Linux CLIs; see PR #126.
             return self.x < other.right() and other.x < self.right() and self.y < other.bottom() and other.y < self.bottom();
         }
 
