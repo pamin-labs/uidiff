@@ -616,14 +616,21 @@ test "a merged focus window takes in a window that overlaps only the merge" {
     @memset(pixels, palette.page);
     // Taller than the full-height limit, so each window keeps its own rows.
     const image: Image = .{ .width = 3000, .height = 1000, .pixels = pixels };
-    // The first two windows overlap. The third overlaps neither the first
-    // (by columns) nor the second (by rows), only their merged window.
-    const boxes = [_]value.Box{ .fromPixels(100, 100, 10, 10), .fromPixels(400, 330, 10, 10), .fromPixels(520, 20, 10, 10) };
-    var regions: [boxes.len]Region = undefined;
-    for (&regions, boxes, 1..) |*region, box, number| region.* = .{ .number = number, .before = box, .after = box };
-    var plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &regions });
-    defer plan.deinit(allocator);
-    for (plan.details) |region_detail| try std.testing.expectEqual(@as(usize, 0), region_detail.focusMarks().focus);
+    // The windows of a and b overlap. The window of c overlaps neither a's
+    // (by columns) nor b's (by rows), only their merged window.
+    const a = value.Box.fromPixels(100, 100, 10, 10);
+    const b = value.Box.fromPixels(400, 330, 10, 10);
+    const c = value.Box.fromPixels(520, 20, 10, 10);
+    // In the first order one pass merges all three. In the second, the first
+    // pass merges b into a, and only a second pass takes in c.
+    const orders = [_][3]value.Box{ .{ a, b, c }, .{ c, a, b } };
+    for (orders) |boxes| {
+        var regions: [boxes.len]Region = undefined;
+        for (&regions, boxes, 1..) |*region, box, number| region.* = .{ .number = number, .before = box, .after = box };
+        var plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &regions });
+        defer plan.deinit(allocator);
+        for (plan.details) |region_detail| try std.testing.expectEqual(@as(usize, 0), region_detail.focusMarks().focus);
+    }
 }
 
 test "wide removed strips get distinct focus badges and a scaled caption" {
