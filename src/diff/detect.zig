@@ -76,8 +76,8 @@ pub fn writeMask(before_raster: Raster, after_raster: Raster, y: usize, height: 
             const after_blocks = std.mem.bytesAsSlice(LanePixels, std.mem.sliceAsBytes(after_row[0..end]));
             for (before_blocks, after_blocks, mask_blocks, 0..) |*before_block, *after_block, *cells, block| {
                 const x = block * lanes;
-                const old = pixel.load(before_block);
-                const new = pixel.load(after_block);
+                const old = pixel.loadLanes(before_block);
+                const new = pixel.loadLanes(after_block);
                 const equal = old == new;
                 if (@reduce(.And, equal)) {
                     cells.* = @splat(.clear);
@@ -99,7 +99,7 @@ fn maskBackdrop(before: SampledRaster, after: SampledRaster, before_row: []const
     const fill: @Vector(lanes, u32) = @splat(@bitCast(after_row[0]));
     var found = false;
     for (before_blocks, out, 0..) |*row, *cells, block| {
-        const packed_pixels = pixel.load(row);
+        const packed_pixels = pixel.loadLanes(row);
         const equal = packed_pixels == fill;
         if (@reduce(.And, equal)) {
             cells.* = @splat(.clear);

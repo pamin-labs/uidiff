@@ -34,7 +34,7 @@ pub fn findDiff(comptime from: From, a: []const Pixel, b: []const Pixel) ?usize 
     }
     while (remaining >= lanes) : (remaining -= lanes) {
         const x = next(from, a.len, remaining, lanes);
-        if (!sameLanes(load(a[x..][0..lanes]), b[x..][0..lanes])) break;
+        if (!sameLanes(loadLanes(a[x..][0..lanes]), b[x..][0..lanes])) break;
     }
     while (remaining > 0) : (remaining -= 1) {
         const x = next(from, a.len, remaining, 1);
@@ -86,11 +86,11 @@ pub fn blankBand(image: Image, y: usize, height: usize, columns: ColumnRange) bo
 /// Compares one vector step of packed pixels, already loaded as words, with
 /// a block's pixels.
 pub fn sameLanes(loaded: @Vector(lanes, u32), block: *const [lanes]Pixel) bool {
-    return @reduce(.And, loaded == load(block));
+    return @reduce(.And, loaded == loadLanes(block));
 }
 
 /// Loads one vector step of packed pixels as 32-bit words.
-pub fn load(block: *const [lanes]Pixel) @Vector(lanes, u32) {
+pub fn loadLanes(block: *const [lanes]Pixel) @Vector(lanes, u32) {
     return @bitCast(block.*);
 }
 
@@ -111,10 +111,10 @@ fn next(comptime from: From, len: usize, remaining: usize, count: usize) usize {
 
 test "sameLanes compares every lane" {
     const block: [value.pixel_lanes]Pixel = @splat(.{ 9, 9, 9, 9 });
-    try std.testing.expect(sameLanes(load(&block), &block));
+    try std.testing.expect(sameLanes(loadLanes(&block), &block));
     var other = block;
     other[value.pixel_lanes - 1][0] = 8;
-    try std.testing.expect(!sameLanes(load(&block), &other));
+    try std.testing.expect(!sameLanes(loadLanes(&block), &other));
 }
 
 test "findDiff finds the difference nearest each end in every tier" {
