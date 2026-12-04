@@ -94,13 +94,17 @@ const output_options: std.json.Stringify.Options = .{ .emit_null_optional_fields
 fn writeReported(output: *Io.Writer, status: Status, report: []const u8) Io.Writer.Error!void {
     // The report ends with a newline; the answer line ends after it.
     std.debug.assert(std.mem.endsWith(u8, report, "\n"));
-    try std.json.Stringify.value(Reported{ .status = @backingInt(status), .report = .{ .json = report[0 .. report.len - 1] } }, output_options, output);
-    try output.writeByte('\n');
+    try writeLine(output, Reported{ .status = @backingInt(status), .report = .{ .json = report[0 .. report.len - 1] } });
 }
 
 fn writeFailed(output: *Io.Writer, err: RequestError, path: ?[]const u8) Io.Writer.Error!void {
     @branchHint(.cold);
-    try std.json.Stringify.value(Failed{ .@"error" = @errorName(err), .path = path }, output_options, output);
+    try writeLine(output, Failed{ .@"error" = @errorName(err), .path = path });
+}
+
+/// Writes one answer as a JSON line.
+fn writeLine(output: *Io.Writer, answer: anytype) Io.Writer.Error!void {
+    try std.json.Stringify.value(answer, output_options, output);
     try output.writeByte('\n');
 }
 

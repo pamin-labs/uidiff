@@ -49,7 +49,7 @@ pub const Lines = struct {
     /// of input.
     pub fn take(self: *Lines, blocks: *reuse.LargeBlocks, job: *Job) error{ReadFailed}!bool {
         const input = &self.file.interface;
-        const line: RequestError![]const u8 = if (input.takeDelimiter('\n')) |taken| taken orelse return false else |err| switch (err) {
+        const line: RequestError![]const u8 = if (input.takeDelimiter(line_end)) |taken| taken orelse return false else |err| switch (err) {
             error.ReadFailed => return error.ReadFailed,
             error.StreamTooLong => skipped: {
                 try skipLine(input);
@@ -66,13 +66,16 @@ pub const Lines = struct {
     }
 };
 
-/// The longest input line, without its newline; a longer one is answered
+/// The longest input line, without its line_end; a longer one is answered
 /// with `LineTooLong` and skipped.
 pub const max_line_bytes = 64 * 1024;
 
+/// Ends each input line.
+const line_end: u8 = '\n';
+
 /// The smallest input buffer `Lines` reads from: a line of max_line_bytes
-/// and its newline.
-pub const line_buffer_bytes = max_line_bytes + 1;
+/// and its line_end.
+pub const line_buffer_bytes = max_line_bytes + @sizeOf(@TypeOf(line_end));
 
 /// Whether reading the file would return at once, with data or its end.
 fn readable(file: *Io.File.Reader) bool {
@@ -91,12 +94,12 @@ fn readable(file: *Io.File.Reader) bool {
 }
 
 fn hasLine(input: *Io.Reader) bool {
-    return std.mem.indexOfScalar(u8, input.buffered(), '\n') != null;
+    return std.mem.indexOfScalar(u8, input.buffered(), line_end) != null;
 }
 
 /// Discards the rest of an over-long line.
 fn skipLine(input: *Io.Reader) error{ReadFailed}!void {
-    _ = input.discardDelimiterInclusive('\n') catch |err| switch (err) {
+    _ = input.discardDelimiterInclusive(line_end) catch |err| switch (err) {
         error.EndOfStream => return,
         error.ReadFailed => return error.ReadFailed,
     };
