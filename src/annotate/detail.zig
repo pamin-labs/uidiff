@@ -27,7 +27,7 @@ pub const drawCrop = crops.drawCrop;
 pub const Focus = focus.Focus;
 /// A region's source window, widened by context in CSS pixels; null without a box or off the image.
 pub const focusWindow = focus.focusWindow;
-/// Merges focus windows that overlap, lays out their rows from start and returns the next free row.
+/// Merges focus windows until no two overlap, lays out their rows from start and returns the next free row.
 pub const layoutFocus = focus.layoutFocus;
 
 test {
