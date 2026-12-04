@@ -55,7 +55,7 @@ const styled_sheet_fuzz_source = fuzz_directory ++ "/sheet.zig";
 // fuzzer's PC tables. The coverage runners need LLVM even in Debug.
 const fuzz_use_llvm = true;
 /// Tests that read source files outside the compiler's import graph.
-const source_tests = [_][]const u8{ "tests/source/layers.zig", "tests/source/order.zig" };
+const source_tests = [_][]const u8{ "tests/source/layers.zig", "tests/source/order.zig", "tests/source/safety.zig" };
 /// The name of src/testing/required.zig's test, which every required test
 /// run selects and which skips itself when it counts a filter's matches.
 const required_selection = "required test selection";

@@ -1,7 +1,5 @@
 //! Checks the layout named in AGENTS.md, the import direction between layers
 //! and which files may reach named modules, all read from AGENTS.md's tables.
-//! The same pass over each file refuses `@setRuntimeSafety` with anything
-//! but `true` under `src/`.
 const std = @import("std");
 const files = @import("files.zig");
 const testing = std.testing;
@@ -344,16 +342,13 @@ fn checkSource(allocator: Allocator, rules: Rules, source: *const Source) !void 
     for (0..tree.nodes.len) |i| {
         const node: Ast.Node.Index = @fromBackingInt(@intCast(i));
         var buffer: [2]Ast.Node.Index = undefined;
-        if (tree.builtinCallParams(&buffer, node)) |params| {
+        if (tree.builtinCallParams(&buffer, node) != null) {
             const name = tree.tokenSlice(tree.nodeMainToken(node));
             if (files.isImport(tree, node)) {
                 const literal = files.importLiteral(tree, node) orelse return error.InvalidImport;
                 const target = try std.zig.string_literal.parseAlloc(allocator, literal);
                 defer allocator.free(target);
                 if (!try allowedImport(allocator, rules, source, node, target)) return error.ForbiddenImport;
-            } else if (std.mem.startsWith(u8, source.path, "src/") and std.mem.eql(u8, name, "@setRuntimeSafety")) {
-                if (params.len != 1 or !std.mem.eql(u8, tree.tokenSlice(tree.nodeMainToken(params[0])), "true"))
-                    return error.RuntimeSafetyOptOut;
             } else if (std.mem.eql(u8, name, "@cImport") or std.mem.eql(u8, name, "@cInclude") or std.mem.eql(u8, name, "@extern")) {
                 return error.ForeignDeclaration;
             }
@@ -575,13 +570,6 @@ test "layout paths come only from the layout section" {
     defer testing.allocator.free(named);
     try testing.expectEqual(@as(usize, 2), named.len);
     try testing.expect(covered(named, "src/a/b.zig") and covered(named, "tests/x.zig") and !covered(named, "tests/y.zig"));
-}
-
-test "source safety check rejects literal and computed opt-outs" {
-    const path = "src/diff.zig";
-    try testing.expectError(error.RuntimeSafetyOptOut, checkWithText(path, "fn f() void { @setRuntimeSafety(false); }"));
-    try testing.expectError(error.RuntimeSafetyOptOut, checkWithText(path, "const enabled = false; fn f() void { @setRuntimeSafety(enabled); }"));
-    try checkWithText(path, "fn f() void { @setRuntimeSafety(true); } // @setRuntimeSafety(false)");
 }
 
 test "a tier row tiers the layer directory holding it and must sit in one" {
