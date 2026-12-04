@@ -62,37 +62,36 @@ fn atLeastMoveHeight(rows: usize, scale: Scale) bool {
 }
 
 /// Whether some padded edit explains both sides of a move under `explains`.
-fn insideEdit(comptime explains: fn (Box, value.RowRange, value.ColumnRange, f64) bool, move: value.Move, edits: []const Region, slack: f64) bool {
+fn insideEdit(comptime explains: fn (Box, Box, f64) bool, move: value.Move, edits: []const Region, slack: f64) bool {
+    const before_move = moveBox(move.before, move.columns);
+    const after_move = moveBox(move.after, move.columns);
     for (edits) |edit| {
         const before = edit.before orelse continue;
         const after = edit.after orelse continue;
-        if (explains(before, move.before, move.columns, slack) and
-            explains(after, move.after, move.columns, slack)) return true;
+        if (explains(before, before_move, slack) and explains(after, after_move, slack)) return true;
     }
     return false;
 }
 
+fn moveBox(rows: value.RowRange, columns: value.ColumnRange) Box {
+    return .fromPixels(columns.x, rows.y, columns.width, rows.height);
+}
+
 // Sub-scroll offsets at an edited edge can extend into the next alignment
 // band. The edit still explains a short shift whose rows it mostly overlaps.
-fn mostlyCovers(box: Box, rows: value.RowRange, columns: value.ColumnRange, slack: f64) bool {
-    if (!sharesColumns(box, columns)) return false;
-    const top: f64 = @floatFromInt(rows.y);
-    const bottom: f64 = @floatFromInt(rows.end());
-    const overlap = @min(bottom, box.bottom() + slack) - @max(top, box.y - slack);
-    return 2 * overlap > bottom - top;
+fn mostlyCovers(box: Box, move_box: Box, slack: f64) bool {
+    if (!sharesColumns(box, move_box)) return false;
+    const grown: Box = .{ .x = box.x, .y = box.y - slack, .width = box.width, .height = box.height + 2 * slack };
+    return 2 * value.overlapAlong(.row, grown, move_box) > move_box.height;
 }
 
-fn covers(box: Box, rows: value.RowRange, columns: value.ColumnRange, slack: f64) bool {
-    if (!sharesColumns(box, columns)) return false;
-    const top: f64 = @floatFromInt(rows.y);
-    const bottom: f64 = @floatFromInt(rows.end());
-    return top >= box.y - slack and bottom <= box.bottom() + slack;
+fn covers(box: Box, move_box: Box, slack: f64) bool {
+    if (!sharesColumns(box, move_box)) return false;
+    return move_box.y >= box.y - slack and move_box.bottom() <= box.bottom() + slack;
 }
 
-fn sharesColumns(box: Box, columns: value.ColumnRange) bool {
-    const left: f64 = @floatFromInt(columns.x);
-    const right: f64 = @floatFromInt(columns.end());
-    return left < box.right() and right > box.x;
+fn sharesColumns(box: Box, move_box: Box) bool {
+    return value.overlapAlong(.column, box, move_box) > 0;
 }
 
 fn blankTail(move: value.Move, pair: value.Pair) usize {
