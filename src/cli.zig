@@ -86,7 +86,7 @@ fn start(io: Io, allocator: Allocator, arena: Allocator, input: std.process.Args
         .version => writeMessage(&stdout.interface, cli_options.version ++ "\n"),
         .compare => |list| run.requests(io, &blocks, list, &stdout.interface),
         .stdin => lines: {
-            stdin = Io.File.stdin().readerStreaming(io, try arena.alloc(u8, run.max_line_bytes + 1));
+            stdin = Io.File.stdin().readerStreaming(io, try arena.alloc(u8, run.line_buffer_bytes));
             break :lines run.lines(io, &blocks, &stdin, &stdout.interface);
         },
     };
