@@ -78,6 +78,13 @@ const powers_of_ten = powers: {
     break :powers table;
 };
 
+/// Converts a CSS distance to whole device pixels, truncated, at most
+/// longest_px: a whole number of pixels is at most the result exactly when it
+/// is at most both the distance in device pixels and longest_px.
+pub fn wholeDevice(scale: Scale, distance: CssPx, longest_px: f64) usize {
+    return @intFromFloat(@min(scale.toDevice(distance), longest_px));
+}
+
 fn digits(text: []const u8) bool {
     if (text.len == 0) return false;
     for (text) |c| if (!std.ascii.isDigit(c)) return false;

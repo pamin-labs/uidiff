@@ -80,9 +80,7 @@ fn edgeContrast(raster: SampledRaster, x: usize, y: usize) i32 {
             max[c] = @max(max[c], sample[c]);
         }
     }
-    var contrast: i32 = 0;
-    inline for (0..3) |c| contrast = @max(contrast, @as(i32, max[c]) - min[c]);
-    return contrast;
+    return distance.channelDelta(max, min);
 }
 
 fn recoloredStroke(before_row: []const Pixel, after_row: []const Pixel, x: usize) ?value.ColumnRange {

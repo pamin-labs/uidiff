@@ -179,12 +179,12 @@ pub fn drawCrop(line: Line, crop: Crop, image: Image) void {
     cropRow(crop, image, line.y - crop.target.y, output);
 }
 
-/// Converts a CSS distance into whole device pixels, truncated as the
-/// comparison's thresholds are, at least one and at most the image's longer
-/// side, beyond which no distance in the image matters.
+/// Converts a CSS distance into whole device pixels by value.wholeDevice, as
+/// the comparison's thresholds are, at least one and at most the image's
+/// longer side, beyond which no distance in the image matters.
 pub fn toWholeDevice(scale: Scale, distance: CssPx, image: Image) usize {
     const longest: f64 = @floatFromInt(@max(image.width, image.height));
-    return @max(1, @as(usize, @intFromFloat(@min(scale.toDevice(distance), longest))));
+    return @max(1, value.wholeDevice(scale, distance, longest));
 }
 
 // The absent-side label's size: the caption size, shrunk to fit a slot

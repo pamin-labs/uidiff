@@ -99,8 +99,7 @@ pub fn compareChecked(allocator: Allocator, pair: value.Pair, options: Checked) 
     if (changed.width == 0 and before.width == after.width) {
         return .{ .regions = &.{}, .width = width, .height = height, .scale = options.scale };
     }
-    // The integer gap and scroll tolerance are clamped to validated image dimensions.
-    const capacity = if (changed.width == 0) 1 else Collector.capacity(before.size(), after.size(), @intFromFloat(gap_px));
+    const capacity = if (changed.width == 0) 1 else Collector.capacity(before.size(), after.size(), gap_px);
     var evidence: span.Evidence = try .init(allocator, capacity, before.size(), after.size(), gap_px, max_gap_px);
     defer evidence.deinit(allocator);
     if (changed.width != 0) {

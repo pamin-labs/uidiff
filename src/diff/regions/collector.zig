@@ -43,17 +43,19 @@ pub const Collector = struct {
         std.debug.assert(storage.len > 0);
         std.debug.assert(gap_px >= 0);
         std.debug.assert(gap_px <= max_gap_px);
-        return .{ .boxes = storage, .gap_px = gap_px, .merge_gap_px = @intFromFloat(gap_px), .max_gap_px = max_gap_px, .min_pixels = minPixels(before, after) };
+        return .{ .boxes = storage, .gap_px = gap_px, .merge_gap_px = wholeGap(gap_px), .max_gap_px = max_gap_px, .min_pixels = minPixels(before, after) };
     }
 
-    /// Returns scratch capacity for the two validated image sizes. Asserts
-    /// neither size is empty.
-    pub fn capacity(before: Size, after: Size, gap_px: usize) usize {
+    /// Returns scratch capacity for the two validated image sizes at the
+    /// merging distance collection starts at, the gap_px init takes. Asserts
+    /// neither size is empty and gap_px is not negative.
+    pub fn capacity(before: Size, after: Size, gap_px: f64) usize {
         std.debug.assert(before.width > 0);
         std.debug.assert(before.height > 0);
         std.debug.assert(after.width > 0);
         std.debug.assert(after.height > 0);
-        return @min(max_pending_regions, cells(before, gap_px) + cells(after, gap_px));
+        const whole_gap_px = wholeGap(gap_px);
+        return @min(max_pending_regions, cells(before, whole_gap_px) + cells(after, whole_gap_px));
     }
 
     /// Keeps a region established by geometry rather than by the pixel mask.
@@ -184,6 +186,13 @@ pub fn localLimit(gap_px: f64, max_gap_px: f64) usize {
     std.debug.assert(gap_px >= 0);
     std.debug.assert(gap_px <= max_gap_px);
     return @intFromFloat(@min(max_gap_px, 2 * gap_px));
+}
+
+// The merging distance in whole device pixels, truncated, as the capacity
+// grid and merge_gap_px both read it.
+fn wholeGap(gap_px: f64) usize {
+    std.debug.assert(gap_px >= 0);
+    return @intFromFloat(gap_px);
 }
 
 // Faint specks and weak edges cannot gain evidence just by touching
