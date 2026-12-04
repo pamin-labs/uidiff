@@ -60,20 +60,22 @@ const PreviewMove = struct {
     }
 };
 
-/// Where a ribbon's shift label is drawn: the sheet rows it spans, its
-/// column from the gutter's left edge and the face it was measured in.
-const LabelPlace = struct { rows: value.SheetRowRange, column: usize, face: Face };
+/// Where a ribbon's shift label is drawn: the sheet rows it spans and its
+/// column from the gutter's left edge.
+const LabelPlace = struct { rows: value.SheetRowRange, column: usize };
 
 /// One projected move, its label and where it is drawn, and the optional
 /// inserted or removed wedge.
 pub const Ribbon = struct { move: PreviewMove, label: Text, place: ?LabelPlace, wedge_top: ?usize };
 
-/// What a shift label needs: its text width and line height in its face,
-/// and the space kept clear on either side.
-const LabelBox = struct { width: usize, height: usize, margin: usize, face: Face };
+/// What a shift label needs: its text width, its line height and the space
+/// kept clear on either side.
+const LabelBox = struct { width: usize, height: usize, margin: usize };
 
 /// Ribbon label text size.
 const label_size: BaseUnit = .init(20);
+/// Ribbon label face, measured by labelBox and drawn by drawGutter.
+const label_face: Face = .bold;
 /// Space kept clear on either side of a ribbon label.
 const label_margin: BaseUnit = .init(8);
 
@@ -159,7 +161,7 @@ pub fn drawGutter(line: Line, y: usize, pane_layout: PaneLayout, panes: geometry
         }
         if (ribbon.place) |place| {
             const rows = place.rows;
-            if (rows.containsRow(y)) line.text(x + place.column, panes.get(.before).y + rows.y, ribbon.label.bytes(), place.face, pane_layout.toSheet(label_size), blue);
+            if (rows.containsRow(y)) line.text(x + place.column, panes.get(.before).y + rows.y, ribbon.label.bytes(), label_face, pane_layout.toSheet(label_size), blue);
         }
         return;
     }
@@ -181,12 +183,10 @@ pub fn drawGutter(line: Line, y: usize, pane_layout: PaneLayout, panes: geometry
 // clear beside it.
 fn labelBox(pane_layout: PaneLayout, label: []const u8) LabelBox {
     const body = pane_layout.toSheet(label_size);
-    const face: Face = .bold;
     return .{
-        .width = textWidth(face, body, label),
-        .height = face.height(body),
+        .width = textWidth(label_face, body, label),
+        .height = label_face.height(body),
         .margin = pane_layout.toSheet(label_margin),
-        .face = face,
     };
 }
 
@@ -217,7 +217,7 @@ fn findLabelPlace(move: PreviewMove, width: usize, box: LabelBox) ?LabelPlace {
         const end = edgeColumn(centered + 1, shift, width);
         if (end >= first + box.width + 2 * box.margin) {
             const left = move.gutterColumns(first, end, width).x;
-            return .{ .rows = .{ .y = low + centered, .height = box.height }, .column = left + @divFloor(end - first - box.width, 2), .face = box.face };
+            return .{ .rows = .{ .y = low + centered, .height = box.height }, .column = left + @divFloor(end - first - box.width, 2) };
         }
     }
     // The wedge lies past the leading edge, so the label keeps to its near
@@ -231,7 +231,7 @@ fn findLabelPlace(move: PreviewMove, width: usize, box: LabelBox) ?LabelPlace {
     const local = @max(centered, clearing);
     if (local + box.height > ribbon_height) return null;
     const first = edgeColumn(local + 1, shift, width) - box.margin - box.width;
-    return .{ .rows = .{ .y = low + local, .height = box.height }, .column = move.gutterColumns(first, first + box.width, width).x, .face = box.face };
+    return .{ .rows = .{ .y = low + local, .height = box.height }, .column = move.gutterColumns(first, first + box.width, width).x };
 }
 
 // Reports whether any of the earlier ribbons, in end order, draws one of the

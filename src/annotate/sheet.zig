@@ -112,21 +112,21 @@ pub const Rows = struct {
         if (pane_layout.arrangement == .panoramic or y < before_pane.y or y >= sheet_plan.pane_end) @memset(pixels, page);
         if (y < before_pane.y) {
             const title = labels.title;
-            if (title.rows.containsRow(y)) line.text(title.x, title.rows.y, sheet_plan.heading.bytes(), title.face, title.size, ink);
+            if (title.rows.containsRow(y)) line.text(title.x, title.rows.y, sheet_plan.heading.bytes(), plan.title_face, title.size, ink);
             for (labels.legend) |entry| if (entry) |legend_entry| {
                 if (legend_entry.box.containsRow(y)) line.rounded(legend_entry.box, legend_entry.radius, legend_entry.mark.tint());
                 const label = legend_entry.label;
-                if (label.rows.containsRow(y)) line.text(label.x, label.rows.y, legend_entry.mark.name(), label.face, label.size, secondary);
+                if (label.rows.containsRow(y)) line.text(label.x, label.rows.y, legend_entry.mark.name(), plan.legend_face, label.size, secondary);
             };
             const caption = sheet_plan.captions.bounds.get(.before);
-            if (caption.containsRow(y)) line.text(caption.x, caption.y, copy.before, sheet_plan.captions.face, sheet_plan.captions.size, secondary);
+            if (caption.containsRow(y)) line.text(caption.x, caption.y, copy.before, plan.pane_caption_face, sheet_plan.captions.size, secondary);
         } else if (pane_layout.arrangement == .side_by_side and y < sheet_plan.pane_end) {
             line.fill(0, left_x, page);
             line.fill(after_pane.right(), pixels.len, page);
             ribbons.drawGutter(line, y - before_pane.y, pane_layout, sheet_plan.panes, sheet_plan.ribbons);
         }
         const caption = sheet_plan.captions.bounds.get(.after);
-        if (caption.containsRow(y)) line.text(caption.x, caption.y, copy.after, sheet_plan.captions.face, sheet_plan.captions.size, secondary);
+        if (caption.containsRow(y)) line.text(caption.x, caption.y, copy.after, plan.pane_caption_face, sheet_plan.captions.size, secondary);
         const both_panes: value.SheetRect = .{ .x = before_pane.x, .y = before_pane.y, .width = 0, .height = sheet_plan.pane_end - before_pane.y };
         if (nearPane(y, both_panes, pane_layout)) {
             for (&sheet_plan.sources.values, &sheet_plan.panes.values) |*source, rect| {
@@ -147,7 +147,7 @@ pub const Rows = struct {
             const heading = labels.details;
             if (heading.rows.containsRow(y)) {
                 const title = if (pane_layout.arrangement == .panoramic) copy.at_full_size else copy.detail_section_title;
-                line.text(heading.x, heading.rows.y, title, heading.face, heading.size, ink);
+                line.text(heading.x, heading.rows.y, title, plan.detail_title_face, heading.size, ink);
             }
             if (pane_layout.arrangement == .panoramic) {
                 self.drawFocus(line);
@@ -159,7 +159,7 @@ pub const Rows = struct {
                 if (!rows.containsRow(y)) continue;
                 const diameter = labels.detail_badge;
                 drawBadge(line, .{ .x = left_x, .y = rows.y, .width = diameter, .height = diameter }, region_detail.mark(), region_detail.number.bytes(), pane_layout);
-                line.text(labels.detail_kind_x, rows.y + labels.detail_kind_top, region_detail.mark().name(), labels.detail_kind_face, labels.body_size, secondary);
+                line.text(labels.detail_kind_x, rows.y + labels.detail_kind_top, region_detail.mark().name(), plan.detail_kind_face, labels.body_size, secondary);
                 for (&close_ups.crops.values, &sheet_plan.sources.values, &sheet_plan.detail_x.values) |crop, *source, x| {
                     const slot: value.SheetRect = .{ .x = x, .y = rows.y, .width = sheet_plan.detail_slot_width, .height = rows.height };
                     drawDetail(line, crop, source.image, &slot, region_detail.mark(), pane_layout);
