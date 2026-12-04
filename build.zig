@@ -280,12 +280,10 @@ fn addTests(b: *Build, checked: CheckedBuild, install_cli: *Build.Step.InstallAr
         })).step);
         if (runner.fuzz) addFuzzInventory(b, inventory, test_module);
     }
-    // Zig runs only the root module's tests, so the named modules that hold
-    // tests are also test roots of their own. They set no mode, so their
-    // tests run in Debug.
-    for ([_]*Build.Module{ decoders.png_format, decoders.memory }) |module| {
-        step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = module })).step);
-    }
+    // Zig runs only the root module's tests, so codec_memory, a named module
+    // with tests, is a test root of its own. It sets no mode, so its tests
+    // run in Debug.
+    step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = decoders.memory })).step);
     for (source_tests) |source| {
         const run = b.addRunArtifact(b.addTest(.{ .root_module = b.createModule(.{
             .root_source_file = b.path(source),
