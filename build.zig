@@ -280,6 +280,12 @@ fn addTests(b: *Build, checked: CheckedBuild, install_cli: *Build.Step.InstallAr
         })).step);
         if (runner.fuzz) addFuzzInventory(b, inventory, test_module);
     }
+    // Zig runs only the root module's tests, so each module the runners
+    // import by name is also a test root of its own. png_format and
+    // codec_memory set no mode, so their tests run in Debug.
+    for ([_]*Build.Module{ decoders.png_format, decoders.memory, uidiff.import_table.get(module_names.test_canvas).?, uidiff_testing, fixtures_module }) |module| {
+        step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = module })).step);
+    }
     for (source_tests) |source| {
         const run = b.addRunArtifact(b.addTest(.{ .root_module = b.createModule(.{
             .root_source_file = b.path(source),
@@ -493,7 +499,7 @@ fn addFixtures(b: *Build, test_step: *Build.Step, generator: *Build.Step.Compile
 
     const options = b.addOptions();
     options.addOptionPathDirectory("generated", generated);
-    options.addOptionPathDirectory("jpeg_generated", addJpegFixtures(b));
+    options.addOptionPathDirectory("jpeg_generated", addJpegFixtures(b, test_step));
     options.addOption([]const u8, "fixtures_step", fixtures_step);
     options.addOption([]const u8, "jpeg_fixtures_step", jpeg_fixtures_step);
     const fresh = b.addRunArtifact(b.addTest(.{ .root_module = b.createModule(.{
@@ -507,9 +513,11 @@ fn addFixtures(b: *Build, test_step: *Build.Step, generator: *Build.Step.Compile
     test_step.dependOn(&fresh.step);
 }
 
-fn addJpegFixtures(b: *Build) Build.LazyPath {
+fn addJpegFixtures(b: *Build, test_step: *Build.Step) Build.LazyPath {
     const module = codecs.jpegFixtureModule(b, b.path("tools/fixtures/jpeg_generate.zig"));
     module.addImport("fixture_jpeg", b.createModule(.{ .root_source_file = b.path("tests/fixtures/jpeg.zig") }));
+    // The executable's root module runs its own tests only as a test root.
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = module })).step);
     const run = b.addRunArtifact(b.addExecutable(.{ .name = "uidiff-jpeg-fixtures", .root_module = module }));
     const output = run.addOutputDirectoryArg("jpeg-fixtures");
     const update = b.addUpdateSourceFiles();
