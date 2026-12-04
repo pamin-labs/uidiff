@@ -36,12 +36,10 @@ pub const Image = struct {
         // One alpha test per block of four vectors instead of one per vector:
         // AND keeps an alpha byte at 255 only if every pixel's alpha is 255.
         const block = 4 * pixel_lanes;
-        const Words = @Vector(block, u32);
         const alpha: u32 = @bitCast(Pixel{ 0, 0, 0, 255 });
         var i: usize = 0;
         while (i + block <= self.pixels.len) : (i += block) {
-            const rgba: Words = @bitCast(self.pixels[i..][0..block].*);
-            if (@reduce(.And, rgba) & alpha != alpha) return false;
+            if (@reduce(.And, loadWords(block, self.pixels[i..][0..block])) & alpha != alpha) return false;
         }
         for (self.pixels[i..]) |p| if (!isOpaquePixel(p)) return false;
         return true;
@@ -168,7 +166,7 @@ pub fn findDiff(comptime from: From, a: []const Pixel, b: []const Pixel) ?usize 
     var remaining = a.len;
     while (remaining >= block_pixels) : (remaining -= block_pixels) {
         const x = next(from, a.len, remaining, block_pixels);
-        if (!sameBlock(a[x..][0..block_pixels], b[x..][0..block_pixels])) break;
+        if (!sameWords(block_pixels, loadWords(block_pixels, a[x..][0..block_pixels]), b[x..][0..block_pixels])) break;
     }
     while (remaining >= pixel_lanes) : (remaining -= pixel_lanes) {
         const x = next(from, a.len, remaining, pixel_lanes);
@@ -184,19 +182,23 @@ pub fn findDiff(comptime from: From, a: []const Pixel, b: []const Pixel) ?usize 
 /// Compares one vector step of packed pixels, already loaded as words, with
 /// a block's pixels.
 pub fn sameLanes(loaded: @Vector(pixel_lanes, u32), block: *const [pixel_lanes]Pixel) bool {
-    return @reduce(.And, loaded == loadLanes(block));
+    return sameWords(pixel_lanes, loaded, block);
 }
 
 /// Loads one vector step of packed pixels as 32-bit words.
 pub fn loadLanes(block: *const [pixel_lanes]Pixel) @Vector(pixel_lanes, u32) {
-    return @bitCast(block.*);
+    return loadWords(pixel_lanes, block);
 }
 
-/// Compares one block of packed pixels with a single reduction.
-fn sameBlock(a: *const [block_pixels]Pixel, b: *const [block_pixels]Pixel) bool {
-    const va: @Vector(block_pixels, u32) = @bitCast(a.*);
-    const vb: @Vector(block_pixels, u32) = @bitCast(b.*);
-    return @reduce(.And, va == vb);
+// Compares count packed pixels, already loaded as words, with count pixels
+// in a single reduction.
+fn sameWords(comptime count: usize, loaded: @Vector(count, u32), pixels: *const [count]Pixel) bool {
+    return @reduce(.And, loaded == loadWords(count, pixels));
+}
+
+// Loads count packed pixels as 32-bit words, one word per pixel.
+fn loadWords(comptime count: usize, pixels: *const [count]Pixel) @Vector(count, u32) {
+    return @bitCast(pixels.*);
 }
 
 // The start of the next `count` pixels a scan from `from` reads, with
