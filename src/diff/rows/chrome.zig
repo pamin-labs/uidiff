@@ -13,7 +13,8 @@ const footer_zone_divisor = 4;
 // A fixed header's leading scroll must begin within the first quarter.
 const header_zone_divisor = 4;
 
-// A footer edge should cross at least half the image.
+// A footer edge should cross at least half the image; `crossesHalf` is the
+// one test that applies it.
 const footer_edge_divisor = 2;
 
 // An inset paint stripe that returns to the body within this many rows
@@ -65,7 +66,7 @@ pub fn footerStart(content_matches: []const band.Match, before: band.Keys, after
     }
     if (sample.columns.width != 0 and cards.closesPanel(image, sample.columns, footer_y)) return first;
     if (insetStripe(before, backgrounds.before, image, footer_y)) return content_matches.len;
-    if (footer_edge_divisor * edge >= shared.width) return first;
+    if (crossesHalf(edge, shared.width)) return first;
     // Clipping can put paint from the moving pane immediately above the
     // fixed edge on one side. Compare the footer with the body's backdrop.
     const background_y = std.mem.indexOfScalar(u64, before, backgrounds.before orelse return content_matches.len) orelse return content_matches.len;
@@ -73,7 +74,7 @@ pub fn footerStart(content_matches: []const band.Match, before: band.Keys, after
     for (image.row(footer_y), image.row(background_y)) |chrome, body| {
         changed += @intFromBool(!value.samePixel(chrome, body));
     }
-    return if (changed >= @divFloor(image.width, footer_edge_divisor)) first else content_matches.len;
+    return if (crossesHalf(changed, image.width)) first else content_matches.len;
 }
 
 /// Reports whether a stationary run this many rows tall, directly above
@@ -141,6 +142,12 @@ pub fn scrollPersists(remaining: []const band.Match, first: usize) bool {
     return true;
 }
 
+/// Reports whether `count` columns are at least half of `width`, that is, at
+/// least ⌈width / 2⌉ columns.
+fn crossesHalf(count: usize, width: usize) bool {
+    return footer_edge_divisor * count >= width;
+}
+
 fn insetStripe(row_keys: band.Keys, background_key: ?u64, image: Image, y: usize) bool {
     const background_y = std.mem.indexOfScalar(u64, row_keys, background_key orelse return false) orelse return false;
     const body = image.row(background_y);
@@ -165,6 +172,27 @@ fn stationaryFooter(before: band.Keys, after: band.Keys, first: usize, backgroun
         if (backgrounds.isContent(before[y])) matched += 1;
     }
     return matched > 2 * scroll_px;
+}
+
+test "a footer on an odd width differs from the body across more than half the row" {
+    // Width 5: two differing columns are fewer than half, three are not.
+    // The row above the footer shares its first column, so the edge crosses
+    // too few columns in both cases and the body backdrop decides. Row 0 is
+    // the body row because its key is the first one equal to the before
+    // background key.
+    const canvas = @import("uidiff_test_canvas").Painters(value.Image);
+    const keys = [_]u64{ 1, 1, 1, 1, 1, 1, 2, 2 };
+    const backgrounds: anchors.Backgrounds = .{ .before = 1, .after = 1 };
+    const matches = [_]band.Match{ .{ .before = 0, .after = 0, .height = 2 }, .{ .before = 6, .after = 6, .height = 2 } };
+    for ([_]struct { changed: usize, footer: usize }{ .{ .changed = 2, .footer = matches.len }, .{ .changed = 3, .footer = 1 } }) |case| {
+        var page = try canvas.Canvas.init(5, keys.len);
+        defer page.deinit();
+        page.fill(0, 5, 1, 1, .{ 0, 0, 0, 255 });
+        page.fill(0, 6, case.changed, 2, .{ 0, 0, 0, 255 });
+        const sample: band.Sample = .{ .pair = .{ .before = page.view, .after = page.view }, .columns = .{ .x = 0, .width = 0 } };
+        const bounds: band.Bounds = .{ .scroll_px = 1, .replacement_rows = 2, .sample = &sample };
+        try std.testing.expectEqual(case.footer, footerStart(&matches, &keys, &keys, &backgrounds, bounds));
+    }
 }
 
 test {
