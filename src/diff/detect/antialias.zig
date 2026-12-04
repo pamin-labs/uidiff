@@ -86,15 +86,14 @@ fn siblings(raster: SampledRaster, point: Point) bool {
     const color = raster.sample(point.x, point.y);
     const around: Neighborhood = .init(point.x, point.y, 1, raster.image.size());
     const width = around.x.len();
-    const repeated = raster.x_mask == 0;
-    const row_len = if (repeated) 1 else width;
-    const weight = if (repeated) width else 1;
     // At an image edge, one missing neighbor counts as a match. Include
     // the center in the scan and use one more than the neighbor threshold.
     const required: usize = if (width == 3 and around.y.len() == 3) 4 else 3;
     var count: usize = 0;
     for (around.y.first..around.y.end) |y| {
-        const row = raster.pixels[raster.index(around.x.first, y)..][0..row_len];
+        const row = raster.run(around.x.first, y, width);
+        // A repeated pixel stands for every column of the row.
+        const weight = width / row.len;
         for (row) |sample| {
             count += @intFromBool(value.samePixel(color, sample));
         }

@@ -83,6 +83,12 @@ pub const SampledRaster = struct {
         return self.pixels[self.index(self.x, self.y + y)..][0..self.row_len];
     }
 
+    /// Returns the `len` pixels from (x, y) in image coordinates along a
+    /// row, or the one pixel a margin backdrop repeats along them.
+    pub fn run(self: SampledRaster, x: usize, y: usize, len: usize) []const Pixel {
+        return self.pixels[self.index(x, y)..][0..if (self.x_mask == 0) 1 else len];
+    }
+
     /// Returns the pixel at (x, y) in raster coordinates.
     pub fn at(self: SampledRaster, x: usize, y: usize) Pixel {
         return self.sample(self.x + x, self.y + y);

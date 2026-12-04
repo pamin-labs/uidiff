@@ -13,11 +13,9 @@ const min_move_height = value.CssPx.init(4);
 const scroll_shift = value.CssPx.init(2);
 
 /// The largest shift, in whole device pixels, treated as a short scroll,
-/// clamped to max_px, the canvas's longer side. Shifts are whole rows no
-/// longer than the canvas, so clamping and truncating decides each one as
-/// the exact device-pixel distance would.
+/// at most max_px, the canvas's longer side, which no shift exceeds.
 pub fn scrollLimit(scale: Scale, max_px: f64) usize {
-    return @intFromFloat(@min(max_px, scale.toDevice(scroll_shift)));
+    return value.wholeDevice(scale, scroll_shift, max_px);
 }
 
 /// Compacts moves to visible runs outside the reported edits, each edit
@@ -62,37 +60,39 @@ fn atLeastMoveHeight(rows: usize, scale: Scale) bool {
 }
 
 /// Whether some padded edit explains both sides of a move under `explains`.
-fn insideEdit(comptime explains: fn (Box, value.RowRange, value.ColumnRange, f64) bool, move: value.Move, edits: []const Region, slack: f64) bool {
+fn insideEdit(comptime explains: fn (Box, Box, f64) bool, move: value.Move, edits: []const Region, slack: f64) bool {
+    const before_move = moveBox(move.before, move.columns);
+    const after_move = moveBox(move.after, move.columns);
     for (edits) |edit| {
         const before = edit.before orelse continue;
         const after = edit.after orelse continue;
-        if (explains(before, move.before, move.columns, slack) and
-            explains(after, move.after, move.columns, slack)) return true;
+        if (explains(before, before_move, slack) and explains(after, after_move, slack)) return true;
     }
     return false;
 }
 
+fn moveBox(rows: value.RowRange, columns: value.ColumnRange) Box {
+    // sharesColumns needs a positive width; every gathered move has changed columns.
+    std.debug.assert(columns.width > 0);
+    return .fromPixels(columns.x, rows.y, columns.width, rows.height);
+}
+
 // Sub-scroll offsets at an edited edge can extend into the next alignment
 // band. The edit still explains a short shift whose rows it mostly overlaps.
-fn mostlyCovers(box: Box, rows: value.RowRange, columns: value.ColumnRange, slack: f64) bool {
-    if (!sharesColumns(box, columns)) return false;
-    const top: f64 = @floatFromInt(rows.y);
-    const bottom: f64 = @floatFromInt(rows.end());
-    const overlap = @min(bottom, box.bottom() + slack) - @max(top, box.y - slack);
-    return 2 * overlap > bottom - top;
+fn mostlyCovers(box: Box, move_box: Box, slack: f64) bool {
+    if (!sharesColumns(box, move_box)) return false;
+    // Not overlapAlong on a grown box: its bottom rounds differently from bottom + slack.
+    const overlap = @min(move_box.bottom(), box.bottom() + slack) - @max(move_box.y, box.y - slack);
+    return 2 * overlap > move_box.height;
 }
 
-fn covers(box: Box, rows: value.RowRange, columns: value.ColumnRange, slack: f64) bool {
-    if (!sharesColumns(box, columns)) return false;
-    const top: f64 = @floatFromInt(rows.y);
-    const bottom: f64 = @floatFromInt(rows.end());
-    return top >= box.y - slack and bottom <= box.bottom() + slack;
+fn covers(box: Box, move_box: Box, slack: f64) bool {
+    if (!sharesColumns(box, move_box)) return false;
+    return move_box.y >= box.y - slack and move_box.bottom() <= box.bottom() + slack;
 }
 
-fn sharesColumns(box: Box, columns: value.ColumnRange) bool {
-    const left: f64 = @floatFromInt(columns.x);
-    const right: f64 = @floatFromInt(columns.end());
-    return left < box.right() and right > box.x;
+fn sharesColumns(box: Box, move_box: Box) bool {
+    return value.overlapAlong(.column, box, move_box) > 0;
 }
 
 fn blankTail(move: value.Move, pair: value.Pair) usize {
