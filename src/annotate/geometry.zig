@@ -111,8 +111,9 @@ pub const Zoom = struct {
         return .{ .numerator = numerator, .denominator = denominator };
     }
 
-    // Scales a source length by the zoom, at least one sheet pixel.
-    fn extent(self: Zoom, length: usize) usize {
+    /// Scales a source length by the zoom, rounding down, at least one sheet
+    /// pixel.
+    pub fn extent(self: Zoom, length: usize) usize {
         return @max(1, self.scaled(length));
     }
 };
