@@ -233,7 +233,7 @@ fn decodeInPlace(idat: []const u8, size: value.Size) memory.Error!?[]value.Pixel
     var rows: InPlace = .{ .buffer = buffer, .stride = stride, .height = size.height };
     if (!try zlib.inflateRows(idat, &rows)) return null;
     keep = true;
-    return std.mem.bytesAsSlice(value.Pixel, buffer[0 .. size.height * stride]);
+    return std.mem.bytesAsSlice(value.Pixel, buffer[0..types.pixelBytes(size)]);
 }
 
 fn decodeRows(idat: []const u8, size: value.Size, samples: RowSamples) memory.Error!?[]value.Pixel {
