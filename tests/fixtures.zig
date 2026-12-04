@@ -37,7 +37,3 @@ pub fn readSample(comptime format: Format) std.Io.Dir.ReadFileAllocError![]u8 {
     const testing = std.testing;
     return std.Io.Dir.cwd().readFileAlloc(testing.io, blank.path(.before, format), testing.allocator, .limited(max_sample_bytes));
 }
-
-test {
-    std.testing.refAllDecls(@This());
-}

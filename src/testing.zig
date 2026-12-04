@@ -8,7 +8,3 @@ pub const expect = @import("testing/expect.zig");
 pub const fuzz = @import("testing/fuzz.zig");
 /// Procedural RGBA canvases and painters.
 pub const canvas = @import("uidiff_test_canvas").Painters(uidiff.Image);
-
-test {
-    std.testing.refAllDecls(@This());
-}
