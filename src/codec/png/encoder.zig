@@ -385,11 +385,11 @@ test "each emitted chunk carries the PNG checksum" {
     var out: Writer.Allocating = .init(allocator);
     defer out.deinit();
     try encode(allocator, .{ .width = 2, .height = 1, .pixels = &pixels }, &out.writer);
-    var chunks: png_format.Chunks = .{ .remaining = out.written()[png_format.signature.len..] };
-    while (chunks.nextChecksums()) |checksums| {
-        try std.testing.expectEqual(checksums.computed, checksums.stored);
-    }
-    try std.testing.expectEqual(0, chunks.remaining.len);
+    const png = out.written();
+    try std.testing.expect(png_format.checksumsMatch(png));
+    try std.testing.expect(!png_format.checksumsMatch(png[0 .. png.len - 1]));
+    png[png.len - 1] ^= 1;
+    try std.testing.expect(!png_format.checksumsMatch(png));
 }
 
 test "encoding releases each allocation on failure" {

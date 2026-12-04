@@ -25,17 +25,6 @@ pub const Chunks = struct {
         self.remaining = payload[length +% @sizeOf(u32) ..];
         return .{ .kind = bytes[@sizeOf(u32)..chunk_prefix].*, .data = payload[0..length] };
     }
-
-    /// Advances like next and returns the computed and stored CRC values.
-    pub fn nextChecksums(self: *Chunks) ?struct { computed: u32, stored: u32 } {
-        const bytes = self.remaining;
-        _ = self.next() orelse return null;
-        const checksum_offset = bytes.len - self.remaining.len - @sizeOf(u32);
-        return .{
-            .computed = std.hash.Crc32.hash(bytes[@sizeOf(u32)..checksum_offset]),
-            .stored = readU32(bytes, checksum_offset),
-        };
-    }
 };
 
 /// The fields of IHDR, the mandatory first chunk.
@@ -150,6 +139,19 @@ pub fn writeHeader(comptime writeChunk: anytype, out: *std.Io.Writer, width: u32
         .interlace_method = 0,
     };
     try writeChunk(out, header_type, &header.data());
+}
+
+/// Reports whether bytes are the signature and whole chunks, each carrying
+/// the CRC of its type and data, with nothing after the last.
+pub fn checksumsMatch(bytes: []const u8) bool {
+    if (!std.mem.startsWith(u8, bytes, signature)) return false;
+    var chunks: Chunks = .{ .remaining = bytes[signature.len..] };
+    while (true) {
+        const start = chunks.remaining;
+        const chunk = chunks.next() orelse return chunks.remaining.len == 0;
+        const checksum_offset = chunk_prefix + chunk.data.len;
+        if (std.hash.Crc32.hash(start[@sizeOf(u32)..checksum_offset]) != readU32(start, checksum_offset)) return false;
+    }
 }
 
 /// Writes fields over the IHDR that bytes start with, and its checksum, for
