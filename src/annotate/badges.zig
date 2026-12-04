@@ -96,10 +96,10 @@ pub fn reserveLanes(panes: *geometry.SideRects, size: *value.Size, pane_layout: 
             const mark = geometry.offsetMark(geometry.sourceRect(box), pane, image.size()) orelse continue;
             const near_left = mark.x - pane.x < diameter;
             const near_right = pane.right() - mark.right() < diameter;
-            const gutter = gutterFlank(pane_layout.arrangement, side);
-            left = left or (near_left and gutter != .left);
-            right = right or (near_right and gutter != .right);
-            middle = middle or (near_left and gutter == .left) or (near_right and gutter == .right);
+            const gutter_flank = gutterFlank(pane_layout.arrangement, side);
+            left = left or (near_left and gutter_flank != .left);
+            right = right or (near_right and gutter_flank != .right);
+            middle = middle or (near_left and gutter_flank == .left) or (near_right and gutter_flank == .right);
         }
     }
     if (left) {
@@ -142,9 +142,9 @@ fn placeOverview(details: []Detail, storage: []SheetRect, pair: value.Pair, layo
     for (layout.panes.values, std.enums.values(value.Side)) |pane, side| {
         const image = pair.get(side);
         const crop = geometry.paneCrop(image.size(), pane);
-        const gutter = gutterFlank(layout.pane_layout.arrangement, side);
-        const left_edge = @min(pane.x, clearance + if (gutter == .left) layout.panes.get(.before).right() else 0);
-        const right_edge = @max(pane.right(), (if (gutter == .right) layout.panes.get(.after).x else layout.size.width) -| clearance);
+        const gutter_flank = gutterFlank(layout.pane_layout.arrangement, side);
+        const left_edge = @min(pane.x, clearance + if (gutter_flank == .left) layout.panes.get(.before).right() else 0);
+        const right_edge = @max(pane.right(), (if (gutter_flank == .right) layout.panes.get(.after).x else layout.size.width) -| clearance);
         const inner_left = pane.x -| clearance;
         const inner_right = @min(right_edge, pane.right() + clearance);
         const lower_edge = if (layout.pane_layout.arrangement == .panoramic and side == .before) layout.panes.get(.after).y - reach else geometry.panesEnd(layout.panes);
