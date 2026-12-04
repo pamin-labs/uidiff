@@ -194,6 +194,12 @@ test "trailing equal keys do not consume rows below the search floor" {
     try std.testing.expectEqual(@as(usize, 4), changedEnd(&before, &after, 4, 4));
 }
 
+test "a band between two cursors runs to each side's own end" {
+    const gap: Band = .between(3, 5, 10, 8);
+    try std.testing.expectEqual(value.RowRange{ .y = 3, .height = 7 }, gap.rows(.before));
+    try std.testing.expectEqual(value.RowRange{ .y = 5, .height = 3 }, gap.rows(.after));
+}
+
 test "a band pairs as many rows as both sides hold" {
     try std.testing.expectEqual(@as(usize, 3), (Band{ .before = 0, .after = 0, .removed = 3, .inserted = 5 }).paired());
     try std.testing.expectEqual(@as(usize, 2), (Band{ .before = 0, .after = 0, .removed = 4, .inserted = 2 }).paired());
