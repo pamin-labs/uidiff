@@ -10,6 +10,7 @@ const Face = text.Face;
 const Glyph = text.Glyph;
 const glyph = text.glyph;
 const advanceWidth = text.advanceWidth;
+const max_alpha = text.max_alpha;
 
 /// How glyphRow maps atlas columns to sheet columns: scaled captions round
 /// each edge down, fitted digits round it up.
@@ -105,7 +106,7 @@ pub const Line = struct {
             const end = @min(clip.end(), self.pixels.len, origin + toColumn(mapping, (bearing + gx + 1) * width, denominator));
             if (first >= end) continue;
             for (self.pixels[first..end]) |*pixel| {
-                inline for (0..3) |k| pixel[k] = @intCast(value.divRound(@as(u16, pixel[k]) * (15 - alpha) + @as(u16, color[k]) * alpha, 15));
+                inline for (0..3) |k| pixel[k] = @intCast(value.divRound(@as(u16, pixel[k]) * (max_alpha - alpha) + @as(u16, color[k]) * alpha, max_alpha));
                 pixel[3] = 255;
             }
         }
