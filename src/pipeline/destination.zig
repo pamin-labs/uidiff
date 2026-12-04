@@ -2,9 +2,11 @@
 //! input or a directory, and tells whether a load may read a sheet.
 const std = @import("std");
 const builtin = @import("builtin");
+const value = @import("../value.zig");
 const types = @import("types.zig");
 const Io = std.Io;
 const Paths = types.Paths;
+const Side = value.Side;
 
 /// Failures checking the sheet's destination before anything is read.
 pub const Error = Io.Dir.StatFileError || error{ IsDir, SheetIsInput };
@@ -32,8 +34,8 @@ pub fn readsSheetIn(io: Io, dir: Io.Dir, paths: Paths, sheet_path: []const u8) b
     const sheet_stat = dir.statFile(io, sheet_path, .{}) catch |err| {
         // A missing sheet is created; an input not found may name it.
         if (err != error.FileNotFound) return true;
-        for ([_][]const u8{ paths.before, paths.after }) |input_path| {
-            _ = dir.statFile(io, input_path, .{}) catch return true;
+        for (std.enums.values(Side)) |side| {
+            _ = dir.statFile(io, inputPath(paths, side), .{}) catch return true;
         }
         return false;
     };
@@ -42,11 +44,18 @@ pub fn readsSheetIn(io: Io, dir: Io.Dir, paths: Paths, sheet_path: []const u8) b
 
 /// Whether either input, as found now, is file; an input not found is not.
 fn isInput(io: Io, dir: Io.Dir, paths: Paths, file: Io.File.Stat) bool {
-    for ([_][]const u8{ paths.before, paths.after }) |input_path| {
-        const input = dir.statFile(io, input_path, .{}) catch continue;
+    for (std.enums.values(Side)) |side| {
+        const input = dir.statFile(io, inputPath(paths, side), .{}) catch continue;
         if (sameFile(input, file)) return true;
     }
     return false;
+}
+
+fn inputPath(paths: Paths, side: Side) []const u8 {
+    return switch (side) {
+        .before => paths.before,
+        .after => paths.after,
+    };
 }
 
 // Every spelling, symlink or hard link of one file shares all four fields.
@@ -64,8 +73,8 @@ test "sheet destination refuses both inputs and their hard links" {
     const paths: Paths = .{ .before = "before", .after = "after" };
     try tmp.dir.writeFile(io, .{ .sub_path = paths.before, .data = "" });
     try tmp.dir.writeFile(io, .{ .sub_path = paths.after, .data = "" });
-    for ([_][]const u8{ paths.before, paths.after }) |path| {
-        try std.testing.expectError(error.SheetIsInput, check(io, tmp.dir, paths, path));
+    for (std.enums.values(Side)) |side| {
+        try std.testing.expectError(error.SheetIsInput, check(io, tmp.dir, paths, inputPath(paths, side)));
     }
     // Zig's Windows I/O backend does not implement hard-link creation yet.
     if (builtin.os.tag != .windows) {
