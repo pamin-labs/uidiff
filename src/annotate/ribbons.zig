@@ -256,8 +256,8 @@ fn endsBy(y: usize, ribbon: Ribbon) bool {
 // its move's end (planRibbons previews a source row at most the move's
 // first); a safe build traps on the subtraction otherwise.
 fn ribbonRows(ribbon: Ribbon) value.SheetRowRange {
-    const start = ribbon.wedge_top orelse ribbon.move.first();
-    return .{ .y = start, .height = ribbonEnd(ribbon) - start };
+    const first = ribbon.wedge_top orelse ribbon.move.first();
+    return .{ .y = first, .height = ribbonEnd(ribbon) - first };
 }
 
 fn ribbonEnd(ribbon: Ribbon) usize {
