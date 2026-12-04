@@ -33,6 +33,12 @@ pub const Band = struct {
     pub fn surplusSide(self: Band) value.Side {
         return if (self.inserted > self.removed) .after else .before;
     }
+
+    /// Reports whether next starts, on both sides, at the row where this
+    /// band ends.
+    pub fn abuts(self: Band, next: Band) bool {
+        return next.before == self.rows(.before).end() and next.after == self.rows(.after).end();
+    }
 };
 
 /// The source pixels available to refine hash-based row alignment.
@@ -189,6 +195,13 @@ test "a band's surplus is on the side with more rows" {
     try std.testing.expectEqual(value.Side.after, (Band{ .before = 0, .after = 0, .removed = 3, .inserted = 5 }).surplusSide());
     try std.testing.expectEqual(value.Side.before, (Band{ .before = 0, .after = 0, .removed = 4, .inserted = 0 }).surplusSide());
     try std.testing.expectEqual(value.Side.before, (Band{ .before = 0, .after = 0, .removed = 2, .inserted = 2 }).surplusSide());
+}
+
+test "a band abuts the next only where it ends on both sides" {
+    const band: Band = .{ .before = 2, .after = 5, .removed = 3, .inserted = 1 };
+    try std.testing.expect(band.abuts(.{ .before = 5, .after = 6, .removed = 1, .inserted = 1 }));
+    try std.testing.expect(!band.abuts(.{ .before = 5, .after = 7, .removed = 1, .inserted = 1 }));
+    try std.testing.expect(!band.abuts(.{ .before = 4, .after = 6, .removed = 1, .inserted = 1 }));
 }
 
 test {

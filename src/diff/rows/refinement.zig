@@ -48,7 +48,7 @@ pub fn refineElements(row_keys: *const band.KeyPair, bounds: band.Bounds, bands:
         const side = row_band.surplusSide();
         const count = @max(row_band.removed, row_band.inserted);
         if (count <= 2 * bounds.scroll_px or next.paired() < @divFloor(count, 2)) continue;
-        if (next.before != row_band.rows(.before).end() or next.after != row_band.rows(.after).end()) continue;
+        if (!row_band.abuts(next)) continue;
         const shorter = row_keys.get(side.other());
         const longer = row_keys.get(side);
         const image = sample.pair.get(side);
@@ -77,8 +77,7 @@ fn recoverGrowingEdits(sample: band.Sample, scroll_px: usize, bands: []band.Band
         const next = &bands[index + 1];
         const count = row_band.removed;
         if (count == 0 or count > growth or row_band.inserted != count + growth or row_band.mode != .regular) continue;
-        if (next.before != row_band.rows(.before).end() or next.after != row_band.rows(.after).end() or
-            next.removed != next.inserted or next.removed < growth) continue;
+        if (!row_band.abuts(next.*) or next.removed != next.inserted or next.removed < growth) continue;
         if (!prefersGrowthOffset(sample, row_band.*, growth)) continue;
         next.* = .{ .before = row_band.before, .after = row_band.after + growth, .removed = next.removed + count, .inserted = next.inserted + count };
         row_band.removed = 0;
@@ -135,7 +134,7 @@ fn refineMixedPaths(sample: band.Sample, scroll_px: usize, bands: []band.Band) v
         const second = bands[i + 1];
         const next = bands[i + 2];
         if (first.mode != .regular or second.mode != .regular or first.paired() < min_mixed_anchor_rows) continue;
-        if (second.before != next.before -| second.removed or second.after != next.after -| second.inserted) continue;
+        if (!second.abuts(next)) continue;
         if (next.paired() < min_mixed_anchor_rows) continue;
         const gap: band.Band = .{
             .before = first.before,
