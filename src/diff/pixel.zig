@@ -1,5 +1,6 @@
 //! An image's full column range, a pair's common columns and a rectangle's
-//! columns, rows that repeat across a column range and bands of one paint.
+//! columns, rows that repeat across a column range, bands a pair shows alike
+//! and bands of one paint.
 const std = @import("std");
 const value = @import("../value.zig");
 const Image = value.Image;
@@ -27,6 +28,18 @@ pub fn sameRows(image: Image, y: usize, height: usize, columns: ColumnRange, exp
     std.debug.assert(y <= image.height);
     std.debug.assert(height <= image.height - y);
     for (y..y + height) |row| if (!value.sameRun(image.rowRun(row, columns), expected)) return false;
+    return true;
+}
+
+/// Reports whether `height` rows of the pair's before image from `before_y`
+/// show the same pixels as its after image's rows from `after_y` across the
+/// columns. Asserts both bands are within their images.
+pub fn sameBand(pair: value.Pair, before_y: usize, after_y: usize, height: usize, columns: ColumnRange) bool {
+    std.debug.assert(before_y <= pair.before.height and height <= pair.before.height - before_y);
+    std.debug.assert(after_y <= pair.after.height and height <= pair.after.height - after_y);
+    for (0..height) |row| {
+        if (!value.sameRun(pair.before.rowRun(before_y + row, columns), pair.after.rowRun(after_y + row, columns))) return false;
+    }
     return true;
 }
 

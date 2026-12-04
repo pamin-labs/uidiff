@@ -83,11 +83,9 @@ fn inSwapBands(boxes: []const Box, upper: f64, lower: f64, height: f64) bool {
 fn exchangedRows(pair: value.Pair, cover: Box, pitch: usize, height: usize) bool {
     const cover_area = device.wholePixels(cover);
     const columns = pixel.columnsOf(cover_area);
-    for (cover_area.y..cover_area.y + height) |y| {
-        if (!value.sameRun(pair.before.rowRun(y, columns), pair.after.rowRun(y + pitch, columns)) or
-            !value.sameRun(pair.after.rowRun(y, columns), pair.before.rowRun(y + pitch, columns))) return false;
-    }
-    return true;
+    const y = cover_area.y;
+    return pixel.sameBand(pair, y, y + pitch, height, columns) and
+        pixel.sameBand(value.reversePair(pair), y, y + pitch, height, columns);
 }
 
 test "reciprocal row moves are grouped only when both rows exchange intact" {
