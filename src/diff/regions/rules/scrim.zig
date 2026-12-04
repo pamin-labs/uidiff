@@ -62,6 +62,8 @@ pub fn tone(p: value.Pixel) @Vector(3, f32) {
 test "a shadow keeps at least the minimum share and less than all of the light" {
     const lit: @Vector(3, f32) = .{ 100, 100, 100 };
     try std.testing.expectEqual(@as(?f32, 0.9), shadowTransmission(lit, .{ 90, 90, 90 }));
+    // 246 / 300 rounds to the same f32 as min_shadow_transmission: the inclusive edge.
+    try std.testing.expectEqual(@as(?f32, min_shadow_transmission), shadowTransmission(lit, .{ 82, 82, 82 }));
     try std.testing.expectEqual(null, shadowTransmission(lit, .{ 81, 81, 81 }));
     try std.testing.expectEqual(null, shadowTransmission(lit, lit));
     try std.testing.expectEqual(null, shadowTransmission(@splat(0), .{ 0, 0, 0 }));
