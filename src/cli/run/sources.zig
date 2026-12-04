@@ -66,15 +66,15 @@ pub const Lines = struct {
     }
 };
 
-/// The longest input line, without its line_end; a longer one is answered
+/// The longest input line, without its newline; a longer one is answered
 /// with `LineTooLong` and skipped.
 pub const max_line_bytes = 64 * 1024;
 
-/// Ends each input line.
+/// The newline that ends each input line.
 const line_end: u8 = '\n';
 
 /// The smallest input buffer `Lines` reads from: a line of max_line_bytes
-/// and its line_end.
+/// and its newline.
 pub const line_buffer_bytes = max_line_bytes + @sizeOf(@TypeOf(line_end));
 
 /// Whether reading the file would return at once, with data or its end.
