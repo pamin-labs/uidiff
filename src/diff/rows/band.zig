@@ -22,6 +22,15 @@ pub const Band = struct {
         };
     }
 
+    /// Gives the band from a cursor at before_y and after_y up to the
+    /// exclusive ends on each side, which may differ in length. Asserts
+    /// neither end is above its cursor.
+    pub fn between(before_y: usize, after_y: usize, before_end: usize, after_end: usize) Band {
+        std.debug.assert(before_y <= before_end);
+        std.debug.assert(after_y <= after_end);
+        return .{ .before = before_y, .after = after_y, .removed = before_end - before_y, .inserted = after_end - after_y };
+    }
+
     /// Gives the rows the band pairs: as many as both sides hold. The rest of
     /// the longer side is its surplus.
     pub fn paired(self: Band) usize {
