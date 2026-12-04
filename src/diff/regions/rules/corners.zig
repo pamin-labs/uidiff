@@ -171,8 +171,8 @@ fn inside(image: Image, box: Box) bool {
 }
 
 /// The index just outside the half-open range [first, end) at one of its
-/// ends, or null when none lies below limit there: first is 0, or end is
-/// limit or more.
+/// ends. Null at the start when first is 0, and at the end when end is not
+/// below limit.
 fn beyond(first: usize, end: usize, limit: usize, at: RailEnd) ?usize {
     return switch (at) {
         .start => if (first != 0) first - 1 else null,
