@@ -21,7 +21,7 @@ fn checkTree(tree: *const Ast) SafetyError!void {
 }
 
 fn checkText(text: [:0]const u8) !void {
-    var source = try files.fromLiteral(testing.allocator, "src/case.zig", text);
+    var source = try files.fromLiteral(testing.allocator, files.case_path, text);
     defer source.deinit(testing.allocator);
     try checkTree(&source.tree);
 }

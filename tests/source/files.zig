@@ -93,7 +93,10 @@ pub const ZigSources = struct {
             self.index += 1;
             if (!isZig(path)) continue;
             if (self.directory) |directory| if (!inDirectory(path, directory)) continue;
-            self.current = try parse(self.io, self.allocator, path);
+            self.current = parse(self.io, self.allocator, path) catch |err| {
+                std.debug.print("{s}: {t}\n", .{ path, err });
+                return err;
+            };
             return &self.current.?;
         }
         return null;
@@ -107,6 +110,10 @@ pub const ZigSources = struct {
 
 /// The directories every source test covers.
 pub const roots = [_][]const u8{ "src", "build", "bench", "tools", "tests", "npm", "scripts", "skills", ".github" };
+
+/// The path a source test's in-test case is parsed under, where the check
+/// does not read it.
+pub const case_path = "case.zig";
 
 /// The builtin that imports a file or module.
 const import_name = "@import";
