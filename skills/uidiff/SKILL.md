@@ -118,8 +118,8 @@ before that trim, so a listed move can be shorter. Version 1
 reported revealed content as an `inserted` region. Check `version` before
 relying on the shape.
 
-Connected changes smaller than four pixels are treated as noise. If the
-smaller capture has at most 1024 pixels, single-pixel regions can be reported.
+Connected changes smaller than four pixels are treated as noise, except in a
+very small capture, where a single changed pixel can be reported.
 
 ## 5. Report back
 
