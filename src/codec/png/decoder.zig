@@ -34,7 +34,8 @@ pub fn loadStreaming(allocator: Allocator, bytes: []const u8, header: stb.Header
 test "PNG filters preserve RGB8 and RGBA8 across streaming and fallback" {
     const streams = @import("streams.zig");
     const capture = struct {
-        fn checkFilters(comptime channels: usize, color: png_format.Color, filters: []const u8) !void {
+        fn checkFilters(comptime color: png_format.Color, filters: []const u8) !void {
+            const channels = comptime color.samples();
             const allocator = std.testing.allocator;
             const width = 7;
             const row_bytes = width * channels;
@@ -66,8 +67,8 @@ test "PNG filters preserve RGB8 and RGBA8 across streaming and fallback" {
         }
     };
     for ([_][]const u8{ &.{ 3, 3, 0 }, &.{ 1, 2, 4 }, &.{ 4, 1, 2 }, &.{ 3, 0, 5 } }) |filters| {
-        try capture.checkFilters(3, .rgb, filters);
-        try capture.checkFilters(4, .rgba, filters);
+        try capture.checkFilters(.rgb, filters);
+        try capture.checkFilters(.rgba, filters);
     }
 }
 
@@ -96,7 +97,7 @@ test "RGB8 accepts every legal IDAT split and refuses a truncated DEFLATE body" 
 test "RGBA8 rows that straddle the in-place inflate steps reconstruct the source" {
     const streams = @import("streams.zig");
     const allocator = std.testing.allocator;
-    const channels = 4;
+    const channels = comptime Profile.rgba.samples();
     // A row length that divides no step, over more than two steps.
     const size: value.Size = .{ .width = 1000, .height = 160 };
     const row_bytes = size.width * channels;

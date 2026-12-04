@@ -47,7 +47,7 @@ pub const Move = struct {
         if (self.before.height == 0 or self.before.height != self.after.height or self.before.y == self.after.y) return error.InvalidMove;
         const width = @min(sizes.get(.before).width, sizes.get(.after).width);
         if (self.columns.width == 0 or !fitsIn(self.columns.x, self.columns.width, width)) return error.InvalidMove;
-        inline for (.{ .before, .after }) |side| {
+        inline for (comptime std.enums.values(Side)) |side| {
             const rows = @field(self, @tagName(side));
             if (!fitsIn(rows.y, rows.height, sizes.get(side).height)) return error.InvalidMove;
         }
