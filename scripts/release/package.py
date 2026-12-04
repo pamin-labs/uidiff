@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from hashlib import file_digest
 import json
 from pathlib import Path
+import platform
 import re
 import shutil
 from string import Template
@@ -36,6 +37,10 @@ DESCRIPTION = "Align moved screenshot content and box visual changes"
 LAUNCHER = f"{PROGRAM}.cjs"
 # Where a stable release's checksums are also published, under DOWNLOADS and in the mirror.
 LATEST = "latest/download"
+# How platform.system() and uname name each OS field of a release target.
+HOST_SYSTEMS = {"macos": "Darwin", "linux": "Linux", "windows": "Windows"}
+# How platform.machine(), lowered, and uname -m name each CPU field.
+HOST_MACHINES = {"aarch64": ("arm64", "aarch64"), "x86_64": ("x86_64", "amd64")}
 
 
 @dataclass(frozen=True)
@@ -47,8 +52,12 @@ class Target:
         return self.zig.split("-")[1]
 
     @property
+    def cpu(self):
+        return self.zig.split("-")[0]
+
+    @property
     def arch(self):
-        return {"x86_64": "x64", "aarch64": "arm64"}[self.zig.split("-")[0]]
+        return {"x86_64": "x64", "aarch64": "arm64"}[self.cpu]
 
     @property
     def binary(self):
@@ -79,6 +88,15 @@ class Target:
     @property
     def npm_platform(self):
         return f"{self.npm_os}-{self.arch}"
+
+    @classmethod
+    def host(cls):
+        """Return the release target of the running host."""
+        system, machine = platform.system(), platform.machine().lower()
+        for target in TARGETS:
+            if HOST_SYSTEMS[target.os] == system and machine in HOST_MACHINES[target.cpu]:
+                return target
+        raise SystemExit(f"no release target for {system} {machine}")
 
 
 TARGETS = tuple(Target(zig) for zig in json.loads((ROOT / ".github/release-targets.json").read_text()))
