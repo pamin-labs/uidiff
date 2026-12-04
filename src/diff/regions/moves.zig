@@ -9,6 +9,9 @@ const Box = value.Box;
 const Region = value.Region;
 
 const min_move_height = value.CssPx.init(4);
+/// The rows of the shortest move at scale 1, as `atLeastMoveHeight` counts
+/// them, for the tests.
+const shortest_move_px = value.wholeDevice(.one, min_move_height, std.math.inf(f64));
 /// Maximum displacement treated as a short scroll.
 const scroll_shift = value.CssPx.init(2);
 
@@ -142,14 +145,13 @@ test "moves inside a padded edit are dropped and the rest keep their order" {
 
 test "a move ends at its last content row, not on the backdrop below it" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const shortest: usize = @intFromFloat(Scale.one.toDevice(min_move_height));
     var before = try canvas.Canvas.init(64, 64);
     defer before.deinit();
     var after = try canvas.Canvas.init(64, 80);
     defer after.deinit();
     before.fill(3, 12, 8, 2, canvas.inkShade(70, 4));
     after.fill(3, 28, 8, 2, canvas.inkShade(70, 4));
-    const height = 4 + shortest + 1;
+    const height = 4 + shortest_move_px + 1;
     var moves = [_]value.Move{.{ .before = .{ .y = 10, .height = height }, .after = .{ .y = 26, .height = height }, .columns = .{ .x = 0, .width = 64 } }};
     trimBlankTails(&moves, .{ .before = before.view, .after = after.view }, .one);
     try std.testing.expectEqual(value.RowRange{ .y = 10, .height = 4 }, moves[0].before);
@@ -172,16 +174,15 @@ test "a move keeps content cut off at its bottom" {
 
 test "a divider thinner than a move at a move's bottom stays in the move" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const shortest: usize = @intFromFloat(Scale.one.toDevice(min_move_height));
     var before = try canvas.Canvas.init(64, 64);
     defer before.deinit();
     var after = try canvas.Canvas.init(64, 80);
     defer after.deinit();
-    const height = 4 + shortest + 2 + shortest - 1;
+    const height = 4 + shortest_move_px + 2 + shortest_move_px - 1;
     before.fill(3, 12, 8, 2, canvas.inkShade(70, 4));
     after.fill(3, 28, 8, 2, canvas.inkShade(70, 4));
-    before.fill(0, 10 + height - (shortest - 1), 64, shortest - 1, canvas.inkShade(200, 4));
-    after.fill(0, 26 + height - (shortest - 1), 64, shortest - 1, canvas.inkShade(200, 4));
+    before.fill(0, 10 + height - (shortest_move_px - 1), 64, shortest_move_px - 1, canvas.inkShade(200, 4));
+    after.fill(0, 26 + height - (shortest_move_px - 1), 64, shortest_move_px - 1, canvas.inkShade(200, 4));
     const divided = value.Move{ .before = .{ .y = 10, .height = height }, .after = .{ .y = 26, .height = height }, .columns = .{ .x = 0, .width = 64 } };
     var moves = [_]value.Move{divided};
     trimBlankTails(&moves, .{ .before = before.view, .after = after.view }, .one);
@@ -190,12 +191,11 @@ test "a divider thinner than a move at a move's bottom stays in the move" {
 
 test "a band of one color the page beside the move does not show stays in the move" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const shortest: usize = @intFromFloat(Scale.one.toDevice(min_move_height));
     var before = try canvas.Canvas.init(64, 64);
     defer before.deinit();
     var after = try canvas.Canvas.init(64, 80);
     defer after.deinit();
-    const band = shortest + 1;
+    const band = shortest_move_px + 1;
     const height = 4 + band;
     before.fill(11, 12, 8, 2, canvas.inkShade(70, 4));
     after.fill(11, 28, 8, 2, canvas.inkShade(70, 4));
@@ -209,8 +209,7 @@ test "a band of one color the page beside the move does not show stays in the mo
 
 test "a blank tail stays when the page beside one side's bottom row differs" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const shortest: usize = @intFromFloat(Scale.one.toDevice(min_move_height));
-    const height = 4 + shortest + 1;
+    const height = 4 + shortest_move_px + 1;
     const card = value.Move{ .before = .{ .y = 10, .height = height }, .after = .{ .y = 26, .height = height }, .columns = .{ .x = 8, .width = 48 } };
     // Each case marks one pixel beside one side's bottom row: the before
     // image's left neighbor, then the after image's right neighbor.
@@ -233,12 +232,11 @@ test "a blank tail stays when the page beside one side's bottom row differs" {
 
 test "a blank tail ends where either side shows content" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
-    const shortest: usize = @intFromFloat(Scale.one.toDevice(min_move_height));
     var before = try canvas.Canvas.init(64, 64);
     defer before.deinit();
     var after = try canvas.Canvas.init(64, 80);
     defer after.deinit();
-    const tail = shortest + 1;
+    const tail = shortest_move_px + 1;
     const height = 4 + 3 + 2 + tail;
     before.fill(3, 12, 8, 2, canvas.inkShade(70, 4));
     after.fill(3, 28, 8, 2, canvas.inkShade(70, 4));
