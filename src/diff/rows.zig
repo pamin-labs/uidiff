@@ -86,7 +86,7 @@ pub fn alignKeys(allocator: Allocator, scope: Scope, row_keys: band.KeyPair, ban
         .replacement_rows = 2 * scope.limits.local_px,
         // Unchanged columns on the same rows are additional evidence of a
         // local overwrite, especially when repeating lines can match at a pitch.
-        .narrow_edit = scope.span.width <= @divFloor(scope.pair.common().width, 2),
+        .narrow_edit = recolor.narrowPaint(scope.span, scope.pair),
         .sample = &.{ .pair = scope.pair, .columns = scope.span },
     };
     const aligned = try matchBands(allocator, &row_keys, band_bounds, bands, filtered, workspace) orelse return null;

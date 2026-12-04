@@ -44,7 +44,7 @@ fn shadeMarginEdit(region: Region, pass: *const Pass) ?candidate.Candidate {
     const viewport = device.viewport(pair) orelse return null;
     const box = candidate.stationaryBox(region) orelse return null;
     if (std.meta.eql(box, viewport) or box.width < scale.toDevice(shade_margin_width)) return null;
-    const area = box.wholePixels();
+    const area = device.wholePixels(box);
     const extent = device.index(@min(scale.toDevice(shade_margin_height), box.height / 2));
     return shadeMargin(pair, area, extent, .top, pass.min_pixels) orelse shadeMargin(pair, area, extent, .bottom, pass.min_pixels);
 }
