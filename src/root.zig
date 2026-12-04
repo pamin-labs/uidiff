@@ -116,9 +116,8 @@ pub const compare = diff.compare;
 /// Release the result with Comparison.deinit and the supplied allocator.
 pub const compareFiles = pipeline.compareFiles;
 
-/// The fewest changed pixels a region needs to be reported. A comparison in
-/// which either image holds 1024 pixels or fewer uses a minimum of 1, so it
-/// reports a single changed pixel.
+/// The fewest changed pixels a region needs to be reported. A comparison of a
+/// small image uses a minimum of 1, so it reports a single changed pixel.
 pub const region_min_pixels = diff.min_region_pixels;
 /// Padding added around each reported box, in CSS pixels, before conversion
 /// to device pixels and clipping to the corresponding image.
