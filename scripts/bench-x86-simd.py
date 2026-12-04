@@ -3,7 +3,6 @@
 import argparse
 import json
 import os
-import platform
 import statistics
 import subprocess
 import tempfile
@@ -45,10 +44,17 @@ def build_file(step, variant, prefix, *options):
     return files[0]
 
 
+def x86_64_host():
+    """Return the host's release target, refusing any but x86-64."""
+    host = Target.host()
+    if host.cpu != "x86_64":
+        raise SystemExit(f"no x86-64 measurement on {host.zig}")
+    return host
+
+
 def bench_simd():
     sizes = {}
-    # Target names its binary by the OS field alone.
-    executable = Target(f"x86_64-{platform.system().lower()}").binary
+    executable = x86_64_host().binary
     with tempfile.TemporaryDirectory(prefix="uidiff-simd-") as scratch:
         variants = tuple(json.loads(build_file("bench-variants", "shipped", scratch).read_text()))
         if not variants:
@@ -94,16 +100,15 @@ def print_summary(variants, sizes, samples):
 
 
 def bench_lto():
-    system = platform.system()
-    if system not in ("Linux", "Windows") or platform.machine().lower() not in ("x86_64", "amd64"):
-        raise SystemExit("The LTO comparison requires x86-64 Linux or Windows")
-    if system == "Windows":
+    host = x86_64_host()
+    # timed_linux and windows_process time a child on these two only.
+    if host.os not in ("linux", "windows"):
+        raise SystemExit(f"no LTO comparison on {host.zig}")
+    if host.os == "windows":
         from windows_process import timed_process
-        zig_target = "x86_64-windows"
     else:
         timed_process = timed_linux
-        zig_target = "x86_64-linux-musl"
-    target, executable = f"-Dtarget={zig_target}", Target(zig_target).binary
+    target, executable = f"-Dtarget={host.zig}", host.binary
 
     with tempfile.TemporaryDirectory(prefix="uidiff-lto-") as scratch:
         root = Path(scratch)

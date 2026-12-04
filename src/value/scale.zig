@@ -47,7 +47,7 @@ pub const Scale = struct {
     /// the power of ten are then exact in f64, so one division rounds
     /// correctly (Clinger's fast path).
     pub fn parse(text: []const u8) ?Scale {
-        const point = std.mem.indexOfScalar(u8, text, '.') orelse text.len;
+        const point = std.mem.findScalar(u8, text, '.') orelse text.len;
         if (!digits(text[0..point])) return null;
         const fraction = if (point == text.len) "" else text[point + 1 ..];
         if (point != text.len and !digits(fraction)) return null;

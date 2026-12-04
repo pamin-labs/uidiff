@@ -69,7 +69,7 @@ pub fn footerStart(content_matches: []const band.Match, before: band.Keys, after
     if (crossesHalf(edge, shared.width)) return first;
     // Clipping can put paint from the moving pane immediately above the
     // fixed edge on one side. Compare the footer with the body's backdrop.
-    const background_y = std.mem.indexOfScalar(u64, before, backgrounds.before orelse return content_matches.len) orelse return content_matches.len;
+    const background_y = std.mem.findScalar(u64, before, backgrounds.before orelse return content_matches.len) orelse return content_matches.len;
     var changed: usize = 0;
     for (image.row(footer_y), image.row(background_y)) |chrome, body| {
         changed += @intFromBool(!value.samePixel(chrome, body));
@@ -86,9 +86,9 @@ pub fn joinsFooter(bounds: band.Bounds, height: usize) bool {
 /// Reports whether a short run contains visible foreground paint.
 pub fn hasVisibleStripe(row_keys: band.Keys, background_key: ?u64, bounds: band.Bounds, y: usize, height: usize) bool {
     const image = bounds.sample.pair.before;
-    const background_row = background_key orelse return false;
+    const background = background_key orelse return false;
     for (row_keys[y..][0..height], y..) |key, row_y| {
-        if (key != background_row) return insetStripe(row_keys, background_row, image, row_y);
+        if (key != background) return insetStripe(row_keys, background, image, row_y);
     }
     return false;
 }
@@ -108,7 +108,7 @@ pub fn tagSpacing(bands: []band.Band, row_keys: band.Keys, background_key: ?u64,
         }
     }
     if (!content) return;
-    const background_y = std.mem.indexOfScalar(u64, row_keys, key) orelse return;
+    const background_y = std.mem.findScalar(u64, row_keys, key) orelse return;
     for (bands) |*row_band| {
         const rows = row_band.rows(side);
         const other = row_band.rows(side.other()).height;
@@ -149,7 +149,7 @@ fn crossesHalf(count: usize, width: usize) bool {
 }
 
 fn insetStripe(row_keys: band.Keys, background_key: ?u64, image: Image, y: usize) bool {
-    const background_y = std.mem.indexOfScalar(u64, row_keys, background_key orelse return false) orelse return false;
+    const background_y = std.mem.findScalar(u64, row_keys, background_key orelse return false) orelse return false;
     const body = image.row(background_y);
     const stripe = image.row(y);
     if (!value.samePixel(stripe[0], body[0]) or !value.samePixel(stripe[image.width - 1], body[image.width - 1])) return false;

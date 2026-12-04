@@ -94,7 +94,7 @@ fn readable(file: *Io.File.Reader) bool {
 }
 
 fn hasLine(input: *Io.Reader) bool {
-    return std.mem.indexOfScalar(u8, input.buffered(), line_end) != null;
+    return std.mem.findScalar(u8, input.buffered(), line_end) != null;
 }
 
 /// Discards the rest of an over-long line.

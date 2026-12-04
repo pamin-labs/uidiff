@@ -207,6 +207,13 @@ pub fn shift(before: usize, after: usize) usize {
     return @max(before, after) - @min(before, after);
 }
 
+/// Returns the size both sides cover: the smaller width and the smaller height.
+pub fn commonSize(sizes: Sizes) Size {
+    const before = sizes.get(.before);
+    const after = sizes.get(.after);
+    return .{ .width = @min(before.width, after.width), .height = @min(before.height, after.height) };
+}
+
 /// Reports whether two half-open extents share an index; each is a first
 /// index and an exclusive end, as Axis.extent returns them.
 pub fn extentsOverlap(a: [2]usize, b: [2]usize) bool {

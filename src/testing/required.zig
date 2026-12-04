@@ -7,7 +7,7 @@ const filters = options.filters;
 fn selects(filter: []const u8) bool {
     for (builtin.test_functions) |entry| {
         if (std.mem.endsWith(u8, entry.name, ".test." ++ options.selection)) continue;
-        if (std.mem.indexOf(u8, entry.name, filter) != null) return true;
+        if (std.mem.find(u8, entry.name, filter) != null) return true;
     }
     return false;
 }

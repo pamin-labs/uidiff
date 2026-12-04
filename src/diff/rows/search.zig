@@ -20,7 +20,7 @@ pub const Problem = struct {
     /// Removes the common prefix before starting alignment.
     pub fn init(before: band.Keys, after: band.Keys) Problem {
         // Null means equal slices: the whole of either is the prefix.
-        const prefix = std.mem.indexOfDiff(u64, before, after) orelse before.len;
+        const prefix = std.mem.findDiff(u64, before, after) orelse before.len;
         return .{ .before = before[prefix..], .after = after[prefix..], .prefix = prefix };
     }
 
