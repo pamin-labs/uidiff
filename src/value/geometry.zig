@@ -208,6 +208,14 @@ pub fn extentsOverlap(a: [2]usize, b: [2]usize) bool {
     return a[0] < b[1] and b[0] < a[1];
 }
 
+/// Expands a whole-pixel rectangle by `horizontal` columns on the left and
+/// right and `vertical` rows above and below, clipping at the origin.
+pub fn outsetAxes(rect: anytype, horizontal: usize, vertical: usize) @TypeOf(rect) {
+    const x = rect.x -| horizontal;
+    const y = rect.y -| vertical;
+    return .{ .x = x, .y = y, .width = rect.right() + horizontal - x, .height = rect.bottom() + vertical - y };
+}
+
 fn PixelColumns(comptime space: PixelSpace) type {
     return struct {
         const pixel_space = space;
@@ -266,9 +274,7 @@ fn PixelRectFor(comptime space: PixelSpace) type {
 
         /// Expands the rectangle on every side, clipping at the origin.
         pub fn outset(self: Self, n: usize) Self {
-            const x = self.x -| n;
-            const y = self.y -| n;
-            return .{ .x = x, .y = y, .width = self.right() + n - x, .height = self.bottom() + n - y };
+            return outsetAxes(self, n, n);
         }
 
         /// Shrinks the rectangle by a uniform margin.
