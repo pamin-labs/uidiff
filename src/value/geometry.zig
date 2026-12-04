@@ -208,7 +208,7 @@ pub fn shift(before: usize, after: usize) usize {
 /// Reports whether two half-open extents share an index; each is a first
 /// index and an exclusive end, as Axis.extent returns them.
 pub fn extentsOverlap(a: [2]usize, b: [2]usize) bool {
-    return a[0] < b[1] and b[0] < a[1];
+    return extentsIntersect(a, b) != null;
 }
 
 /// Returns how far two boxes overlap along `axis`. A negative result is the
@@ -318,11 +318,8 @@ fn PixelRectFor(comptime space: PixelSpace) type {
         /// Returns the part both rectangles cover, or null when they share no
         /// pixel.
         pub fn intersect(self: Self, other: Self) ?Self {
-            const x = @max(self.x, other.x);
-            const y = @max(self.y, other.y);
-            const right_edge = @min(self.right(), other.right());
-            const bottom_edge = @min(self.bottom(), other.bottom());
-            if (x >= right_edge or y >= bottom_edge) return null;
+            const x, const right_edge = extentsIntersect(Axis.column.extent(self), Axis.column.extent(other)) orelse return null;
+            const y, const bottom_edge = extentsIntersect(Axis.row.extent(self), Axis.row.extent(other)) orelse return null;
             return .{ .x = x, .y = y, .width = right_edge - x, .height = bottom_edge - y };
         }
 
@@ -338,6 +335,14 @@ fn PixelRectFor(comptime space: PixelSpace) type {
             return dx *| dx +| dy *| dy;
         }
     };
+}
+
+/// Returns the indices two half-open extents share, as a first index and an
+/// exclusive end, or null when they share none.
+fn extentsIntersect(a: [2]usize, b: [2]usize) ?[2]usize {
+    const first = @max(a[0], b[0]);
+    const end = @min(a[1], b[1]);
+    return if (first < end) .{ first, end } else null;
 }
 
 /// The one union of two optional rectangles, over any type with x, y, width,
@@ -391,6 +396,15 @@ test "overlap along an axis is negative across a gap" {
     const inner = Box.fromPixels(2, 1, 3, 2);
     try std.testing.expectEqual(@as(f64, 3), overlapAlong(.column, a, inner));
     try std.testing.expectEqual(@as(f64, 2), overlapAlong(.row, a, inner));
+}
+
+test "extents overlap only where they share an index" {
+    try std.testing.expect(extentsOverlap(.{ 2, 6 }, .{ 5, 9 }));
+    try std.testing.expect(extentsOverlap(.{ 5, 9 }, .{ 2, 6 }));
+    try std.testing.expect(!extentsOverlap(.{ 2, 5 }, .{ 5, 9 }));
+    // An empty extent holds no index, even inside another.
+    try std.testing.expect(!extentsOverlap(.{ 4, 4 }, .{ 2, 6 }));
+    try std.testing.expect(!extentsOverlap(.{ 2, 6 }, .{ 4, 4 }));
 }
 
 test "displacement is after minus before" {
