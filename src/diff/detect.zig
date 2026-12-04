@@ -63,7 +63,7 @@ pub fn writeMask(before_raster: Raster, after_raster: Raster, y: usize, height: 
         const after_row = after.row(row_y);
         const output = out[(row_y - y) * before.width ..][0..before.width];
         // Aligned bands are usually unchanged across the entire row.
-        if (before_row.len == after_row.len and pixel.sameRun(before_row, after_row)) {
+        if (before_row.len == after_row.len and value.sameRun(before_row, after_row)) {
             @memset(output, .clear);
             continue;
         }
@@ -76,8 +76,8 @@ pub fn writeMask(before_raster: Raster, after_raster: Raster, y: usize, height: 
             const after_blocks = std.mem.bytesAsSlice(LanePixels, std.mem.sliceAsBytes(after_row[0..end]));
             for (before_blocks, after_blocks, mask_blocks, 0..) |*before_block, *after_block, *cells, block| {
                 const x = block * lanes;
-                const old = pixel.loadLanes(before_block);
-                const new = pixel.loadLanes(after_block);
+                const old = value.loadLanes(before_block);
+                const new = value.loadLanes(after_block);
                 const equal = old == new;
                 if (@reduce(.And, equal)) {
                     cells.* = @splat(.clear);
@@ -99,7 +99,7 @@ fn maskBackdrop(before: SampledRaster, after: SampledRaster, before_row: []const
     const fill: @Vector(lanes, u32) = @splat(@bitCast(after_row[0]));
     var found = false;
     for (before_blocks, out, 0..) |*row, *cells, block| {
-        const packed_pixels = pixel.loadLanes(row);
+        const packed_pixels = value.loadLanes(row);
         const equal = packed_pixels == fill;
         if (@reduce(.And, equal)) {
             cells.* = @splat(.clear);
@@ -159,8 +159,8 @@ fn writeChangedLanes(before: SampledRaster, after: SampledRaster, x: usize, y: u
 inline fn flatLanes(raster: SampledRaster, row: []const Pixel, center: @Vector(lanes, u32), x: usize, y: usize) bool {
     if (x == 0 or x + lanes == raster.width) return false;
     if (row.len != 1 and
-        (!pixel.sameLanes(center, row[x - 1 ..][0..lanes]) or
-            !pixel.sameLanes(center, row[x + 1 ..][0..lanes]))) return false;
+        (!value.sameLanes(center, row[x - 1 ..][0..lanes]) or
+            !value.sameLanes(center, row[x + 1 ..][0..lanes]))) return false;
     return (y > 0 and sameLanesInRow(center, raster.row(y - 1), x)) or
         (y + 1 < raster.height and sameLanesInRow(center, raster.row(y + 1), x));
 }
@@ -168,7 +168,7 @@ inline fn flatLanes(raster: SampledRaster, row: []const Pixel, center: @Vector(l
 // A one-pixel row is a virtual backdrop: every lane reads its pixel.
 fn sameLanesInRow(center: @Vector(lanes, u32), row: []const Pixel, x: usize) bool {
     if (row.len == 1) return @reduce(.And, center == @as(@Vector(lanes, u32), @splat(@bitCast(row[0]))));
-    return pixel.sameLanes(center, row[x..][0..lanes]);
+    return value.sameLanes(center, row[x..][0..lanes]);
 }
 
 fn selectBool(comptime n: usize, a: @Vector(n, bool), b: @Vector(n, bool)) @Vector(n, bool) {

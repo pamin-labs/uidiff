@@ -108,8 +108,8 @@ fn blankTail(move: value.Move, pair: value.Pair) usize {
     // A move keeps at least one row.
     var tail: usize = 0;
     while (tail + 1 < move.before.height and
-        pixel.sameRun(pair.before.rowRun(before_end - 1 - tail, move_columns), backdrop) and
-        pixel.sameRun(pair.after.rowRun(after_end - 1 - tail, move_columns), backdrop)) tail += 1;
+        value.sameRun(pair.before.rowRun(before_end - 1 - tail, move_columns), backdrop) and
+        value.sameRun(pair.after.rowRun(after_end - 1 - tail, move_columns), backdrop)) tail += 1;
     return tail;
 }
 

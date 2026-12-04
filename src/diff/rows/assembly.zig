@@ -5,7 +5,6 @@ const band = @import("band.zig");
 const search = @import("search.zig");
 const chrome = @import("chrome.zig");
 const refinement = @import("refinement.zig");
-const pixel = @import("../pixel.zig");
 const value = @import("../../value.zig");
 const Backgrounds = @import("anchors.zig").Backgrounds;
 
@@ -162,7 +161,7 @@ fn trimmedRemoval(before: band.Keys, after: band.Keys, sample: *const band.Sampl
 // Keys first, so the bytes are read only for rows the keys cannot tell apart.
 fn sameLanding(before: band.Keys, after: band.Keys, sample: *const band.Sample, before_y: usize, after_y: usize) bool {
     return before[before_y] == after[after_y] and
-        pixel.sameRun(sample.pair.before.rowRun(before_y, sample.columns), sample.pair.after.rowRun(after_y, sample.columns));
+        value.sameRun(sample.pair.before.rowRun(before_y, sample.columns), sample.pair.after.rowRun(after_y, sample.columns));
 }
 
 fn shortDetour(next: band.Match, before_y: usize, after_y: usize, scroll_px: usize) bool {

@@ -170,7 +170,7 @@ fn shapeKeepsShift(sample: band.Sample, scroll_px: usize, gap: band.Band) bool {
     const taller_y = gap.rows(taller_side).y;
     const backdrop = shorter.rowRun(shorter_y - 1, sample.columns);
     const opposite = taller.rowRun(taller_y - 1, sample.columns);
-    if (!pixel.sameRun(backdrop, opposite)) return false;
+    if (!value.sameRun(backdrop, opposite)) return false;
 
     const totals = sampleBand(.{ .silhouette = backdrop }, shorter, taller, sample.columns, .{
         .raster_y = shorter_y,

@@ -136,7 +136,7 @@ fn knownPaint(image: value.Image, y: usize, height: usize, bounds: value.ColumnR
     if (height == 0 or !pixel.blankBand(image, y, height, bounds)) return false;
     const paint = image.rowRun(y, bounds);
     for (0..y) |row_y| {
-        if (pixel.sameRun(image.rowRun(row_y, bounds), paint)) return true;
+        if (value.sameRun(image.rowRun(row_y, bounds), paint)) return true;
     }
     return false;
 }
@@ -175,7 +175,7 @@ fn findReplacement(collector: *const Collector, scope: Scope, band: rows.Band) ?
     for (0..height) |y| {
         const before = scope.pair.before.rowRun(first_before + y, scope.span);
         const after = scope.pair.after.rowRun(first_after + y, scope.span);
-        if (pixel.sameRun(before, after)) continue;
+        if (value.sameRun(before, after)) continue;
         for (before, after, 0..) |old, new, x| {
             if (!detect.aboveThreshold(old, new, detect.checkerboardIndex(scope.pair.before, left + x, first_before + y))) continue;
             inside = inside or (y >= top and y < top + rows_replaced);
@@ -258,7 +258,7 @@ fn sameBandPixels(scope: Scope, band: rows.Band) bool {
     for (0..band.removed) |row| {
         const before = scope.pair.before.rowRun(band.before + row, scope.span);
         const after = scope.pair.after.rowRun(band.after + row, scope.span);
-        if (!pixel.sameRun(before, after)) return false;
+        if (!value.sameRun(before, after)) return false;
     }
     return true;
 }
