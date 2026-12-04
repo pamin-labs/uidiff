@@ -11,7 +11,7 @@ const Flag = enum {
     version,
 
     fn spelling(comptime self: Flag) [:0]const u8 {
-        return "--" ++ @tagName(self);
+        return flag_prefix ++ @tagName(self);
     }
 
     // A plain scan over the names: std.meta.stringToEnum's lookup table
@@ -19,7 +19,7 @@ const Flag = enum {
     noinline fn fromArgument(arg: []const u8) ?Flag {
         if (!isFlag(arg)) return null;
         for (std.enums.values(Flag), std.meta.fieldNames(Flag)) |flag, name| {
-            if (std.mem.eql(u8, name, arg[2..])) return flag;
+            if (std.mem.eql(u8, name, arg[flag_prefix.len..])) return flag;
         }
         return null;
     }
@@ -79,6 +79,8 @@ pub const no_paths: Issue = .{ .argument = "", .reason = .missing_paths };
 
 /// Usage text for help and malformed arguments.
 pub const usage = @embedFile("usage.txt");
+
+const flag_prefix = "--";
 
 const max_fuzz_args = 8;
 const max_fuzz_arg_bytes = 8;
@@ -165,7 +167,7 @@ pub fn fuzzParse(_: void, smith: *std.testing.Smith) (Allocator.Error || error{ 
 }
 
 fn isFlag(arg: []const u8) bool {
-    return std.mem.startsWith(u8, arg, "--");
+    return std.mem.startsWith(u8, arg, flag_prefix);
 }
 
 /// Refuses a flag found where a path belongs: an unknown or standalone flag

@@ -17,7 +17,11 @@ const Answers = @import("run/answers.zig").Answers;
 
 /// The longest input line, without its newline; a longer one is answered
 /// with `LineTooLong` and skipped.
-pub const max_line_bytes = sources.max_line_bytes;
+const max_line_bytes = sources.max_line_bytes;
+
+/// The smallest input buffer `lines` reads from: a line of max_line_bytes
+/// and its newline.
+pub const line_buffer_bytes = sources.line_buffer_bytes;
 
 /// Failures that end a run of input lines: reading the input or writing
 /// the output. A run of listed requests fails only on output.
@@ -31,10 +35,10 @@ pub fn requests(io: Io, blocks: *reuse.LargeBlocks, list: []const Request, outpu
 }
 
 /// Answers every line of input on output, comparing through blocks, and
-/// returns the worst status. file's buffer must hold a line of
-/// max_line_bytes and its newline.
+/// returns the worst status. file's buffer must hold at least
+/// line_buffer_bytes.
 pub fn lines(io: Io, blocks: *reuse.LargeBlocks, file: *Io.File.Reader, output: *Io.Writer) Error!Status {
-    std.debug.assert(file.interface.buffer.len > max_line_bytes);
+    std.debug.assert(file.interface.buffer.len >= line_buffer_bytes);
     var source: sources.Lines = .{ .file = file };
     return answerAll(io, blocks, &source, output);
 }
@@ -108,7 +112,7 @@ test "input lines are answered in order and the worst status wins" {
     try tmp.dir.writeFile(io, .{ .sub_path = "lines", .data = text.written() });
     const file = try tmp.dir.openFile(io, "lines", .{});
     defer file.close(io);
-    var buffer: [max_line_bytes + 1]u8 = undefined;
+    var buffer: [line_buffer_bytes]u8 = undefined;
     var input = file.readerStreaming(io, &buffer);
     var blocks: reuse.LargeBlocks = .{ .io = io, .backing = std.testing.allocator };
     defer blocks.deinit();
@@ -187,7 +191,7 @@ test "a caller that waits for each answer before the next line is answered" {
     defer caller.answers.close(io);
     defer caller.received.deinit();
     const thread = try std.Thread.spawn(.{}, LockStep.run, .{&caller});
-    var input_buffer: [max_line_bytes + 1]u8 = undefined;
+    var input_buffer: [line_buffer_bytes]u8 = undefined;
     var input = input_file.readerStreaming(io, &input_buffer);
     var output_buffer: [256]u8 = undefined;
     var output = output_file.writerStreaming(io, &output_buffer);
@@ -244,7 +248,7 @@ test "a request reading the sheet the request before it writes waits for it" {
     for (0..2) |_| {
         const file = try tmp.dir.openFile(io, "lines", .{});
         defer file.close(io);
-        var buffer: [max_line_bytes + 1]u8 = undefined;
+        var buffer: [line_buffer_bytes]u8 = undefined;
         var input = file.readerStreaming(io, &buffer);
         var blocks: reuse.LargeBlocks = .{ .io = io, .backing = allocator };
         defer blocks.deinit();
