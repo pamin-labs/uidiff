@@ -47,13 +47,14 @@ pub fn main(init: std.process.Init) MainError!void {
         error.Unexpected => return err,
     };
     const clock: Io.Clock = if (resolution.nanoseconds == 0) .awake else .cpu_process;
+    const paths: uidiff.Paths = .{ .before = args[2], .after = args[3] };
     var stages: Stages = .{};
-    try measureStages(io, clock, allocator, args[2], args[3], options.compare, &stages);
+    try measureStages(io, clock, allocator, paths, options.compare, &stages);
     var pipeline_ms: [rounds]f64 = undefined;
     for (&pipeline_ms) |*total| {
         const start = Io.Clock.Timestamp.now(io, clock);
         var diagnostics: uidiff.Diagnostics = .{};
-        var result = try uidiff.compareFiles(io, allocator, .{ .before = args[2], .after = args[3] }, options, &diagnostics);
+        var result = try uidiff.compareFiles(io, allocator, paths, options, &diagnostics);
         defer result.deinit(allocator);
         total.* = elapsed(start, io);
         std.mem.doNotOptimizeAway(result.regions);
@@ -76,10 +77,10 @@ pub fn main(init: std.process.Init) MainError!void {
     try stdout.interface.flush();
 }
 
-fn measureStages(io: Io, clock: Io.Clock, allocator: std.mem.Allocator, before_path: []const u8, after_path: []const u8, options: uidiff.CompareOptions, stages: *Stages) MainError!void {
-    const before_bytes = try uidiff.readFile(io, allocator, before_path);
+fn measureStages(io: Io, clock: Io.Clock, allocator: std.mem.Allocator, paths: uidiff.Paths, options: uidiff.CompareOptions, stages: *Stages) MainError!void {
+    const before_bytes = try uidiff.readFile(io, allocator, paths.before);
     defer allocator.free(before_bytes);
-    const after_bytes = try uidiff.readFile(io, allocator, after_path);
+    const after_bytes = try uidiff.readFile(io, allocator, paths.after);
     defer allocator.free(after_bytes);
     var encoded: Io.Writer.Allocating = .init(allocator);
     defer encoded.deinit();
