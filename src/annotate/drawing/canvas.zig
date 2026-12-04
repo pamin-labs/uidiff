@@ -1,6 +1,7 @@
 //! Rasterizes shapes and bitmap text one sheet row at a time.
 const std = @import("std");
 const value = @import("../../value.zig");
+const geometry = @import("../geometry.zig");
 const text = @import("text.zig");
 const SheetRect = value.SheetRect;
 const SheetColumnRange = value.SheetColumnRange;
@@ -76,7 +77,8 @@ pub const Line = struct {
         }
         const size = @min(em, @divFloor((inner.width -| digit_margin) * em, ink_width));
         if (size == 0) return;
-        const height = @max(1, @divFloor(ink_height * size, em));
+        const zoom: geometry.Zoom = .{ .numerator = size, .denominator = em };
+        const height = zoom.extent(ink_height);
         const top = inner.y + @divFloor(inner.height - height, 2);
         if (!(SheetRowRange{ .y = top, .height = height }).containsRow(self.y)) return;
         const columns = roundedColumns(inner, @divFloor(inner.width, 2), self.y) orelse return;
@@ -87,7 +89,7 @@ pub const Line = struct {
             const first = start + @divFloor(pen * size, em);
             const end = start + @divFloor((pen + g.width) * size, em);
             pen += @as(usize, g.width) + digit_gap;
-            const glyph_height = @max(1, @divFloor(@as(usize, g.height) * size, em));
+            const glyph_height = zoom.extent(g.height);
             const baseline = top + height;
             if (self.y < baseline - glyph_height or first == end) continue;
             const gy = @divFloor((self.y - (baseline - glyph_height)) * g.height, glyph_height);

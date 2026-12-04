@@ -106,7 +106,7 @@ pub fn reserveLanes(panes: *geometry.SideRects, size: *value.Size, pane_layout: 
         panes.getPtr(.after).x += extra;
         size.width += extra;
     }
-    if (right) size.width = @max(size.width, panes.get(.after).right() + needed, panes.get(.before).right() + needed);
+    if (right) size.width = @max(size.width, geometry.panesRight(panes.*) + needed);
 }
 
 /// Assigns non-overlapping overview and focus badge positions.
