@@ -187,14 +187,8 @@ pub const PaneLayout = struct {
         switch (self.arrangement) {
             .side_by_side => return .{ .width = self.zoom.extent(size.width), .height = self.zoom.extent(size.height) },
             .panoramic => {
-                if (size.width * overview_max_height >= size.height * overview_width) return .{
-                    .width = overview_width,
-                    .height = @max(1, @divFloor(size.height * overview_width, size.width)),
-                };
-                return .{
-                    .width = @max(1, @divFloor(size.width * overview_max_height, size.height)),
-                    .height = overview_max_height,
-                };
+                const fitted = (Zoom{ .numerator = overview_width, .denominator = size.width }).limitedBy(overview_max_height, size.height);
+                return .{ .width = fitted.extent(size.width), .height = fitted.extent(size.height) };
             },
         }
     }
