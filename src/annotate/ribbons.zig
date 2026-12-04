@@ -240,7 +240,7 @@ fn findLabelPlace(move: PreviewMove, width: usize, box: LabelBox) ?LabelPlace {
 // count is the moves a comparison reports, bounded by its rows.
 fn drawnBefore(earlier: []const Ribbon, rows: value.SheetRowRange) bool {
     for (earlier[firstEndingAfter(earlier, rows.y)..]) |ribbon| {
-        if (ribbonStart(ribbon) < rows.end() and ribbonEnd(ribbon) > rows.y) return true;
+        if (value.extentsOverlap(.{ ribbonStart(ribbon), ribbonEnd(ribbon) }, .{ rows.y, rows.end() })) return true;
     }
     return false;
 }

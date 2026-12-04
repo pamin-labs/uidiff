@@ -76,6 +76,8 @@ pub const max_decode_bytes = image.max_decode_bytes;
 pub const displacement = geometry.displacement;
 /// Returns the absolute distance between two rows, or between two row counts.
 pub const shift = geometry.shift;
+/// Reports whether two half-open extents share an index.
+pub const extentsOverlap = geometry.extentsOverlap;
 /// Returns the same borrowed images with their sides exchanged.
 pub const reversePair = image.reversePair;
 /// Divides rounding to the nearest integer, a half up; vectors lane by lane.

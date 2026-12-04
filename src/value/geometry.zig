@@ -202,6 +202,12 @@ pub fn shift(before: usize, after: usize) usize {
     return @max(before, after) - @min(before, after);
 }
 
+/// Reports whether two half-open extents share an index; each is a first
+/// index and an exclusive end, as Axis.extent returns them.
+pub fn extentsOverlap(a: [2]usize, b: [2]usize) bool {
+    return a[0] < b[1] and b[0] < a[1];
+}
+
 fn PixelColumns(comptime space: PixelSpace) type {
     return struct {
         const pixel_space = space;
@@ -287,6 +293,8 @@ fn PixelRectFor(comptime space: PixelSpace) type {
 
         /// Reports a positive-area overlap in the same pixel space.
         pub fn overlaps(self: Self, other: Self) bool {
+            // extentsOverlap's test on each axis, written out: calling it
+            // measured larger on the Linux CLIs; see PR #125.
             return self.x < other.right() and other.x < self.right() and self.y < other.bottom() and other.y < self.bottom();
         }
 
