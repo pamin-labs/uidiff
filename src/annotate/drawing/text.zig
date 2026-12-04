@@ -47,8 +47,8 @@ pub const Text = struct {
     }
 };
 
-/// One built-in glyph's metrics, in atlas pixels, and its coverage of
-/// coverage_bits per sample.
+/// One built-in glyph's metrics, in atlas pixels, and its coverage, 0 to
+/// max_alpha per sample.
 pub const Glyph = struct {
     advance: u8,
     /// Columns from the pen to the first coverage column.
