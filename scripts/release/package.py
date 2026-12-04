@@ -37,10 +37,13 @@ DESCRIPTION = "Align moved screenshot content and box visual changes"
 LAUNCHER = f"{PROGRAM}.cjs"
 # Where a stable release's checksums are also published, under DOWNLOADS and in the mirror.
 LATEST = "latest/download"
-# How platform.system() and uname name each OS field of a release target.
+# platform.system()'s name for each OS field of a release target. On macOS
+# and Linux, uname -s prints the same name, which install.sh matches.
 HOST_SYSTEMS = {"macos": "Darwin", "linux": "Linux", "windows": "Windows"}
-# How platform.machine(), lowered, and uname -m name each CPU field.
-HOST_MACHINES = {"aarch64": ("arm64", "aarch64"), "x86_64": ("x86_64", "amd64")}
+# The names platform.machine(), lowered, gives each CPU field: arm64 on macOS
+# and Windows, aarch64 on Linux, amd64 on Windows and x86_64 elsewhere.
+# install.sh matches the same names from uname -m.
+HOST_MACHINES = {"aarch64": {"arm64", "aarch64"}, "x86_64": {"x86_64", "amd64"}}
 
 
 @dataclass(frozen=True)

@@ -44,7 +44,10 @@ def check_installers():
     shell_arch = re.findall(r"^\s*([\w|]+)\) arch=(\w+) ;;$", shell, re.M)
     windows_arch = re.findall(r"^\s*(\w+) \{ '(\w+)' }$", powershell, re.M)
     assert sorted(shell_os) == sorted({(HOST_SYSTEMS[t.os], t.os) for t in posix}), "install.sh: OS mappings differ"
-    assert sorted(shell_arch) == sorted({("|".join(HOST_MACHINES[t.cpu]), t.arch) for t in posix}), "install.sh: CPU mappings differ"
+    # Each install.sh pattern is compared as a set of names, in any order.
+    assert sorted((tuple(sorted(names.split("|"))), arch) for names, arch in shell_arch) == sorted(
+        {(tuple(sorted(HOST_MACHINES[t.cpu])), t.arch) for t in posix}
+    ), "install.sh: CPU mappings differ"
     assert sorted(windows_arch) == sorted({(dotnet[t.cpu], t.arch) for t in windows}), "install.ps1: CPU mappings differ"
     assert {(t.os, t.arch) for t in posix} == {(os, arch) for _, os in shell_os for _, arch in shell_arch}, "install.sh: target matrix differs"
 
