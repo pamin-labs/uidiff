@@ -430,7 +430,7 @@ test "the squared gap between boxes is zero where they touch or overlap" {
     try std.testing.expectEqual(@as(f64, 0), a.distanceSquared(Box.fromPixels(2, 1, 3, 2)));
 }
 
-test "the squared gap between pixel rectangles is zero where they touch or overlap" {
+test "the squared gap between pixel rectangles is the squared axis gaps, and zero where they touch, overlap or nest" {
     const a: PixelRect = .{ .x = 2, .y = 1, .width = 8, .height = 3 };
     try std.testing.expectEqual(@as(usize, 3 * 3 + 2 * 2), a.distanceSquared(.{ .x = 13, .y = 6, .width = 5, .height = 5 }));
     try std.testing.expectEqual(@as(usize, 3 * 3 + 2 * 2), (PixelRect{ .x = 13, .y = 6, .width = 5, .height = 5 }).distanceSquared(a));
