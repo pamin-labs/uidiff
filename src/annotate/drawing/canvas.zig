@@ -12,7 +12,7 @@ const advanceWidth = text.advanceWidth;
 
 /// How glyphRow maps atlas columns to sheet columns: scaled captions round
 /// each edge down, fitted digits round it up.
-const Mapping = enum { scaled, fitted };
+const GlyphMapping = enum { scaled, fitted };
 
 /// A row being drawn and its absolute sheet coordinate.
 pub const Line = struct {
@@ -95,7 +95,7 @@ pub const Line = struct {
 
     // Scaled captions retain atlas bearings. Fitted digits use the rounded
     // glyph endpoints as their destination range.
-    fn glyphRow(self: Line, g: Glyph, gy: usize, comptime mapping: Mapping, origin: usize, width: usize, denominator: usize, clip: SheetColumnRange, color: Pixel) void {
+    fn glyphRow(self: Line, g: Glyph, gy: usize, comptime mapping: GlyphMapping, origin: usize, width: usize, denominator: usize, clip: SheetColumnRange, color: Pixel) void {
         for (0..g.width) |gx| {
             const alpha: u16 = g.alpha(gx, gy);
             if (alpha == 0) continue;
@@ -132,7 +132,7 @@ pub noinline fn roundedColumns(rect: SheetRect, radius: usize, y: usize) ?SheetC
 
 // Converts an atlas edge, already multiplied by the destination width, to
 // a sheet column offset, rounding as the mapping says.
-fn toColumn(comptime mapping: Mapping, offset: usize, denominator: usize) usize {
+fn toColumn(comptime mapping: GlyphMapping, offset: usize, denominator: usize) usize {
     return switch (mapping) {
         .scaled => @divFloor(offset, denominator),
         .fitted => @divCeil(offset, denominator),
