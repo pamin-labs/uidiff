@@ -21,22 +21,19 @@ fn checkTree(tree: *const Ast) SafetyError!void {
 }
 
 fn checkText(text: [:0]const u8) !void {
-    var tree = try Ast.parse(testing.allocator, text, .{});
-    defer tree.deinit(testing.allocator);
-    try checkTree(&tree);
+    var source = try files.fromLiteral(testing.allocator, files.case_path, text);
+    defer source.deinit(testing.allocator);
+    try checkTree(&source.tree);
 }
 
 test "no file in src/ opts out of runtime safety" {
     const io = testing.io;
     const allocator = testing.allocator;
-    const paths = try files.listFiles(io, allocator);
-    defer files.freeFiles(allocator, paths);
-    for (paths) |path| {
-        if (!files.inDirectory(path, checked_root) or !files.isZig(path)) continue;
-        var source = try files.parse(io, allocator, path);
-        defer source.deinit(allocator);
+    var sources: files.ZigSources = try .init(io, allocator, checked_root);
+    defer sources.deinit();
+    while (try sources.next()) |source| {
         checkTree(&source.tree) catch |err| {
-            std.debug.print("{s}: {t}\n", .{ path, err });
+            std.debug.print("{s}: {t}\n", .{ source.path, err });
             return err;
         };
     }
@@ -46,6 +43,7 @@ test "the safety check rejects literal and computed opt-outs" {
     try testing.expectError(error.RuntimeSafetyOptOut, checkText("fn f() void { @setRuntimeSafety(false); }"));
     try testing.expectError(error.RuntimeSafetyOptOut, checkText("const enabled = false; fn f() void { @setRuntimeSafety(enabled); }"));
     try checkText("fn f() void { @setRuntimeSafety(true); } // @setRuntimeSafety(false)");
+    try testing.expectError(error.SyntaxError, checkText("fn f() void { @setRuntimeSafety(false) }"));
 }
 
 test {

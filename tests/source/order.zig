@@ -173,11 +173,7 @@ fn checkLaterTypes(tree: *const Ast, later: []const Ast.Node.Index, member: Ast.
 
 fn checkText(text: [:0]const u8) !void {
     const allocator = testing.allocator;
-    var source = parsed: {
-        const copy = try allocator.dupeSentinel(u8, text, 0);
-        errdefer allocator.free(copy);
-        break :parsed try files.fromText(allocator, "case.zig", copy);
-    };
+    var source = try files.fromLiteral(allocator, files.case_path, text);
     defer source.deinit(allocator);
     var finding: Finding = .{};
     try checkDeclarations(allocator, &source.tree, &finding);
@@ -206,14 +202,9 @@ fn checkSource(allocator: Allocator, source: *const Source, comptime check: fn (
 test "every Zig file declares in order" {
     const io = testing.io;
     const allocator = testing.allocator;
-    const paths = try files.listFiles(io, allocator);
-    defer files.freeFiles(allocator, paths);
-    for (paths) |path| {
-        if (!files.isZig(path)) continue;
-        var source = try files.parse(io, allocator, path);
-        defer source.deinit(allocator);
-        try checkSource(allocator, &source, checkDeclarations);
-    }
+    var sources: files.ZigSources = try .init(io, allocator, null);
+    defer sources.deinit();
+    while (try sources.next()) |source| try checkSource(allocator, source, checkDeclarations);
     var build = try files.parse(io, allocator, "build.zig");
     defer build.deinit(allocator);
     try checkSource(allocator, &build, checkImportNames);
