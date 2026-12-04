@@ -46,6 +46,10 @@ pub const RowRange = struct {
     y: usize,
     /// Number of rows in the half-open range.
     height: usize,
+
+    fn fromRange(rows: value.RowRange) RowRange {
+        return .{ .y = rows.y, .height = rows.height };
+    }
 };
 
 /// Wire alignment record in source device pixels.
@@ -62,8 +66,8 @@ pub const Move = struct {
     /// Converts a comparison's move to its wire form.
     pub fn convert(move: value.Move) Move {
         return .{
-            .before = .{ .y = move.before.y, .height = move.before.height },
-            .after = .{ .y = move.after.y, .height = move.after.height },
+            .before = .fromRange(move.before),
+            .after = .fromRange(move.after),
             .x = move.columns.x,
             .width = move.columns.width,
         };
