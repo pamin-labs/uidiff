@@ -318,7 +318,7 @@ fn CollisionScene(comptime width: usize, comptime before_height: usize, comptime
             const before_keys = self.keys[0..before_height];
             const after_keys = self.keys[before_height..];
             var storage: [value.max_regions]regions.Candidate = undefined;
-            var collector: Collector = .{ .boxes = &storage, .gap_px = test_gap_px, .merge_gap_px = test_gap_px, .max_gap_px = test_max_gap_px };
+            var collector = testCollector(&storage, scope.pair);
             const aligned = (try rows.alignKeys(allocator, scope, .{ .before = before_keys, .after = after_keys }, &bands, &filtered, &alignment)) orelse return error.NoAlignment;
             var workspace: Workspace = .{};
             defer workspace.deinit(allocator);
@@ -334,6 +334,11 @@ fn CollisionScene(comptime width: usize, comptime before_height: usize, comptime
             return found[0..count];
         }
     };
+}
+
+// A collector over a test scene's images at its merging gaps.
+fn testCollector(storage: []regions.Candidate, pair: value.Pair) Collector {
+    return .init(storage, pair.before.size(), pair.after.size(), test_gap_px, test_max_gap_px);
 }
 
 fn expectFound(found: []const Box, inked: Box) !void {
@@ -499,7 +504,7 @@ test "a taller button excludes unchanged card borders on unpaired rows" {
     const span: value.ColumnRange = .{ .x = 24, .width = 298 };
     const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = span, .limits = test_limits, .lane = span, .part = .whole };
     var storage: [value.max_regions]regions.Candidate = undefined;
-    var collector: Collector = .{ .boxes = &storage, .gap_px = test_gap_px, .merge_gap_px = test_gap_px, .max_gap_px = test_max_gap_px };
+    var collector = testCollector(&storage, scope.pair);
     var workspace: Workspace = .{};
     defer workspace.deinit(allocator);
     var bands = [_]rows.Band{.{ .before = 107, .after = 107, .removed = 26, .inserted = 40 }};

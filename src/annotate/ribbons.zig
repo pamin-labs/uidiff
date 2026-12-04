@@ -103,10 +103,6 @@ pub fn earlierRibbonEnd(_: void, a: Ribbon, b: Ribbon) bool {
 /// insert on the after side for a move down, else a removal on the before side.
 pub fn wedgeTop(details: []const Detail, move: Move) ?usize {
     const side: value.Side = if (move.displacement() > 0) .after else .before;
-    const kind: value.Kind = switch (side) {
-        .after => .inserted,
-        .before => .removed,
-    };
     const low = @min(move.before.y, move.after.y);
     const high = @max(move.before.y, move.after.y);
     const reach_top = low -| move.shift();
@@ -114,7 +110,7 @@ pub fn wedgeTop(details: []const Detail, move: Move) ?usize {
     const reach_low: f64 = @floatFromInt(reach_top);
     const reach_high: f64 = @floatFromInt(high);
     for (details) |region_detail| {
-        if (region_detail.region.kind() != kind) continue;
+        if (value.soleSide(region_detail.region.kind()) != side) continue;
         if (region_detail.region.boxOn(side)) |box| {
             if (box.y >= 0 and box.y <= reach_high and box.bottom() >= reach_low) {
                 return @max(reach_top, @min(low, @as(usize, @intFromFloat(box.y))));

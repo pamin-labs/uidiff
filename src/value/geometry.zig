@@ -213,6 +213,14 @@ pub fn extentsOverlap(a: [2]usize, b: [2]usize) bool {
     return extentsIntersect(a, b) != null;
 }
 
+/// Returns the indices two half-open extents share, as a first index and an
+/// exclusive end, or null when they share none.
+pub fn extentsIntersect(a: [2]usize, b: [2]usize) ?[2]usize {
+    const first = @max(a[0], b[0]);
+    const end = @min(a[1], b[1]);
+    return if (first < end) .{ first, end } else null;
+}
+
 /// Returns how far two boxes overlap along `axis`. A negative result is the
 /// gap between them. A NaN edge gives an unspecified result.
 pub fn overlapAlong(axis: Axis, a: Box, b: Box) f64 {
@@ -337,14 +345,6 @@ fn PixelRectFor(comptime space: PixelSpace) type {
             return dx *| dx +| dy *| dy;
         }
     };
-}
-
-/// Returns the indices two half-open extents share, as a first index and an
-/// exclusive end, or null when they share none.
-fn extentsIntersect(a: [2]usize, b: [2]usize) ?[2]usize {
-    const first = @max(a[0], b[0]);
-    const end = @min(a[1], b[1]);
-    return if (first < end) .{ first, end } else null;
 }
 
 /// The one union of two optional rectangles, over any type with x, y, width,
