@@ -238,7 +238,7 @@ fn planOverview(before: Size, after: Size) error{SheetTooLarge}!Overview {
         .width = if (pane_layout.arrangement == .panoramic)
             geometry.overview_width + 2 * pane_layout.toSheet(margin)
         else
-            @max(panes.get(.before).right(), panes.get(.after).right()) + pane_layout.toSheet(margin),
+            geometry.panesRight(panes) + pane_layout.toSheet(margin),
         .height = geometry.panesEnd(panes) + pane_layout.toSheet(margin),
     };
     try checkSize(size);

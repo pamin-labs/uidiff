@@ -111,8 +111,9 @@ pub const Zoom = struct {
         return .{ .numerator = numerator, .denominator = denominator };
     }
 
-    // Scales a source length by the zoom, at least one sheet pixel.
-    fn extent(self: Zoom, length: usize) usize {
+    /// Scales a source length by the zoom, rounding down, at least one sheet
+    /// pixel.
+    pub fn extent(self: Zoom, length: usize) usize {
         return @max(1, self.scaled(length));
     }
 };
@@ -187,14 +188,8 @@ pub const PaneLayout = struct {
         switch (self.arrangement) {
             .side_by_side => return .{ .width = self.zoom.extent(size.width), .height = self.zoom.extent(size.height) },
             .panoramic => {
-                if (size.width * overview_max_height >= size.height * overview_width) return .{
-                    .width = overview_width,
-                    .height = @max(1, @divFloor(size.height * overview_width, size.width)),
-                };
-                return .{
-                    .width = @max(1, @divFloor(size.width * overview_max_height, size.height)),
-                    .height = overview_max_height,
-                };
+                const fitted = (Zoom{ .numerator = overview_width, .denominator = size.width }).limitedBy(overview_max_height, size.height);
+                return .{ .width = fitted.extent(size.width), .height = fitted.extent(size.height) };
             },
         }
     }
@@ -313,6 +308,11 @@ pub const detail_gap: BaseUnit = .init(30);
 /// Returns the row past the lower of the two panes.
 pub fn panesEnd(panes: SideRects) usize {
     return @max(panes.get(.before).bottom(), panes.get(.after).bottom());
+}
+
+/// Returns the column past the pane that reaches further right.
+pub fn panesRight(panes: SideRects) usize {
+    return @max(panes.get(.before).right(), panes.get(.after).right());
 }
 
 /// Returns the columns between side-by-side panes, where the after pane
