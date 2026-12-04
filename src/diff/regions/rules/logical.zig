@@ -89,15 +89,12 @@ pub fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize) usize {
 // Out of line because inlining measured larger on the Linux musl CLIs with
 // Zig 0.17.1; see PR #105.
 noinline fn commonCard(a: Region, b: Region, pair: value.Pair, scale: value.Scale) ?Box {
-    const before_a = a.before orelse return null;
-    const before_b = b.before orelse return null;
-    const after_a = a.after orelse return null;
-    const after_b = b.after orelse return null;
-    if (!std.meta.eql(before_a, after_a) or !std.meta.eql(before_b, after_b)) return null;
-    const overlap = device.overlapAlong(.column, before_a, before_b);
-    const gap_px = -device.overlapAlong(.row, before_a, before_b);
+    const box_a = candidate.stationaryBox(a) orelse return null;
+    const box_b = candidate.stationaryBox(b) orelse return null;
+    const overlap = device.overlapAlong(.column, box_a, box_b);
+    const gap_px = -device.overlapAlong(.row, box_a, box_b);
     if (overlap <= 0 or gap_px < 0 or gap_px > scale.toDevice(stack_gap)) return null;
-    const ink = Box.unite(before_a, before_b).?;
+    const ink = Box.unite(box_a, box_b).?;
     const max_height = scale.toDevice(compact_card_height);
     const max_width = scale.toDevice(compact_card_width);
     if (ink.height >= max_height or ink.width >= max_width) return null;
@@ -118,10 +115,7 @@ fn removeCardParts(boxes: []candidate.Candidate, card: usize, cover: Box) usize 
     var kept: usize = 0;
     for (boxes, 0..) |part, index| {
         if (index != card) {
-            if (part.region.before) |before_box| if (part.region.after) |after_box| {
-                const same_position = std.meta.eql(before_box, after_box);
-                if (same_position and cover.contains(before_box)) continue;
-            };
+            if (candidate.stationaryBox(part.region)) |box| if (cover.contains(box)) continue;
         }
         boxes[kept] = part;
         kept += 1;
