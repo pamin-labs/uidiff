@@ -120,25 +120,21 @@ pub fn write(findings: value.Findings, canvas: value.Size, output: *std.Io.Write
             .version => try json.write(version),
             .width => try json.write(canvas.width),
             .height => try json.write(canvas.height),
-            .regions => {
-                try json.beginArray();
-                for (findings.regions) |region| try json.write(Region.convert(region));
-                try json.endArray();
-            },
-            .moves => {
-                try json.beginArray();
-                for (findings.moves) |move| try json.write(Move.convert(move));
-                try json.endArray();
-            },
-            .revealed => {
-                try json.beginArray();
-                for (findings.revealed) |revealed| try json.write(Revealed.convert(revealed));
-                try json.endArray();
-            },
+            .regions => try writeList(&json, Region, findings.regions),
+            .moves => try writeList(&json, Move, findings.moves),
+            .revealed => try writeList(&json, Revealed, findings.revealed),
         }
     }
     try json.endObject();
     try output.writeByte('\n');
+}
+
+/// Writes each item of a findings list as a JSON array of its wire form.
+/// `items` is a slice of the value type that `Wire.convert` takes.
+fn writeList(json: *std.json.Stringify, comptime Wire: type, items: anytype) std.Io.Writer.Error!void {
+    try json.beginArray();
+    for (items) |item| try json.write(Wire.convert(item));
+    try json.endArray();
 }
 
 test "a report writes inserted geometry and a null before box" {
