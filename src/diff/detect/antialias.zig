@@ -93,7 +93,7 @@ fn siblings(raster: SampledRaster, point: Point) bool {
     for (around.y.first..around.y.end) |y| {
         const row = raster.run(around.x.first, y, width);
         // A repeated pixel stands for every column of the row.
-        const weight = width / row.len;
+        const weight = @divExact(width, row.len);
         for (row) |sample| {
             count += @intFromBool(value.samePixel(color, sample));
         }
