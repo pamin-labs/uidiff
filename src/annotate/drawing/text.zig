@@ -104,9 +104,6 @@ const glyph_count = ascii_last - ascii_first + 1;
 const font_index_bytes = @sizeOf(u16) * glyph_count;
 const glyph_header_bytes = 5;
 
-/// Inline space around a caption when reserving its badge obstacle.
-pub const caption_padding = 12;
-
 /// Face of focus captions and absent-side notices, drawn at
 /// geometry.caption_size.
 pub const caption_face: Face = .regular;

@@ -48,6 +48,9 @@ const overview_badge_radius: BaseUnit = .init(18);
 // Keeps overview badges away from the pane and sheet edges on thin sheets.
 const thin_badge_gap: BaseUnit = .init(8);
 
+// Inline space around a focus caption when reserving its badge obstacle.
+const caption_padding = 12;
+
 /// Returns the outside diameter of a detail badge in sheet pixels.
 pub fn badgeDiameter(pane_layout: PaneLayout) usize {
     return outerDiameter(badge_radius, pane_layout);
@@ -165,7 +168,7 @@ fn nearestOutside(mark: SheetRect, bounds: []const SheetRect, diameter: usize, o
 fn placeFocus(details: []Detail, storage: []SheetRect, image: Image, focus: *const Focus, side: value.Side, group: usize, caption_size: usize, pane_layout: PaneLayout) void {
     const crop = focus.crops.get(side) orelse return;
     const pane = crop.target;
-    const caption_width = textWidth(text.caption_face, caption_size, focus.captions.get(side).bytes()) + text.caption_padding;
+    const caption_width = textWidth(text.caption_face, caption_size, focus.captions.get(side).bytes()) + caption_padding;
     const row_bottom = focus.rows.end();
     const diameter = badgeDiameter(pane_layout);
     const reach = focusHeaderReach(pane_layout);
