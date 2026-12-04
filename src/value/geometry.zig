@@ -208,11 +208,13 @@ pub fn extentsOverlap(a: [2]usize, b: [2]usize) bool {
 }
 
 /// Returns how far two boxes overlap along `axis`. A negative result is the
-/// gap between them.
+/// gap between them. A NaN edge gives an unspecified result.
 pub fn overlapAlong(axis: Axis, a: Box, b: Box) f64 {
     const a_first, const a_end = axis.extent(a);
     const b_first, const b_end = axis.extent(b);
-    return @min(a_end, b_end) - @max(a_first, b_first);
+    // Comparisons, not @min and @max, which also order NaN: measured smaller;
+    // see PR #131.
+    return (if (a_end < b_end) a_end else b_end) - (if (a_first > b_first) a_first else b_first);
 }
 
 /// Expands a whole-pixel rectangle by `horizontal` columns on the left and
