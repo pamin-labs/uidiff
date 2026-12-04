@@ -339,7 +339,7 @@ fn allowedImport(allocator: Allocator, rules: Rules, source: *const Source, node
 fn checkSource(allocator: Allocator, rules: Rules, source: *const Source) !void {
     _ = try rules.unitOf(source.path);
     const tree = &source.tree;
-    var calls: files.BuiltinCalls = .{ .tree = tree };
+    var calls: files.BuiltinCalls = .{ .nodes = .{ .tree = tree } };
     while (calls.next()) |call| {
         if (files.isImport(tree, call.node)) {
             const literal = files.importLiteral(tree, call.node) orelse return error.InvalidImport;
@@ -350,8 +350,8 @@ fn checkSource(allocator: Allocator, rules: Rules, source: *const Source) !void 
             return error.ForeignDeclaration;
         }
     }
-    for (0..tree.nodes.len) |i| {
-        const node: Ast.Node.Index = @fromBackingInt(@intCast(i));
+    var nodes: files.Nodes = .{ .tree = tree };
+    while (nodes.next()) |node| {
         var proto_buffer: [1]Ast.Node.Index = undefined;
         const linkage = if (tree.fullVarDecl(node)) |decl|
             decl.extern_export_token

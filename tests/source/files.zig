@@ -27,19 +27,29 @@ pub const BuiltinCall = struct {
     params: []const Ast.Node.Index,
 };
 
+/// Walks a tree's nodes in index order.
+pub const Nodes = struct {
+    tree: *const Ast,
+    index: usize = 0,
+
+    /// Returns the next node, or null past the last.
+    pub fn next(self: *Nodes) ?Ast.Node.Index {
+        if (self.index == self.tree.nodes.len) return null;
+        defer self.index += 1;
+        return @fromBackingInt(@intCast(self.index));
+    }
+};
+
 /// Walks a tree's builtin calls in node order. A call's params point into
 /// the walker and stay valid until the next call to next.
 pub const BuiltinCalls = struct {
-    tree: *const Ast,
-    index: usize = 0,
+    nodes: Nodes,
     buffer: [2]Ast.Node.Index = undefined,
 
     /// Returns the next builtin call, or null past the last node.
     pub fn next(self: *BuiltinCalls) ?BuiltinCall {
-        while (self.index < self.tree.nodes.len) {
-            const node: Ast.Node.Index = @fromBackingInt(@intCast(self.index));
-            self.index += 1;
-            if (builtinCall(self.tree, &self.buffer, node)) |call| return call;
+        while (self.nodes.next()) |node| {
+            if (builtinCall(self.nodes.tree, &self.buffer, node)) |call| return call;
         }
         return null;
     }

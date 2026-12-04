@@ -49,6 +49,7 @@ pub fn matches(prefix: []const u8) bool {
 }
 
 /// Reads dimensions without starting entropy decode or allocating the image.
+/// The registry refuses an empty axis with the other image limits.
 pub fn probe(bytes: []const u8) DecodeError!Header {
     if (!matches(bytes)) return error.InvalidImage;
     var offset: usize = soi.len;
@@ -66,7 +67,6 @@ pub fn probe(bytes: []const u8) DecodeError!Header {
                 if (len < minimum_frame_length or bytes[offset + precision_offset] != sample_precision) return error.InvalidImage;
                 const height: usize = std.mem.readInt(u16, bytes[offset + height_offset ..][0..@sizeOf(u16)], .big);
                 const width: usize = std.mem.readInt(u16, bytes[offset + width_offset ..][0..@sizeOf(u16)], .big);
-                if (width == 0 or height == 0) return error.InvalidImage;
                 return .{ .size = .{ .width = width, .height = height } };
             },
             lossless_frame,
