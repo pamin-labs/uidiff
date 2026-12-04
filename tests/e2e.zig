@@ -158,12 +158,7 @@ test "an annotated sheet is written atomically beside a normal report" {
     }
     const bytes = try tmp.dir.readFileAlloc(testing.io, "sheet.png", allocator, .limited(uidiff.max_encoded_bytes));
     defer allocator.free(bytes);
-    try testing.expect(std.mem.startsWith(u8, bytes, png_format.signature));
-    var chunks: png_format.Chunks = .{ .remaining = bytes[png_format.signature.len..] };
-    while (chunks.nextChecksums()) |checksums| {
-        try testing.expectEqual(checksums.computed, checksums.stored);
-    }
-    try testing.expectEqual(0, chunks.remaining.len);
+    try testing.expect(png_format.checksumsMatch(bytes));
     var sheet = try uidiff.decode(allocator, bytes, uidiff.max_decode_bytes);
     defer sheet.deinit();
     var before_decoded = try uidiff.decodeFile(testing.io, allocator, before, uidiff.max_decode_bytes);

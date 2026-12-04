@@ -33,13 +33,13 @@ pub const Image = struct {
 
     /// Reports whether every pixel has full alpha coverage.
     pub fn isOpaque(self: Image) bool {
-        // One alpha test per block of four vectors instead of one per vector:
-        // AND keeps an alpha byte at 255 only if every pixel's alpha is 255.
-        const block = 4 * pixel_lanes;
+        // One alpha test per four vector steps instead of one per step: AND
+        // keeps an alpha byte at 255 only if every pixel's alpha is 255.
+        const alpha_step = 4 * pixel_lanes;
         const alpha: u32 = @bitCast(Pixel{ 0, 0, 0, 255 });
         var i: usize = 0;
-        while (i + block <= self.pixels.len) : (i += block) {
-            if (@reduce(.And, loadWords(block, self.pixels[i..][0..block])) & alpha != alpha) return false;
+        while (i + alpha_step <= self.pixels.len) : (i += alpha_step) {
+            if (@reduce(.And, loadWords(alpha_step, self.pixels[i..][0..alpha_step])) & alpha != alpha) return false;
         }
         for (self.pixels[i..]) |p| if (!isOpaquePixel(p)) return false;
         return true;
@@ -180,14 +180,14 @@ pub fn findDiff(comptime from: From, a: []const Pixel, b: []const Pixel) ?usize 
 }
 
 /// Compares one vector step of packed pixels, already loaded as words, with
-/// a block's pixels.
-pub fn sameLanes(loaded: @Vector(pixel_lanes, u32), block: *const [pixel_lanes]Pixel) bool {
-    return sameWords(pixel_lanes, loaded, block);
+/// another step's pixels.
+pub fn sameLanes(loaded: @Vector(pixel_lanes, u32), pixels: *const [pixel_lanes]Pixel) bool {
+    return sameWords(pixel_lanes, loaded, pixels);
 }
 
 /// Loads one vector step of packed pixels as 32-bit words.
-pub fn loadLanes(block: *const [pixel_lanes]Pixel) @Vector(pixel_lanes, u32) {
-    return loadWords(pixel_lanes, block);
+pub fn loadLanes(pixels: *const [pixel_lanes]Pixel) @Vector(pixel_lanes, u32) {
+    return loadWords(pixel_lanes, pixels);
 }
 
 // Compares count packed pixels, already loaded as words, with count pixels
@@ -239,7 +239,7 @@ test "rows use the packed stride" {
     try std.testing.expectEqualSlices(u8, &.{}, image.rowBytes(1, 2, 0));
 }
 
-test "opacity finds a translucent pixel in any block and in the tail" {
+test "opacity finds a translucent pixel in any alpha step and in the tail" {
     var pixels: [8 * pixel_lanes + 3]Pixel = undefined;
     @memset(&pixels, .{ 9, 8, 7, 255 });
     const image: Image = .{ .width = pixels.len, .height = 1, .pixels = &pixels };
@@ -257,11 +257,11 @@ test "lane bits follow lane order" {
 }
 
 test "sameLanes compares every lane" {
-    const block: [pixel_lanes]Pixel = @splat(.{ 9, 9, 9, 9 });
-    try std.testing.expect(sameLanes(loadLanes(&block), &block));
-    var other = block;
+    const step: [pixel_lanes]Pixel = @splat(.{ 9, 9, 9, 9 });
+    try std.testing.expect(sameLanes(loadLanes(&step), &step));
+    var other = step;
     other[pixel_lanes - 1][0] = 8;
-    try std.testing.expect(!sameLanes(loadLanes(&block), &other));
+    try std.testing.expect(!sameLanes(loadLanes(&step), &other));
 }
 
 test "findDiff finds the difference nearest each end in every tier" {

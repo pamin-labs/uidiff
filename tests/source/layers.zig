@@ -339,20 +339,19 @@ fn allowedImport(allocator: Allocator, rules: Rules, source: *const Source, node
 fn checkSource(allocator: Allocator, rules: Rules, source: *const Source) !void {
     _ = try rules.unitOf(source.path);
     const tree = &source.tree;
+    var calls: files.BuiltinCalls = .{ .tree = tree };
+    while (calls.next()) |call| {
+        if (files.isImport(tree, call.node)) {
+            const literal = files.importLiteral(tree, call.node) orelse return error.InvalidImport;
+            const target = try std.zig.string_literal.parseAlloc(allocator, literal);
+            defer allocator.free(target);
+            if (!try allowedImport(allocator, rules, source, call.node, target)) return error.ForbiddenImport;
+        } else if (std.mem.eql(u8, call.name, "@cImport") or std.mem.eql(u8, call.name, "@cInclude") or std.mem.eql(u8, call.name, "@extern")) {
+            return error.ForeignDeclaration;
+        }
+    }
     for (0..tree.nodes.len) |i| {
         const node: Ast.Node.Index = @fromBackingInt(@intCast(i));
-        var buffer: [2]Ast.Node.Index = undefined;
-        if (tree.builtinCallParams(&buffer, node) != null) {
-            const name = tree.tokenSlice(tree.nodeMainToken(node));
-            if (files.isImport(tree, node)) {
-                const literal = files.importLiteral(tree, node) orelse return error.InvalidImport;
-                const target = try std.zig.string_literal.parseAlloc(allocator, literal);
-                defer allocator.free(target);
-                if (!try allowedImport(allocator, rules, source, node, target)) return error.ForbiddenImport;
-            } else if (std.mem.eql(u8, name, "@cImport") or std.mem.eql(u8, name, "@cInclude") or std.mem.eql(u8, name, "@extern")) {
-                return error.ForeignDeclaration;
-            }
-        }
         var proto_buffer: [1]Ast.Node.Index = undefined;
         const linkage = if (tree.fullVarDecl(node)) |decl|
             decl.extern_export_token

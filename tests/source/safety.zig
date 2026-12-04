@@ -12,12 +12,10 @@ const SafetyError = error{RuntimeSafetyOptOut};
 const checked_root = "src/";
 
 fn checkTree(tree: *const Ast) SafetyError!void {
-    for (0..tree.nodes.len) |i| {
-        const node: Ast.Node.Index = @fromBackingInt(@intCast(i));
-        var buffer: [2]Ast.Node.Index = undefined;
-        const params = tree.builtinCallParams(&buffer, node) orelse continue;
-        if (!std.mem.eql(u8, tree.tokenSlice(tree.nodeMainToken(node)), "@setRuntimeSafety")) continue;
-        if (params.len != 1 or !std.mem.eql(u8, tree.tokenSlice(tree.nodeMainToken(params[0])), "true"))
+    var calls: files.BuiltinCalls = .{ .tree = tree };
+    while (calls.next()) |call| {
+        if (!std.mem.eql(u8, call.name, "@setRuntimeSafety")) continue;
+        if (call.params.len != 1 or !std.mem.eql(u8, tree.tokenSlice(tree.nodeMainToken(call.params[0])), "true"))
             return error.RuntimeSafetyOptOut;
     }
 }
@@ -34,7 +32,7 @@ test "no file in src/ opts out of runtime safety" {
     const paths = try files.listFiles(io, allocator);
     defer files.freeFiles(allocator, paths);
     for (paths) |path| {
-        if (!std.mem.startsWith(u8, path, checked_root) or !files.isZig(path)) continue;
+        if (!files.inDirectory(path, checked_root) or !files.isZig(path)) continue;
         var source = try files.parse(io, allocator, path);
         defer source.deinit(allocator);
         checkTree(&source.tree) catch |err| {

@@ -63,16 +63,14 @@ pub const Loaded = struct {
         self.shared = .{ .io = io, .backing = allocator };
         const opened = try inputs.open(io, allocator, paths, options.max_decode_bytes, diagnostics);
         defer opened.close(io);
-        self.decoded = try inputs.decode(io, &self.shared, opened, paths, options.max_decode_bytes, diagnostics);
+        self.decoded = try inputs.decode(io, allocator, &self.shared, opened, paths, options.max_decode_bytes, diagnostics);
     }
 
     /// Compares the loaded pair and writes the sheet when paths.sheet is set.
     /// On failure, diagnostics names the file concerned, or null when no file
-    /// is. The caller owns the comparison, allocated from load's allocator.
-    pub fn compare(self: *const Loaded, diagnostics: *Diagnostics) FileCompareError!diff.Comparison {
-        const io = self.shared.io;
-        const allocator = self.shared.backing;
-        const pair: value.Pair = .{ .before = self.decoded.before.image, .after = self.decoded.after.image };
+    /// is. The caller owns the comparison, allocated from allocator.
+    pub fn compare(self: *const Loaded, io: Io, allocator: Allocator, diagnostics: *Diagnostics) FileCompareError!diff.Comparison {
+        const pair = self.decoded.pair();
         if (self.paths.sheet) |path| {
             // A file may have changed since its header was checked.
             diagnostics.path = path;
@@ -97,7 +95,7 @@ pub fn compareFiles(io: Io, allocator: Allocator, paths: Paths, options: FileCom
     var loaded: Loaded = undefined;
     try loaded.load(io, allocator, paths, options, diagnostics);
     defer loaded.deinit();
-    return loaded.compare(diagnostics);
+    return loaded.compare(io, allocator, diagnostics);
 }
 
 /// destination.readsSheetIn against the working directory. The library's

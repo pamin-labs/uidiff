@@ -81,10 +81,10 @@ pub fn encodeRows(io: ?Io, allocator: Allocator, size: value.Size, source: anyty
     // Valid images have at most max_extent pixels per axis, which fits u32.
     try png_format.writeHeader(zlib.chunk, output, @intCast(size.width), @intCast(size.height), color);
 
-    const encoded_row_bytes = encodedRowBytes(size.width, color);
+    const filtered_row_bytes = png_format.filteredRowBytes(size.width, color);
     // The image's size alone picks the encoder, so a sheet's bytes do not
     // depend on the machine or on whether the caller passed an Io.
-    if (encoded_row_bytes * size.height >= parallel_min_bytes) {
+    if (filtered_row_bytes * size.height >= parallel_min_bytes) {
         // std.Io exposes no CPU count. Without an Io, one worker compresses
         // each strip in turn.
         const workers = if (io != null) @min(max_strip_workers, std.Thread.getCpuCount() catch 1) else 1;
@@ -96,13 +96,8 @@ pub fn encodeRows(io: ?Io, allocator: Allocator, size: value.Size, source: anyty
     try zlib.chunk(output, png_format.iend_type, "");
 }
 
-/// A filtered row's bytes: the filter byte and the row's samples.
-fn encodedRowBytes(width: usize, color: png_format.Color) usize {
-    return 1 + width * color.samples();
-}
-
 fn encodeSerial(allocator: Allocator, size: value.Size, source: anytype, output: *Writer, color: png_format.Color) EncodeError!void {
-    const encoded_row_bytes = encodedRowBytes(size.width, color);
+    const filtered_row_bytes = png_format.filteredRowBytes(size.width, color);
     const row_bytes = size.width * channels;
     const staged_rows: usize = if (@TypeOf(source).staged) strip_rows + 1 else 0;
     const buffer_bytes = zlib.chunk_bytes + row_bytes + staged_rows * row_bytes;
@@ -132,7 +127,7 @@ fn encodeSerial(allocator: Allocator, size: value.Size, source: anytype, output:
             break :staged staging[(y % staged_rows) * size.width ..][0..size.width];
         };
         const row = std.mem.sliceAsBytes(pixels);
-        const encoded = filtered[0 .. encoded_row_bytes - 1];
+        const encoded = filtered[0 .. filtered_row_bytes - 1];
         const method = filterRow(row, above, encoded, filtered, color);
         try compress.write(&.{@backingInt(method)});
         try compress.write(encoded);
@@ -142,9 +137,9 @@ fn encodeSerial(allocator: Allocator, size: value.Size, source: anytype, output:
 }
 
 fn encodeStrips(io: ?Io, allocator: Allocator, size: value.Size, source: anytype, output: *Writer, color: png_format.Color, workers: usize) EncodeError!void {
-    const encoded_row_bytes = encodedRowBytes(size.width, color);
-    const rows_per_strip = @max(1, @divFloor(target_strip_bytes, encoded_row_bytes));
-    const strip_bytes = rows_per_strip * encoded_row_bytes;
+    const filtered_row_bytes = png_format.filteredRowBytes(size.width, color);
+    const rows_per_strip = @max(1, @divFloor(target_strip_bytes, filtered_row_bytes));
+    const strip_bytes = rows_per_strip * filtered_row_bytes;
     const compressed_bytes = zlib.Strip.outputBound(strip_bytes);
     const slot_bytes = zlib.strip_history_bytes + strip_bytes + compressed_bytes;
     const row_bytes = size.width * channels;
@@ -189,7 +184,7 @@ fn encodeStrips(io: ?Io, allocator: Allocator, size: value.Size, source: anytype
         // past the history region it is copied into.
         @memcpy(history, previous[previous.len - history.len ..]);
         const end = @min(size.height, first + rows_per_strip);
-        const input = workspace[zlib.strip_history_bytes..][0 .. (end - first) * encoded_row_bytes];
+        const input = workspace[zlib.strip_history_bytes..][0 .. (end - first) * filtered_row_bytes];
         for (first..end) |y| {
             const scratch = rows[(y % 2) * size.width ..][0..size.width];
             const produced = source.row(y, scratch);
@@ -197,7 +192,7 @@ fn encodeStrips(io: ?Io, allocator: Allocator, size: value.Size, source: anytype
             // the copy keeps it readable as the predictor's row above.
             if (@TypeOf(source).staged and produced.ptr != scratch.ptr) @memcpy(scratch, produced);
             const row = std.mem.sliceAsBytes(if (@TypeOf(source).staged) scratch else produced);
-            const encoded_row = input[(y - first) * encoded_row_bytes ..][0..encoded_row_bytes];
+            const encoded_row = input[(y - first) * filtered_row_bytes ..][0..filtered_row_bytes];
             encoded_row[0] = @backingInt(filterRow(row, above, encoded_row[1..], paeth_scratch, color));
             above = row;
         }
@@ -390,11 +385,11 @@ test "each emitted chunk carries the PNG checksum" {
     var out: Writer.Allocating = .init(allocator);
     defer out.deinit();
     try encode(allocator, .{ .width = 2, .height = 1, .pixels = &pixels }, &out.writer);
-    var chunks: png_format.Chunks = .{ .remaining = out.written()[png_format.signature.len..] };
-    while (chunks.nextChecksums()) |checksums| {
-        try std.testing.expectEqual(checksums.computed, checksums.stored);
-    }
-    try std.testing.expectEqual(0, chunks.remaining.len);
+    const png = out.written();
+    try std.testing.expect(png_format.checksumsMatch(png));
+    try std.testing.expect(!png_format.checksumsMatch(png[0 .. png.len - 1]));
+    png[png.len - 1] ^= 1;
+    try std.testing.expect(!png_format.checksumsMatch(png));
 }
 
 test "encoding releases each allocation on failure" {
@@ -463,7 +458,7 @@ test "sheets below the parallel threshold use the serial encoder" {
         pixel.* = .{ @intCast(i % 179), @intCast(@divFloor(i, width) % 227), @intCast(i % 211), 255 };
     }
     const image: Image = .{ .width = width, .height = height, .pixels = pixels };
-    try std.testing.expect(encodedRowBytes(width, .rgb) * height < parallel_min_bytes);
+    try std.testing.expect(png_format.filteredRowBytes(width, .rgb) * height < parallel_min_bytes);
     const Source = struct {
         image: Image,
 
@@ -489,7 +484,7 @@ test "sheets below the parallel threshold use the serial encoder" {
 test "the strip image reaches the strip threshold opaque or not" {
     const size = @import("streams.zig").strip_size;
     for ([_]png_format.Color{ .rgb, .rgba }) |color| {
-        try std.testing.expect(encodedRowBytes(size.width, color) * size.height >= parallel_min_bytes);
+        try std.testing.expect(png_format.filteredRowBytes(size.width, color) * size.height >= parallel_min_bytes);
     }
 }
 
