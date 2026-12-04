@@ -18,11 +18,11 @@ pub const Partition = struct {
 
     /// Returns the next changed span between stationary gutters.
     pub fn next(self: *Partition) ?Group {
-        const start = std.mem.indexOfScalarPos(bool, self.stationary, self.start, false) orelse return null;
+        const start = std.mem.findScalarPos(bool, self.stationary, self.start, false) orelse return null;
         const first = if (start - self.start >= min_gutter_px) start else self.start;
         self.start = start;
-        while (std.mem.indexOfScalarPos(bool, self.stationary, self.start, true)) |at| {
-            const end = std.mem.indexOfScalarPos(bool, self.stationary, at + 1, false) orelse self.stationary.len;
+        while (std.mem.findScalarPos(bool, self.stationary, self.start, true)) |at| {
+            const end = std.mem.findScalarPos(bool, self.stationary, at + 1, false) orelse self.stationary.len;
             self.start = end;
             if (end - at >= min_gutter_px or end == self.stationary.len) {
                 const lane_end = if (end == self.stationary.len) self.extent else self.left + at + @divFloor(end - at, 2);

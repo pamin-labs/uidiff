@@ -136,7 +136,7 @@ pub fn reveal(bands: []band.Band, len: *usize, after: band.Keys, before_end: usi
         .after = start,
         .removed = 0,
         .inserted = after.len - start,
-        .mode = .{ .revealed = if (key) |background_key| std.mem.indexOfScalar(u64, after[0..start], background_key) orelse start -| 1 else start -| 1 },
+        .mode = .{ .revealed = if (key) |background_key| std.mem.findScalar(u64, after[0..start], background_key) orelse start -| 1 else start -| 1 },
     });
 }
 

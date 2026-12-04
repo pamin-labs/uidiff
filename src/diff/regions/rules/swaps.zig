@@ -63,9 +63,9 @@ fn positionalSwap(boxes: []candidate.Candidate, pair: value.Pair, max_pitch: f64
         if (pitch > max_pitch or opposite.x != top.x or
             opposite.width != top.width or opposite.height != top.height) continue;
         const step: usize = device.index(pitch);
-        const rows = whole.height - pitch;
-        if (!inSwapBands(stationary, top.y, opposite.y, rows)) continue;
-        if (!exchangedRows(pair, whole, step, device.index(rows))) continue;
+        const height = whole.height - pitch;
+        if (!inSwapBands(stationary, top.y, opposite.y, height)) continue;
+        if (!exchangedRows(pair, whole, step, device.index(height))) continue;
         return candidate.collapse(boxes, whole);
     }
     return null;
@@ -80,10 +80,10 @@ fn inSwapBands(boxes: []const Box, upper: f64, lower: f64, height: f64) bool {
     return true;
 }
 
-fn exchangedRows(pair: value.Pair, bands: Box, pitch: usize, rows: usize) bool {
-    const area = device.wholePixels(bands);
-    const columns = pixel.columnsOf(area);
-    for (area.y..area.y + rows) |y| {
+fn exchangedRows(pair: value.Pair, cover: Box, pitch: usize, height: usize) bool {
+    const cover_area = device.wholePixels(cover);
+    const columns = pixel.columnsOf(cover_area);
+    for (cover_area.y..cover_area.y + height) |y| {
         if (!value.sameRun(pair.before.rowRun(y, columns), pair.after.rowRun(y + pitch, columns)) or
             !value.sameRun(pair.after.rowRun(y, columns), pair.before.rowRun(y + pitch, columns))) return false;
     }

@@ -171,7 +171,7 @@ fn sectionPaths(allocator: Allocator, text: []const u8, heading: []const u8) ![]
     const items = try ticks(allocator, try section(text, heading));
     errdefer allocator.free(items);
     var kept: usize = 0;
-    for (items) |item| if (std.mem.indexOfScalar(u8, item, '/') != null) {
+    for (items) |item| if (std.mem.findScalar(u8, item, '/') != null) {
         items[kept] = item;
         kept += 1;
     };
@@ -179,8 +179,8 @@ fn sectionPaths(allocator: Allocator, text: []const u8, heading: []const u8) ![]
 }
 
 fn section(text: []const u8, heading: []const u8) ![]const u8 {
-    const start = (std.mem.indexOf(u8, text, heading) orelse return error.MissingSection) + heading.len;
-    const end = std.mem.indexOfPos(u8, text, start, "\n## ") orelse text.len;
+    const start = (std.mem.find(u8, text, heading) orelse return error.MissingSection) + heading.len;
+    const end = std.mem.findPos(u8, text, start, "\n## ") orelse text.len;
     return text[start..end];
 }
 

@@ -288,7 +288,7 @@ test "an operation the command does not implement panics" {
     var status: c_int = undefined;
     try std.testing.expectEqual(child, std.c.waitpid(child, &status, 0));
     try std.testing.expect(std.posix.W.IFSIGNALED(@bitCast(status)));
-    try std.testing.expect(std.mem.indexOf(u8, message[0..len], trap_prefix ++ @tagName(trapped)) != null);
+    try std.testing.expect(std.mem.find(u8, message[0..len], trap_prefix ++ @tagName(trapped)) != null);
 }
 
 test {

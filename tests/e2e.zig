@@ -49,7 +49,7 @@ fn status(result: std.process.RunResult, expected: u8) !void {
 /// Decodes a run's one output line; the caller deinits it.
 fn onlyLine(result: std.process.RunResult) !std.json.Parsed(Line) {
     try testing.expectEqualStrings("", result.stderr);
-    const end = std.mem.indexOfScalar(u8, result.stdout, '\n') orelse return error.TestUnexpectedResult;
+    const end = std.mem.findScalar(u8, result.stdout, '\n') orelse return error.TestUnexpectedResult;
     try testing.expectEqual(result.stdout.len, end + 1);
     return std.json.parseFromSlice(Line, allocator, result.stdout, .{ .ignore_unknown_fields = true });
 }
@@ -421,7 +421,7 @@ test "a closed standard output is named and exits as a failure" {
         const stderr = try closedStdoutStderr(&environ);
         defer allocator.free(stderr);
         try testing.expect(std.mem.startsWith(u8, stderr, case.starts));
-        try testing.expect(std.mem.indexOf(u8, stderr, "stdout: ") != null);
+        try testing.expect(std.mem.find(u8, stderr, "stdout: ") != null);
     }
 }
 

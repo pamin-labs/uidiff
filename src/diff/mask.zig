@@ -44,7 +44,7 @@ pub const Cells = struct {
 
 /// Finds the next mask state using the standard library's byte search.
 pub fn nextCell(cells: []const Cell, start: usize, state: Cell) ?usize {
-    return std.mem.indexOfScalarPos(u8, std.mem.sliceAsBytes(cells), start, @backingInt(state));
+    return std.mem.findScalarPos(u8, std.mem.sliceAsBytes(cells), start, @backingInt(state));
 }
 
 /// Bounds every changed cell of the mask, in mask coordinates, or returns
@@ -55,7 +55,7 @@ pub fn extent(change_mask: Mask, minimum: usize) ?value.PixelRect {
     for (0..@divFloor(change_mask.cells.len, change_mask.width)) |y| {
         const row = change_mask.cells[y * change_mask.width ..][0..change_mask.width];
         const first = nextCell(row, 0, .changed) orelse continue;
-        const last = std.mem.lastIndexOfScalar(u8, std.mem.sliceAsBytes(row[first..]), @backingInt(Cell.changed)) orelse 0;
+        const last = std.mem.findScalarLast(u8, std.mem.sliceAsBytes(row[first..]), @backingInt(Cell.changed)) orelse 0;
         bounds.includeRun(first, first + last + 1, y);
         if (count < minimum) count += std.mem.count(u8, std.mem.sliceAsBytes(row[first..][0 .. last + 1]), &.{@backingInt(Cell.changed)});
     }

@@ -64,7 +64,7 @@ const PinnedSource = struct {
     }
 
     fn indexFrom(self: PinnedSource, pattern: []const u8, start: usize) usize {
-        return std.mem.indexOfPos(u8, self.text, start, pattern) orelse self.failMatch(pattern, 1, 0);
+        return std.mem.findPos(u8, self.text, start, pattern) orelse self.failMatch(pattern, 1, 0);
     }
 
     fn failMatch(self: PinnedSource, pattern: []const u8, expected_count: usize, match_count: usize) noreturn {

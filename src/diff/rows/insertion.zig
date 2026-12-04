@@ -36,11 +36,11 @@ pub fn panelInsertion(before: band.Keys, after: band.Keys, first: usize, bounds:
     var candidate = first + bounds.scroll_px + 1;
     for (0..max_panel_candidates) |_| {
         if (candidate >= end) return null;
-        const start = std.mem.indexOfScalarPos(u64, after[0..end], candidate, before[first]) orelse return null;
+        const start = std.mem.findScalarPos(u64, after[0..end], candidate, before[first]) orelse return null;
         candidate = start + 1;
         const shift = start - first;
         const available = after.len - start;
-        const height = std.mem.indexOfDiff(u64, before[first..][0..available], after[start..]) orelse available;
+        const height = std.mem.findDiff(u64, before[first..][0..available], after[start..]) orelse available;
         const edge = start + height;
         if (edge < changed_end or height < shift or edge == after.len) continue;
 
@@ -76,7 +76,7 @@ pub fn clippedInsertion(problem: search.Problem, scroll_px: usize, bands: []band
     const marker = for (before_keys[1..], 1..) |key, y| {
         if (key != before_keys[0]) break y;
     } else return null;
-    const at = std.mem.indexOfScalarPos(u64, after_keys, marker + 1, before_keys[marker]) orelse return null;
+    const at = std.mem.findScalarPos(u64, after_keys, marker + 1, before_keys[marker]) orelse return null;
     const shift = at - marker;
     const budget = search.editBudget(before_keys.len + problem.prefix);
     if (shift <= scroll_px or shift > @divFloor(budget, 2) or !std.mem.eql(u64, before_keys[0 .. before_keys.len - shift], after_keys[shift..])) return null;

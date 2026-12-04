@@ -144,9 +144,9 @@ fn refineMixedPaths(sample: band.Sample, scroll_px: usize, bands: []band.Band) v
 
         const paired = gap.paired();
         const removed = gap.removed - paired;
-        const added = gap.inserted - paired;
-        bands[i] = .{ .before = gap.before, .after = gap.after, .removed = removed, .inserted = added };
-        bands[i + 1] = .{ .before = gap.before + removed, .after = gap.after + added, .removed = paired, .inserted = paired };
+        const inserted = gap.inserted - paired;
+        bands[i] = .{ .before = gap.before, .after = gap.after, .removed = removed, .inserted = inserted };
+        bands[i + 1] = .{ .before = gap.before + removed, .after = gap.after + inserted, .removed = paired, .inserted = paired };
     }
 }
 

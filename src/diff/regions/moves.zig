@@ -58,8 +58,8 @@ pub fn trimBlankTails(moves: []value.Move, pair: value.Pair, scale: Scale) void 
 }
 
 /// Whether a run of rows is at least `min_move_height` at this scale.
-fn atLeastMoveHeight(rows: usize, scale: Scale) bool {
-    return @as(f64, @floatFromInt(rows)) >= scale.toDevice(min_move_height);
+fn atLeastMoveHeight(height: usize, scale: Scale) bool {
+    return @as(f64, @floatFromInt(height)) >= scale.toDevice(min_move_height);
 }
 
 /// Whether some padded edit explains both sides of a move under `explains`.
