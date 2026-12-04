@@ -75,10 +75,12 @@ pub const Box = struct {
         return uniteRects(Self, a, b);
     }
 
-    /// Returns the squared gap between two rectangles.
+    /// Returns the squared gap between two rectangles of non-negative size,
+    /// zero where they touch or overlap. A NaN edge gives an unspecified
+    /// result.
     pub fn distanceSquared(self: Self, other: Self) f64 {
-        const dx = @max(0, other.x - self.right(), self.x - other.right());
-        const dy = @max(0, other.y - self.bottom(), self.y - other.bottom());
+        const dx = @max(0, -overlapAlong(.column, self, other));
+        const dy = @max(0, -overlapAlong(.row, self, other));
         return dx * dx + dy * dy;
     }
 
@@ -405,6 +407,15 @@ test "extents overlap only where they share an index" {
     // An empty extent holds no index, even inside another.
     try std.testing.expect(!extentsOverlap(.{ 4, 4 }, .{ 2, 6 }));
     try std.testing.expect(!extentsOverlap(.{ 2, 6 }, .{ 4, 4 }));
+}
+
+test "the squared gap between boxes is zero where they touch or overlap" {
+    const a = Box.fromPixels(0, 0, 10, 4);
+    try std.testing.expectEqual(@as(f64, 3 * 3 + 2 * 2), a.distanceSquared(Box.fromPixels(13, 6, 5, 5)));
+    try std.testing.expectEqual(@as(f64, 3 * 3 + 2 * 2), Box.fromPixels(13, 6, 5, 5).distanceSquared(a));
+    try std.testing.expectEqual(@as(f64, 2 * 2), a.distanceSquared(Box.fromPixels(4, 6, 2, 2)));
+    try std.testing.expectEqual(@as(f64, 0), a.distanceSquared(Box.fromPixels(10, 4, 1, 1)));
+    try std.testing.expectEqual(@as(f64, 0), a.distanceSquared(Box.fromPixels(2, 1, 3, 2)));
 }
 
 test "displacement is after minus before" {
