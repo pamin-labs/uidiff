@@ -81,9 +81,9 @@ fn inSwapBands(boxes: []const Box, upper: f64, lower: f64, height: f64) bool {
 }
 
 fn exchangedRows(pair: value.Pair, cover: Box, pitch: usize, height: usize) bool {
-    const area = device.wholePixels(cover);
-    const columns = pixel.columnsOf(area);
-    for (area.y..area.y + height) |y| {
+    const cover_area = device.wholePixels(cover);
+    const columns = pixel.columnsOf(cover_area);
+    for (cover_area.y..cover_area.y + height) |y| {
         if (!value.sameRun(pair.before.rowRun(y, columns), pair.after.rowRun(y + pitch, columns)) or
             !value.sameRun(pair.after.rowRun(y, columns), pair.before.rowRun(y + pitch, columns))) return false;
     }
