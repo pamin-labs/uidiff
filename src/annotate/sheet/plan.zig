@@ -46,12 +46,15 @@ const Move = value.Move;
 /// past the pixel cap, or an allocation failure.
 pub const RenderError = Allocator.Error || Image.Invalid || value.Findings.CheckError || error{ SheetTooLarge, TooManyRegions };
 
-const Captions = struct { size: usize, bounds: geometry.SideRects };
+/// The pane captions: the face and size their bounds were measured in.
+const Captions = struct { face: text.Face, size: usize, bounds: geometry.SideRects };
 
-/// A line of text: its left column, the sheet rows it covers and its size.
+/// A line of text: its left column, the sheet rows it covers, and the face
+/// and size those rows were measured in.
 const Label = struct {
     x: usize,
     rows: value.SheetRowRange,
+    face: text.Face,
     size: usize,
 };
 
@@ -70,6 +73,9 @@ const Labels = struct {
     /// Rows from a detail row's top to its kind label's top.
     detail_kind_top: usize,
     detail_badge: usize,
+    /// The face and size of a detail row's kind label, which
+    /// detail_kind_top centers.
+    detail_kind_face: text.Face,
     body_size: usize,
 };
 
@@ -323,43 +329,47 @@ fn buildHeading(region_count: usize, moves: []const Move) Text {
 
 fn layoutLabels(pane_layout: PaneLayout, left: usize, pane_end: usize, shown: std.EnumSet(Mark)) Labels {
     const body = pane_layout.toSheet(body_size);
+    const kind_face: text.Face = .regular;
     const diameter = badges.badgeDiameter(pane_layout);
     var labels: Labels = .{
         .title = buildLabel(left, pane_layout.toSheet(title_top), pane_layout.toSheet(title_size), .bold),
         .legend = @splat(null),
         .details = buildLabel(if (pane_layout.arrangement == .panoramic) pane_layout.toSheet(margin) else left, pane_end + pane_layout.toSheet(detail_title_gap), pane_layout.toSheet(detail_title_size), .bold),
         .detail_kind_x = left + pane_layout.toSheet(detail_kind_gap),
-        .detail_kind_top = @divFloor(diameter, 2) - @divFloor(text.Face.regular.height(body), 2),
+        .detail_kind_top = @divFloor(diameter, 2) - @divFloor(kind_face.height(body), 2),
         .detail_badge = diameter,
+        .detail_kind_face = kind_face,
         .body_size = body,
     };
     var x = left;
     const swatch = pane_layout.toSheet(swatch_size);
+    const legend_face: text.Face = .regular;
     for (legend_marks, &labels.legend) |legend_mark, *entry| {
         if (!shown.contains(legend_mark)) continue;
         entry.* = .{
             .mark = legend_mark,
             .box = .{ .x = x, .y = pane_layout.toSheet(swatch_top), .width = swatch, .height = swatch },
             .radius = pane_layout.toSheet(swatch_rounding),
-            .label = buildLabel(x + pane_layout.toSheet(legend_text_x), pane_layout.toSheet(legend_top), body, .regular),
+            .label = buildLabel(x + pane_layout.toSheet(legend_text_x), pane_layout.toSheet(legend_top), body, legend_face),
         };
-        x += pane_layout.toSheet(legend_spacing) + textWidth(.regular, body, legend_mark.name());
+        x += pane_layout.toSheet(legend_spacing) + textWidth(legend_face, body, legend_mark.name());
     }
     return labels;
 }
 
 fn buildLabel(x: usize, y: usize, size: usize, face: text.Face) Label {
-    return .{ .x = x, .rows = .{ .y = y, .height = face.height(size) }, .size = size };
+    return .{ .x = x, .rows = .{ .y = y, .height = face.height(size) }, .face = face, .size = size };
 }
 
 fn layoutCaptions(pane_layout: PaneLayout, panes: geometry.SideRects, width: usize) Captions {
     const available_before = if (pane_layout.arrangement == .panoramic) width - panes.get(.before).x else panes.get(.after).x - panes.get(.before).x -| pane_layout.toSheet(caption_gap);
+    const face: text.Face = .bold;
     var size = pane_layout.toSheet(pane_caption_size);
-    while (size > 1 and (textWidth(.bold, size, copy.before) > available_before or
-        textWidth(.bold, size, copy.after) > width - panes.get(.after).x)) size -= 1;
-    var result: Captions = .{ .size = size, .bounds = undefined };
+    while (size > 1 and (textWidth(face, size, copy.before) > available_before or
+        textWidth(face, size, copy.after) > width - panes.get(.after).x)) size -= 1;
+    var result: Captions = .{ .face = face, .size = size, .bounds = undefined };
     for (panes.values, copy.side_names.values, &result.bounds.values) |pane, label, *bounds| {
-        bounds.* = .{ .x = pane.x, .y = pane.y - pane_layout.toSheet(caption_rise), .width = textWidth(.bold, size, label), .height = text.Face.bold.height(size) };
+        bounds.* = .{ .x = pane.x, .y = pane.y - pane_layout.toSheet(caption_rise), .width = textWidth(face, size, label), .height = face.height(size) };
     }
     return result;
 }

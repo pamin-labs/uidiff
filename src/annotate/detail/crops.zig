@@ -13,7 +13,6 @@ const PaneLayout = geometry.PaneLayout;
 const BaseUnit = geometry.BaseUnit;
 const Axis = value.Axis;
 const Line = canvas.Line;
-const Face = text.Face;
 const textWidth = text.textWidth;
 const outline_gray = palette.outline_gray;
 const muted = palette.muted;
@@ -168,7 +167,8 @@ pub fn drawDetail(line: Line, detail_crop: ?Crop, image: Image, slot: *const She
         line.stroke(slot.*, pane_layout.toSheet(absent_radius), pane_layout.toSheet(absent_border), outline_gray);
         const label = copy.not_on_side;
         const size = absentLabelSize(slot.width, pane_layout);
-        line.text(slot.x + @divFloor(slot.width -| textWidth(.regular, size, label), 2), slot.y + @divFloor(slot.height - Face.regular.height(size), 2), label, .regular, size, muted);
+        const face = text.caption_face;
+        line.text(slot.x + @divFloor(slot.width -| textWidth(face, size, label), 2), slot.y + @divFloor(slot.height - face.height(size), 2), label, face, size, muted);
     }
 }
 
@@ -191,7 +191,7 @@ pub fn toWholeDevice(scale: Scale, distance: CssPx, image: Image) usize {
 // `slot_width` sheet pixels wide, measured at the size it is drawn at.
 fn absentLabelSize(slot_width: usize, pane_layout: PaneLayout) usize {
     const largest = pane_layout.toSheet(geometry.caption_size);
-    return @max(1, @min(largest, @divFloor(largest * (slot_width -| absent_label_room), textWidth(.regular, largest, copy.not_on_side))));
+    return @max(1, @min(largest, @divFloor(largest * (slot_width -| absent_label_room), textWidth(text.caption_face, largest, copy.not_on_side))));
 }
 
 fn cropRow(crop: Crop, image: Image, y: usize, output: []Pixel) void {
