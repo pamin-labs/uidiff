@@ -332,8 +332,8 @@ fn PixelRectFor(comptime space: PixelSpace) type {
 
         /// Returns the squared gap in pixels between rectangles.
         pub fn distanceSquared(self: Self, other: Self) usize {
-            const dx = @max(self.x -| other.right(), other.x -| self.right());
-            const dy = @max(self.y -| other.bottom(), other.y -| self.bottom());
+            const dx = extentsGap(Axis.column.extent(self), Axis.column.extent(other));
+            const dy = extentsGap(Axis.row.extent(self), Axis.row.extent(other));
             return dx *| dx +| dy *| dy;
         }
     };
@@ -342,9 +342,21 @@ fn PixelRectFor(comptime space: PixelSpace) type {
 /// Returns the indices two half-open extents share, as a first index and an
 /// exclusive end, or null when they share none.
 fn extentsIntersect(a: [2]usize, b: [2]usize) ?[2]usize {
-    const first = @max(a[0], b[0]);
-    const end = @min(a[1], b[1]);
+    const first, const end = sharedBounds(a, b);
     return if (first < end) .{ first, end } else null;
+}
+
+/// Returns how many indices lie between two half-open extents: 0 when they
+/// share or border an index. Each extent's first index is at most its end.
+fn extentsGap(a: [2]usize, b: [2]usize) usize {
+    const first, const end = sharedBounds(a, b);
+    return first -| end;
+}
+
+/// Returns the later first index and the earlier end of two half-open
+/// extents, which bound the indices they share.
+fn sharedBounds(a: [2]usize, b: [2]usize) [2]usize {
+    return .{ @max(a[0], b[0]), @min(a[1], b[1]) };
 }
 
 /// The one union of two optional rectangles, over any type with x, y, width,
@@ -416,6 +428,14 @@ test "the squared gap between boxes is zero where they touch or overlap" {
     try std.testing.expectEqual(@as(f64, 2 * 2), a.distanceSquared(Box.fromPixels(4, 6, 2, 2)));
     try std.testing.expectEqual(@as(f64, 0), a.distanceSquared(Box.fromPixels(10, 4, 1, 1)));
     try std.testing.expectEqual(@as(f64, 0), a.distanceSquared(Box.fromPixels(2, 1, 3, 2)));
+}
+
+test "the squared gap between pixel rectangles is zero where they touch or overlap" {
+    const a: PixelRect = .{ .x = 2, .y = 1, .width = 8, .height = 3 };
+    try std.testing.expectEqual(@as(usize, 3 * 3 + 2 * 2), a.distanceSquared(.{ .x = 13, .y = 6, .width = 5, .height = 5 }));
+    try std.testing.expectEqual(@as(usize, 3 * 3 + 2 * 2), (PixelRect{ .x = 13, .y = 6, .width = 5, .height = 5 }).distanceSquared(a));
+    try std.testing.expectEqual(@as(usize, 0), a.distanceSquared(.{ .x = 10, .y = 4, .width = 1, .height = 1 }));
+    try std.testing.expectEqual(@as(usize, 0), a.distanceSquared(.{ .x = 4, .y = 2, .width = 0, .height = 0 }));
 }
 
 test "displacement is after minus before" {
