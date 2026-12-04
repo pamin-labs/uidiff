@@ -58,7 +58,7 @@ pub fn gatherMoves(allocator: Allocator, moves: *std.ArrayList(value.Move), scop
         var full = move;
         const pitch = move.shift();
         if (cards.enclosingCard(scope.pair.before, span, scope.lane, move.before.y, cards.CardSearch.motion(span, pitch))) |card| {
-            full.columns = .{ .x = card.x, .width = card.width };
+            full.columns = pixel.columnsOf(card);
         }
         moves.items[kept] = full;
         kept += 1;

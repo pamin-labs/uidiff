@@ -103,7 +103,7 @@ noinline fn commonCard(a: Region, b: Region, pair: value.Pair, scale: value.Scal
     if (ink.height >= max_height or ink.width >= max_width) return null;
     // Collector boxes are whole pixels, so their union converts exactly.
     const ink_area = device.wholePixels(ink);
-    const ink_columns: value.ColumnRange = .{ .x = ink_area.x, .width = ink_area.width };
+    const ink_columns = pixel.columnsOf(ink_area);
     const y = ink_area.y;
     const search = cards.CardSearch.compact(ink_columns, max_height, scale.toDevice(card_corner_reach));
     const before_card = cards.enclosingCard(pair.before, ink_columns, pixel.fullWidth(pair.before), y, search) orelse return null;
@@ -141,10 +141,9 @@ fn stacked(a: Region, b: Region, pair: value.Pair, max_gap_px: f64) bool {
     const gap_px = lower.y - upper.bottom();
     if (gap_px > max_gap_px) return false;
     if (gap_px <= 0) return true;
-    // The collector has already bounded these whole pixel boxes to their image.
-    const left: usize = device.index(@min(box_a.x, box_b.x));
-    const right: usize = device.index(@max(box_a.right(), box_b.right()));
-    const columns: value.ColumnRange = .{ .x = left, .width = right - left };
+    // The collector has already bounded these whole pixel boxes to their
+    // image, so their union converts exactly.
+    const columns = pixel.columnsOf(device.wholePixels(Box.unite(box_a, box_b).?));
     // Edge coverage can finish one row beyond the component bounds.
     const first: usize = device.index(upper.bottom() + 1);
     const end: usize = device.index(@max(upper.bottom() + 1, lower.y - 1));
@@ -163,11 +162,13 @@ noinline fn shiftedSideways(a: Region, b: Region, pair: value.Pair) bool {
     const after_a = a.after orelse return false;
     const after_b = b.after orelse return false;
     if (@abs(before_a.y - before_b.y) > 1 or @abs(before_a.bottom() - before_b.bottom()) > 1 or before_a.y != after_a.y or before_b.y != after_b.y) return false;
-    // The collector has already bounded these whole pixel boxes to their image.
-    const left: usize = device.index(@min(before_a.x, before_b.x));
-    const right: usize = device.index(@min(@max(before_a.right(), before_b.right()), @as(f64, @floatFromInt(pair.common().width))));
-    const top: usize = device.index(@min(before_a.y, before_b.y));
-    const height: usize = device.index(@max(before_a.bottom(), before_b.bottom()) - @as(f64, @floatFromInt(top)));
+    // The collector has already bounded these whole pixel boxes to their
+    // image, so their union converts exactly.
+    const ink_area = device.wholePixels(Box.unite(before_a, before_b).?);
+    const left = ink_area.x;
+    const right = @min(ink_area.right(), pair.common().width);
+    const top = ink_area.y;
+    const height = ink_area.height;
     if (right <= left + 2 or height == 0 or top + height > pair.common().height) return false;
     const reach: usize = device.index(@min(max_sideways_shift_px, @max(before_a.width, before_b.width)));
     const count: usize = @min(shift_samples, height);

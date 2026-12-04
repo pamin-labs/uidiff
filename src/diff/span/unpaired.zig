@@ -150,7 +150,9 @@ pub fn revealed(allocator: std.mem.Allocator, list: *std.ArrayList(value.Reveale
         }
         const block: mask.Mask = .{ .cells = cells[first * width .. end * width], .width = width };
         if (mask.extent(block, rows.min_pixels)) |found| {
-            try list.append(allocator, .{ .after = .{ .x = scope.span.x + found.x, .y = y + first + found.y, .width = found.width, .height = found.height } });
+            const at: regions.Placement = .{ .left = scope.span.x, .rows = .{ .after = y + first } };
+            // The placed box has whole coordinates, so it converts back exactly.
+            try list.append(allocator, .{ .after = at.place(found).after.?.wholePixels() });
         }
         first = end;
     }

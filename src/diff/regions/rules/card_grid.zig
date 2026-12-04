@@ -37,16 +37,16 @@ fn pairCardGrid(boxes: []candidate.Candidate, pass: *const Pass) void {
     const min_extent = scale.toDevice(min_grid_card_extent);
     if (gutter <= 0 or gutter > scale.toDevice(max_grid_gutter) or first.width < min_extent) return;
     const slack = pass.padding_px;
-    var top = first.y;
-    var bottom = first.bottom();
+    var slots_union = first;
     for (row, 0..) |slot, index| {
         if (slot.x != first.x + pitch * @as(f64, @floatFromInt(index)) or slot.width != first.width or
             slot.height < min_extent or @abs(slot.y - first.y) > slack or @abs(slot.bottom() - first.bottom()) > slack) return;
-        top = @min(top, slot.y);
-        bottom = @max(bottom, slot.bottom());
+        slots_union = Box.unite(slots_union, slot).?;
     }
-    const before_to_left = shiftedGrid(pair, row, device.index(top), device.index(bottom));
-    if (!before_to_left and !shiftedGrid(value.reversePair(pair), row, device.index(top), device.index(bottom))) return;
+    // Collector boxes are whole pixels, so their union converts exactly.
+    const slots_area = device.wholePixels(slots_union);
+    const before_to_left = shiftedGrid(pair, row, slots_area.y, slots_area.bottom());
+    if (!before_to_left and !shiftedGrid(value.reversePair(pair), row, slots_area.y, slots_area.bottom())) return;
     // Each translated slot has an exact counterpart. The only unpaired
     // slot is the card at the start of the row, in either direction.
     boxes[0].region = if (before_to_left) .{ .before = first } else .{ .after = first };
@@ -60,16 +60,16 @@ fn boxLeftOf(_: void, a: Box, b: Box) bool {
 }
 
 fn shiftedGrid(pair: value.Pair, slots: []const Box, first: usize, end: usize) bool {
-    const width: usize = device.index(slots[0].width);
-    const last_x: usize = device.index(slots[slots.len - 1].x);
-    // Slots are nonempty whole-pixel boxes, so the band holds a row and a
-    // column.
-    if (!pixel.blankBand(pair.after, first, end - first, .{ .x = last_x, .width = width })) return false;
+    // The caller passes nonempty whole-pixel slots of one width, so the band
+    // holds a row and a column, and source and target columns are equally
+    // wide.
+    const last = pixel.columnsOf(device.wholePixels(slots[slots.len - 1]));
+    if (!pixel.blankBand(pair.after, first, end - first, last)) return false;
     for (slots[1..], slots[0 .. slots.len - 1]) |before_slot, after_slot| {
-        const source: usize = device.index(before_slot.x);
-        const target: usize = device.index(after_slot.x);
+        const source = pixel.columnsOf(device.wholePixels(before_slot));
+        const target = pixel.columnsOf(device.wholePixels(after_slot));
         for (first..end) |y| {
-            if (!pixel.sameRun(pair.before.rowRun(y, .{ .x = source, .width = width }), pair.after.rowRun(y, .{ .x = target, .width = width }))) return false;
+            if (!pixel.sameRun(pair.before.rowRun(y, source), pair.after.rowRun(y, target))) return false;
         }
     }
     return true;

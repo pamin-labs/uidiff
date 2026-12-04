@@ -37,12 +37,17 @@ pub fn paintDensity(part: usize, whole: usize) std.math.Order {
     return std.math.order(paint_density_denominator * part, paint_density_numerator * whole);
 }
 
+/// Reports whether paint across these columns is narrow: at most half the
+/// width both images of the pair share.
+pub fn narrowPaint(changed: value.ColumnRange, pair: value.Pair) bool {
+    return changed.width <= @divFloor(pair.common().width, narrow_paint_width_divisor);
+}
+
 /// Keeps separate positional paint edits between stationary rows.
 pub fn positionalPaintBands(before: band.Keys, after: band.Keys, first: usize, bounds: band.Bounds, bands: []band.Band) ?[]band.Band {
     const sample = bounds.sample;
     const max_rows = @max(paint_cluster_rows, bounds.replacement_rows);
     const sample_columns = sample.columns;
-    const max_width = @divFloor(sample.pair.common().width, narrow_paint_width_divisor);
     var len: usize = 0;
     var run_first = first;
     var interrupted_ink = false;
@@ -56,7 +61,7 @@ pub fn positionalPaintBands(before: band.Keys, after: band.Keys, first: usize, b
         const run_end = scan_end - stable;
         if (run_end == before.len) return null;
         const changed = columns.spanRows(sample.pair, sample_columns, run_first, run_end);
-        if (changed.width == 0 or changed.width > max_width) return null;
+        if (changed.width == 0 or !narrowPaint(changed, sample.pair)) return null;
         const before_flat = pixel.blankBand(sample.pair.before, run_first, run_end - run_first, changed);
         const after_flat = pixel.blankBand(sample.pair.after, run_first, run_end - run_first, changed);
         // Two distant overpaints can overlap vertically. In that case the

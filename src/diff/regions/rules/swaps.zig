@@ -38,8 +38,10 @@ fn reciprocalMove(boxes: []candidate.Candidate, move: value.Move, pair: value.Pa
     const inserted = after_region.after orelse return null;
     const pitch = move.shift();
     if (pitch == 0 or move.before.height != pitch or move.after.height != pitch) return null;
-    const x: usize = @min(move.columns.x, @as(usize, device.index(@min(removed.x, inserted.x))));
-    const right: usize = @max(move.columns.end(), @as(usize, device.index(@max(removed.right(), inserted.right()))));
+    // Collector boxes are whole pixels, so their union converts exactly.
+    const ink_area = device.wholePixels(Box.unite(removed, inserted).?);
+    const x = @min(move.columns.x, ink_area.x);
+    const right = @max(move.columns.end(), ink_area.right());
     const upper = @min(move.before.y, move.after.y);
     const cover = Box.fromPixels(x, upper, right - x, 2 * pitch);
     if (!cover.contains(removed) or !cover.contains(inserted)) return null;
@@ -80,7 +82,7 @@ fn inSwapBands(boxes: []const Box, upper: f64, lower: f64, height: f64) bool {
 
 fn exchangedRows(pair: value.Pair, bands: Box, pitch: usize, rows: usize) bool {
     const area = device.wholePixels(bands);
-    const columns: value.ColumnRange = .{ .x = area.x, .width = area.width };
+    const columns = pixel.columnsOf(area);
     for (area.y..area.y + rows) |y| {
         if (!pixel.sameRun(pair.before.rowRun(y, columns), pair.after.rowRun(y + pitch, columns)) or
             !pixel.sameRun(pair.after.rowRun(y, columns), pair.before.rowRun(y + pitch, columns))) return false;

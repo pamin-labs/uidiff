@@ -5,6 +5,7 @@ const candidate = @import("../candidate.zig");
 const collector = @import("../collector.zig");
 const cards = @import("../../cards.zig");
 const device = @import("device.zig");
+const pixel = @import("../../pixel.zig");
 const Pass = @import("pass.zig").Pass;
 const scrim = @import("scrim.zig");
 const value = @import("../../../value.zig");
@@ -112,8 +113,8 @@ fn tracedOutline(pair: value.Pair, top: Box, right: Box, bottom: Box, lower_righ
     for (top_area.y..top_area.bottom()) |y| {
         const ink = pair.before.row(y)[mid_x];
         if ((value.samePixel(ink, above) and value.samePixel(ink, outside)) or
-            !hasInk(pair.before.rowRun(mid_y, .{ .x = top_area.x, .width = top_area.width }), ink) or
-            !hasInk(pair.before.rowRun(mid_y, .{ .x = right_area.x, .width = right_area.width }), ink)) continue;
+            !hasInk(pair.before.rowRun(mid_y, pixel.columnsOf(top_area)), ink) or
+            !hasInk(pair.before.rowRun(mid_y, pixel.columnsOf(right_area)), ink)) continue;
         for (bottom_area.y..bottom_area.bottom()) |row_y| {
             if (value.samePixel(pair.before.row(row_y)[mid_x], ink)) return true;
         }
