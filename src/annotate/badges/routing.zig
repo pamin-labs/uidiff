@@ -61,8 +61,8 @@ const diagonal_clearance = 32;
 /// Chooses a badge position and checks whether its leader crosses ink.
 pub fn routeBadge(mark: SheetRect, outside: ?SheetRect, image: Image, crop: Crop, diameter: usize, obstacles: []const SheetRect) Badge {
     if (outside) |position| {
-        const aligned = (position.x < mark.right() and mark.x < position.right()) or
-            (position.y < mark.bottom() and mark.y < position.bottom());
+        const aligned = value.extentsOverlap(Axis.column.extent(position), Axis.column.extent(mark)) or
+            value.extentsOverlap(Axis.row.extent(position), Axis.row.extent(mark));
         const pane = crop.target;
         const inset = @min(mark.x - pane.x, mark.y - pane.y, pane.right() - mark.right(), pane.bottom() - mark.bottom());
         const near_edge = inset <= @divFloor(diameter, 4);
@@ -94,11 +94,11 @@ fn adjacentOnPaint(mark: SheetRect, image: Image, crop: Crop, diameter: usize, o
         const radius = @divFloor(diameter, 2);
         const low, const bounds_end = axis.extent(bounds);
         const high = bounds_end - diameter;
-        const first, const end = axis.extent(mark);
+        const mark_extent = axis.extent(mark);
         const at = placement.centeredAlong(axis, mark, bounds, diameter);
         const placed = axis.extent(initial)[0];
         for ([_]usize{ at, @max(low, at -| radius), @min(high, at + radius), placed }) |along| {
-            if (along >= end or along + diameter <= first) continue;
+            if (!value.extentsOverlap(.{ along, along + diameter }, mark_extent)) continue;
             var candidate = initial;
             switch (axis) {
                 .column => candidate.x = along,

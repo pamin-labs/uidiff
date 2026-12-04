@@ -74,6 +74,8 @@ const LabelBox = struct { width: usize, height: usize, margin: usize };
 
 /// Ribbon label text size.
 const label_size: BaseUnit = .init(20);
+/// Ribbon label face, measured by labelBox and drawn by drawGutter.
+const label_face: Face = .bold;
 /// Space kept clear on either side of a ribbon label.
 const label_margin: BaseUnit = .init(8);
 
@@ -129,14 +131,8 @@ pub fn placeLabels(ribbons: []Ribbon, pane_layout: PaneLayout, panes: geometry.S
     if (ribbons.len == 0) return;
     std.debug.assert(pane_layout.arrangement == .side_by_side);
     const width = geometry.gutterWidth(panes);
-    const body = pane_layout.toSheet(label_size);
     for (ribbons, 0..) |*ribbon, index| {
-        const box: LabelBox = .{
-            .width = textWidth(.bold, body, ribbon.label.bytes()),
-            .height = Face.bold.height(body),
-            .margin = pane_layout.toSheet(label_margin),
-        };
-        ribbon.place = labelPlace(ribbon.move, width, box);
+        ribbon.place = labelPlace(ribbon.move, width, labelBox(pane_layout, ribbon.label.bytes()));
         if (ribbon.place) |place| {
             if (drawnBefore(ribbons[0..index], place.rows)) ribbon.place = null;
         }
@@ -165,7 +161,7 @@ pub fn drawGutter(line: Line, y: usize, pane_layout: PaneLayout, panes: geometry
         }
         if (ribbon.place) |place| {
             const rows = place.rows;
-            if (rows.containsRow(y)) line.text(x + place.column, panes.get(.before).y + rows.y, ribbon.label.bytes(), .bold, pane_layout.toSheet(label_size), blue);
+            if (rows.containsRow(y)) line.text(x + place.column, panes.get(.before).y + rows.y, ribbon.label.bytes(), label_face, pane_layout.toSheet(label_size), blue);
         }
         return;
     }
@@ -181,6 +177,17 @@ pub fn drawGutter(line: Line, y: usize, pane_layout: PaneLayout, panes: geometry
             line.fill(x, x + tail_width, remove_band);
         }
     }
+}
+
+// Measures a shift label at the ribbon label size, with the space kept
+// clear beside it.
+fn labelBox(pane_layout: PaneLayout, label: []const u8) LabelBox {
+    const body = pane_layout.toSheet(label_size);
+    return .{
+        .width = textWidth(label_face, body, label),
+        .height = label_face.height(body),
+        .margin = pane_layout.toSheet(label_margin),
+    };
 }
 
 /// Places a move's shift label inside its ribbon when the ribbon holds it,
@@ -233,7 +240,7 @@ fn findLabelPlace(move: PreviewMove, width: usize, box: LabelBox) ?LabelPlace {
 // count is the moves a comparison reports, bounded by its rows.
 fn drawnBefore(earlier: []const Ribbon, rows: value.SheetRowRange) bool {
     for (earlier[firstEndingAfter(earlier, rows.y)..]) |ribbon| {
-        if (ribbonStart(ribbon) < rows.end() and ribbonEnd(ribbon) > rows.y) return true;
+        if (value.extentsOverlap(.{ ribbonStart(ribbon), ribbonEnd(ribbon) }, .{ rows.y, rows.end() })) return true;
     }
     return false;
 }
@@ -270,13 +277,8 @@ fn fillGutter(line: Line, x: usize, columns: value.SheetColumnRange, color: Pixe
 fn testLabelBox(pane_width: usize, shift: isize) !struct { usize, LabelBox } {
     const size = value.Size{ .width = pane_width, .height = 900 };
     const pane_layout = PaneLayout.init(size, size);
-    const body = pane_layout.toSheet(label_size);
     const label = Text.format(copy.positive_shift_format, .{shift});
-    return .{ geometry.gutterWidth(pane_layout.panes(size, size)), .{
-        .width = textWidth(.bold, body, label.bytes()),
-        .height = Face.bold.height(body),
-        .margin = pane_layout.toSheet(label_margin),
-    } };
+    return .{ geometry.gutterWidth(pane_layout.panes(size, size)), labelBox(pane_layout, label.bytes()) };
 }
 
 fn testMove(before_y: usize, after_y: usize, height: usize) PreviewMove {

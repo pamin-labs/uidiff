@@ -73,8 +73,9 @@ fn strokeOutside(line: Line, frame: SheetRect, radius: usize, thickness: usize, 
     if (!protected.containsRow(line.y)) return line.stroke(frame, radius, thickness, color);
     const outer = roundedColumns(frame, radius, line.y) orelse return;
     const inner = roundedColumns(frame.inset(thickness), radius -| thickness, line.y) orelse value.SheetColumnRange{ .x = protected.x, .width = protected.width };
-    line.fill(outer.x, @min(inner.x, protected.x, outer.end()), color);
-    line.fill(@max(inner.end(), protected.right(), outer.x), outer.end(), color);
+    // The hole spans both the ring's inside and the protected columns.
+    const first = @min(inner.x, protected.x);
+    line.fillAround(outer, .{ .x = first, .width = @max(inner.end(), protected.right()) - first }, color);
 }
 
 test "a distant badge gets a leader outside the marked pixels" {

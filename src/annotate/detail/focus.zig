@@ -45,11 +45,11 @@ pub fn focusWindow(box: ?PixelRect, image: Image, scale: Scale) ?PixelRect {
     const source = box orelse return null;
     const horizontal = crops.toWholeDevice(scale, horizontal_context, image);
     const vertical = crops.toWholeDevice(scale, vertical_context, image);
-    const whole = image.height <= crops.toWholeDevice(scale, full_height_limit, image);
-    const x = source.x -| horizontal;
-    const y = if (whole) 0 else source.y -| vertical;
-    const bottom = if (whole) image.height else source.bottom() + vertical;
-    const around: PixelRect = .{ .x = x, .y = y, .width = source.right() + horizontal - x, .height = bottom - y };
+    var around = value.outsetAxes(source, horizontal, vertical);
+    if (image.height <= crops.toWholeDevice(scale, full_height_limit, image)) {
+        around.y = 0;
+        around.height = image.height;
+    }
     return around.intersect(geometry.wholeImage(image.size()));
 }
 

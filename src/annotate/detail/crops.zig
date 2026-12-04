@@ -13,7 +13,6 @@ const PaneLayout = geometry.PaneLayout;
 const BaseUnit = geometry.BaseUnit;
 const Axis = value.Axis;
 const Line = canvas.Line;
-const Face = text.Face;
 const textWidth = text.textWidth;
 const outline_gray = palette.outline_gray;
 const muted = palette.muted;
@@ -168,7 +167,8 @@ pub fn drawDetail(line: Line, detail_crop: ?Crop, image: Image, slot: *const She
         line.stroke(slot.*, pane_layout.toSheet(absent_radius), pane_layout.toSheet(absent_border), outline_gray);
         const label = copy.not_on_side;
         const size = absentLabelSize(slot.width, pane_layout);
-        line.text(slot.x + @divFloor(slot.width -| textWidth(.regular, size, label), 2), slot.y + @divFloor(slot.height - Face.regular.height(size), 2), label, .regular, size, muted);
+        const face = text.caption_face;
+        line.text(slot.x + @divFloor(slot.width -| textWidth(face, size, label), 2), slot.y + @divFloor(slot.height - face.height(size), 2), label, face, size, muted);
     }
 }
 
@@ -191,7 +191,7 @@ pub fn toWholeDevice(scale: Scale, distance: CssPx, image: Image) usize {
 // `slot_width` sheet pixels wide, measured at the size it is drawn at.
 fn absentLabelSize(slot_width: usize, pane_layout: PaneLayout) usize {
     const largest = pane_layout.toSheet(geometry.caption_size);
-    return @max(1, @min(largest, @divFloor(largest * (slot_width -| absent_label_room), textWidth(.regular, largest, copy.not_on_side))));
+    return @max(1, @min(largest, @divFloor(largest * (slot_width -| absent_label_room), textWidth(text.caption_face, largest, copy.not_on_side))));
 }
 
 fn cropRow(crop: Crop, image: Image, y: usize, output: []Pixel) void {
@@ -485,7 +485,7 @@ test "a column batch agrees with a column-by-column check in both directions" {
         if (random.boolean()) pixels[random.intRangeLessThan(usize, 0, height) * width + x] = palette.ink;
     }
     const cut: PixelRect = .{ .x = 0, .y = 5, .width = width, .height = 60 };
-    const trim = @divFloor(cut.height, edge_trim_divisor);
+    const top, const end = trimmedAcross(cut, .column);
     // The narrow image is read pixel by pixel, the wide one as vectors.
     for ([_]usize{ ColumnBatch.capacity - 9, width }) |image_width| {
         const image: Image = .{ .width = image_width, .height = height, .pixels = pixels[0 .. image_width * height] };
@@ -494,8 +494,8 @@ test "a column batch agrees with a column-by-column check in both directions" {
             for (0..image_width) |step| {
                 const at = if (walk == .lower) image_width - 1 - step else step;
                 var expected = true;
-                for (cut.y + trim + 1..cut.bottom() - trim) |y| {
-                    if (!value.samePixel(image.row(y)[at], image.row(cut.y + trim)[at])) expected = false;
+                for (top + 1..end) |y| {
+                    if (!value.samePixel(image.row(y)[at], image.row(top)[at])) expected = false;
                 }
                 try std.testing.expectEqual(expected, batch.uniform(image, cut, at, walk));
             }

@@ -202,6 +202,20 @@ pub fn shift(before: usize, after: usize) usize {
     return @max(before, after) - @min(before, after);
 }
 
+/// Reports whether two half-open extents share an index; each is a first
+/// index and an exclusive end, as Axis.extent returns them.
+pub fn extentsOverlap(a: [2]usize, b: [2]usize) bool {
+    return a[0] < b[1] and b[0] < a[1];
+}
+
+/// Expands a whole-pixel rectangle by `horizontal` columns on the left and
+/// right and `vertical` rows above and below, clipping at the origin.
+pub fn outsetAxes(rect: anytype, horizontal: usize, vertical: usize) @TypeOf(rect) {
+    const x = rect.x -| horizontal;
+    const y = rect.y -| vertical;
+    return .{ .x = x, .y = y, .width = rect.right() + horizontal - x, .height = rect.bottom() + vertical - y };
+}
+
 fn PixelColumns(comptime space: PixelSpace) type {
     return struct {
         const pixel_space = space;
@@ -260,9 +274,7 @@ fn PixelRectFor(comptime space: PixelSpace) type {
 
         /// Expands the rectangle on every side, clipping at the origin.
         pub fn outset(self: Self, n: usize) Self {
-            const x = self.x -| n;
-            const y = self.y -| n;
-            return .{ .x = x, .y = y, .width = self.right() + n - x, .height = self.bottom() + n - y };
+            return outsetAxes(self, n, n);
         }
 
         /// Shrinks the rectangle by a uniform margin.
@@ -287,7 +299,7 @@ fn PixelRectFor(comptime space: PixelSpace) type {
 
         /// Reports a positive-area overlap in the same pixel space.
         pub fn overlaps(self: Self, other: Self) bool {
-            return self.x < other.right() and other.x < self.right() and self.y < other.bottom() and other.y < self.bottom();
+            return extentsOverlap(Axis.column.extent(self), Axis.column.extent(other)) and extentsOverlap(Axis.row.extent(self), Axis.row.extent(other));
         }
 
         /// Returns the part both rectangles cover, or null when they share no

@@ -107,6 +107,10 @@ const glyph_header_bytes = 5;
 /// Inline space around a caption when reserving its badge obstacle.
 pub const caption_padding = 12;
 
+/// Face of focus captions and absent-side notices, drawn at
+/// geometry.caption_size.
+pub const caption_face: Face = .regular;
+
 const ascii = @embedFile("font-ascii.bin");
 const atlas_header_bytes = @sizeOf(u16);
 const regular_bytes = @as(usize, std.mem.readInt(u16, ascii[0..atlas_header_bytes], .little));
