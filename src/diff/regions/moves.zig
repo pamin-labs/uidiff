@@ -13,11 +13,9 @@ const min_move_height = value.CssPx.init(4);
 const scroll_shift = value.CssPx.init(2);
 
 /// The largest shift, in whole device pixels, treated as a short scroll,
-/// clamped to max_px, the canvas's longer side. Shifts are whole rows no
-/// longer than the canvas, so clamping and truncating decides each one as
-/// the exact device-pixel distance would.
+/// at most max_px, the canvas's longer side, which no shift exceeds.
 pub fn scrollLimit(scale: Scale, max_px: f64) usize {
-    return @intFromFloat(@min(max_px, scale.toDevice(scroll_shift)));
+    return value.wholeDevice(scale, scroll_shift, max_px);
 }
 
 /// Compacts moves to visible runs outside the reported edits, each edit
