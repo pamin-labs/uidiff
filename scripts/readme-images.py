@@ -3,15 +3,20 @@
 import argparse
 from html.parser import HTMLParser
 from pathlib import Path
+import platform
 import re
 import subprocess
 from tempfile import TemporaryDirectory
 from urllib.parse import unquote, urlsplit
 
+from release.package import Target
+
 ROOT = Path(__file__).resolve().parents[1]
 IMAGES = ROOT / "docs/images"
 SHEETS = ("desktop", "phone-insert", "phone-list")
 SCALE = "2"
+# Target.binary reads only the OS, so the host's machine name needs no mapping.
+HOST_BINARY = Target(f"{platform.machine()}-{platform.system().lower()}").binary
 
 
 class ReadmeImages(HTMLParser):
@@ -67,7 +72,7 @@ def main():
     commands.add_parser("check")
     generate = commands.add_parser("render")
     generate.add_argument("pairs", type=Path)
-    generate.add_argument("--binary", type=Path, default=ROOT / "zig-out/bin/uidiff")
+    generate.add_argument("--binary", type=Path, default=ROOT / "zig-out/bin" / HOST_BINARY)
     for name in SHEETS:
         generate.add_argument(f"--{name}", required=True, help="pair directory relative to the corpus")
     args = parser.parse_args()
