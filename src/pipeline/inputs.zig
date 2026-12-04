@@ -66,9 +66,10 @@ pub fn open(io: Io, allocator: Allocator, paths: Paths, budget_bytes: usize, dia
     return .{ .before = before, .after = after };
 }
 
-/// Decodes both inputs, before on the caller while one worker decodes after,
-/// both through shared, and reports a failure of before first. Without a
-/// worker, both decode in turn through allocator.
+/// Decodes both inputs and reports a failure of before first. When after
+/// opened and a worker is available, the caller decodes before while the
+/// worker decodes after, both through shared. Otherwise both decode in turn
+/// through allocator, after from its path when it did not open.
 pub fn decode(io: Io, allocator: Allocator, shared: *SharedAllocator, opened: Opened, paths: Paths, budget_bytes: usize, diagnostics: *Diagnostics) LoadError!DecodedPair {
     diagnostics.path = paths.before;
     const before_input = opened.before;
