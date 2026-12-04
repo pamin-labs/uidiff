@@ -182,7 +182,7 @@ fn discardUnsupported(change_mask: Mask, minimum: usize) void {
                     supported = true;
                     break;
                 }
-                if (state != .needs_support or std.mem.indexOfScalar(usize, seen[0..len], neighbor) != null) continue;
+                if (state != .needs_support or std.mem.findScalar(usize, seen[0..len], neighbor) != null) continue;
                 seen[len] = neighbor;
                 len += 1;
                 if (len == minimum) {

@@ -75,7 +75,7 @@ pub fn alignKeys(allocator: Allocator, scope: Scope, row_keys: band.KeyPair, ban
     const growing_column = scope.part == .group and before_keys.len != after_keys.len;
     if (narrow_view or growing_column) {
         const paired = @min(before_keys.len, after_keys.len);
-        const first = std.mem.indexOfDiff(u64, before_keys[0..paired], after_keys[0..paired]) orelse return null;
+        const first = std.mem.findDiff(u64, before_keys[0..paired], after_keys[0..paired]) orelse return null;
         const end = band.changedEnd(before_keys, after_keys, first, paired);
         if (end - first <= scope.limits.local_px) return .{ .bands = insertion.compactInsertion(before_keys, after_keys, scope.limits.scroll_px, bands) orelse return null, .keys = row_keys };
     }
