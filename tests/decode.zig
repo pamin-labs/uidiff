@@ -52,8 +52,10 @@ test "PNG header rejects oversized dimensions before pixel data is needed" {
     var header = bytes[0..probe_bytes].*;
     const side = @min(uidiff.max_extent, std.math.sqrt(uidiff.max_pixels));
     for ([_][2]u32{ .{ side, @divFloor(uidiff.max_pixels, side) + 1 }, .{ uidiff.max_extent + 1, 1 }, .{ 1, uidiff.max_extent + 1 } }) |size| {
-        png_format.writeDimensions(header[png_format.dimensions_offset..][0..png_format.dimensions_bytes], size[0], size[1]);
-        png_format.rewriteHeaderCrc(header[0..png_format.header_end]);
+        var fields = png_format.Ihdr.read(&header).?;
+        fields.width = size[0];
+        fields.height = size[1];
+        png_format.rewriteHeader(header[0..png_format.header_end], fields);
         try testing.expectError(error.ImageTooLarge, uidiff.decode(testing.allocator, &header, uidiff.max_decode_bytes));
     }
 }

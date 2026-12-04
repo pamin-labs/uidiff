@@ -259,9 +259,12 @@ fn writeClaim(io: Io, allocator: Allocator, out: Io.Dir, comptime claim: cases.C
     // A nonopaque pixel forces an RGBA header for the forged 16-bit image.
     try uidiff.encodePng(allocator, .{ .width = 1, .height = 1, .pixels = &.{.{ 0, 0, 0, 0 }} }, &output.writer);
     const bytes = output.written();
-    png_format.writeDimensions(bytes[png_format.dimensions_offset..][0..png_format.dimensions_bytes], claim.width, claim.height);
-    bytes[png_format.profile_offset] = sixteen_bits;
-    png_format.rewriteHeaderCrc(bytes[0..png_format.header_end]);
+    const header = bytes[0..png_format.header_end];
+    var fields = png_format.Ihdr.read(header).?;
+    fields.width = claim.width;
+    fields.height = claim.height;
+    fields.depth = sixteen_bits;
+    png_format.rewriteHeader(header, fields);
     try out.writeFile(io, .{ .sub_path = claim.file(), .data = bytes });
 }
 

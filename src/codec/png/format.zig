@@ -121,12 +121,12 @@ pub const header_prefix = signature ++ [_]u8{ 0, 0, 0, header_data_bytes } ++ he
 /// Minimum prefix that includes the first chunk's data, excluding its CRC.
 pub const header_bytes = header_prefix.len + header_data_bytes;
 /// Offset of the big-endian 32-bit width and height.
-pub const dimensions_offset = signature.len + @sizeOf(u32) + header_type.len;
+const dimensions_offset = signature.len + @sizeOf(u32) + header_type.len;
 
 /// First field after the two dimensions.
-pub const profile_offset = dimensions_offset + dimensions_bytes;
+const profile_offset = dimensions_offset + dimensions_bytes;
 /// Total bytes occupied by the width and height.
-pub const dimensions_bytes = 2 * @sizeOf(u32);
+const dimensions_bytes = 2 * @sizeOf(u32);
 /// Bits per sample in the streaming profiles.
 pub const sample_depth = 8;
 /// Offset of the first chunk after IHDR and its CRC.
@@ -152,16 +152,12 @@ pub fn writeHeader(comptime writeChunk: anytype, out: *std.Io.Writer, width: u32
     try writeChunk(out, header_type, &header.data());
 }
 
-/// Writes the width and height fields of an IHDR.
-pub fn writeDimensions(fields: *[dimensions_bytes]u8, width: u32, height: u32) void {
-    std.mem.writeInt(u32, fields[0..@sizeOf(u32)], width, .big);
-    std.mem.writeInt(u32, fields[@sizeOf(u32)..], height, .big);
-}
-
-/// Recomputes the checksum after a fixture changes IHDR fields.
-pub fn rewriteHeaderCrc(bytes: *[header_end]u8) void {
-    const fields = bytes[signature.len + @sizeOf(u32) .. header_bytes];
-    std.mem.writeInt(u32, bytes[header_bytes..header_end], std.hash.Crc32.hash(fields), .big);
+/// Writes fields over the IHDR that bytes start with, and its checksum, for
+/// a test or fixture that patches a header.
+pub fn rewriteHeader(bytes: *[header_end]u8, fields: Ihdr) void {
+    bytes[dimensions_offset..header_bytes].* = fields.data();
+    const checked = bytes[signature.len + @sizeOf(u32) .. header_bytes];
+    std.mem.writeInt(u32, bytes[header_bytes..header_end], std.hash.Crc32.hash(checked), .big);
 }
 
 /// A filtered row's bytes: the filter byte and the row's samples.
@@ -175,6 +171,12 @@ pub fn paeth(a: i16, b: i16, c: i16) i16 {
     const top = @abs(a - c);
     const corner = @abs(a + b - c - c);
     return if (left <= @min(top, corner)) a else if (top <= corner) b else c;
+}
+
+/// Writes the width and height fields of an IHDR.
+fn writeDimensions(fields: *[dimensions_bytes]u8, width: u32, height: u32) void {
+    std.mem.writeInt(u32, fields[0..@sizeOf(u32)], width, .big);
+    std.mem.writeInt(u32, fields[@sizeOf(u32)..], height, .big);
 }
 
 /// Reads a big-endian PNG field at a previously bounded offset.

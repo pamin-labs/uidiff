@@ -261,8 +261,7 @@ test "Scanline decoding leaves gray-alpha, packed indices, wide samples and inte
         var fields = png_format.Ihdr.read(&header).?;
         fields.depth = profile.depth;
         fields.interlace_method = profile.interlace;
-        header[png_format.dimensions_offset..png_format.header_bytes].* = fields.data();
-        png_format.rewriteHeaderCrc(&header);
+        png_format.rewriteHeader(&header, fields);
         try std.testing.expectEqual(@as(?Profile, null), scanlines.streamingProfile(png_format.Ihdr.read(&header).?));
 
         var patched: Writer.Allocating = .init(allocator);

@@ -104,10 +104,16 @@ test "PNG headers outside the image limits report ImageTooLarge" {
         .{ .width = 0, .height = 17_000, .expected = error.InvalidImage },
     };
     for (cases) |case| {
-        const dimensions: [png_format.dimensions_bytes]u8 = @splat(0);
-        var header = (png_format.header_prefix ++ dimensions ++
-            [_]u8{ png_format.sample_depth, @backingInt(png_format.Color.rgba), 0, 0, 0 }).*;
-        png_format.writeDimensions(header[png_format.dimensions_offset..][0..png_format.dimensions_bytes], case.width, case.height);
+        const fields: png_format.Ihdr = .{
+            .width = case.width,
+            .height = case.height,
+            .depth = png_format.sample_depth,
+            .color = @backingInt(png_format.Color.rgba),
+            .compression_method = 0,
+            .filter_method = 0,
+            .interlace_method = 0,
+        };
+        const header = png_format.header_prefix.* ++ fields.data();
         try std.testing.expectError(case.expected, probe(&header));
     }
 }
