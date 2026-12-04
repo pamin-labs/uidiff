@@ -10,6 +10,10 @@ const Glyph = text.Glyph;
 const glyph = text.glyph;
 const advanceWidth = text.advanceWidth;
 
+/// How glyphRow maps atlas columns to sheet columns: scaled captions round
+/// each edge down, fitted digits round it up.
+const Mapping = enum { scaled, fitted };
+
 /// A row being drawn and its absolute sheet coordinate.
 pub const Line = struct {
     pixels: []Pixel,
@@ -86,15 +90,13 @@ pub const Line = struct {
 
     // Scaled captions retain atlas bearings. Fitted digits use the rounded
     // glyph endpoints as their destination range.
-    fn glyphRow(self: Line, g: Glyph, gy: usize, comptime mapping: enum { scaled, fitted }, origin: usize, width: usize, denominator: usize, clip: SheetColumnRange, color: Pixel) void {
+    fn glyphRow(self: Line, g: Glyph, gy: usize, comptime mapping: Mapping, origin: usize, width: usize, denominator: usize, clip: SheetColumnRange, color: Pixel) void {
         for (0..g.width) |gx| {
             const alpha: u16 = g.alpha(gx, gy);
             if (alpha == 0) continue;
             const bearing: usize = if (mapping == .scaled) g.bearing else 0;
-            const first_offset = (bearing + gx) * width;
-            const end_offset = (bearing + gx + 1) * width;
-            const first = @max(clip.x, origin + if (mapping == .fitted) @divCeil(first_offset, denominator) else @divFloor(first_offset, denominator));
-            const end = @min(clip.end(), self.pixels.len, origin + if (mapping == .fitted) @divCeil(end_offset, denominator) else @divFloor(end_offset, denominator));
+            const first = @max(clip.x, origin + toColumn(mapping, (bearing + gx) * width, denominator));
+            const end = @min(clip.end(), self.pixels.len, origin + toColumn(mapping, (bearing + gx + 1) * width, denominator));
             if (first >= end) continue;
             for (self.pixels[first..end]) |*pixel| {
                 inline for (0..3) |k| pixel[k] = @intCast(value.divRound(@as(u16, pixel[k]) * (15 - alpha) + @as(u16, color[k]) * alpha, 15));
@@ -121,6 +123,15 @@ pub noinline fn roundedColumns(rect: SheetRect, radius: usize, y: usize) ?SheetC
     const dy = corner_radius -| distance;
     const cut = if (dy == 0) 0 else corner_radius - @as(usize, @intFromFloat(@sqrt(@as(f64, @floatFromInt(corner_radius * corner_radius - dy * dy)))));
     return .{ .x = rect.x + cut, .width = rect.width - 2 * cut };
+}
+
+// Converts an atlas edge, already multiplied by the destination width, to
+// a sheet column offset, rounding as the mapping says.
+fn toColumn(comptime mapping: Mapping, offset: usize, denominator: usize) usize {
+    return switch (mapping) {
+        .scaled => @divFloor(offset, denominator),
+        .fitted => @divCeil(offset, denominator),
+    };
 }
 
 test {
