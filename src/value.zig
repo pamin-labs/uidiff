@@ -59,6 +59,8 @@ pub const SheetColumnRange = geometry.SheetColumnRange;
 pub const Kind = findings.Kind;
 /// A numbered change with boxes on the affected sides.
 pub const Region = findings.Region;
+/// Returns the side that holds a one-sided kind's only box.
+pub const soleSide = findings.soleSide;
 /// Selects the source image for a region or annotation.
 pub const Side = geometry.Side;
 /// The left or right flank of an outline or a pane.
