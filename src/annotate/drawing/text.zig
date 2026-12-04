@@ -47,7 +47,8 @@ pub const Text = struct {
     }
 };
 
-/// One built-in glyph's metrics, in atlas pixels, and its 4-bit coverage.
+/// One built-in glyph's metrics, in atlas pixels, and its coverage of
+/// coverage_bits per sample.
 pub const Glyph = struct {
     advance: u8,
     /// Columns from the pen to the first coverage column.
@@ -59,11 +60,11 @@ pub const Glyph = struct {
     /// Coverage samples row by row, two per byte, low nibble first.
     coverage: [*]const u8,
 
-    /// Returns the coverage at column gx of row gy, from 0 to 15.
+    /// Returns the coverage at column gx of row gy, from 0 to max_alpha.
     pub fn alpha(self: Glyph, gx: usize, gy: usize) u8 {
         const sample = gy * self.width + gx;
         const byte = self.coverage[@divFloor(sample, 2)];
-        return if (sample % 2 == 0) byte & 15 else byte >> 4;
+        return if (sample % 2 == 0) byte & max_alpha else byte >> coverage_bits;
     }
 };
 
@@ -103,6 +104,12 @@ const ascii_last = 126;
 const glyph_count = ascii_last - ascii_first + 1;
 const font_index_bytes = @sizeOf(u16) * glyph_count;
 const glyph_header_bytes = 5;
+
+/// Bits of one coverage sample in the atlas.
+const coverage_bits = 4;
+
+/// Full coverage: a glyph pixel of this alpha is drawn in its color alone.
+pub const max_alpha = (1 << coverage_bits) - 1;
 
 /// Face of focus captions and absent-side notices, drawn at
 /// geometry.caption_size.
