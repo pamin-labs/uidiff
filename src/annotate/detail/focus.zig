@@ -53,25 +53,18 @@ pub fn focusWindow(box: ?PixelRect, image: Image, scale: Scale) ?PixelRect {
     return around.intersect(geometry.wholeImage(image.size()));
 }
 
-/// Groups overlapping source windows and lays out the focus rows. Asserts
-/// every detail is shown on a focus.
+/// Merges focus windows until no two overlap on either side and lays out the
+/// focus rows. Asserts every detail is shown on a focus.
 pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize, pane_layout: geometry.PaneLayout) error{SheetTooLarge}!usize {
-    // Find connected crop windows on either side. Keep the first region's
-    // position in the sheet when merging a group.
-    for (focuses, 0..) |focus, i| {
-        for (focuses[0..i], 0..) |prior, j| {
-            if (!windowsOverlap(focus.windows, prior.windows)) continue;
-            const a = focusRoot(details, i);
-            const b = focusRoot(details, j);
-            details[@max(a, b)].focusMarksPtr().focus = @min(a, b);
-        }
+    // A merged window can overlap one that none of its parts did, so merge
+    // again until a pass merges nothing. Each merging pass leaves at least
+    // one focus fewer, so at most focuses.len - 1 passes merge.
+    var merging_passes: usize = 0;
+    while (mergeOverlapping(details, focuses)) {
+        merging_passes += 1;
+        std.debug.assert(merging_passes < focuses.len);
     }
-    for (details, 0..) |*region_detail, i| {
-        const root = focusRoot(details, i);
-        region_detail.focusMarksPtr().focus = root;
-        if (root == i) continue;
-        for (&focuses[root].windows.values, focuses[i].windows.values) |*target, source| target.* = PixelRect.unite(target.*, source);
-    }
+    for (details, 0..) |*region_detail, i| region_detail.focusMarksPtr().focus = focusRoot(details, i);
     var top = start;
     for (focuses, details, 0..) |*focus, region_detail, index| {
         if (region_detail.focusMarks().focus != index) continue;
@@ -110,6 +103,25 @@ pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize, pane_layou
         }
     }
     return top;
+}
+
+/// Merges each focus into the first earlier focus its windows overlap,
+/// keeping the first region's position in the sheet, and returns whether any
+/// merged.
+fn mergeOverlapping(details: []Detail, focuses: []Focus) bool {
+    var merged = false;
+    for (focuses, 0..) |*focus, i| {
+        if (details[i].focusMarks().focus != i) continue;
+        for (focuses[0..i], 0..) |*prior, j| {
+            if (details[j].focusMarks().focus != j) continue;
+            if (!windowsOverlap(focus.windows, prior.windows)) continue;
+            for (&prior.windows.values, focus.windows.values) |*target, source| target.* = PixelRect.unite(target.*, source);
+            details[i].focusMarksPtr().focus = j;
+            merged = true;
+            break;
+        }
+    }
+    return merged;
 }
 
 fn focusRoot(details: []const Detail, index: usize) usize {
