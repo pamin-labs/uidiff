@@ -183,7 +183,12 @@ const InPlace = struct {
     }
 };
 
-const channels = @sizeOf(value.Pixel);
+/// Bytes per decoded pixel: an RGBA scanline's samples, which the in-place
+/// path unfilters straight into the pixels.
+const channels = format.Color.rgba.samples();
+comptime {
+    std.debug.assert(channels == @sizeOf(value.Pixel));
+}
 const rgb_samples = format.Color.rgb.samples();
 const rgb_block_bytes = @divExact(scanline_bytes, channels) * rgb_samples;
 // The larger span amortizes dictionary updates on Apple silicon; see
