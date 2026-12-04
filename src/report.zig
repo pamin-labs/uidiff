@@ -130,6 +130,7 @@ pub fn write(findings: value.Findings, canvas: value.Size, output: *std.Io.Write
 }
 
 /// Writes each item of a findings list as a JSON array of its wire form.
+/// `items` is a slice of the value type that `Wire.convert` takes.
 fn writeList(json: *std.json.Stringify, comptime Wire: type, items: anytype) std.Io.Writer.Error!void {
     try json.beginArray();
     for (items) |item| try json.write(Wire.convert(item));
