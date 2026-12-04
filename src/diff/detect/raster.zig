@@ -101,8 +101,8 @@ pub const SampledRaster = struct {
         return self.pixels[self.index(x, y)];
     }
 
-    /// Returns the index in `pixels` of (x, y) in image coordinates.
-    pub fn index(self: SampledRaster, x: usize, y: usize) usize {
+    // Returns the index in `pixels` of (x, y) in image coordinates.
+    fn index(self: SampledRaster, x: usize, y: usize) usize {
         // Validated coordinates keep the affine index within the selected
         // plane. A zero stride or mask repeats its row or column.
         return y * self.stride + (x & self.x_mask) + self.column_origin;

@@ -211,7 +211,8 @@ fn nearby(a: ?Box, b: ?Box, gap_px: f64) bool {
 
 test "a gap between an insertion and a recolor separates their boxes" {
     var boxes: [4]candidate.Candidate = undefined;
-    var collector: Collector = .{ .boxes = &boxes, .gap_px = @floatFromInt(candidate.merge_gap.length()), .merge_gap_px = candidate.merge_gap.length(), .max_gap_px = 100 };
+    const size: Size = .{ .width = single_pixel_area + 1, .height = 1 };
+    var collector: Collector = .init(&boxes, size, size, @floatFromInt(candidate.merge_gap.length()), 100);
     const insertion = Box.fromPixels(10, 10, 30, 10);
     const recolor = Box.fromPixels(12, 32, 26, 5);
     collector.add(.{ .after = insertion });
@@ -222,7 +223,8 @@ test "a gap between an insertion and a recolor separates their boxes" {
 
 test "a full pending buffer expands and accepts another distinct box" {
     var storage: [max_pending_regions]candidate.Candidate = undefined;
-    var collector: Collector = .{ .boxes = &storage, .gap_px = @floatFromInt(candidate.merge_gap.length()), .merge_gap_px = candidate.merge_gap.length(), .max_gap_px = 65_536 };
+    const size: Size = .{ .width = single_pixel_area + 1, .height = 1 };
+    var collector: Collector = .init(&storage, size, size, @floatFromInt(candidate.merge_gap.length()), 65_536);
     for (0..storage.len + 1) |i| collector.add(.{ .after = Box.fromPixels(i * 15, 0, 1, 1) });
     collector.growGap();
     try std.testing.expectEqual(@as(usize, 1), collector.count);
@@ -231,7 +233,8 @@ test "a full pending buffer expands and accepts another distinct box" {
 
 test "a full buffer of one-sided boxes takes a paired box at the widest gap" {
     var storage: [2]candidate.Candidate = undefined;
-    var collector: Collector = .{ .boxes = &storage, .gap_px = 12, .merge_gap_px = 12, .max_gap_px = 13, .min_pixels = 1 };
+    const size: Size = .{ .width = single_pixel_area, .height = 1 };
+    var collector: Collector = .init(&storage, size, size, 12, 13);
     collector.add(.{ .before = Box.fromPixels(0, 0, 2, 2) });
     collector.add(.{ .after = Box.fromPixels(11, 0, 2, 2) });
     collector.add(.{ .before = Box.fromPixels(0, 11, 2, 2), .after = Box.fromPixels(0, 11, 2, 2) });
@@ -242,7 +245,8 @@ test "a full buffer of one-sided boxes takes a paired box at the widest gap" {
 
 test "a full buffer of one-sided boxes drops a sparse paired box at the widest gap" {
     var storage: [2]candidate.Candidate = undefined;
-    var collector: Collector = .{ .boxes = &storage, .gap_px = 12, .merge_gap_px = 12, .max_gap_px = 13, .min_pixels = 4 };
+    const size: Size = .{ .width = single_pixel_area + 1, .height = 1 };
+    var collector: Collector = .init(&storage, size, size, 12, 13);
     collector.add(.{ .before = Box.fromPixels(0, 0, 2, 2) });
     collector.add(.{ .after = Box.fromPixels(11, 0, 2, 2) });
     try std.testing.expect(!collector.addPixels(.{ .before = Box.fromPixels(0, 11, 2, 2), .after = Box.fromPixels(0, 11, 2, 2) }, 1));

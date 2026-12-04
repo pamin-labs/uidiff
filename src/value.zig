@@ -59,6 +59,8 @@ pub const SheetColumnRange = geometry.SheetColumnRange;
 pub const Kind = findings.Kind;
 /// A numbered change with boxes on the affected sides.
 pub const Region = findings.Region;
+/// Returns the side that holds a one-sided kind's only box.
+pub const soleSide = findings.soleSide;
 /// Selects the source image for a region or annotation.
 pub const Side = geometry.Side;
 /// The left or right flank of an outline or a pane.
@@ -92,6 +94,8 @@ pub const displacement = geometry.displacement;
 pub const shift = geometry.shift;
 /// Reports whether two half-open extents share an index.
 pub const extentsOverlap = geometry.extentsOverlap;
+/// Returns the indices two half-open extents share, or null when none.
+pub const extentsIntersect = geometry.extentsIntersect;
 /// Returns how far two boxes overlap along an axis; negative across a gap.
 pub const overlapAlong = geometry.overlapAlong;
 /// Expands a whole-pixel rectangle by separate column and row amounts.

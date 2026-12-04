@@ -140,6 +140,16 @@ pub const Findings = struct {
 /// The most regions a comparison reports and a sheet accepts.
 pub const max_regions = 8;
 
+/// Returns the side that holds the only box of a one-sided kind, as
+/// `Region.kind` classifies it, or null for a changed region.
+pub fn soleSide(kind: Kind) ?Side {
+    return switch (kind) {
+        .inserted => .after,
+        .removed => .before,
+        else => null,
+    };
+}
+
 /// Accepts a box of whole, non-negative pixel coordinates with a positive
 /// area that lies within an image of the given size and within max_extent,
 /// so each converts exactly to usize. NaN fails every test.
@@ -176,6 +186,19 @@ test "region selects its side, derives its kind, and edge-touching boxes do not 
     try std.testing.expectEqual(Kind.removed, (Region{ .before = here }).kind());
     try std.testing.expectEqual(Kind.changed, (Region{ .before = here, .after = next }).kind());
     try std.testing.expectEqual(@as(f64, 0), here.overlap(next));
+}
+
+test "a one-sided region's kind gives back the side that holds its box" {
+    const here = Box.fromPixels(1, 2, 3, 4);
+    for (std.enums.values(Side)) |side| {
+        var region: Region = .{};
+        switch (side) {
+            .before => region.before = here,
+            .after => region.after = here,
+        }
+        try std.testing.expectEqual(@as(?Side, side), soleSide(region.kind()));
+    }
+    try std.testing.expectEqual(@as(?Side, null), soleSide((Region{ .before = here, .after = here }).kind()));
 }
 
 test "caller regions need whole boxes inside their image and a number" {
