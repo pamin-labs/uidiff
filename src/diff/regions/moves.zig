@@ -79,8 +79,9 @@ fn moveBox(rows: value.RowRange, columns: value.ColumnRange) Box {
 // band. The edit still explains a short shift whose rows it mostly overlaps.
 fn mostlyCovers(box: Box, move_box: Box, slack: f64) bool {
     if (!sharesColumns(box, move_box)) return false;
-    const grown: Box = .{ .x = box.x, .y = box.y - slack, .width = box.width, .height = box.height + 2 * slack };
-    return 2 * value.overlapAlong(.row, grown, move_box) > move_box.height;
+    // Not overlapAlong on a grown box: its bottom rounds differently from bottom + slack.
+    const overlap = @min(move_box.bottom(), box.bottom() + slack) - @max(move_box.y, box.y - slack);
+    return 2 * overlap > move_box.height;
 }
 
 fn covers(box: Box, move_box: Box, slack: f64) bool {
