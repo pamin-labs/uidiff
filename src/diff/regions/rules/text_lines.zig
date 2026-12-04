@@ -26,12 +26,9 @@ pub fn sameLine(a: Region, b: Region, pair: value.Pair, max_height: f64) bool {
 }
 
 fn betweenDividers(pair: value.Pair, before_a: Box, before_b: Box, after_a: Box, after_b: Box) bool {
-    const start = @max(@min(before_a.right(), before_b.right()), @min(after_a.right(), after_b.right()));
-    const end = @min(@max(before_a.x, before_b.x), @max(after_a.x, after_b.x));
-    if (start >= end) return false;
     // Boxes come from the collector and are within each validated image.
-    const left: usize = @max(1, @as(usize, device.index(start)));
-    const right: usize = device.index(end);
+    const first, const right = value.extentsIntersect(columnsBetween(before_a, before_b), columnsBetween(after_a, after_b)) orelse return false;
+    const left = @max(1, first);
     if (left >= right) return false;
     // Collector boxes are whole pixels, so their union converts exactly.
     const lines_area = device.wholePixels(Box.unite(Box.unite(before_a, before_b), Box.unite(after_a, after_b)).?);
@@ -53,6 +50,12 @@ fn betweenDividers(pair: value.Pair, before_a: Box, before_b: Box, after_a: Box,
         } else return true;
     }
     return false;
+}
+
+/// The columns between two boxes on one line, as a first index and an
+/// exclusive end; the first is at or past the end when they touch or overlap.
+fn columnsBetween(a: Box, b: Box) [2]usize {
+    return .{ device.index(@min(a.right(), b.right())), device.index(@max(a.x, b.x)) };
 }
 
 fn lineNeighbors(a: Box, b: Box, max_height: f64) bool {

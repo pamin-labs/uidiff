@@ -64,13 +64,14 @@ fn labelTransfer(pair: value.Pair, label: Box, a: Box, b: Box, background: value
 }
 
 fn labelInk(image: Image, label: Box, indicator: Box, background: value.Pixel) value.Pixel {
-    const x: usize = device.index(@max(indicator.x, label.x));
-    const right: usize = device.index(@min(indicator.right(), label.right()));
+    const label_area = device.wholePixels(label);
+    const x, const right = value.extentsIntersect(
+        value.Axis.column.extent(device.wholePixels(indicator)),
+        value.Axis.column.extent(label_area),
+    ) orelse return background;
     var ink = background;
     var contrast: f32 = 0;
-    if (x >= right) return ink;
     const columns: value.ColumnRange = .{ .x = x, .width = right - x };
-    const label_area = device.wholePixels(label);
     for (label_area.y..label_area.bottom()) |y| {
         for (image.rowRun(y, columns)) |p| {
             const distance = scrim.toneDistance(p, background);

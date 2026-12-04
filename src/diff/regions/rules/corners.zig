@@ -130,11 +130,10 @@ fn rail(pair: value.Pair, start: Box, end: Box, direction: RailDirection, max_ra
     const rail_start = device.index(along.extent(start)[1]);
     const rail_end = device.index(along.extent(end)[0]);
     if (rail_start >= rail_end or @as(f64, @floatFromInt(rail_end - rail_start)) > max_rail) return false;
-    const start_first, const start_end = across.extent(start);
-    const end_first, const end_end = across.extent(end);
-    const shared_first = device.index(@max(start_first, end_first));
-    const shared_end = device.index(@min(start_end, end_end));
-    if (shared_first >= shared_end) return false;
+    const shared_first, const shared_end = value.extentsIntersect(
+        across.extent(device.wholePixels(start)),
+        across.extent(device.wholePixels(end)),
+    ) orelse return false;
     const line_count = switch (across) {
         .row => pair.before.height,
         .column => pair.before.width,
