@@ -32,9 +32,6 @@ pub const drawBadge = draw.drawBadge;
 /// Whether the gutter carries an alignment ribbon.
 pub const Gutter = enum { plain, ribbons };
 
-/// A pane's left or right side.
-const Flank = enum { left, right };
-
 /// The sheet layout overview badges are placed in.
 const OverviewLayout = struct {
     panes: geometry.SideRects,
@@ -178,7 +175,7 @@ fn placeOverview(details: []Detail, storage: []SheetRect, pair: value.Pair, layo
 // The flank of a side's pane that faces the gutter between side-by-side
 // panes, so its outside lane ends at the other pane; null on a panoramic
 // sheet. The other flank's lane reaches the sheet's edge.
-fn gutterFlank(arrangement: geometry.Arrangement, side: value.Side) ?Flank {
+fn gutterFlank(arrangement: geometry.Arrangement, side: value.Side) ?value.Flank {
     if (arrangement == .panoramic) return null;
     return switch (side) {
         .before => .right,

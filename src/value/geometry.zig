@@ -140,6 +140,10 @@ pub const Side = enum {
     }
 };
 
+/// The left or right flank of an outline or a pane; `Side` names before
+/// and after.
+pub const Flank = enum { left, right };
+
 /// The index a search or probe moves along: a column (x) or a row (y).
 pub const Axis = enum {
     row,
