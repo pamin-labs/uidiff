@@ -91,8 +91,8 @@ pub fn apply(pass: *Pass, storage: []candidate.Candidate, count: usize) usize {
 noinline fn commonCard(a: Region, b: Region, pair: value.Pair, scale: value.Scale) ?Box {
     const box_a = candidate.stationaryBox(a) orelse return null;
     const box_b = candidate.stationaryBox(b) orelse return null;
-    const overlap = device.overlapAlong(.column, box_a, box_b);
-    const gap_px = -device.overlapAlong(.row, box_a, box_b);
+    const overlap = value.overlapAlong(.column, box_a, box_b);
+    const gap_px = -value.overlapAlong(.row, box_a, box_b);
     if (overlap <= 0 or gap_px < 0 or gap_px > scale.toDevice(stack_gap)) return null;
     const ink = Box.unite(box_a, box_b).?;
     const max_height = scale.toDevice(compact_card_height);
@@ -129,12 +129,12 @@ fn stacked(a: Region, b: Region, pair: value.Pair, max_gap_px: f64) bool {
     const box_a = a.before orelse a.after orelse return false;
     const box_b = b.before orelse b.after orelse return false;
     const image = if (kind == .removed) pair.before else pair.after;
-    const shared = device.overlapAlong(.column, box_a, box_b);
+    const shared = value.overlapAlong(.column, box_a, box_b);
     if (shared < stack_overlap * @min(box_a.width, box_b.width)) return false;
-    const upper, const lower = if (box_a.y <= box_b.y) .{ box_a, box_b } else .{ box_b, box_a };
-    const gap_px = lower.y - upper.bottom();
+    const gap_px = -value.overlapAlong(.row, box_a, box_b);
     if (gap_px > max_gap_px) return false;
     if (gap_px <= 0) return true;
+    const upper, const lower = if (box_a.y <= box_b.y) .{ box_a, box_b } else .{ box_b, box_a };
     // The collector has already bounded these whole pixel boxes to their
     // image, so their union converts exactly.
     const columns = pixel.columnsOf(device.wholePixels(Box.unite(box_a, box_b).?));

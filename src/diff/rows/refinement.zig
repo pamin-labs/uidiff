@@ -136,12 +136,7 @@ fn refineMixedPaths(sample: band.Sample, scroll_px: usize, bands: []band.Band) v
         if (first.mode != .regular or second.mode != .regular or first.paired() < min_mixed_anchor_rows) continue;
         if (!second.abuts(next)) continue;
         if (next.paired() < min_mixed_anchor_rows) continue;
-        const gap: band.Band = .{
-            .before = first.before,
-            .after = first.after,
-            .removed = next.before - first.before,
-            .inserted = next.after - first.after,
-        };
+        const gap: band.Band = .between(first.before, first.after, next.before, next.after);
         if (gap.surplusSide() == .after) {
             if (first.removed <= first.inserted or second.removed != 0) continue;
         } else if (first.inserted <= first.removed or second.inserted != 0) continue;

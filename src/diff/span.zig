@@ -47,9 +47,10 @@ pub fn collect(allocator: Allocator, evidence: *Evidence, scope: Scope) Allocato
             while (true) {
                 const local: Scope = .{ .pair = scope.pair, .span = part.span, .limits = scope.limits, .lane = part.lane, .part = .group };
                 // A strip as narrow as the replacement gap may be only the
-                // edge of a card. Give it the same positional comparison as
-                // a stationary group unless the whole span explains a move.
-                const local_aligned = if (widerThanLimit(scope.limits.local_px, part))
+                // edge of a card, and a flat group has no motion of its own.
+                // Give both positional comparison unless the whole span
+                // explains a move.
+                const local_aligned = if (alignsAlone(scope.limits.local_px, scope.pair, part))
                     try workspace.alignScope(allocator, local)
                 else
                     null;
@@ -119,8 +120,31 @@ fn flatColumn(pair: value.Pair, group: columns.Group) bool {
     return pixel.uniformRows(pair.before, group.span) or pixel.uniformRows(pair.after, group.span);
 }
 
+// A group takes its own alignment only when it is wider than the replacement
+// gap and not flat; otherwise it is compared by position.
+fn alignsAlone(local_px: usize, pair: value.Pair, group: columns.Group) bool {
+    return widerThanLimit(local_px, group) and !flatColumn(pair, group);
+}
+
 fn widerThanLimit(local_px: usize, group: columns.Group) bool {
     return group.span.width > local_px;
+}
+
+test "a flat or narrow group is compared by position, not aligned alone" {
+    const width = 8;
+    const height = 3;
+    const ink: value.Pixel = .{ 9, 9, 9, 255 };
+    const blank: [width * height]value.Pixel = @splat(.{ 255, 255, 255, 255 });
+    var inked = blank;
+    inked[width + 1] = ink;
+    const flat: value.Image = .{ .width = width, .height = height, .pixels = &blank };
+    const varied: value.Image = .{ .width = width, .height = height, .pixels = &inked };
+    const wide: columns.Group = .{ .span = .{ .x = 0, .width = width }, .lane = .{ .x = 0, .width = width } };
+    const narrow: columns.Group = .{ .span = .{ .x = 0, .width = 2 }, .lane = .{ .x = 0, .width = 2 } };
+    try std.testing.expect(alignsAlone(2, .{ .before = varied, .after = varied }, wide));
+    try std.testing.expect(!alignsAlone(2, .{ .before = flat, .after = varied }, wide));
+    try std.testing.expect(!alignsAlone(2, .{ .before = varied, .after = flat }, wide));
+    try std.testing.expect(!alignsAlone(2, .{ .before = varied, .after = varied }, narrow));
 }
 
 test "any group tests the first group and the rest without advancing the partition" {

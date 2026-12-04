@@ -69,11 +69,9 @@ pub fn alignKeys(allocator: Allocator, scope: Scope, row_keys: band.KeyPair, ban
     std.debug.assert(after_keys.len == scope.pair.after.height);
     std.debug.assert(bands.len > before_keys.len + after_keys.len);
     std.debug.assert(filtered.len >= before_keys.len + after_keys.len);
-    if (scope.part == .group and (std.mem.allEqual(u64, before_keys, before_keys[0]) or
-        std.mem.allEqual(u64, after_keys, after_keys[0]))) return null;
     // A compact change is local motion, even if re-pairing its two edges
     // happens to match a few rows at a different offset.
-    const narrow_view = (scope.part == .group or before_keys.len == after_keys.len) and scope.span.width <= scope.limits.local_px;
+    const narrow_view = before_keys.len == after_keys.len and scope.span.width <= scope.limits.local_px;
     const growing_column = scope.part == .group and before_keys.len != after_keys.len;
     if (narrow_view or growing_column) {
         const paired = @min(before_keys.len, after_keys.len);

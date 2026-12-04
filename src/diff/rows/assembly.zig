@@ -55,7 +55,7 @@ pub fn buildBands(row_keys: *const band.KeyPair, bounds: band.Bounds, anchors: A
         }
         const past_anchors = i == count;
         const m = if (past_anchors) band.Match{ .before = before.len, .after = after.len, .height = 0 } else content[i];
-        const unmatched: band.Band = .{ .before = before_y, .after = after_y, .removed = m.before - before_y, .inserted = m.after - after_y };
+        const unmatched: band.Band = .between(before_y, after_y, m.before, m.after);
         const removed = unmatched.removed;
         const inserted = unmatched.inserted;
         const paired = unmatched.paired();
@@ -111,11 +111,11 @@ pub fn buildBands(row_keys: *const band.KeyPair, bounds: band.Bounds, anchors: A
             for (gap) |row| {
                 const match_before_y = m.before - removed + row.before;
                 const match_after_y = m.after - inserted + row.after;
-                band.append(bands, &len, .{ .before = before_y, .after = after_y, .removed = match_before_y - before_y, .inserted = match_after_y - after_y });
+                band.append(bands, &len, .between(before_y, after_y, match_before_y, match_after_y));
                 before_y = match_before_y + 1;
                 after_y = match_after_y + 1;
             }
-            band.append(bands, &len, .{ .before = before_y, .after = after_y, .removed = m.before - before_y, .inserted = m.after - after_y });
+            band.append(bands, &len, .between(before_y, after_y, m.before, m.after));
             if (shift != 0) {
                 const side = unmatched.surplusSide();
                 chrome.tagSpacing(bands[first_band..len], row_keys.get(side), backgrounds.get(side), side);
@@ -165,9 +165,8 @@ fn sameLanding(before: band.Keys, after: band.Keys, sample: *const band.Sample, 
 }
 
 fn shortDetour(next: band.Match, before_y: usize, after_y: usize, scroll_px: usize) bool {
-    const removed = next.before - before_y;
-    const inserted = next.after - after_y;
-    const shift = value.shift(removed, inserted);
+    const detour: band.Band = .between(before_y, after_y, next.before, next.after);
+    const shift = value.shift(detour.removed, detour.inserted);
     // A returned shift can still be a real insertion and deletion.
     // Fold only shifts small enough to be alternate matches for one stroke.
     return shift != 0 and (before_y != after_y or shift <= @max(min_detour_rows, detour_scroll_multiplier * scroll_px));
@@ -177,10 +176,9 @@ fn shortDetour(next: band.Match, before_y: usize, after_y: usize, scroll_px: usi
 // more than once. Compare the covered rows together if the shift resumes.
 fn replacementEnd(anchors: []const band.Match, before_y: usize, after_y: usize, replacement_rows: usize) ?usize {
     for (anchors, 0..) |anchor, i| {
-        const removed = anchor.before - before_y;
-        const inserted = anchor.after - after_y;
-        if (@max(removed, inserted) > replacement_rows) break;
-        if (removed == inserted) return i;
+        const covered: band.Band = .between(before_y, after_y, anchor.before, anchor.after);
+        if (@max(covered.removed, covered.inserted) > replacement_rows) break;
+        if (covered.removed == covered.inserted) return i;
     }
     return null;
 }

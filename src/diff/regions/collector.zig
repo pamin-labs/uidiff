@@ -197,8 +197,7 @@ fn minPixels(before: Size, after: Size) usize {
 fn nearby(a: ?Box, b: ?Box, gap_px: f64) bool {
     const box_a = a orelse return false;
     const box_b = b orelse return false;
-    return box_a.x <= box_b.right() + gap_px and box_b.x <= box_a.right() + gap_px and
-        box_a.y <= box_b.bottom() + gap_px and box_b.y <= box_a.bottom() + gap_px;
+    return value.overlapAlong(.column, box_a, box_b) >= -gap_px and value.overlapAlong(.row, box_a, box_b) >= -gap_px;
 }
 
 test "a gap between an insertion and a recolor separates their boxes" {
