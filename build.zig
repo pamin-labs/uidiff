@@ -282,7 +282,7 @@ fn addTests(b: *Build, checked: CheckedBuild, install_cli: *Build.Step.InstallAr
     }
     // Zig runs only the root module's tests, so codec_memory, a named module
     // with tests, is a test root of its own. It sets no mode, so its tests
-    // run in Debug.
+    // run in Debug; like the runners above, a -Dtest-filter run skips it.
     step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = decoders.memory })).step);
     for (source_tests) |source| {
         const run = b.addRunArtifact(b.addTest(.{ .root_module = b.createModule(.{
