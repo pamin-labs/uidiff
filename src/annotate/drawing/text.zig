@@ -57,14 +57,16 @@ pub const Glyph = struct {
     top: u8,
     width: u8,
     height: u8,
-    /// Coverage samples row by row, two per byte, low nibble first.
+    /// Coverage samples row by row, samples_per_byte to a byte, lowest bits
+    /// first.
     coverage: [*]const u8,
 
     /// Returns the coverage at column gx of row gy, from 0 to max_alpha.
     pub fn alpha(self: Glyph, gx: usize, gy: usize) u8 {
         const sample = gy * self.width + gx;
-        const byte = self.coverage[@divFloor(sample, 2)];
-        return if (sample % 2 == 0) byte & max_alpha else byte >> coverage_bits;
+        const byte = self.coverage[@divFloor(sample, samples_per_byte)];
+        const shift: std.math.Log2Int(u8) = @intCast((sample % samples_per_byte) * coverage_bits);
+        return (byte >> shift) & max_alpha;
     }
 };
 
@@ -110,6 +112,9 @@ const coverage_bits = 4;
 
 /// Full coverage: a glyph pixel of this alpha is drawn in its color alone.
 pub const max_alpha = (1 << coverage_bits) - 1;
+
+/// Coverage samples packed into one atlas byte.
+const samples_per_byte = @divExact(@bitSizeOf(u8), coverage_bits);
 
 /// Face of focus captions and absent-side notices, drawn at
 /// geometry.caption_size.
@@ -177,7 +182,7 @@ fn parseFace(comptime table: []const u8) ParsedFace {
         if (offset == fallback and c != '?') continue;
         const found = table[font_index_bytes + offset ..];
         const advance, const bearing, const top, const width, const height = found[0..glyph_header_bytes].*;
-        const bytes = @divCeil(@as(usize, width) * height, 2);
+        const bytes = @divCeil(@as(usize, width) * height, samples_per_byte);
         if (advance == 0) @compileError("an atlas glyph has no advance");
         if (found.len < glyph_header_bytes + bytes) @compileError("glyph coverage runs past the atlas");
         var start: [2]u8 = undefined;
