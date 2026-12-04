@@ -3,7 +3,6 @@
 const std = @import("std");
 const candidate = @import("../candidate.zig");
 const collector = @import("../collector.zig");
-const cards = @import("../../cards.zig");
 const device = @import("device.zig");
 const pixel = @import("../../pixel.zig");
 const Pass = @import("pass.zig").Pass;
@@ -180,7 +179,7 @@ fn beyond(first: usize, end: usize, limit: usize, at: RailEnd) ?usize {
     };
 }
 
-fn railTurns(image: Image, corner_box: Box, y: usize, ink: value.Pixel, flank: cards.Flank, exterior: RailEnd) bool {
+fn railTurns(image: Image, corner_box: Box, y: usize, ink: value.Pixel, flank: value.Flank, exterior: RailEnd) bool {
     const area = device.wholePixels(corner_box);
     const left = area.x;
     const right = area.right();

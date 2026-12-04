@@ -32,9 +32,6 @@ pub const drawBadge = draw.drawBadge;
 /// Whether the gutter carries an alignment ribbon.
 pub const Gutter = enum { plain, ribbons };
 
-/// A pane's left or right side.
-const Flank = enum { left, right };
-
 /// The sheet layout overview badges are placed in.
 const OverviewLayout = struct {
     panes: geometry.SideRects,
@@ -76,13 +73,6 @@ pub fn focusHeaderReach(pane_layout: PaneLayout) usize {
     return badgeDiameter(pane_layout);
 }
 
-/// Returns the space a badge keeps from a pane's edge, which is nonzero only
-/// when a pane is thinner than an overview badge.
-pub fn thinPaneClearance(panes: geometry.SideRects, pane_layout: PaneLayout) usize {
-    const thin = @min(panes.get(.before).width, panes.get(.after).width) < overviewDiameter(pane_layout);
-    return if (thin) pane_layout.toSheet(thin_badge_gap) else 0;
-}
-
 /// Moves the panes and widens the sheet so an overview badge beside a
 /// pane's edge has an outside lane wide enough for it and its clearance.
 pub fn reserveLanes(panes: *geometry.SideRects, size: *value.Size, pane_layout: PaneLayout, pair: value.Pair, regions: []const Region) void {
@@ -99,10 +89,10 @@ pub fn reserveLanes(panes: *geometry.SideRects, size: *value.Size, pane_layout: 
             const mark = geometry.offsetMark(geometry.sourceRect(box), pane, image.size()) orelse continue;
             const near_left = mark.x - pane.x < diameter;
             const near_right = pane.right() - mark.right() < diameter;
-            const gutter = gutterFlank(pane_layout.arrangement, side);
-            left = left or (near_left and gutter != .left);
-            right = right or (near_right and gutter != .right);
-            middle = middle or (near_left and gutter == .left) or (near_right and gutter == .right);
+            const gutter_flank = gutterFlank(pane_layout.arrangement, side);
+            left = left or (near_left and gutter_flank != .left);
+            right = right or (near_right and gutter_flank != .right);
+            middle = middle or (near_left and gutter_flank == .left) or (near_right and gutter_flank == .right);
         }
     }
     if (left) {
@@ -145,9 +135,9 @@ fn placeOverview(details: []Detail, storage: []SheetRect, pair: value.Pair, layo
     for (layout.panes.values, std.enums.values(value.Side)) |pane, side| {
         const image = pair.get(side);
         const crop = geometry.paneCrop(image.size(), pane);
-        const gutter = gutterFlank(layout.pane_layout.arrangement, side);
-        const left_edge = @min(pane.x, clearance + if (gutter == .left) layout.panes.get(.before).right() else 0);
-        const right_edge = @max(pane.right(), (if (gutter == .right) layout.panes.get(.after).x else layout.size.width) -| clearance);
+        const gutter_flank = gutterFlank(layout.pane_layout.arrangement, side);
+        const left_edge = @min(pane.x, clearance + if (gutter_flank == .left) layout.panes.get(.before).right() else 0);
+        const right_edge = @max(pane.right(), (if (gutter_flank == .right) layout.panes.get(.after).x else layout.size.width) -| clearance);
         const inner_left = pane.x -| clearance;
         const inner_right = @min(right_edge, pane.right() + clearance);
         const lower_edge = if (layout.pane_layout.arrangement == .panoramic and side == .before) layout.panes.get(.after).y - reach else geometry.panesEnd(layout.panes);
@@ -175,10 +165,17 @@ fn placeOverview(details: []Detail, storage: []SheetRect, pair: value.Pair, layo
     }
 }
 
+/// Returns the space a badge keeps from a pane's edge, which is nonzero only
+/// when a pane is thinner than an overview badge.
+fn thinPaneClearance(panes: geometry.SideRects, pane_layout: PaneLayout) usize {
+    const thin = @min(panes.get(.before).width, panes.get(.after).width) < overviewDiameter(pane_layout);
+    return if (thin) pane_layout.toSheet(thin_badge_gap) else 0;
+}
+
 // The flank of a side's pane that faces the gutter between side-by-side
 // panes, so its outside lane ends at the other pane; null on a panoramic
 // sheet. The other flank's lane reaches the sheet's edge.
-fn gutterFlank(arrangement: geometry.Arrangement, side: value.Side) ?Flank {
+fn gutterFlank(arrangement: geometry.Arrangement, side: value.Side) ?value.Flank {
     if (arrangement == .panoramic) return null;
     return switch (side) {
         .before => .right,
