@@ -149,8 +149,7 @@ pub fn checksumsMatch(bytes: []const u8) bool {
     while (true) {
         const start = chunks.remaining;
         const chunk = chunks.next() orelse return chunks.remaining.len == 0;
-        const checksum_offset = chunk_prefix + chunk.data.len;
-        if (std.hash.Crc32.hash(start[@sizeOf(u32)..checksum_offset]) != readU32(start, checksum_offset)) return false;
+        if (chunkCrc(start, chunk.data.len) != readU32(start, chunk_prefix + chunk.data.len)) return false;
     }
 }
 
@@ -158,8 +157,7 @@ pub fn checksumsMatch(bytes: []const u8) bool {
 /// a test or fixture that patches a header.
 pub fn rewriteHeader(bytes: *[header_end]u8, fields: Ihdr) void {
     bytes[dimensions_offset..header_bytes].* = fields.data();
-    const checked = bytes[signature.len + @sizeOf(u32) .. header_bytes];
-    std.mem.writeInt(u32, bytes[header_bytes..header_end], std.hash.Crc32.hash(checked), .big);
+    std.mem.writeInt(u32, bytes[header_bytes..header_end], chunkCrc(bytes[signature.len..], header_data_bytes), .big);
 }
 
 /// A filtered row's bytes: the filter byte and the row's samples.
@@ -173,6 +171,12 @@ pub fn paeth(a: i16, b: i16, c: i16) i16 {
     const top = @abs(a - c);
     const corner = @abs(a + b - c - c);
     return if (left <= @min(top, corner)) a else if (top <= corner) b else c;
+}
+
+/// Returns the CRC a chunk stores after its data: over its type and data,
+/// from a chunk that starts at its length field.
+fn chunkCrc(framed: []const u8, data_len: usize) u32 {
+    return std.hash.Crc32.hash(framed[@sizeOf(u32) .. chunk_prefix + data_len]);
 }
 
 /// Writes the width and height fields of an IHDR.
