@@ -109,8 +109,7 @@ fn maskBackdrop(before: SampledRaster, after: SampledRaster, before_row: []const
 }
 
 fn changedLanes(before: SampledRaster, after: SampledRaster, before_row: []const Pixel, after_row: []const Pixel, old: @Vector(lanes, u32), new: @Vector(lanes, u32), equal: @Vector(lanes, bool), x: usize, y: usize, policy: change.EdgePolicy, cells: *LaneCells) bool {
-    const fully_opaque = (channelInt(lanes, old, 3) & channelInt(lanes, new, 3)) == @as(@Vector(lanes, u32), @splat(255));
-    if (@reduce(.And, selectBool(lanes, equal, fully_opaque))) {
+    if (@reduce(.And, selectBool(lanes, equal, value.opaqueLanes(old & new)))) {
         const r = channel(lanes, old, 0) - channel(lanes, new, 0);
         const g = channel(lanes, old, 1) - channel(lanes, new, 1);
         const blue = channel(lanes, old, 2) - channel(lanes, new, 2);
