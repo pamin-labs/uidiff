@@ -14,6 +14,12 @@ pub fn fromC(width: c_int, height: c_int) value.Image.Invalid!value.Size {
     };
 }
 
+/// Returns a probed size's pixel count, refusing an empty axis as invalid
+/// and any other size without a pixel count as too large.
+pub fn pixelCount(size: value.Size) (value.Image.Invalid || error{ImageTooLarge})!usize {
+    return size.pixelCount() orelse if (size.width == 0 or size.height == 0) error.InvalidImage else error.ImageTooLarge;
+}
+
 /// The bytes of a probed size's RGBA8 pixels. Assumes that the size has a
 /// pixel count, which the codec registry checked before any decoder runs.
 pub fn pixelBytes(size: value.Size) usize {

@@ -60,13 +60,20 @@ test "PNG header rejects oversized dimensions before pixel data is needed" {
     }
 }
 
-test "a JPEG frame with representable dimensions over the pixel cap is refused" {
+test "a JPEG frame outside the image limits is refused" {
     // SOI and a baseline SOF with representable 16-bit dimensions.
     var header = "\xff\xd8\xff\xc0\x00\x0b\x08\x00\x00\x00\x00\x01\x01\x11\x00".*;
-    const height = std.math.maxInt(u16);
-    std.mem.writeInt(u16, header[7..9], height, .big);
-    std.mem.writeInt(u16, header[9..11], @intCast(@divFloor(uidiff.max_pixels, height) + 1), .big);
-    try testing.expectError(error.ImageTooLarge, uidiff.decode(testing.allocator, &header, uidiff.max_decode_bytes));
+    const tall = std.math.maxInt(u16);
+    const cases = [_]struct { width: u16, height: u16, expected: uidiff.DecodeError }{
+        .{ .width = @intCast(@divFloor(uidiff.max_pixels, tall) + 1), .height = tall, .expected = error.ImageTooLarge },
+        .{ .width = 0, .height = 1, .expected = error.InvalidImage },
+        .{ .width = 1, .height = 0, .expected = error.InvalidImage },
+    };
+    for (cases) |case| {
+        std.mem.writeInt(u16, header[7..9], case.height, .big);
+        std.mem.writeInt(u16, header[9..11], case.width, .big);
+        try testing.expectError(case.expected, uidiff.decode(testing.allocator, &header, uidiff.max_decode_bytes));
+    }
 }
 
 test "a 16-bit header past the decode budget is refused before decoding" {
