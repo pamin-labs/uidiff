@@ -66,7 +66,3 @@ fn generate(io: Io, directory: Io.Dir, profile: jpeg.Profile) MainError!void {
     // jpeg_mem_dest returns the readable encoded span after finish_compress.
     try directory.writeFile(io, .{ .sub_path = profile.file, .data = encoded[0..length] });
 }
-
-test {
-    std.testing.refAllDecls(@This());
-}

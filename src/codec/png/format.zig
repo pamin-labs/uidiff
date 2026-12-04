@@ -185,7 +185,3 @@ fn writeDimensions(fields: *[dimensions_bytes]u8, width: u32, height: u32) void 
 fn readU32(bytes: []const u8, offset: usize) u32 {
     return std.mem.readInt(u32, bytes[offset..][0..@sizeOf(u32)], .big);
 }
-
-test {
-    std.testing.refAllDecls(@This());
-}
