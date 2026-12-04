@@ -1,5 +1,7 @@
 //! Checks the layout named in AGENTS.md, the import direction between layers
 //! and which files may reach named modules, all read from AGENTS.md's tables.
+//! The same pass over each file refuses `@setRuntimeSafety` with anything
+//! but `true` under `src/`.
 const std = @import("std");
 const files = @import("files.zig");
 const testing = std.testing;
