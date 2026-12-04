@@ -20,20 +20,24 @@ FONT_URL = (
 )
 FONT_SHA256 = "3b031aa4216174205bd8471f88a49b91f093169e9e87bd5262242bc5967fe2e3"
 OUTPUT = Path(__file__).resolve().parents[1] / "src/annotate/drawing/font-ascii.bin"
-ATLAS_SHA256 = "89db506d98b89a4033006923a2aa0293ec3714bc75373e732a88d44a4e0f5cf1"
+ATLAS_SHA256 = "108909447de90437d92992a179320e94e8e4b77eb5bf7cc8a024a6e24240eb3e"
 
 
 def metrics():
     text = OUTPUT.with_name("text.zig").read_text()
-    names = ("regular_em", "regular_height", "bold_em", "bold_height", "ascii_first", "ascii_last")
+    names = ("regular_em", "regular_height", "bold_em", "bold_height", "ascii_first", "ascii_last", "coverage_bits")
     return tuple(int(re.search(rf"^const {name} = ([0-9]+);$", text, re.M).group(1)) for name in names)
 
 
-def atlas(source, size, height, weight, labels, first, last):
+def atlas(source, size, height, weight, labels, first, last, bits):
     from PIL import Image, ImageDraw, ImageFont
     font = ImageFont.truetype(io.BytesIO(source), size)
     axes = font.get_variation_axes()
     font.set_variation_by_axes([weight if axis["name"] == b"Weight" else axis["default"] for axis in axes])
+    # Each 8-bit sample rounds to the nearest coverage level. A depth that
+    # divides 8 makes 255 a multiple of the top level, so the step is exact.
+    step = 255 // ((1 << bits) - 1)
+    per_byte = 8 // bits
     table = bytearray()
     glyphs = {}
     for glyph in sorted(set(labels + "?")):
@@ -42,12 +46,14 @@ def atlas(source, size, height, weight, labels, first, last):
         character = {"|": "·", "-": "–"}.get(glyph, glyph) if weight == 400 else glyph
         ImageDraw.Draw(raster).text((1, size), character, font=font, fill=255, anchor="ls")
         left, top, right, bottom = raster.getbbox() or (0, 0, 0, 0)
-        coverage = [(value + 8) // 17 for value in raster.crop((left, top, right, bottom)).getdata()]
-        if len(coverage) % 2:
-            coverage.append(0)
+        coverage = [(value + step // 2) // step for value in raster.crop((left, top, right, bottom)).getdata()]
+        coverage.extend([0] * (-len(coverage) % per_byte))
         glyphs[glyph] = len(table)
         table.extend((round(font.getlength(character)), left, top, right - left, bottom - top))
-        table.extend(low | high << 4 for low, high in zip(coverage[::2], coverage[1::2]))
+        table.extend(
+            sum(sample << bits * slot for slot, sample in enumerate(coverage[start : start + per_byte]))
+            for start in range(0, len(coverage), per_byte)
+        )
     indices = [glyphs.get(chr(code), glyphs["?"]) for code in range(first, last + 1)]
     return struct.pack(f"<{len(indices)}H", *indices) + table
 
@@ -74,9 +80,9 @@ def main():
             source = response.read()
     if hashlib.sha256(source).hexdigest() != FONT_SHA256:
         parser.error("the upstream font SHA-256 does not match")
-    regular_em, regular_height, bold_em, bold_height, first, last = layout
-    regular = atlas(source, regular_em, regular_height, 400, "changed inserted removed not on this side Before After | x 0123456789- scaled %", first, last)
-    bold = atlas(source, bold_em, bold_height, 700, "0123456789+- px, changes blocks moved down up Before After Changes up close Each change at full size", first, last)
+    regular_em, regular_height, bold_em, bold_height, first, last, bits = layout
+    regular = atlas(source, regular_em, regular_height, 400, "changed inserted removed not on this side Before After | x 0123456789- scaled %", first, last, bits)
+    bold = atlas(source, bold_em, bold_height, 700, "0123456789+- px, changes blocks moved down up Before After Changes up close Each change at full size", first, last, bits)
     output = struct.pack("<H", len(regular)) + regular + bold
     if args.verify_generated:
         if args.output.read_bytes() != output:
