@@ -38,7 +38,7 @@ pub fn classify(region: *Region, pair: value.Pair, scale: value.Scale) void {
     const viewport = device.viewport(pair) orelse return;
     const box = candidate.stationaryBox(region.*) orelse return;
     if (!std.meta.eql(box, viewport)) return;
-    const radius: usize = device.index(@min(scale.toDevice(scrim_shadow_radius), max_scrim_shadow_radius_px));
+    const radius = value.wholeDevice(scale, scrim_shadow_radius, max_scrim_shadow_radius_px);
     if (overlaid(pair, radius)) region.before = null else if (overlaid(value.reversePair(pair), radius)) region.after = null;
 }
 
