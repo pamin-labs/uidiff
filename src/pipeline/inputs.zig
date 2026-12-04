@@ -1,6 +1,7 @@
 //! Opens both inputs of one comparison, preflights the sheet, and decodes the
 //! pair, overlapping the two decodes when a worker is available.
 const std = @import("std");
+const value = @import("../value.zig");
 const codec = @import("../codec.zig");
 const annotate = @import("../annotate.zig");
 const types = @import("types.zig");
@@ -12,7 +13,15 @@ const Paths = types.Paths;
 const Diagnostics = types.Diagnostics;
 
 /// Both decoded images; each owns its pixels.
-pub const DecodedPair = struct { before: codec.Decoded, after: codec.Decoded };
+pub const DecodedPair = struct {
+    before: codec.Decoded,
+    after: codec.Decoded,
+
+    /// Borrows both images as the pair a comparison takes.
+    pub fn pair(self: *const DecodedPair) value.Pair {
+        return .{ .before = self.before.image, .after = self.after.image };
+    }
+};
 
 /// The opened inputs of one comparison; the caller of open closes them.
 /// after is null when no sheet was requested and after failed to open;
@@ -57,10 +66,10 @@ pub fn open(io: Io, allocator: Allocator, paths: Paths, budget_bytes: usize, dia
     return .{ .before = before, .after = after };
 }
 
-/// Decodes both inputs through shared, before on the caller while one
-/// worker decodes after, and reports a failure of before first.
-pub fn decode(io: Io, shared: *SharedAllocator, opened: Opened, paths: Paths, budget_bytes: usize, diagnostics: *Diagnostics) LoadError!DecodedPair {
-    const allocator = shared.backing;
+/// Decodes both inputs, before on the caller while one worker decodes after,
+/// both through shared, and reports a failure of before first. Without a
+/// worker, both decode in turn through allocator.
+pub fn decode(io: Io, allocator: Allocator, shared: *SharedAllocator, opened: Opened, paths: Paths, budget_bytes: usize, diagnostics: *Diagnostics) LoadError!DecodedPair {
     diagnostics.path = paths.before;
     const before_input = opened.before;
     const after_input = opened.after orelse

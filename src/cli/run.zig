@@ -70,7 +70,7 @@ fn answerAll(io: Io, blocks: *reuse.LargeBlocks, source: anytype, output: *Io.Wr
                 // run. Lines.ready answers true only when take needs no read
                 // that can fail, so this guards a future source.
                 defer current.deinit();
-                try answers.answer(current);
+                try answers.answer(io, current);
                 return err;
             };
             if (taken) {
@@ -79,7 +79,7 @@ fn answerAll(io: Io, blocks: *reuse.LargeBlocks, source: anytype, output: *Io.Wr
                 if (!spare.readsSheetOf(io, current)) loading = io.concurrent(Job.load, .{ spare, io, allocator }) catch null;
             } else ended = true;
         }
-        const answered = answers.answer(current);
+        const answered = answers.answer(io, current);
         current.deinit();
         if (loading) |*future| future.await(io);
         answered catch |err| {
