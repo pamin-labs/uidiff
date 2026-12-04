@@ -485,7 +485,7 @@ test "a column batch agrees with a column-by-column check in both directions" {
         if (random.boolean()) pixels[random.intRangeLessThan(usize, 0, height) * width + x] = palette.ink;
     }
     const cut: PixelRect = .{ .x = 0, .y = 5, .width = width, .height = 60 };
-    const trim = @divFloor(cut.height, edge_trim_divisor);
+    const top, const end = trimmedAcross(cut, .column);
     // The narrow image is read pixel by pixel, the wide one as vectors.
     for ([_]usize{ ColumnBatch.capacity - 9, width }) |image_width| {
         const image: Image = .{ .width = image_width, .height = height, .pixels = pixels[0 .. image_width * height] };
@@ -494,8 +494,8 @@ test "a column batch agrees with a column-by-column check in both directions" {
             for (0..image_width) |step| {
                 const at = if (walk == .lower) image_width - 1 - step else step;
                 var expected = true;
-                for (cut.y + trim + 1..cut.bottom() - trim) |y| {
-                    if (!value.samePixel(image.row(y)[at], image.row(cut.y + trim)[at])) expected = false;
+                for (top + 1..end) |y| {
+                    if (!value.samePixel(image.row(y)[at], image.row(top)[at])) expected = false;
                 }
                 try std.testing.expectEqual(expected, batch.uniform(image, cut, at, walk));
             }
