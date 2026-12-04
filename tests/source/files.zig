@@ -61,8 +61,59 @@ pub const ListError = Io.Dir.OpenError || Io.Dir.SelectiveWalker.Error || Alloca
 /// Failures reading or parsing a source file.
 pub const ParseError = Io.Dir.ReadFileAllocError || Allocator.Error || error{SyntaxError};
 
+/// Parses each Zig file under the roots in turn, or only those under one
+/// directory. Each source stays valid until the next call to next.
+pub const ZigSources = struct {
+    io: Io,
+    allocator: Allocator,
+    paths: []const []const u8,
+    /// A directory as inDirectory takes it, or null for every root.
+    directory: ?[]const u8,
+    index: usize = 0,
+    current: ?Source = null,
+
+    /// Lists the files to parse.
+    pub fn init(io: Io, allocator: Allocator, directory: ?[]const u8) ListError!ZigSources {
+        return .{ .io = io, .allocator = allocator, .paths = try listFiles(io, allocator), .directory = directory };
+    }
+
+    /// Releases the list and the last source.
+    pub fn deinit(self: *ZigSources) void {
+        self.release();
+        freeFiles(self.allocator, self.paths);
+        self.* = undefined;
+    }
+
+    /// Releases the previous source and parses the next Zig file, or
+    /// returns null past the last.
+    pub fn next(self: *ZigSources) ParseError!?*const Source {
+        self.release();
+        while (self.index < self.paths.len) {
+            const path = self.paths[self.index];
+            self.index += 1;
+            if (!isZig(path)) continue;
+            if (self.directory) |directory| if (!inDirectory(path, directory)) continue;
+            self.current = parse(self.io, self.allocator, path) catch |err| {
+                std.debug.print("{s}: {t}\n", .{ path, err });
+                return err;
+            };
+            return &self.current.?;
+        }
+        return null;
+    }
+
+    fn release(self: *ZigSources) void {
+        if (self.current) |*source| source.deinit(self.allocator);
+        self.current = null;
+    }
+};
+
 /// The directories every source test covers.
 pub const roots = [_][]const u8{ "src", "build", "bench", "tools", "tests", "npm", "scripts", "skills", ".github" };
+
+/// The path a source test's in-test case is parsed under, where the check
+/// does not read it.
+pub const case_path = "case.zig";
 
 /// The builtin that imports a file or module.
 const import_name = "@import";
@@ -108,12 +159,12 @@ pub fn parse(io: Io, allocator: Allocator, path: []const u8) ParseError!Source {
     return fromText(allocator, path, text);
 }
 
-/// Parses text the caller allocated; the source then owns it.
-pub fn fromText(allocator: Allocator, path: []const u8, text: [:0]const u8) ParseError!Source {
-    var tree = try Ast.parse(allocator, text, .{});
-    errdefer tree.deinit(allocator);
-    if (tree.errors.len != 0) return error.SyntaxError;
-    return .{ .path = try allocator.dupe(u8, path), .text = text, .tree = tree };
+/// Parses a copy of text, such as a test case's literal. Fails on a syntax
+/// error.
+pub fn fromLiteral(allocator: Allocator, path: []const u8, text: []const u8) ParseError!Source {
+    const copy = try allocator.dupeSentinel(u8, text, 0);
+    errdefer allocator.free(copy);
+    return fromText(allocator, path, copy);
 }
 
 /// Reports whether a path names a Zig file.
@@ -148,6 +199,15 @@ pub fn importLiteral(tree: *const Ast, node: Ast.Node.Index) ?[]const u8 {
 /// Tests whether a normalized source path belongs to a named directory.
 pub fn inDirectory(path: []const u8, directory: []const u8) bool {
     return std.mem.endsWith(u8, directory, "/") and std.mem.startsWith(u8, path, directory);
+}
+
+/// Parses text the caller allocated; the source then owns it. On an error
+/// the caller still owns the text.
+fn fromText(allocator: Allocator, path: []const u8, text: [:0]const u8) ParseError!Source {
+    var tree = try Ast.parse(allocator, text, .{});
+    errdefer tree.deinit(allocator);
+    if (tree.errors.len != 0) return error.SyntaxError;
+    return .{ .path = try allocator.dupe(u8, path), .text = text, .tree = tree };
 }
 
 test {

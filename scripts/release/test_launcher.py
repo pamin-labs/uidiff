@@ -2,7 +2,6 @@
 
 import json
 from pathlib import Path
-import platform
 import re
 import shutil
 import subprocess
@@ -11,9 +10,9 @@ from tempfile import TemporaryDirectory
 import zipfile
 
 from package import (
-    CHECKSUMS, DOWNLOADS, FORMULA_ASSET, INSTALLERS, LATEST, LAUNCHER, NATIVE_ENTRY, NOTICES, NPM_PACKAGE, PROGRAM,
-    README, ROOT, TARGETS, VERSION_PATTERN, ZON, digest, finalize, mirror, tag_path, tagged_dir, with_version,
-    npm_packages, pack, version,
+    CHECKSUMS, DOWNLOADS, FORMULA_ASSET, HOST_MACHINES, HOST_SYSTEMS, INSTALLERS, LATEST, LAUNCHER, NATIVE_ENTRY,
+    NOTICES, NPM_PACKAGE, PROGRAM, README, ROOT, TARGETS, VERSION_PATTERN, Target, ZON, digest, finalize, mirror,
+    tag_path, tagged_dir, with_version, npm_packages, pack, version,
 )
 
 
@@ -39,16 +38,17 @@ def check_installers():
         "$versionPattern": VERSION_PATTERN,
     })
 
-    # OS and CPU spellings on the left come from uname and .NET.
-    systems = {"macos": "Darwin", "linux": "Linux"}
-    machines = {"aarch64": "arm64|aarch64", "x86_64": "x86_64|amd64"}
+    # .NET's CPU spellings; uname's come from package.py.
     dotnet = {"aarch64": "Arm64", "x86_64": "X64"}
     shell_os = re.findall(r"^\s*(\w+)\) os=(\w+) ;;$", shell, re.M)
     shell_arch = re.findall(r"^\s*([\w|]+)\) arch=(\w+) ;;$", shell, re.M)
     windows_arch = re.findall(r"^\s*(\w+) \{ '(\w+)' }$", powershell, re.M)
-    assert sorted(shell_os) == sorted({(systems[t.os], t.os) for t in posix}), "install.sh: OS mappings differ"
-    assert sorted(shell_arch) == sorted({(machines[t.zig.split("-")[0]], t.arch) for t in posix}), "install.sh: CPU mappings differ"
-    assert sorted(windows_arch) == sorted({(dotnet[t.zig.split("-")[0]], t.arch) for t in windows}), "install.ps1: CPU mappings differ"
+    assert sorted(shell_os) == sorted({(HOST_SYSTEMS[t.os], t.os) for t in posix}), "install.sh: OS mappings differ"
+    # Each install.sh pattern is compared as a set of names, in any order.
+    assert sorted((tuple(sorted(names.split("|"))), arch) for names, arch in shell_arch) == sorted(
+        {(tuple(sorted(HOST_MACHINES[t.cpu])), t.arch) for t in posix}
+    ), "install.sh: CPU mappings differ"
+    assert sorted(windows_arch) == sorted({(dotnet[t.cpu], t.arch) for t in windows}), "install.ps1: CPU mappings differ"
     assert {(t.os, t.arch) for t in posix} == {(os, arch) for _, os in shell_os for _, arch in shell_arch}, "install.sh: target matrix differs"
 
 
@@ -127,11 +127,7 @@ def check_with_version():
 def main():
     check_installers()
     check_with_version()
-    dist_os = {"Darwin": "macos", "Linux": "linux", "Windows": "windows"}[platform.system()]
-    arch = {"x86_64": "x64", "amd64": "x64", "aarch64": "arm64", "arm64": "arm64"}[
-        platform.machine().lower()
-    ]
-    host = next(target for target in TARGETS if (target.os, target.arch) == (dist_os, arch))
+    host = Target.host()
     release_version = version()
 
     with TemporaryDirectory(prefix="uidiff-launcher-") as directory:

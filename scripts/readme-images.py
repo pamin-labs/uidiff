@@ -3,7 +3,6 @@
 import argparse
 from html.parser import HTMLParser
 from pathlib import Path
-import platform
 import re
 import subprocess
 from tempfile import TemporaryDirectory
@@ -15,8 +14,6 @@ ROOT = Path(__file__).resolve().parents[1]
 IMAGES = ROOT / "docs/images"
 SHEETS = ("desktop", "phone-insert", "phone-list")
 SCALE = "2"
-# Target.binary reads only the OS, so the host's machine name needs no mapping.
-HOST_BINARY = Target(f"{platform.machine()}-{platform.system().lower()}").binary
 
 
 class ReadmeImages(HTMLParser):
@@ -50,13 +47,14 @@ def check(root):
 
 
 def render(args):
+    binary = args.binary or ROOT / "zig-out/bin" / Target.host().binary
     IMAGES.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=IMAGES) as directory:
         work = Path(directory)
         for name in SHEETS:
             pair = args.pairs / getattr(args, name.replace("-", "_"))
             output = work / f"{name}.png"
-            argv = [args.binary, pair / "before.png", pair / "after.png",
+            argv = [binary, pair / "before.png", pair / "after.png",
                     "--scale", SCALE, "--annotate", output]
             result = subprocess.run(argv, stdout=subprocess.DEVNULL, check=False)
             if result.returncode not in (0, 1):
@@ -72,7 +70,7 @@ def main():
     commands.add_parser("check")
     generate = commands.add_parser("render")
     generate.add_argument("pairs", type=Path)
-    generate.add_argument("--binary", type=Path, default=ROOT / "zig-out/bin" / HOST_BINARY)
+    generate.add_argument("--binary", type=Path, help="default: this host's build in zig-out/bin")
     for name in SHEETS:
         generate.add_argument(f"--{name}", required=True, help="pair directory relative to the corpus")
     args = parser.parse_args()
