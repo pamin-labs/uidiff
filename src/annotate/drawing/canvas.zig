@@ -35,10 +35,15 @@ pub const Line = struct {
     /// Draws one row of a rounded outline.
     pub fn stroke(self: Line, rect: SheetRect, radius: usize, thickness: usize, color: Pixel) void {
         const outer = roundedColumns(rect, radius, self.y) orelse return;
-        if (roundedColumns(rect.inset(thickness), radius -| thickness, self.y)) |inner| {
-            self.fill(outer.x, inner.x, color);
-            self.fill(inner.end(), outer.end(), color);
-        } else self.fill(outer.x, outer.end(), color);
+        self.fillAround(outer, roundedColumns(rect.inset(thickness), radius -| thickness, self.y), color);
+    }
+
+    /// Draws the columns of outer that hole leaves uncovered, or all of
+    /// outer when there is no hole.
+    pub fn fillAround(self: Line, outer: SheetColumnRange, hole: ?SheetColumnRange, color: Pixel) void {
+        const inside = hole orelse return self.fill(outer.x, outer.end(), color);
+        self.fill(outer.x, @min(inside.x, outer.end()), color);
+        self.fill(@max(inside.end(), outer.x), outer.end(), color);
     }
 
     /// Draws the visible part of a sheet label on this row.

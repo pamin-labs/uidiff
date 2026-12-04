@@ -281,12 +281,7 @@ fn drawPane(line: Line, pane: *const Pane, rect: value.SheetRect, pane_layout: P
     // to its source copy. The extra drawing only touches the perimeter.
     for (pane_shadow_spreads, palette.pane_shadow) |spread, tone| {
         const shadow = paneShadow(rect, spread, pane_layout);
-        if (roundedColumns(shadow, radius + pane_layout.toSheet(spread), line.y)) |columns| {
-            if (visible) |inside| {
-                line.fill(columns.x, @min(inside.x, columns.end()), tone);
-                line.fill(@max(inside.end(), columns.x), columns.end(), tone);
-            } else line.fill(columns.x, columns.end(), tone);
-        }
+        if (roundedColumns(shadow, radius + pane_layout.toSheet(spread), line.y)) |columns| line.fillAround(columns, visible, tone);
     }
     if (visible) |columns| {
         pane.copy(rect.height, line.y - y, columns.x - x, line.pixels[columns.x..columns.end()]);
