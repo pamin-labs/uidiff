@@ -72,6 +72,8 @@ fn insideEdit(comptime explains: fn (Box, Box, f64) bool, move: value.Move, edit
 }
 
 fn moveBox(rows: value.RowRange, columns: value.ColumnRange) Box {
+    // sharesColumns needs a positive width; every gathered move has changed columns.
+    std.debug.assert(columns.width > 0);
     return .fromPixels(columns.x, rows.y, columns.width, rows.height);
 }
 
