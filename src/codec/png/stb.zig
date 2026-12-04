@@ -35,7 +35,12 @@ pub fn probe(bytes: []const u8) DecodeError!Header {
     const len = std.math.cast(c_int, bytes.len) orelse return error.ImageTooLarge;
     const info = c.stbi_info2_from_memory(bytes.ptr, len);
     if (info.type == c.STBI_type_unsupported) {
-        return if (oversizedPng(bytes)) error.ImageTooLarge else error.InvalidImage;
+        // stb replaces a failed format probe's reason with "unknown image
+        // type". Refuse the PNG header's dimensions as the registry does; a
+        // header within the limits, or none, is still InvalidImage.
+        const header = png_format.Ihdr.read(bytes) orelse return error.InvalidImage;
+        _ = try types.pixelCount(.{ .width = header.width, .height = header.height });
+        return error.InvalidImage;
     }
     return .{ .size = try types.fromC(info.x, info.y), .sample_bytes = if (info.is_16_bit != 0) 2 else 1 };
 }
@@ -78,18 +83,6 @@ fn budget(header: Header, encoded_len: usize, budget_bytes: usize) ?usize {
     const scaled = std.math.mul(usize, image, header.sample_bytes) catch return null;
     const total = std.math.add(usize, scaled, encoded_len +| fixed_bytes) catch return null;
     return if (total <= budget_bytes) total else null;
-}
-
-// stb replaces a failed format probe's reason with "unknown image type".
-// Read PNG dimensions on that error path.
-fn oversizedPng(bytes: []const u8) bool {
-    const header = png_format.Ihdr.read(bytes) orelse return false;
-    if (header.width == 0 or header.height == 0) return false;
-    const size: Size = .{
-        .width = std.math.cast(usize, header.width) orelse return true,
-        .height = std.math.cast(usize, header.height) orelse return true,
-    };
-    return size.pixelCount() == null;
 }
 
 test "a truncated PNG header is rejected" {

@@ -97,8 +97,8 @@ fn importTarget(tree: *const Ast, node: Ast.Node.Index) ?[]const u8 {
 
 fn checkImportNames(allocator: Allocator, tree: *const Ast, finding: *Finding) CheckError!void {
     // Walk the AST so local imports in tests and functions are covered too.
-    for (0..tree.nodes.len) |i| {
-        const node: Ast.Node.Index = @fromBackingInt(@intCast(i));
+    var nodes: files.Nodes = .{ .tree = tree };
+    while (nodes.next()) |node| {
         const literal = importTarget(tree, node) orelse continue;
         const name_token = tree.fullVarDecl(node).?.ast.mut_token + 1;
         const name = tree.tokenSlice(name_token);

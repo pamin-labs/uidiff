@@ -12,7 +12,7 @@ const SafetyError = error{RuntimeSafetyOptOut};
 const checked_root = "src/";
 
 fn checkTree(tree: *const Ast) SafetyError!void {
-    var calls: files.BuiltinCalls = .{ .tree = tree };
+    var calls: files.BuiltinCalls = .{ .nodes = .{ .tree = tree } };
     while (calls.next()) |call| {
         if (!std.mem.eql(u8, call.name, "@setRuntimeSafety")) continue;
         if (call.params.len != 1 or !std.mem.eql(u8, tree.tokenSlice(tree.nodeMainToken(call.params[0])), "true"))

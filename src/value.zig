@@ -25,7 +25,7 @@ pub const sameRun = image.sameRun;
 pub const uniformRun = image.uniformRun;
 /// Finds the index nearest the first or last pixel where two runs differ.
 pub const findDiff = image.findDiff;
-/// Compares one vector step of packed pixels, already loaded, with a block's pixels.
+/// Compares one vector step of packed pixels, already loaded, with another step's pixels.
 pub const sameLanes = image.sameLanes;
 /// Loads one vector step of packed pixels as 32-bit words.
 pub const loadLanes = image.loadLanes;

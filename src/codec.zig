@@ -4,6 +4,7 @@ const value = @import("value.zig");
 const webp = @import("codec/webp.zig");
 const jpeg = @import("codec/jpeg.zig");
 const png = @import("codec/png.zig");
+const types = @import("codec/types.zig");
 const memory = @import("codec_memory");
 const Allocator = std.mem.Allocator;
 const Image = value.Image;
@@ -176,7 +177,7 @@ noinline fn probeFormat(comptime probe: anytype, bytes: []const u8, budget_bytes
     const header = try probe(bytes);
     // The decoded pixels are the one allocation every format makes, so this
     // is where every format refuses an image past the budget.
-    if (try pixelCount(header.size) > @divFloor(clamped_bytes, @sizeOf(Pixel))) return error.ImageTooLarge;
+    if (try types.pixelCount(header.size) > @divFloor(clamped_bytes, @sizeOf(Pixel))) return error.ImageTooLarge;
     return .{ .header = header, .budget_bytes = clamped_bytes };
 }
 
@@ -203,10 +204,6 @@ fn readEncoded(io: Io, allocator: Allocator, file: Io.File, length: usize) ReadE
 
 fn readBytes(io: Io, file: Io.File, bytes: []u8) ReadError!void {
     if (try file.readPositionalAll(io, bytes, 0) != bytes.len) return error.InputChanged;
-}
-
-fn pixelCount(size: Size) DecodeError!usize {
-    return size.pixelCount() orelse if (size.width == 0 or size.height == 0) error.InvalidImage else error.ImageTooLarge;
 }
 
 test "invalid PNG input fails instead of looking unchanged" {
