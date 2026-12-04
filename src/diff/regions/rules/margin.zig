@@ -65,12 +65,9 @@ fn shadeMargin(pair: value.Pair, area: value.PixelRect, extent: usize, edge: Mar
         const y = if (edge == .top) area.y + row else area_bottom - 1 - row;
         const before_row = pair.before.row(y);
         const after_row = pair.after.row(y);
-        const source = scrim.tone(before_row[center]);
-        const brightness = @reduce(.Add, source);
-        if (brightness == 0) break;
-        const transmission = @reduce(.Add, scrim.tone(after_row[center])) / brightness;
+        const transmission = scrim.shadowTransmission(scrim.tone(before_row[center]), scrim.tone(after_row[center])) orelse break;
         const shade: scrim.Scrim = .{ .transmission = transmission, .base = @splat(0) };
-        if (transmission < scrim.min_shadow_transmission or transmission >= 1 or !shade.matches(before_row[center], after_row[center])) break;
+        if (!shade.matches(before_row[center], after_row[center])) break;
         var support: usize = 0;
         var line: value.PixelBounds = .empty;
         var count: usize = 0;

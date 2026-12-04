@@ -49,10 +49,10 @@ pub fn collect(allocator: Allocator, evidence: *Evidence, scope: Scope) Allocato
                 // A strip as narrow as the replacement gap may be only the
                 // edge of a card. Give it the same positional comparison as
                 // a stationary group unless the whole span explains a move.
-                const local_aligned = if (part.span.width <= scope.limits.local_px)
-                    null
+                const local_aligned = if (widerThanLimit(scope.limits.local_px, part))
+                    try workspace.alignScope(allocator, local)
                 else
-                    try workspace.alignScope(allocator, local);
+                    null;
                 const column_moved = if (local_aligned) |alignment|
                     try motion.gatherColumnMoves(allocator, &evidence.moves, local, alignment)
                 else

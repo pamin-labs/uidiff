@@ -139,8 +139,6 @@ pub fn Painters(comptime Image: type) type {
         pub const white: Pixel = @splat(255);
         /// Side length of the small block used by comparison fixtures.
         pub const block_size = 2;
-        /// The smallest region a comparison reports, in pixels: one block.
-        pub const min_region_pixels = block_size * block_size;
 
         /// Computes a coverage sample over white paper.
         pub fn inkShade(ink: u8, coverage: u16) Pixel {

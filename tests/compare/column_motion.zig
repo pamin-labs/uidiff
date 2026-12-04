@@ -7,6 +7,7 @@ const expect = uidiff_testing.expect;
 const canvas = uidiff_testing.canvas;
 const Box = uidiff.Box;
 const Pixel = uidiff.Pixel;
+const region_min_pixels = uidiff.region_min_pixels;
 const Kind = uidiff.Kind;
 const region_padding = uidiff.region_padding;
 
@@ -242,10 +243,10 @@ test "sparse marks and real extensions survive independent column alignment" {
         var result = try expect.compareCanvases(before, after, .one);
         defer result.deinit(std.testing.allocator);
         try std.testing.expect(expect.hasRegion(result.regions, .after, 120, 50, .inserted));
-        try std.testing.expectEqual(m[2] * m[3] >= canvas.min_region_pixels, expect.hasRegion(result.regions, .after, m[0], m[1], .inserted));
+        try std.testing.expectEqual(m[2] * m[3] >= region_min_pixels, expect.hasRegion(result.regions, .after, m[0], m[1], .inserted));
         var reverse = try expect.compareCanvases(after, before, .one);
         defer reverse.deinit(std.testing.allocator);
-        try std.testing.expectEqual(m[2] * m[3] >= canvas.min_region_pixels, expect.hasRegion(reverse.regions, .before, m[0], m[1], .removed));
+        try std.testing.expectEqual(m[2] * m[3] >= region_min_pixels, expect.hasRegion(reverse.regions, .before, m[0], m[1], .removed));
         after.fill(m[0], m[1], m[2], m[3], canvas.white);
     }
 }
