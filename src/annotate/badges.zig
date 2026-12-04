@@ -73,13 +73,6 @@ pub fn focusHeaderReach(pane_layout: PaneLayout) usize {
     return badgeDiameter(pane_layout);
 }
 
-/// Returns the space a badge keeps from a pane's edge, which is nonzero only
-/// when a pane is thinner than an overview badge.
-pub fn thinPaneClearance(panes: geometry.SideRects, pane_layout: PaneLayout) usize {
-    const thin = @min(panes.get(.before).width, panes.get(.after).width) < overviewDiameter(pane_layout);
-    return if (thin) pane_layout.toSheet(thin_badge_gap) else 0;
-}
-
 /// Moves the panes and widens the sheet so an overview badge beside a
 /// pane's edge has an outside lane wide enough for it and its clearance.
 pub fn reserveLanes(panes: *geometry.SideRects, size: *value.Size, pane_layout: PaneLayout, pair: value.Pair, regions: []const Region) void {
@@ -170,6 +163,13 @@ fn placeOverview(details: []Detail, storage: []SheetRect, pair: value.Pair, layo
             if (route.position()) |position| placed.appendAssumeCapacity(position);
         }
     }
+}
+
+/// Returns the space a badge keeps from a pane's edge, which is nonzero only
+/// when a pane is thinner than an overview badge.
+fn thinPaneClearance(panes: geometry.SideRects, pane_layout: PaneLayout) usize {
+    const thin = @min(panes.get(.before).width, panes.get(.after).width) < overviewDiameter(pane_layout);
+    return if (thin) pane_layout.toSheet(thin_badge_gap) else 0;
 }
 
 // The flank of a side's pane that faces the gutter between side-by-side
