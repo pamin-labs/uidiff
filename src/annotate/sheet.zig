@@ -109,7 +109,8 @@ pub const Rows = struct {
         const after_pane = sheet_plan.panes.get(.after);
         const left_x = before_pane.x;
         const labels = sheet_plan.labels;
-        if (pane_layout.arrangement == .panoramic or y < before_pane.y or y >= sheet_plan.pane_end) @memset(pixels, page);
+        const both_panes: value.SheetRect = .{ .x = before_pane.x, .y = before_pane.y, .width = 0, .height = sheet_plan.pane_end - before_pane.y };
+        if (pane_layout.arrangement == .panoramic or !both_panes.containsRow(y)) @memset(pixels, page);
         if (y < before_pane.y) {
             const title = labels.title;
             if (title.rows.containsRow(y)) line.text(title.x, title.rows.y, sheet_plan.heading.bytes(), plan.title_face, title.size, ink);
@@ -120,14 +121,13 @@ pub const Rows = struct {
             };
             const caption = sheet_plan.captions.bounds.get(.before);
             if (caption.containsRow(y)) line.text(caption.x, caption.y, copy.before, plan.pane_caption_face, sheet_plan.captions.size, secondary);
-        } else if (pane_layout.arrangement == .side_by_side and y < sheet_plan.pane_end) {
+        } else if (pane_layout.arrangement == .side_by_side and both_panes.containsRow(y)) {
             line.fill(0, left_x, page);
             line.fill(after_pane.right(), pixels.len, page);
             ribbons.drawGutter(line, y - before_pane.y, pane_layout, sheet_plan.panes, sheet_plan.ribbons);
         }
         const caption = sheet_plan.captions.bounds.get(.after);
         if (caption.containsRow(y)) line.text(caption.x, caption.y, copy.after, plan.pane_caption_face, sheet_plan.captions.size, secondary);
-        const both_panes: value.SheetRect = .{ .x = before_pane.x, .y = before_pane.y, .width = 0, .height = sheet_plan.pane_end - before_pane.y };
         if (nearPane(y, both_panes, pane_layout)) {
             for (&sheet_plan.sources.values, &sheet_plan.panes.values) |*source, rect| {
                 if (pane_layout.arrangement == .side_by_side or nearPane(y, rect, pane_layout)) drawPane(line, source, rect, pane_layout);
