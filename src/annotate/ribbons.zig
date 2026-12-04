@@ -75,7 +75,7 @@ const LabelBox = struct { width: usize, height: usize, margin: usize };
 /// Ribbon label text size.
 const label_size: BaseUnit = .init(20);
 /// Ribbon label face, measured by labelBox and drawn by drawGutter.
-const label_face: Face = .bold;
+pub const label_face: Face = .bold;
 /// Space kept clear on either side of a ribbon label.
 const label_margin: BaseUnit = .init(8);
 
@@ -147,7 +147,7 @@ pub fn drawGutter(line: Line, y: usize, pane_layout: PaneLayout, panes: geometry
     for (ribbons[firstEndingAfter(ribbons, y)..]) |ribbon| {
         const move = ribbon.move;
         const low = move.first();
-        if (y < ribbonStart(ribbon) or y >= ribbonEnd(ribbon)) continue;
+        if (!ribbonRows(ribbon).containsRow(y)) continue;
         // A move down inserts rows on the after side; one up removes them.
         const wedge = if (move.down()) insert_band else remove_band;
         const shift = move.shift();
@@ -240,7 +240,8 @@ fn findLabelPlace(move: PreviewMove, width: usize, box: LabelBox) ?LabelPlace {
 // count is the moves a comparison reports, bounded by its rows.
 fn drawnBefore(earlier: []const Ribbon, rows: value.SheetRowRange) bool {
     for (earlier[firstEndingAfter(earlier, rows.y)..]) |ribbon| {
-        if (value.extentsOverlap(.{ ribbonStart(ribbon), ribbonEnd(ribbon) }, .{ rows.y, rows.end() })) return true;
+        const drawn = ribbonRows(ribbon);
+        if (value.extentsOverlap(.{ drawn.y, drawn.end() }, .{ rows.y, rows.end() })) return true;
     }
     return false;
 }
@@ -254,8 +255,13 @@ fn endsBy(y: usize, ribbon: Ribbon) bool {
     return ribbonEnd(ribbon) <= y;
 }
 
-fn ribbonStart(ribbon: Ribbon) usize {
-    return ribbon.wedge_top orelse ribbon.move.first();
+// The rows a ribbon draws: from its wedge's top, or its move's first row
+// without a wedge, to its move's end. Assumes a wedge's top is never below
+// its move's end (planRibbons previews a source row at most the move's
+// first); a safe build traps on the subtraction otherwise.
+fn ribbonRows(ribbon: Ribbon) value.SheetRowRange {
+    const start = ribbon.wedge_top orelse ribbon.move.first();
+    return .{ .y = start, .height = ribbonEnd(ribbon) - start };
 }
 
 fn ribbonEnd(ribbon: Ribbon) usize {

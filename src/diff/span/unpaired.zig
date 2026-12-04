@@ -82,8 +82,8 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
             const above = source.rowRun(y - 1, scope.span);
             const below = source.rowRun(y + rows.height, scope.span);
             const last = source.rowRun(y + rows.height - 1, scope.span);
-            if (pixel.sameRun(above, below) or
-                (rows.against == .element and pixel.sameRun(above, last)))
+            if (value.sameRun(above, below) or
+                (rows.against == .element and value.sameRun(above, last)))
             {
                 backdrop = raster.rowBackdrop(source.row(y - 1));
             }
@@ -174,7 +174,7 @@ pub fn sharedBackdrop(scope: Scope, before_y: usize, after_y: usize) Against {
     while (value.samePixel(edge, after_row[border])) : (border += 1) {}
     for (after_row[after_row.len - border ..]) |p| if (!value.samePixel(p, edge)) return .plain;
     for (after_row[border .. after_row.len - border]) |p| if (!value.samePixel(p, fill)) return .plain;
-    if (!pixel.sameRun(scope.pair.before.rowRun(before_y, span), after_row)) return .plain;
+    if (!value.sameRun(scope.pair.before.rowRun(before_y, span), after_row)) return .plain;
     return .{ .backdrop = scope.pair.after.row(after_y) };
 }
 
@@ -186,19 +186,19 @@ fn unchangedBlank(scope: Scope, bounds: value.ColumnRange, y: usize, opposite: u
     if (opposite >= scope.pair.after.height) return true;
     const expected = scope.pair.before.rowRun(y, bounds);
     var end = y + height;
-    while (end < scope.pair.before.height and pixel.sameRun(scope.pair.before.rowRun(end, bounds), expected)) end += 1;
+    while (end < scope.pair.before.height and value.sameRun(scope.pair.before.rowRun(end, bounds), expected)) end += 1;
     if (end == scope.pair.before.height) return hasEqualRun(expected, scope.pair.after, bounds, y, opposite, height);
     if (end == y + height and fixedLowerEdge(scope, bounds, expected, y, end)) return true;
 
     var first = y;
-    while (first > 0 and pixel.sameRun(scope.pair.before.rowRun(first - 1, bounds), expected)) first -= 1;
+    while (first > 0 and value.sameRun(scope.pair.before.rowRun(first - 1, bounds), expected)) first -= 1;
     return interiorBlank(scope.pair.after, bounds, expected, first, end, opposite -| (y - first)) or
         fixedUpperBar(scope, bounds, expected, first);
 }
 
 fn fixedLowerEdge(scope: Scope, bounds: value.ColumnRange, paint: []const Pixel, y: usize, end: usize) bool {
     return end < scope.pair.after.height and
-        pixel.sameRun(scope.pair.before.rowRun(end, bounds), scope.pair.after.rowRun(end, bounds)) and
+        value.sameRun(scope.pair.before.rowRun(end, bounds), scope.pair.after.rowRun(end, bounds)) and
         hasEqualRun(paint, scope.pair.after, bounds, y, y, end - y);
 }
 
@@ -210,7 +210,7 @@ fn interiorBlank(after: Image, bounds: value.ColumnRange, paint: []const Pixel, 
 
 fn fixedUpperBar(scope: Scope, bounds: value.ColumnRange, paint: []const Pixel, first: usize) bool {
     if (first < min_bar_rows or first >= scope.pair.after.height or
-        !pixel.sameRun(paint, scope.pair.after.rowRun(first, bounds)) or
+        !value.sameRun(paint, scope.pair.after.rowRun(first, bounds)) or
         !pixel.blankBand(scope.pair.before, first - min_bar_rows, min_bar_rows, bounds)) return false;
     // A viewport bar reaches the top. Check its paint at both margins so
     // icons and lettering can interrupt the interior of the bar.
@@ -232,7 +232,7 @@ fn hasEqualRun(expected: []const Pixel, image: Image, bounds: value.ColumnRange,
     var run: usize = 0;
     for (start..end) |row| {
         const paint = image.rowRun(row, bounds);
-        run = if (pixel.sameRun(expected, paint)) run + 1 else 0;
+        run = if (value.sameRun(expected, paint)) run + 1 else 0;
         if (run == needed) return true;
     }
     return false;

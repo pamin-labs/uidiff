@@ -84,8 +84,8 @@ fn exchangedRows(pair: value.Pair, bands: Box, pitch: usize, rows: usize) bool {
     const area = device.wholePixels(bands);
     const columns = pixel.columnsOf(area);
     for (area.y..area.y + rows) |y| {
-        if (!pixel.sameRun(pair.before.rowRun(y, columns), pair.after.rowRun(y + pitch, columns)) or
-            !pixel.sameRun(pair.after.rowRun(y, columns), pair.before.rowRun(y + pitch, columns))) return false;
+        if (!value.sameRun(pair.before.rowRun(y, columns), pair.after.rowRun(y + pitch, columns)) or
+            !value.sameRun(pair.after.rowRun(y, columns), pair.before.rowRun(y + pitch, columns))) return false;
     }
     return true;
 }

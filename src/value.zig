@@ -19,6 +19,16 @@ pub const pixel_lanes = image.pixel_lanes;
 pub const laneBits = image.laneBits;
 /// Compares all four channels of two pixels at once.
 pub const samePixel = image.samePixel;
+/// Compares packed RGBA runs without reading past either slice.
+pub const sameRun = image.sameRun;
+/// Reports whether every pixel of a run repeats its first.
+pub const uniformRun = image.uniformRun;
+/// Finds the index nearest the first or last pixel where two runs differ.
+pub const findDiff = image.findDiff;
+/// Compares one vector step of packed pixels, already loaded, with a block's pixels.
+pub const sameLanes = image.sameLanes;
+/// Loads one vector step of packed pixels as 32-bit words.
+pub const loadLanes = image.loadLanes;
 /// Reports whether a pixel has full alpha coverage.
 pub const isOpaquePixel = image.isOpaquePixel;
 /// Reports whether both pixels have full alpha coverage.

@@ -81,18 +81,18 @@ pub fn spanRows(pair: value.Pair, bounds: ColumnRange, first: usize, end: usize)
         if (left == 0 and right == width) break;
         const a = pair.before.rowRun(y, bounds);
         const b = pair.after.rowRun(y, bounds);
-        if (pixel.findDiff(.first, a[0..left], b[0..left])) |x| {
+        if (value.findDiff(.first, a[0..left], b[0..left])) |x| {
             left = x;
             right = @max(right, x + 1);
         }
         if (right == 0) continue;
-        if (pixel.findDiff(.last, a[right..], b[right..])) |x| right += x + 1;
+        if (value.findDiff(.last, a[right..], b[right..])) |x| right += x + 1;
     }
     return .{ .x = if (right == 0) 0 else bounds.x + left, .width = right -| left };
 }
 
 fn setChanged(stationary: []bool, before: []const Pixel, after: []const Pixel) void {
-    if (pixel.sameRun(before, after)) return;
+    if (value.sameRun(before, after)) return;
     for (stationary, before, after) |*stable, old, new| stable.* = stable.* and value.samePixel(old, new);
 }
 

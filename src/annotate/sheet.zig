@@ -109,7 +109,8 @@ pub const Rows = struct {
         const after_pane = sheet_plan.panes.get(.after);
         const left_x = before_pane.x;
         const labels = sheet_plan.labels;
-        if (pane_layout.arrangement == .panoramic or y < before_pane.y or y >= sheet_plan.pane_end) @memset(pixels, page);
+        const both_panes: value.SheetRect = .{ .x = before_pane.x, .y = before_pane.y, .width = 0, .height = sheet_plan.pane_end - before_pane.y };
+        if (pane_layout.arrangement == .panoramic or !both_panes.containsRow(y)) @memset(pixels, page);
         if (y < before_pane.y) {
             const title = labels.title;
             if (title.rows.containsRow(y)) line.text(title.x, title.rows.y, sheet_plan.heading.bytes(), plan.title_face, title.size, ink);
@@ -120,14 +121,13 @@ pub const Rows = struct {
             };
             const caption = sheet_plan.captions.bounds.get(.before);
             if (caption.containsRow(y)) line.text(caption.x, caption.y, copy.before, plan.pane_caption_face, sheet_plan.captions.size, secondary);
-        } else if (pane_layout.arrangement == .side_by_side and y < sheet_plan.pane_end) {
+        } else if (pane_layout.arrangement == .side_by_side and both_panes.containsRow(y)) {
             line.fill(0, left_x, page);
             line.fill(after_pane.right(), pixels.len, page);
             ribbons.drawGutter(line, y - before_pane.y, pane_layout, sheet_plan.panes, sheet_plan.ribbons);
         }
         const caption = sheet_plan.captions.bounds.get(.after);
         if (caption.containsRow(y)) line.text(caption.x, caption.y, copy.after, plan.pane_caption_face, sheet_plan.captions.size, secondary);
-        const both_panes: value.SheetRect = .{ .x = before_pane.x, .y = before_pane.y, .width = 0, .height = sheet_plan.pane_end - before_pane.y };
         if (nearPane(y, both_panes, pane_layout)) {
             for (&sheet_plan.sources.values, &sheet_plan.panes.values) |*source, rect| {
                 if (pane_layout.arrangement == .side_by_side or nearPane(y, rect, pane_layout)) drawPane(line, source, rect, pane_layout);
@@ -402,6 +402,42 @@ test "the pane shadow's last row is drawn when its scaled parts round up" {
     // drawPane offsets the outermost tone by its spread and its drop, each scaled on its own.
     const last = pane.bottom() + pane_layout.toSheet(pane_shadow_spreads[0]) + pane_layout.toSheet(pane_shadow_drop) - 1;
     try std.testing.expectEqual(palette.pane_shadow[0], rows.row(last, storage)[pane.x + @divFloor(pane.width, 2)]);
+}
+
+test "every sheet label can be rendered by its named face" {
+    const print = std.fmt.comptimePrint;
+    const Face = text.Face;
+    const Faced = struct { face: Face, labels: []const []const u8 };
+    const mark_names = comptime names: {
+        var names: [std.enums.values(palette.Mark).len][]const u8 = undefined;
+        for (std.enums.values(palette.Mark), &names) |mark, *name| name.* = mark.name();
+        const result = names;
+        break :names result;
+    };
+    const faced = [_]Faced{
+        .{ .face = plan.title_face, .labels = &.{
+            copy.moved,
+            print(copy.heading_format, .{ 1, copy.change }),
+            print(copy.heading_format, .{ 2, copy.changes }),
+            print(copy.moved_heading_format, .{ 1, copy.change, 1, copy.block, copy.down }),
+            print(copy.moved_heading_format, .{ 2, copy.changes, 2, copy.blocks, copy.up }),
+        } },
+        .{ .face = plan.legend_face, .labels = &mark_names },
+        .{ .face = plan.pane_caption_face, .labels = &copy.side_names.values },
+        .{ .face = plan.detail_title_face, .labels = &.{ copy.detail_section_title, copy.at_full_size } },
+        .{ .face = plan.detail_kind_face, .labels = &mark_names },
+        .{ .face = text.caption_face, .labels = &.{
+            copy.not_on_side,
+            print(copy.name_format, .{copy.before}),
+            print(copy.focus_format, .{ copy.before, 1234567890, 456 }),
+            print(copy.scaled_focus_format, .{ copy.after, 1, 2, 50 }),
+        } },
+        .{ .face = ribbons.label_face, .labels = &.{ print(copy.positive_shift_format, .{3}), print(copy.shift_format, .{-2}) } },
+        .{ .face = canvas.badge_face, .labels = &.{print(copy.number_format, .{1234567890})} },
+    };
+    for (faced) |entry| for (entry.labels) |label| for (label) |c| {
+        try std.testing.expect(text.findGlyph(entry.face, c) != null);
+    };
 }
 
 test {

@@ -4,6 +4,7 @@ const value = @import("../../value.zig");
 const text = @import("text.zig");
 const SheetRect = value.SheetRect;
 const SheetColumnRange = value.SheetColumnRange;
+const SheetRowRange = value.SheetRowRange;
 const Pixel = value.Pixel;
 const Face = text.Face;
 const Glyph = text.Glyph;
@@ -48,7 +49,7 @@ pub const Line = struct {
 
     /// Draws the visible part of a sheet label on this row.
     pub fn text(self: Line, x: usize, top: usize, label: []const u8, face: Face, size: usize, color: Pixel) void {
-        if (self.y < top or self.y - top >= face.height(size)) return;
+        if (!(SheetRowRange{ .y = top, .height = face.height(size) }).containsRow(self.y)) return;
         const em = face.em();
         const gy = @divFloor((self.y - top) * em, size);
         var left = x;
@@ -64,11 +65,11 @@ pub const Line = struct {
     /// Draws centered badge digits clipped to the badge's circle.
     pub fn badgeText(self: Line, inner: SheetRect, number: []const u8, color: Pixel) void {
         if (number.len == 0) return;
-        const em = Face.bold.em();
+        const em = badge_face.em();
         var ink_width = digit_gap * (number.len - 1);
         var ink_height: usize = 0;
         for (number) |digit| {
-            const g = glyph(.bold, digit);
+            const g = glyph(badge_face, digit);
             ink_width += g.width;
             ink_height = @max(ink_height, g.height);
         }
@@ -76,12 +77,12 @@ pub const Line = struct {
         if (size == 0) return;
         const height = @max(1, @divFloor(ink_height * size, em));
         const top = inner.y + @divFloor(inner.height - height, 2);
-        if (self.y < top or self.y - top >= height) return;
+        if (!(SheetRowRange{ .y = top, .height = height }).containsRow(self.y)) return;
         const columns = roundedColumns(inner, @divFloor(inner.width, 2), self.y) orelse return;
         const start = inner.x + @divFloor(inner.width - @divFloor(ink_width * size, em), 2);
         var pen: usize = 0;
         for (number) |digit| {
-            const g = glyph(.bold, digit);
+            const g = glyph(badge_face, digit);
             const first = start + @divFloor(pen * size, em);
             const end = start + @divFloor((pen + g.width) * size, em);
             pen += @as(usize, g.width) + digit_gap;
@@ -110,6 +111,9 @@ pub const Line = struct {
         }
     }
 };
+
+/// Face of badge digits, measured and drawn by badgeText.
+pub const badge_face: Face = .bold;
 
 /// Atlas columns between two badge digits, measured and drawn alike.
 const digit_gap = 2;

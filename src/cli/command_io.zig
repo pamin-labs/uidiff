@@ -74,6 +74,9 @@ const threaded_operations = [_]Operation{
     .random,
 };
 
+/// What a trapped operation's panic says before the operation's name.
+const trap_prefix = "uidiff called an Io operation it does not implement: ";
+
 const longest_operation_name = longest: {
     var len = 0;
     for (std.enums.values(Operation)) |operation| len = @max(len, @tagName(operation).len);
@@ -155,12 +158,11 @@ fn trapOf(comptime operation: Operation) @FieldType(Io.VTable, @tagName(operatio
 /// Shared by every stub, so each adds only a call.
 fn unimplemented(operation: Operation) noreturn {
     @branchHint(.cold);
-    const prefix = "uidiff called an Io operation it does not implement: ";
     const name = @tagName(operation);
-    var message: [prefix.len + longest_operation_name]u8 = undefined;
-    @memcpy(message[0..prefix.len], prefix);
-    @memcpy(message[prefix.len..][0..name.len], name);
-    @panic(message[0 .. prefix.len + name.len]);
+    var message: [trap_prefix.len + longest_operation_name]u8 = undefined;
+    @memcpy(message[0..trap_prefix.len], trap_prefix);
+    @memcpy(message[trap_prefix.len..][0..name.len], name);
+    @panic(message[0 .. trap_prefix.len + name.len]);
 }
 
 /// A copy of `Threaded.dirCreateFileAtomic` and `Threaded.atomicFileInit`
@@ -286,7 +288,7 @@ test "an operation the command does not implement panics" {
     var status: c_int = undefined;
     try std.testing.expectEqual(child, std.c.waitpid(child, &status, 0));
     try std.testing.expect(std.posix.W.IFSIGNALED(@bitCast(status)));
-    try std.testing.expect(std.mem.indexOf(u8, message[0..len], "Io operation it does not implement: " ++ @tagName(trapped)) != null);
+    try std.testing.expect(std.mem.indexOf(u8, message[0..len], trap_prefix ++ @tagName(trapped)) != null);
 }
 
 test {

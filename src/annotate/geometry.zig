@@ -99,8 +99,8 @@ pub const Zoom = struct {
             .target = .{
                 .x = x,
                 .y = y,
-                .width = @max(1, self.scaled(source.width)),
-                .height = @max(1, self.scaled(source.height)),
+                .width = self.extent(source.width),
+                .height = self.extent(source.height),
             },
         };
     }
@@ -109,6 +109,11 @@ pub const Zoom = struct {
     pub fn limitedBy(self: Zoom, numerator: usize, denominator: usize) Zoom {
         if (numerator * self.denominator >= self.numerator * denominator) return self;
         return .{ .numerator = numerator, .denominator = denominator };
+    }
+
+    // Scales a source length by the zoom, at least one sheet pixel.
+    fn extent(self: Zoom, length: usize) usize {
+        return @max(1, self.scaled(length));
     }
 };
 
@@ -159,7 +164,7 @@ pub const PaneLayout = struct {
             .{ .numerator = limit, .denominator = source_width }
         else
             .{ .numerator = @min(@divCeil(min_preview_side, shortest), @divFloor(limit, source_width), @divFloor(max_preview_height, source_height)) };
-        const view_width = @max(1, zoom.scaled(source_width));
+        const view_width = zoom.extent(source_width);
         return .{
             .percent = if (panoramic) 100 else @min(max_ui_percent, @max(100, value.divRound(view_width * 100, ui_base_width))),
             .zoom = zoom,
@@ -180,7 +185,7 @@ pub const PaneLayout = struct {
     /// Returns the scaled dimensions of a source pane.
     pub fn preview(self: PaneLayout, size: Size) Size {
         switch (self.arrangement) {
-            .side_by_side => return .{ .width = self.extent(size.width), .height = self.extent(size.height) },
+            .side_by_side => return .{ .width = self.zoom.extent(size.width), .height = self.zoom.extent(size.height) },
             .panoramic => {
                 if (size.width * overview_max_height >= size.height * overview_width) return .{
                     .width = overview_width,
@@ -210,9 +215,6 @@ pub const PaneLayout = struct {
 
     fn gutterFor(self: PaneLayout, before: usize, after: usize) usize {
         return @max(min_gutter, @min(self.toSheet(gutter), @divFloor(@min(before, after), 4)));
-    }
-    fn extent(self: PaneLayout, n: usize) usize {
-        return @max(1, self.toPreview(n));
     }
 };
 
