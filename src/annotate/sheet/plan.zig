@@ -46,6 +46,7 @@ const Move = value.Move;
 /// past the pixel cap, or an allocation failure.
 pub const RenderError = Allocator.Error || Image.Invalid || value.Findings.CheckError || error{ SheetTooLarge, TooManyRegions };
 
+/// The pane captions: their size and the bounds measured at it.
 const Captions = struct { size: usize, bounds: geometry.SideRects };
 
 /// A line of text: its left column, the sheet rows it covers and its size.
