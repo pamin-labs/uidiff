@@ -46,12 +46,13 @@ test "PNG filters preserve RGB8 and RGBA8 across streaming and fallback" {
             }
             var raw: [3 * row_bytes]u8 = undefined;
             for (pixels[0 .. width * filters.len], 0..) |pixel, i| @memcpy(raw[i * channels ..][0..channels], pixel[0..channels]);
-            var filtered: [3 * (1 + row_bytes)]u8 = undefined;
-            streams.filterRows(channels, width, filters, &raw, &filtered);
+            const filtered_row_bytes = comptime png_format.filteredRowBytes(width, color);
+            var filtered: [3 * filtered_row_bytes]u8 = undefined;
+            streams.filterRows(color, width, filters, &raw, &filtered);
 
             var output: Writer.Allocating = .init(allocator);
             defer output.deinit();
-            try streams.writePng(allocator, &output.writer, size, color, filtered[0 .. filters.len * (1 + row_bytes)]);
+            try streams.writePng(allocator, &output.writer, size, color, filtered[0 .. filters.len * filtered_row_bytes]);
             const header = try stb.probe(output.written());
             for (filters) |filter_byte| if (filter_byte >= filter_count) {
                 try std.testing.expectEqual(@as(?[]value.Pixel, null), try loadStreaming(allocator, output.written(), header, value.max_decode_bytes));
@@ -97,15 +98,15 @@ test "RGB8 accepts every legal IDAT split and refuses a truncated DEFLATE body" 
 test "RGBA8 rows that straddle the in-place inflate steps reconstruct the source" {
     const streams = @import("streams.zig");
     const allocator = std.testing.allocator;
-    const channels = comptime Profile.rgba.samples();
     // A row length that divides no step, over more than two steps.
     const size: value.Size = .{ .width = 1000, .height = 160 };
-    const row_bytes = size.width * channels;
-    comptime std.debug.assert(scanlines.in_place_step % (row_bytes + 1) != 0);
-    comptime std.debug.assert(size.height * (row_bytes + 1) > 2 * scanlines.in_place_step);
+    const row_bytes = size.width * comptime Profile.rgba.samples();
+    const filtered_row_bytes = comptime png_format.filteredRowBytes(size.width, .rgba);
+    comptime std.debug.assert(scanlines.in_place_step % filtered_row_bytes != 0);
+    comptime std.debug.assert(size.height * filtered_row_bytes > 2 * scanlines.in_place_step);
     const raw = try allocator.alloc(u8, size.height * row_bytes);
     defer allocator.free(raw);
-    const filtered = try allocator.alloc(u8, size.height * (row_bytes + 1));
+    const filtered = try allocator.alloc(u8, size.height * filtered_row_bytes);
     defer allocator.free(filtered);
     var prng: std.Random.DefaultPrng = .init(std.testing.random_seed);
     const random = prng.random();
@@ -113,7 +114,7 @@ test "RGBA8 rows that straddle the in-place inflate steps reconstruct the source
     for (raw) |*byte| byte.* = 16 * random.uintLessThan(u8, 4);
     var filters: [size.height]u8 = undefined;
     for (&filters, 0..) |*filter, y| filter.* = @intCast(y % filter_count);
-    streams.filterRows(channels, size.width, &filters, raw, filtered);
+    streams.filterRows(.rgba, size.width, &filters, raw, filtered);
     var encoded: Writer.Allocating = .init(allocator);
     defer encoded.deinit();
     try streams.writePng(allocator, &encoded.writer, size, .rgba, filtered);
@@ -127,7 +128,7 @@ test "RGBA8 accepts every legal IDAT split and refuses short, long and corrupt s
     const streams = @import("streams.zig");
     const allocator = std.testing.allocator;
     const size: value.Size = .{ .width = 3, .height = 2 };
-    const row_bytes = 1 + size.width * comptime Profile.rgba.samples();
+    const row_bytes = comptime png_format.filteredRowBytes(size.width, .rgba);
     var filtered: [size.height * row_bytes + 1]u8 = undefined;
     for (&filtered, 0..) |*byte, i| byte.* = if (i % row_bytes == 0) @backingInt(png_format.Filter.paeth) else @intCast(i * 29 % 256);
     const exact = filtered[0 .. size.height * row_bytes];
@@ -180,7 +181,7 @@ test "scanline decoding needs only its own memory and stb keeps its worst-case b
     const streams = @import("streams.zig");
     const allocator = std.testing.allocator;
     const size: value.Size = .{ .width = 64, .height = 64 };
-    const row_bytes = 1 + size.width * comptime Profile.rgb.samples();
+    const row_bytes = comptime png_format.filteredRowBytes(size.width, .rgb);
     var filtered: [size.height * row_bytes]u8 = undefined;
     for (&filtered, 0..) |*byte, i| byte.* = if (i % row_bytes == 0) @backingInt(png_format.Filter.none) else @intCast(i * 37 % 256);
     var encoded: Writer.Allocating = .init(allocator);
@@ -287,7 +288,7 @@ test "Gray8 and indexed PNG reconstruct every filter across split IDATs" {
     const height = 7;
     const max_width = 259;
     var samples: [height * max_width]u8 = undefined;
-    var filtered: [height * (1 + max_width)]u8 = undefined;
+    var filtered: [height * png_format.filteredRowBytes(max_width, .gray)]u8 = undefined;
     var colors: [png_format.max_palette_entries * png_format.palette_entry_bytes]u8 = undefined;
     var alphas: [png_format.max_palette_entries]u8 = undefined;
     var rows: Writer.Allocating = .init(allocator);
@@ -310,9 +311,9 @@ test "Gray8 and indexed PNG reconstruct every filter across split IDATs" {
             for (0..filter_count) |first| {
                 var filters: [height]u8 = undefined;
                 for (&filters, 0..) |*filter, y| filter.* = @intCast((first + y) % filter_count);
-                streams.filterRows(1, width, &filters, used, &filtered);
+                streams.filterRows(profile.color(), width, &filters, used, &filtered);
                 rows.clearRetainingCapacity();
-                try streams.writeData(allocator, &rows.writer, filtered[0 .. height * (width + 1)]);
+                try streams.writeData(allocator, &rows.writer, filtered[0 .. height * png_format.filteredRowBytes(width, profile.color())]);
                 const payload = streams.firstIdat(rows.written());
 
                 png.clearRetainingCapacity();
@@ -430,9 +431,8 @@ test "fuzz streaming PNG reconstruction" {
             const width = smith.valueRangeAtMost(u8, 1, max_width);
             const height = smith.valueRangeAtMost(u8, 1, max_height);
             const size: value.Size = .{ .width = width, .height = height };
-            const channels = profile.samples();
-            var rows: [max_height * (1 + max_width * Profile.rgba.samples())]u8 = undefined;
-            const row_bytes = 1 + size.width * channels;
+            var rows: [max_height * png_format.filteredRowBytes(max_width, .rgba)]u8 = undefined;
+            const row_bytes = png_format.filteredRowBytes(size.width, profile.color());
             const valid = rows[0 .. size.height * row_bytes];
             const length = if (smith.value(bool)) smith.slice(valid) else complete: {
                 for (0..size.height) |y| {

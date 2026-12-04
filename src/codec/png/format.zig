@@ -164,6 +164,11 @@ pub fn rewriteHeaderCrc(bytes: *[header_end]u8) void {
     std.mem.writeInt(u32, bytes[header_bytes..header_end], std.hash.Crc32.hash(fields), .big);
 }
 
+/// A filtered row's bytes: the filter byte and the row's samples.
+pub fn filteredRowBytes(width: usize, color: Color) usize {
+    return 1 + width * color.samples();
+}
+
 /// Chooses the nearest of three neighboring 8-bit samples widened to i16.
 pub fn paeth(a: i16, b: i16, c: i16) i16 {
     const left = @abs(b - c);

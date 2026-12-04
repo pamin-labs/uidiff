@@ -145,7 +145,7 @@ const Rows = struct {
 const InPlace = struct {
     /// The filtered rows and one spare byte.
     buffer: []u8,
-    stride: usize,
+    width: usize,
     height: usize,
     /// Filtered bytes inflate has written.
     inflated: usize = 0,
@@ -162,15 +162,16 @@ const InPlace = struct {
     /// false refuses bytes past the last row or an unknown filter.
     pub fn accept(self: *InPlace, len: usize) bool {
         self.inflated += len;
-        const row_bytes = self.stride + 1;
+        const stride = self.width * channels;
+        const row_bytes = format.filteredRowBytes(self.width, .rgba);
         if (self.inflated > self.height * row_bytes) return false;
         const ready = @divFloor(self.inflated, row_bytes);
         while (self.unfiltered < ready) : (self.unfiltered += 1) {
             const y = self.unfiltered;
             const at = y * row_bytes;
             const filter = std.enums.fromInt(Filter, self.buffer[at]) orelse return false;
-            const above: ?[]const u8 = if (y == 0) null else self.buffer[(y - 1) * self.stride ..][0..self.stride];
-            unfilter(channels, self.buffer[y * self.stride ..][0..self.stride], self.buffer[at + 1 ..][0..self.stride], above, filter);
+            const above: ?[]const u8 = if (y == 0) null else self.buffer[(y - 1) * stride ..][0..stride];
+            unfilter(channels, self.buffer[y * stride ..][0..stride], self.buffer[at + 1 ..][0..stride], above, filter);
         }
         return true;
     }
@@ -222,15 +223,14 @@ pub fn decode(bytes: []const u8, size: value.Size) memory.Error!?[]value.Pixel {
 }
 
 fn decodeInPlace(idat: []const u8, size: value.Size) memory.Error!?[]value.Pixel {
-    const stride = size.width * channels;
     // The spare byte keeps the output nonempty once the rows are full, so
     // the stream's end may still arrive in a later IDAT chunk, while a
     // longer stream writes into it and is refused. The buffer keeps the
     // filter bytes and the spare past the pixels until it is freed.
-    const buffer = memory.allocBytes(size.height * (stride + 1) + 1) orelse return memory.failure();
+    const buffer = memory.allocBytes(size.height * format.filteredRowBytes(size.width, .rgba) + 1) orelse return memory.failure();
     var keep = false;
     defer if (!keep) memory.uidiff_codec_free(buffer.ptr);
-    var rows: InPlace = .{ .buffer = buffer, .stride = stride, .height = size.height };
+    var rows: InPlace = .{ .buffer = buffer, .width = size.width, .height = size.height };
     if (!try zlib.inflateRows(idat, &rows)) return null;
     keep = true;
     return std.mem.bytesAsSlice(value.Pixel, buffer[0..types.pixelBytes(size)]);
@@ -240,8 +240,9 @@ fn decodeRows(idat: []const u8, size: value.Size, samples: RowSamples) memory.Er
     const width = size.width;
     const stride = width * channels;
     const input_bytes, const expansion_bytes = switch (samples) {
-        .rgb => .{ width * rgb_samples + 1, stride },
-        .gray, .indexed => .{ width + 1, 2 * width },
+        .rgb => .{ format.filteredRowBytes(width, .rgb), stride },
+        .gray => .{ format.filteredRowBytes(width, .gray), 2 * width },
+        .indexed => .{ format.filteredRowBytes(width, .indexed), 2 * width },
     };
     // Inflate writes the whole accepted pixel buffer. Scratch is consumed only
     // through rows written by inflate, the split-row copy or the unfilter.
