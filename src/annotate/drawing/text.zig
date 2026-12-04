@@ -65,7 +65,7 @@ pub const Glyph = struct {
     pub fn alpha(self: Glyph, gx: usize, gy: usize) u8 {
         const sample = gy * self.width + gx;
         const byte = self.coverage[@divFloor(sample, samples_per_byte)];
-        const shift: u3 = @intCast((sample % samples_per_byte) * coverage_bits);
+        const shift: std.math.Log2Int(u8) = @intCast((sample % samples_per_byte) * coverage_bits);
         return (byte >> shift) & max_alpha;
     }
 };
@@ -114,7 +114,7 @@ const coverage_bits = 4;
 pub const max_alpha = (1 << coverage_bits) - 1;
 
 /// Coverage samples packed into one atlas byte.
-const samples_per_byte = @divExact(8, coverage_bits);
+const samples_per_byte = @divExact(@bitSizeOf(u8), coverage_bits);
 
 /// Face of focus captions and absent-side notices, drawn at
 /// geometry.caption_size.
