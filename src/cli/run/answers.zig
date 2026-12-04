@@ -57,9 +57,9 @@ pub const Answers = struct {
 
     /// Compares a loaded request, or reports why it has nothing to compare,
     /// and writes its line.
-    pub fn answer(self: *Answers, job: *Job) Io.Writer.Error!void {
+    pub fn answer(self: *Answers, io: Io, job: *Job) Io.Writer.Error!void {
         self.report.clearRetainingCapacity();
-        const status = if (self.compare(job)) |status| reported: {
+        const status = if (self.compare(io, job)) |status| reported: {
             try writeReported(self.output, status, self.report.written());
             break :reported status;
         } else |err| failed: {
@@ -71,14 +71,14 @@ pub const Answers = struct {
     }
 
     /// Compares a loaded request's pair and writes its report to the report buffer.
-    fn compare(self: *Answers, job: *Job) RequestError!Status {
+    fn compare(self: *Answers, io: Io, job: *Job) RequestError!Status {
         const loaded = switch (job.outcome) {
             // The loop loads every request before answering it.
             .pending => unreachable,
             .failed => |err| return err,
             .loaded => |*loaded| loaded,
         };
-        var result = try loaded.compare(&job.diagnostics);
+        var result = try loaded.compare(io, self.allocator, &job.diagnostics);
         defer result.deinit(self.allocator);
         uidiff.report.write(result.findings(), result.canvas(), &self.report.writer) catch |err| switch (err) {
             // The report buffer fails only when it cannot grow.

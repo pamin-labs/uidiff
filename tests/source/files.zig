@@ -20,6 +20,31 @@ pub const Source = struct {
     }
 };
 
+/// A builtin call: its node, its name with the `@`, and its arguments.
+pub const BuiltinCall = struct {
+    node: Ast.Node.Index,
+    name: []const u8,
+    params: []const Ast.Node.Index,
+};
+
+/// Walks a tree's builtin calls in node order. A call's params point into
+/// the walker and stay valid until the next call to next.
+pub const BuiltinCalls = struct {
+    tree: *const Ast,
+    index: usize = 0,
+    buffer: [2]Ast.Node.Index = undefined,
+
+    /// Returns the next builtin call, or null past the last node.
+    pub fn next(self: *BuiltinCalls) ?BuiltinCall {
+        while (self.index < self.tree.nodes.len) {
+            const node: Ast.Node.Index = @fromBackingInt(@intCast(self.index));
+            self.index += 1;
+            if (builtinCall(self.tree, &self.buffer, node)) |call| return call;
+        }
+        return null;
+    }
+};
+
 /// Failures listing the source trees.
 pub const ListError = Io.Dir.OpenError || Io.Dir.SelectiveWalker.Error || Allocator.Error || error{SourceSymlink};
 
@@ -28,6 +53,9 @@ pub const ParseError = Io.Dir.ReadFileAllocError || Allocator.Error || error{Syn
 
 /// The directories every source test covers.
 pub const roots = [_][]const u8{ "src", "build", "bench", "tools", "tests", "npm", "scripts", "skills", ".github" };
+
+/// The builtin that imports a file or module.
+const import_name = "@import";
 
 /// Largest source file read.
 const max_source_bytes = 1024 * 1024;
@@ -83,21 +111,28 @@ pub fn isZig(path: []const u8) bool {
     return std.mem.endsWith(u8, path, ".zig");
 }
 
+/// Returns node as a builtin call, or null for any other node. The call's
+/// params may point into buffer.
+pub fn builtinCall(tree: *const Ast, buffer: *[2]Ast.Node.Index, node: Ast.Node.Index) ?BuiltinCall {
+    const params = tree.builtinCallParams(buffer, node) orelse return null;
+    return .{ .node = node, .name = tree.tokenSlice(tree.nodeMainToken(node)), .params = params };
+}
+
 /// Reports whether a node is an @import call, whatever its arguments.
 pub fn isImport(tree: *const Ast, node: Ast.Node.Index) bool {
     var buffer: [2]Ast.Node.Index = undefined;
-    _ = tree.builtinCallParams(&buffer, node) orelse return false;
-    return std.mem.eql(u8, tree.tokenSlice(tree.nodeMainToken(node)), "@import");
+    const call = builtinCall(tree, &buffer, node) orelse return false;
+    return std.mem.eql(u8, call.name, import_name);
 }
 
 /// Returns the string-literal token, as written, of an @import call with
 /// exactly one string-literal argument, or null for any other node.
 pub fn importLiteral(tree: *const Ast, node: Ast.Node.Index) ?[]const u8 {
-    if (!isImport(tree, node)) return null;
     var buffer: [2]Ast.Node.Index = undefined;
-    const params = tree.builtinCallParams(&buffer, node).?;
-    if (params.len != 1 or tree.nodeTag(params[0]) != .string_literal) return null;
-    return tree.tokenSlice(tree.nodeMainToken(params[0]));
+    const call = builtinCall(tree, &buffer, node) orelse return null;
+    if (!std.mem.eql(u8, call.name, import_name)) return null;
+    if (call.params.len != 1 or tree.nodeTag(call.params[0]) != .string_literal) return null;
+    return tree.tokenSlice(tree.nodeMainToken(call.params[0]));
 }
 
 /// Tests whether a normalized source path belongs to a named directory.

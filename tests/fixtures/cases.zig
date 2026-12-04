@@ -67,11 +67,6 @@ pub const Case = struct {
         return comptime directory ++ "/" ++ self.file(side, format);
     }
 
-    /// Returns the repository-relative path of the expected report.
-    pub fn expected(comptime self: Case) []const u8 {
-        return comptime directory ++ "/" ++ self.expectedFile();
-    }
-
     /// Lists every file the generator writes for this case, inside the generated directory.
     pub fn files(comptime self: Case) []const []const u8 {
         return comptime list: {

@@ -49,10 +49,12 @@ pub fn writeData(allocator: Allocator, out: *Writer, filtered_rows: []const u8) 
 }
 
 /// Applies each filter with a scalar reference predictor.
-pub fn filterRows(channels: usize, width: usize, filters: []const u8, raw: []const u8, filtered: []u8) void {
+pub fn filterRows(color: png_format.Color, width: usize, filters: []const u8, raw: []const u8, filtered: []u8) void {
+    const channels = color.samples();
     const row_bytes = width * channels;
+    const filtered_row_bytes = png_format.filteredRowBytes(width, color);
     for (filters, 0..) |filter_byte, y| {
-        const row = filtered[y * (1 + row_bytes) ..][0 .. 1 + row_bytes];
+        const row = filtered[y * filtered_row_bytes ..][0..filtered_row_bytes];
         row[0] = filter_byte;
         for (row[1..], 0..) |*out, x| {
             const at = y * row_bytes + x;
