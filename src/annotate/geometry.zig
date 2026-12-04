@@ -85,11 +85,6 @@ pub const Zoom = struct {
         return @divFloor(length * self.numerator, self.denominator);
     }
 
-    /// Scales a source length by the zoom, at least one sheet pixel.
-    pub fn extent(self: Zoom, length: usize) usize {
-        return @max(1, self.scaled(length));
-    }
-
     /// Lowers the zoom, never raises it, so source scaled by it is no larger
     /// than available on either axis, before apply's one-pixel minimum.
     pub fn fit(self: Zoom, source: PixelRect, available: value.Size) Zoom {
@@ -114,6 +109,11 @@ pub const Zoom = struct {
     pub fn limitedBy(self: Zoom, numerator: usize, denominator: usize) Zoom {
         if (numerator * self.denominator >= self.numerator * denominator) return self;
         return .{ .numerator = numerator, .denominator = denominator };
+    }
+
+    // Scales a source length by the zoom, at least one sheet pixel.
+    fn extent(self: Zoom, length: usize) usize {
+        return @max(1, self.scaled(length));
     }
 };
 
