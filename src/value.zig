@@ -84,6 +84,8 @@ pub const max_encoded_bytes = image.max_encoded_bytes;
 /// The most memory one decode may hold, in bytes.
 pub const max_decode_bytes = image.max_decode_bytes;
 
+/// Converts a CSS distance to whole device pixels, at most a longest side.
+pub const wholeDevice = scale.wholeDevice;
 /// Returns the signed displacement from a before row to an after row.
 pub const displacement = geometry.displacement;
 /// Returns the absolute distance between two rows, or between two row counts.

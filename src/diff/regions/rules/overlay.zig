@@ -3,6 +3,7 @@
 const std = @import("std");
 const candidate = @import("../candidate.zig");
 const device = @import("device.zig");
+const pixel = @import("../../pixel.zig");
 const scrim = @import("scrim.zig");
 const value = @import("../../../value.zig");
 const Region = value.Region;
@@ -44,20 +45,22 @@ pub fn classify(region: *Region, pair: value.Pair, scale: value.Scale) void {
 fn checkScrimShadow(pair: value.Pair, panel: value.PixelRect, radius: usize, shade: scrim.Scrim) bool {
     const last_y = pair.before.height - 1;
     const last_x = pair.before.width - 1;
-    const right = panel.right();
-    const bottom = panel.bottom();
+    const panel_columns = pixel.columnsOf(panel);
+    const ring = panel.outset(radius);
+    const ring_columns = pixel.columnsOf(ring);
     var y: usize = 0;
     while (true) : (y = @min(y + scrim_sample_pitch_px, last_y)) {
         const before_row = pair.before.row(y);
         const after_row = pair.after.row(y);
-        const in_panel_rows = y >= panel.y and y < bottom;
+        const in_panel_rows = panel.containsRow(y);
+        const in_ring_rows = ring.containsRow(y);
         var x: usize = 0;
         while (true) : (x = @min(x + scrim_sample_pitch_px, last_x)) {
-            const inside = in_panel_rows and x >= panel.x and x < right;
+            const inside = in_panel_rows and panel_columns.containsColumn(x);
             if (!inside) {
                 const matches = shade.matches(before_row[x], after_row[x]);
-                if (!matches and (y < panel.y -| radius or y >= bottom + radius or
-                    x < panel.x -| radius or x >= right + radius or !shade.shadow(before_row[x], after_row[x]))) return false;
+                if (!matches and (!in_ring_rows or !ring_columns.containsColumn(x) or
+                    !shade.shadow(before_row[x], after_row[x]))) return false;
             }
             if (x == last_x) break;
         }
