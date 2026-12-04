@@ -31,7 +31,7 @@ const cropPair = detail.cropPair;
 const framedHeight = detail.framedHeight;
 const max_crop_width = detail.max_crop_width;
 const placeBadges = badges.placeBadges;
-const overviewDiameter = badges.overviewDiameter;
+const reserveLanes = badges.reserveLanes;
 const Ribbon = ribbons.Ribbon;
 const previewMove = ribbons.previewMove;
 const earlierRibbonEnd = ribbons.earlierRibbonEnd;
@@ -109,7 +109,7 @@ pub const Plan = struct {
         var after_pane = try Pane.init(allocator, pair.after, pane_layout);
         errdefer after_pane.deinit(allocator);
         var panes = pane_layout.panes(pair.before.size(), pair.after.size());
-        reserveBadgeLanes(&panes, &size, pane_layout, pair, regions);
+        reserveLanes(&panes, &size, pane_layout, pair, regions);
         const pane_end = geometry.panesEnd(panes);
         size.height = pane_end + pane_layout.toSheet(margin);
         const before_detail_x = pane_layout.toSheet(margin) + pane_layout.toSheet(detail_label_width);
@@ -378,39 +378,6 @@ fn layoutCaptions(pane_layout: PaneLayout, panes: geometry.SideRects, width: usi
     return result;
 }
 
-fn reserveBadgeLanes(panes: *geometry.SideRects, size: *Size, pane_layout: PaneLayout, pair: value.Pair, regions: []const Region) void {
-    const diameter = overviewDiameter(pane_layout);
-    // A lane holds the badge and keeps its clearance on both sides.
-    const needed = diameter + 2 * badges.thinPaneClearance(panes.*, pane_layout);
-    var left = false;
-    var right = false;
-    var middle = false;
-    for (regions) |region| {
-        for (panes.values, std.enums.values(value.Side)) |pane, side| {
-            const image = pair.get(side);
-            const box = region.boxOn(side);
-            const mark = offsetMark(sourceRect(box), pane, image.size()) orelse continue;
-            const near_left = mark.x - pane.x < diameter;
-            const near_right = pane.right() - mark.right() < diameter;
-            left = left or (near_left and (side == .before or pane_layout.arrangement == .panoramic));
-            right = right or (near_right and (side == .after or pane_layout.arrangement == .panoramic));
-            middle = middle or (pane_layout.arrangement == .side_by_side and (if (side == .before) near_right else near_left));
-        }
-    }
-    if (left) {
-        const extra = needed -| panes.get(.before).x;
-        panes.getPtr(.before).x += extra;
-        panes.getPtr(.after).x += extra;
-        size.width += extra;
-    }
-    if (middle) {
-        const extra = needed -| geometry.gutterWidth(panes.*);
-        panes.getPtr(.after).x += extra;
-        size.width += extra;
-    }
-    if (right) size.width = @max(size.width, panes.get(.after).right() + needed, panes.get(.before).right() + needed);
-}
-
 test "large sources fit their reduced previews" {
     const source: Size = .{ .width = 3000, .height = 22_000 };
     const size = try minimumSize(source, source);
@@ -492,7 +459,7 @@ test "overview and focus badges end on the top edges of their pane and crop" {
     const overview = region_detail.badges.get(.after).position().?;
     const focus_badge = region_detail.focusMarks().badges.get(.after).position().?;
     const pane_layout = PaneLayout.init(image.size(), image.size());
-    try std.testing.expectEqual(overviewDiameter(pane_layout), overview.width);
+    try std.testing.expectEqual(badges.overviewDiameter(pane_layout), overview.width);
     try std.testing.expectEqual(badges.badgeDiameter(pane_layout), focus_badge.width);
     try std.testing.expectEqual(plan.panes.get(.after).y, overview.bottom());
     try std.testing.expectEqual(plan.focuses[0].crops.get(.after).?.target.y, focus_badge.bottom());

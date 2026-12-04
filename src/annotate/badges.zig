@@ -18,6 +18,7 @@ const Focus = detail.Focus;
 const focus_slot_width = geometry.focus_slot_width;
 const Allocator = std.mem.Allocator;
 const Image = value.Image;
+const Region = value.Region;
 
 /// Draws one sheet row of a mark's halo and its badge, with the leader its route allows.
 pub const drawMark = draw.drawMark;
@@ -30,6 +31,9 @@ pub const drawBadge = draw.drawBadge;
 
 /// Whether the gutter carries an alignment ribbon.
 pub const Gutter = enum { plain, ribbons };
+
+/// A pane's left or right side.
+const Flank = enum { left, right };
 
 /// The sheet layout overview badges are placed in.
 const OverviewLayout = struct {
@@ -79,6 +83,42 @@ pub fn thinPaneClearance(panes: geometry.SideRects, pane_layout: PaneLayout) usi
     return if (thin) pane_layout.toSheet(thin_badge_gap) else 0;
 }
 
+/// Moves the panes and widens the sheet so an overview badge beside a
+/// pane's edge has an outside lane wide enough for it and its clearance.
+pub fn reserveLanes(panes: *geometry.SideRects, size: *value.Size, pane_layout: PaneLayout, pair: value.Pair, regions: []const Region) void {
+    const diameter = overviewDiameter(pane_layout);
+    // A lane holds the badge and keeps its clearance on both sides.
+    const needed = diameter + 2 * thinPaneClearance(panes.*, pane_layout);
+    var left = false;
+    var right = false;
+    var middle = false;
+    for (regions) |region| {
+        for (panes.values, std.enums.values(value.Side)) |pane, side| {
+            const image = pair.get(side);
+            const box = region.boxOn(side);
+            const mark = geometry.offsetMark(geometry.sourceRect(box), pane, image.size()) orelse continue;
+            const near_left = mark.x - pane.x < diameter;
+            const near_right = pane.right() - mark.right() < diameter;
+            const gutter = gutterFlank(pane_layout.arrangement, side);
+            left = left or (near_left and gutter != .left);
+            right = right or (near_right and gutter != .right);
+            middle = middle or (near_left and gutter == .left) or (near_right and gutter == .right);
+        }
+    }
+    if (left) {
+        const extra = needed -| panes.get(.before).x;
+        panes.getPtr(.before).x += extra;
+        panes.getPtr(.after).x += extra;
+        size.width += extra;
+    }
+    if (middle) {
+        const extra = needed -| geometry.gutterWidth(panes.*);
+        panes.getPtr(.after).x += extra;
+        size.width += extra;
+    }
+    if (right) size.width = @max(size.width, panes.get(.after).right() + needed, panes.get(.before).right() + needed);
+}
+
 /// Assigns non-overlapping overview and focus badge positions.
 pub fn placeBadges(allocator: Allocator, details: []Detail, focuses: []const Focus, pair: value.Pair, layout: *const OverviewLayout) Allocator.Error!void {
     if (details.len == 0) return;
@@ -105,8 +145,9 @@ fn placeOverview(details: []Detail, storage: []SheetRect, pair: value.Pair, layo
     for (layout.panes.values, std.enums.values(value.Side)) |pane, side| {
         const image = pair.get(side);
         const crop = geometry.paneCrop(image.size(), pane);
-        const left_edge = @min(pane.x, clearance + if (layout.pane_layout.arrangement == .side_by_side and side == .after) layout.panes.get(.before).right() else 0);
-        const right_edge = @max(pane.right(), (if (layout.pane_layout.arrangement == .side_by_side and side == .before) layout.panes.get(.after).x else layout.size.width) -| clearance);
+        const gutter = gutterFlank(layout.pane_layout.arrangement, side);
+        const left_edge = @min(pane.x, clearance + if (gutter == .left) layout.panes.get(.before).right() else 0);
+        const right_edge = @max(pane.right(), (if (gutter == .right) layout.panes.get(.after).x else layout.size.width) -| clearance);
         const inner_left = pane.x -| clearance;
         const inner_right = @min(right_edge, pane.right() + clearance);
         const lower_edge = if (layout.pane_layout.arrangement == .panoramic and side == .before) layout.panes.get(.after).y - reach else geometry.panesEnd(layout.panes);
@@ -132,6 +173,17 @@ fn placeOverview(details: []Detail, storage: []SheetRect, pair: value.Pair, layo
             if (route.position()) |position| placed.appendAssumeCapacity(position);
         }
     }
+}
+
+// The flank of a side's pane that faces the gutter between side-by-side
+// panes, so its outside lane ends at the other pane; null on a panoramic
+// sheet. The other flank's lane reaches the sheet's edge.
+fn gutterFlank(arrangement: geometry.Arrangement, side: value.Side) ?Flank {
+    if (arrangement == .panoramic) return null;
+    return switch (side) {
+        .before => .right,
+        .after => .left,
+    };
 }
 
 fn levelWithMark(mark: SheetRect, sides: []const SheetRect, diameter: usize, obstacles: []const SheetRect) ?SheetRect {
