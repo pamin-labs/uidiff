@@ -206,14 +206,9 @@ fn checkSource(allocator: Allocator, source: *const Source, comptime check: fn (
 test "every Zig file declares in order" {
     const io = testing.io;
     const allocator = testing.allocator;
-    const paths = try files.listFiles(io, allocator);
-    defer files.freeFiles(allocator, paths);
-    for (paths) |path| {
-        if (!files.isZig(path)) continue;
-        var source = try files.parse(io, allocator, path);
-        defer source.deinit(allocator);
-        try checkSource(allocator, &source, checkDeclarations);
-    }
+    var sources: files.ZigSources = try .init(io, allocator, null);
+    defer sources.deinit();
+    while (try sources.next()) |source| try checkSource(allocator, source, checkDeclarations);
     var build = try files.parse(io, allocator, "build.zig");
     defer build.deinit(allocator);
     try checkSource(allocator, &build, checkImportNames);

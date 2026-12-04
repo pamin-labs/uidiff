@@ -420,15 +420,12 @@ test "every source imports only its layer and permitted lower layers" {
     defer allocator.free(text);
     var rules = try parseRules(allocator, text);
     defer rules.deinit();
-    const paths = try files.listFiles(io, allocator);
-    defer files.freeFiles(allocator, paths);
+    var sources: files.ZigSources = try .init(io, allocator, null);
+    defer sources.deinit();
     var seen: usize = 0;
-    for (paths) |path| {
-        if (!files.isZig(path)) continue;
-        var source = try files.parse(io, allocator, path);
-        defer source.deinit(allocator);
-        checkSource(allocator, rules, &source) catch |err| {
-            std.debug.print("{s}: {t}\n", .{ path, err });
+    while (try sources.next()) |source| {
+        checkSource(allocator, rules, source) catch |err| {
+            std.debug.print("{s}: {t}\n", .{ source.path, err });
             return err;
         };
         seen += 1;

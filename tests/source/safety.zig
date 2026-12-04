@@ -29,14 +29,11 @@ fn checkText(text: [:0]const u8) !void {
 test "no file in src/ opts out of runtime safety" {
     const io = testing.io;
     const allocator = testing.allocator;
-    const paths = try files.listFiles(io, allocator);
-    defer files.freeFiles(allocator, paths);
-    for (paths) |path| {
-        if (!files.inDirectory(path, checked_root) or !files.isZig(path)) continue;
-        var source = try files.parse(io, allocator, path);
-        defer source.deinit(allocator);
+    var sources: files.ZigSources = try .init(io, allocator, checked_root);
+    defer sources.deinit();
+    while (try sources.next()) |source| {
         checkTree(&source.tree) catch |err| {
-            std.debug.print("{s}: {t}\n", .{ path, err });
+            std.debug.print("{s}: {t}\n", .{ source.path, err });
             return err;
         };
     }

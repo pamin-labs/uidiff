@@ -61,6 +61,50 @@ pub const ListError = Io.Dir.OpenError || Io.Dir.SelectiveWalker.Error || Alloca
 /// Failures reading or parsing a source file.
 pub const ParseError = Io.Dir.ReadFileAllocError || Allocator.Error || error{SyntaxError};
 
+/// Parses each Zig file under the roots in turn, or only those under one
+/// directory. Each source stays valid until the next call to next.
+pub const ZigSources = struct {
+    io: Io,
+    allocator: Allocator,
+    paths: []const []const u8,
+    /// A directory as inDirectory takes it, or null for every root.
+    directory: ?[]const u8,
+    index: usize = 0,
+    current: ?Source = null,
+
+    /// Lists the files to parse.
+    pub fn init(io: Io, allocator: Allocator, directory: ?[]const u8) ListError!ZigSources {
+        return .{ .io = io, .allocator = allocator, .paths = try listFiles(io, allocator), .directory = directory };
+    }
+
+    /// Releases the list and the last source.
+    pub fn deinit(self: *ZigSources) void {
+        self.release();
+        freeFiles(self.allocator, self.paths);
+        self.* = undefined;
+    }
+
+    /// Releases the previous source and parses the next Zig file, or
+    /// returns null past the last.
+    pub fn next(self: *ZigSources) ParseError!?*const Source {
+        self.release();
+        while (self.index < self.paths.len) {
+            const path = self.paths[self.index];
+            self.index += 1;
+            if (!isZig(path)) continue;
+            if (self.directory) |directory| if (!inDirectory(path, directory)) continue;
+            self.current = try parse(self.io, self.allocator, path);
+            return &self.current.?;
+        }
+        return null;
+    }
+
+    fn release(self: *ZigSources) void {
+        if (self.current) |*source| source.deinit(self.allocator);
+        self.current = null;
+    }
+};
+
 /// The directories every source test covers.
 pub const roots = [_][]const u8{ "src", "build", "bench", "tools", "tests", "npm", "scripts", "skills", ".github" };
 
