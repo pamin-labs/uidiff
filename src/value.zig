@@ -29,7 +29,7 @@ pub const findDiff = image.findDiff;
 pub const sameLanes = image.sameLanes;
 /// Loads one vector step of packed pixels as 32-bit words.
 pub const loadLanes = image.loadLanes;
-/// Reports, per lane, whether one vector step of loaded pixels has full alpha coverage.
+/// Reports, per lane, whether one vector step of loaded pixels, or the AND of two loaded steps, has full alpha coverage.
 pub const opaqueLanes = image.opaqueLanes;
 /// Reports whether a pixel has full alpha coverage.
 pub const isOpaquePixel = image.isOpaquePixel;

@@ -186,7 +186,7 @@ pub fn sameLanes(loaded: @Vector(pixel_lanes, u32), pixels: *const [pixel_lanes]
 }
 
 /// Reports, per lane, whether one vector step of packed pixels, already
-/// loaded as words, has full alpha coverage.
+/// loaded as words, or the AND of two loaded steps, has full alpha coverage.
 pub fn opaqueLanes(loaded: @Vector(pixel_lanes, u32)) @Vector(pixel_lanes, bool) {
     return opaqueWords(pixel_lanes, loaded);
 }
