@@ -21,9 +21,9 @@ fn checkTree(tree: *const Ast) SafetyError!void {
 }
 
 fn checkText(text: [:0]const u8) !void {
-    var tree = try Ast.parse(testing.allocator, text, .{});
-    defer tree.deinit(testing.allocator);
-    try checkTree(&tree);
+    var source = try files.fromLiteral(testing.allocator, "src/case.zig", text);
+    defer source.deinit(testing.allocator);
+    try checkTree(&source.tree);
 }
 
 test "no file in src/ opts out of runtime safety" {
@@ -43,6 +43,7 @@ test "the safety check rejects literal and computed opt-outs" {
     try testing.expectError(error.RuntimeSafetyOptOut, checkText("fn f() void { @setRuntimeSafety(false); }"));
     try testing.expectError(error.RuntimeSafetyOptOut, checkText("const enabled = false; fn f() void { @setRuntimeSafety(enabled); }"));
     try checkText("fn f() void { @setRuntimeSafety(true); } // @setRuntimeSafety(false)");
+    try testing.expectError(error.SyntaxError, checkText("fn f() void { @setRuntimeSafety(false) }"));
 }
 
 test {

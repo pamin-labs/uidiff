@@ -173,11 +173,7 @@ fn checkLaterTypes(tree: *const Ast, later: []const Ast.Node.Index, member: Ast.
 
 fn checkText(text: [:0]const u8) !void {
     const allocator = testing.allocator;
-    var source = parsed: {
-        const copy = try allocator.dupeSentinel(u8, text, 0);
-        errdefer allocator.free(copy);
-        break :parsed try files.fromText(allocator, "case.zig", copy);
-    };
+    var source = try files.fromLiteral(allocator, "case.zig", text);
     defer source.deinit(allocator);
     var finding: Finding = .{};
     try checkDeclarations(allocator, &source.tree, &finding);

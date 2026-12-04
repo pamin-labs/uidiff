@@ -371,7 +371,7 @@ fn checkWithText(path: []const u8, text: [:0]const u8) !void {
     const allocator = testing.allocator;
     var rules = try parseRules(allocator, sample_agents);
     defer rules.deinit();
-    var source = try files.fromText(allocator, path, try allocator.dupeSentinel(u8, text, 0));
+    var source = try files.fromLiteral(allocator, path, text);
     defer source.deinit(allocator);
     try checkSource(allocator, rules, &source);
 }
@@ -436,6 +436,7 @@ test "every source imports only its layer and permitted lower layers" {
 test "the guard rejects reverse imports, submodule imports, foreign bindings and non-literal imports" {
     const cases = [_]struct { path: []const u8, text: [:0]const u8, refused: ?anyerror = null }{
         .{ .path = "src/diff/span.zig", .text = "const fill = @import(\"regions/fill.zig\");", .refused = error.ForbiddenImport },
+        .{ .path = "src/diff/span.zig", .text = "const fill = @import(\"span/fill.zig\")", .refused = error.SyntaxError },
         .{ .path = "src/diff/regions/collector.zig", .text = "const regions = @import(\"../regions.zig\");", .refused = error.ForbiddenImport },
         .{ .path = "src/diff/regions/fill.zig", .text = "const regions = @import(\"../regions.zig\");", .refused = error.ForbiddenImport },
         .{ .path = "src/diff/regions.zig", .text = "const corners = @import(\"regions/rules/corners.zig\");", .refused = error.ForbiddenImport },

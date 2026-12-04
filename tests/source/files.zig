@@ -152,12 +152,12 @@ pub fn parse(io: Io, allocator: Allocator, path: []const u8) ParseError!Source {
     return fromText(allocator, path, text);
 }
 
-/// Parses text the caller allocated; the source then owns it.
-pub fn fromText(allocator: Allocator, path: []const u8, text: [:0]const u8) ParseError!Source {
-    var tree = try Ast.parse(allocator, text, .{});
-    errdefer tree.deinit(allocator);
-    if (tree.errors.len != 0) return error.SyntaxError;
-    return .{ .path = try allocator.dupe(u8, path), .text = text, .tree = tree };
+/// Parses a copy of text, such as a test case's literal. Fails on a syntax
+/// error.
+pub fn fromLiteral(allocator: Allocator, path: []const u8, text: []const u8) ParseError!Source {
+    const copy = try allocator.dupeSentinel(u8, text, 0);
+    errdefer allocator.free(copy);
+    return fromText(allocator, path, copy);
 }
 
 /// Reports whether a path names a Zig file.
@@ -192,6 +192,15 @@ pub fn importLiteral(tree: *const Ast, node: Ast.Node.Index) ?[]const u8 {
 /// Tests whether a normalized source path belongs to a named directory.
 pub fn inDirectory(path: []const u8, directory: []const u8) bool {
     return std.mem.endsWith(u8, directory, "/") and std.mem.startsWith(u8, path, directory);
+}
+
+/// Parses text the caller allocated; the source then owns it. On an error
+/// the caller still owns the text.
+fn fromText(allocator: Allocator, path: []const u8, text: [:0]const u8) ParseError!Source {
+    var tree = try Ast.parse(allocator, text, .{});
+    errdefer tree.deinit(allocator);
+    if (tree.errors.len != 0) return error.SyntaxError;
+    return .{ .path = try allocator.dupe(u8, path), .text = text, .tree = tree };
 }
 
 test {
