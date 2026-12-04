@@ -153,6 +153,13 @@ pub noinline fn sameRun(a: []const Pixel, b: []const Pixel) bool {
     return a.len == b.len and findDiff(.first, a, b) == null;
 }
 
+/// Reports whether every pixel of a run repeats its first, comparing the run
+/// with itself shifted by one pixel. Asserts the run is not empty.
+pub fn uniformRun(run: []const Pixel) bool {
+    std.debug.assert(run.len > 0);
+    return sameRun(run[1..], run[0 .. run.len - 1]);
+}
+
 /// Finds the index nearest the first or last pixel where two runs differ.
 /// Scans whole blocks, then vector steps, then single pixels, all from that
 /// pixel. Asserts both runs have equal length.
@@ -281,6 +288,17 @@ test "block and tail comparisons find differences in every lane" {
         pixel[3] = 128;
         try std.testing.expect(!sameRun(&original, &changed));
         pixel[3] = 255;
+    }
+}
+
+test "a run is uniform only when every pixel repeats its first" {
+    var run: [2 * block_pixels + 3]Pixel = @splat(.{ 4, 5, 6, 255 });
+    try std.testing.expect(uniformRun(run[0..1]));
+    try std.testing.expect(uniformRun(&run));
+    for (&run) |*pixel| {
+        pixel[0] = 7;
+        try std.testing.expect(!uniformRun(&run));
+        pixel[0] = 4;
     }
 }
 

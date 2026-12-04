@@ -282,11 +282,7 @@ fn backgroundEdge(axis: Axis, direction: Direction, image: Image, cut: PixelRect
 
 fn uniformRow(image: Image, cut: PixelRect, at: usize) bool {
     const first, const end = trimmedAcross(cut, .row);
-    const pixels = image.row(at)[first..end];
-    for (pixels[1..]) |pixel| {
-        if (!value.samePixel(pixels[0], pixel)) return false;
-    }
-    return true;
+    return value.uniformRun(image.row(at)[first..end]);
 }
 
 // Returns the first and end of cut across a probe moving along axis, less

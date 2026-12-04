@@ -21,6 +21,8 @@ pub const laneBits = image.laneBits;
 pub const samePixel = image.samePixel;
 /// Compares packed RGBA runs without reading past either slice.
 pub const sameRun = image.sameRun;
+/// Reports whether every pixel of a run repeats its first.
+pub const uniformRun = image.uniformRun;
 /// Finds the index nearest the first or last pixel where two runs differ.
 pub const findDiff = image.findDiff;
 /// Compares one vector step of packed pixels, already loaded, with a block's pixels.
