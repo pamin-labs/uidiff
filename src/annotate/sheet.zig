@@ -416,6 +416,7 @@ test "every sheet label can be rendered by its named face" {
     };
     const faced = [_]Faced{
         .{ .face = plan.title_face, .labels = &.{
+            copy.moved,
             print(copy.heading_format, .{ 1, copy.change }),
             print(copy.heading_format, .{ 2, copy.changes }),
             print(copy.moved_heading_format, .{ 1, copy.change, 1, copy.block, copy.down }),
