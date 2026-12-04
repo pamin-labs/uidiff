@@ -76,6 +76,12 @@ const Labels = struct {
 
 const DetailPlacement = struct { pane_layout: PaneLayout, scale: value.Scale, panes: geometry.SideRects, top: usize, slot_width: usize, detail_x: std.EnumArray(value.Side, usize) };
 const DetailPlan = struct { details: []Detail, focuses: []Focus, end: usize };
+/// The overview panes and the smallest sheet that holds them.
+const Overview = struct {
+    pane_layout: PaneLayout,
+    panes: geometry.SideRects,
+    size: Size,
+};
 
 /// Owns placements and borrows the source images. Release with deinit.
 pub const Plan = struct {
@@ -102,16 +108,17 @@ pub const Plan = struct {
         if (!pair.before.valid() or !pair.after.valid()) return error.InvalidImage;
         if (regions.len > value.max_regions) return error.TooManyRegions;
         try findings.check(pair.sizes());
-        const pane_layout = PaneLayout.init(pair.before.size(), pair.after.size());
-        var size = try minimumSize(pair.before.size(), pair.after.size());
+        const overview = try planOverview(pair.before.size(), pair.after.size());
+        const pane_layout = overview.pane_layout;
+        var size = overview.size;
         var before_pane = try Pane.init(allocator, pair.before, pane_layout);
         errdefer before_pane.deinit(allocator);
         var after_pane = try Pane.init(allocator, pair.after, pane_layout);
         errdefer after_pane.deinit(allocator);
-        var panes = pane_layout.panes(pair.before.size(), pair.after.size());
+        var panes = overview.panes;
+        // Moves panes only sideways and widens the sheet, so the height stays.
         reserveLanes(&panes, &size, pane_layout, pair, regions);
         const pane_end = geometry.panesEnd(panes);
-        size.height = pane_end + pane_layout.toSheet(margin);
         const before_detail_x = pane_layout.toSheet(margin) + pane_layout.toSheet(detail_label_width);
         const slot_width = pane_layout.toSheet(max_crop_width);
         const after_detail_x = before_detail_x + slot_width + pane_layout.toSheet(crop_gap);
@@ -219,6 +226,11 @@ const detail_kind_gap: BaseUnit = .init(71);
 
 /// Checks the preview dimensions before allocating sheet details.
 pub fn minimumSize(before: Size, after: Size) error{SheetTooLarge}!Size {
+    return (try planOverview(before, after)).size;
+}
+
+/// Lays out the overview panes and refuses a sheet too large to hold them.
+fn planOverview(before: Size, after: Size) error{SheetTooLarge}!Overview {
     if (before.pixelCount() == null or after.pixelCount() == null) return error.SheetTooLarge;
     const pane_layout = PaneLayout.init(before, after);
     const panes = pane_layout.panes(before, after);
@@ -230,7 +242,7 @@ pub fn minimumSize(before: Size, after: Size) error{SheetTooLarge}!Size {
         .height = geometry.panesEnd(panes) + pane_layout.toSheet(margin),
     };
     try checkSize(size);
-    return size;
+    return .{ .pane_layout = pane_layout, .panes = panes, .size = size };
 }
 
 /// Refuses a sheet wider than max_sheet_width or with more pixels than an
