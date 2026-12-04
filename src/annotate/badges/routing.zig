@@ -119,7 +119,7 @@ fn badgeOnPaint(image: Image, crop: Crop, badge_box: SheetRect) bool {
     var background: ?Pixel = null;
     for (badge_box.y..badge_box.bottom()) |y| {
         const columns = roundedColumns(badge_box, @divFloor(badge_box.width, 2), y) orelse continue;
-        const row_rect: SheetRect = .{ .x = columns.x, .y = y, .width = columns.width, .height = 1 };
+        const row_rect = rowRect(columns, y);
         if (paintClearance(image, crop, row_rect, &remaining, &background) != .clear) return false;
     }
     return true;
@@ -134,7 +134,7 @@ fn leaderClearance(mark: SheetRect, badge_box: SheetRect, image: Image, crop: Cr
     const padding: usize = if (leader.upper_x != leader.lower_x and leader.upper_y != leader.lower_y) diagonal_clearance else 0;
     for (leader.upper_y..leader.lower_y + 1) |y| {
         const columns = leader.columns(mark, y) orelse continue;
-        const row_rect: SheetRect = .{ .x = columns.x, .y = y, .width = columns.width, .height = 1 };
+        const row_rect = rowRect(columns, y);
         obstructed = obstructed or placement.overlapsAny(row_rect, obstacles);
         if (!row_rect.overlaps(crop.target)) continue;
         const first, const end = outsideMark(mark, y, columns.x, columns.x -| padding, columns.end() + padding);
@@ -145,6 +145,11 @@ fn leaderClearance(mark: SheetRect, badge_box: SheetRect, image: Image, crop: Cr
         if (clearance != .clear) return clearance;
     }
     return if (obstructed) .obstructed else .clear;
+}
+
+/// The one-row rect of a sheet row's columns at y.
+fn rowRect(columns: value.SheetColumnRange, y: usize) SheetRect {
+    return .{ .x = columns.x, .y = y, .width = columns.width, .height = 1 };
 }
 
 // The leader reaches the mark from only one side, the side its column `near`
