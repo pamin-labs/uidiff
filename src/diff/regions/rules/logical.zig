@@ -131,10 +131,10 @@ fn stacked(a: Region, b: Region, pair: value.Pair, max_gap_px: f64) bool {
     const image = if (kind == .removed) pair.before else pair.after;
     const shared = value.overlapAlong(.column, box_a, box_b);
     if (shared < stack_overlap * @min(box_a.width, box_b.width)) return false;
-    const upper, const lower = if (box_a.y <= box_b.y) .{ box_a, box_b } else .{ box_b, box_a };
-    const gap_px = lower.y - upper.bottom();
+    const gap_px = -value.overlapAlong(.row, box_a, box_b);
     if (gap_px > max_gap_px) return false;
     if (gap_px <= 0) return true;
+    const upper, const lower = if (box_a.y <= box_b.y) .{ box_a, box_b } else .{ box_b, box_a };
     // The collector has already bounded these whole pixel boxes to their
     // image, so their union converts exactly.
     const columns = pixel.columnsOf(device.wholePixels(Box.unite(box_a, box_b).?));
