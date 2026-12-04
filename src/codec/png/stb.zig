@@ -23,8 +23,8 @@ pub const Header = struct {
 /// The peak for PNG is Adam7's inflated data, destination and current pass.
 /// Charge each as a full RGBA image at the source sample depth.
 const png_image_buffers = 3;
-/// Round the budget's image dimensions up to a conservative block boundary.
-const block_pixels = 32;
+/// Round the budget's image dimensions up to a conservative tile boundary.
+const budget_tile_pixels = 32;
 /// Headroom for the decoder context and per-row scratch.
 const fixed_bytes = 1024 * 1024;
 
@@ -72,9 +72,9 @@ fn begin(allocator: Allocator, header: Header, len: usize, budget_bytes: usize) 
 /// Returns the most bytes stb may hold while decoding an image with this
 /// header from encoded_len bytes, or null past the validated budget_bytes.
 fn budget(header: Header, encoded_len: usize, budget_bytes: usize) ?usize {
-    // block_pixels is a nonzero constant, so neither division can fail.
-    const blocks = std.math.mul(usize, @divCeil(header.size.width, block_pixels), @divCeil(header.size.height, block_pixels)) catch return null;
-    const image = std.math.mul(usize, blocks, block_pixels * block_pixels * @sizeOf(Pixel) * png_image_buffers) catch return null;
+    // budget_tile_pixels is a nonzero constant, so neither division can fail.
+    const tiles = std.math.mul(usize, @divCeil(header.size.width, budget_tile_pixels), @divCeil(header.size.height, budget_tile_pixels)) catch return null;
+    const image = std.math.mul(usize, tiles, budget_tile_pixels * budget_tile_pixels * @sizeOf(Pixel) * png_image_buffers) catch return null;
     const scaled = std.math.mul(usize, image, header.sample_bytes) catch return null;
     const total = std.math.add(usize, scaled, encoded_len +| fixed_bytes) catch return null;
     return if (total <= budget_bytes) total else null;
@@ -120,7 +120,7 @@ test "PNG headers outside the image limits report ImageTooLarge" {
 
 test "the largest 8-bit images fit the decode budget and a 16-bit one does not" {
     const tall: Size = .{ .width = @divFloor(value.max_pixels, value.max_extent), .height = value.max_extent };
-    // A width just past a block boundary pads the most.
+    // A width just past a tile boundary pads the most.
     const padded: Size = .{ .width = 4097, .height = @divFloor(value.max_pixels, 4097) };
     for ([_]Size{ tall, padded }) |largest| {
         try std.testing.expect(largest.pixelCount() != null);
