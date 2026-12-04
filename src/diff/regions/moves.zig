@@ -23,11 +23,10 @@ pub fn scrollLimit(scale: Scale, max_px: f64) usize {
 /// Compacts moves to visible runs outside the reported edits, each edit
 /// widened by padding_px device pixels.
 pub fn keepMoves(moves: []value.Move, edits: []const Region, scale: value.Scale, padding_px: f64, scroll_px: usize) usize {
-    const minimum = scale.toDevice(min_move_height);
     const slack = padding_px;
     var kept: usize = 0;
     for (moves) |move| {
-        if (@as(f64, @floatFromInt(move.before.height)) < minimum) continue;
+        if (!atLeastMoveHeight(move.before.height, scale)) continue;
         const explained = if (move.shift() <= scroll_px)
             insideEdit(mostlyCovers, move, edits, slack)
         else
@@ -49,13 +48,17 @@ pub fn keepMoves(moves: []value.Move, edits: []const Region, scale: value.Scale,
 /// containment are judged on the untrimmed move. Asserts each move has rows
 /// and equal heights on both sides.
 pub fn trimBlankTails(moves: []value.Move, pair: value.Pair, scale: Scale) void {
-    const shortest = scale.toDevice(min_move_height);
     for (moves) |*move| {
         const tail = blankTail(move.*, pair);
-        if (@as(f64, @floatFromInt(tail)) < shortest) continue;
+        if (!atLeastMoveHeight(tail, scale)) continue;
         move.before.height -= tail;
         move.after.height -= tail;
     }
+}
+
+/// Whether a run of rows is at least `min_move_height` at this scale.
+fn atLeastMoveHeight(rows: usize, scale: Scale) bool {
+    return @as(f64, @floatFromInt(rows)) >= scale.toDevice(min_move_height);
 }
 
 /// Whether some padded edit explains both sides of a move under `explains`.
