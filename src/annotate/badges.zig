@@ -183,21 +183,21 @@ fn gutterFlank(arrangement: geometry.Arrangement, side: value.Side) ?value.Flank
     };
 }
 
-fn levelWithMark(mark: SheetRect, sides: []const SheetRect, diameter: usize, obstacles: []const SheetRect) ?SheetRect {
+fn levelWithMark(mark: SheetRect, lanes: []const SheetRect, diameter: usize, obstacles: []const SheetRect) ?SheetRect {
     var level: [2]SheetRect = undefined;
-    for (level[0..sides.len], sides) |*lane, side| {
-        if (side.height < diameter) {
-            lane.* = side;
+    for (level[0..lanes.len], lanes) |*level_lane, lane| {
+        if (lane.height < diameter) {
+            level_lane.* = lane;
             continue;
         }
-        lane.* = .{
-            .x = side.x,
-            .y = placement.centeredAlong(.row, mark, side, diameter),
-            .width = side.width,
+        level_lane.* = .{
+            .x = lane.x,
+            .y = placement.centeredAlong(.row, mark, lane, diameter),
+            .width = lane.width,
             .height = diameter,
         };
     }
-    return nearestOutside(mark, level[0..sides.len], diameter, obstacles);
+    return nearestOutside(mark, level[0..lanes.len], diameter, obstacles);
 }
 
 fn nearestOutside(mark: SheetRect, bounds: []const SheetRect, diameter: usize, obstacles: []const SheetRect) ?SheetRect {

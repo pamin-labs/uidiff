@@ -28,8 +28,8 @@ pub const Listed = struct {
     }
 };
 
-/// The request lines of an input file. Its buffer must hold a line of
-/// max_line_bytes and its newline.
+/// The request lines of an input file. Its buffer must hold at least
+/// line_buffer_bytes.
 pub const Lines = struct {
     file: *Io.File.Reader,
 
@@ -69,6 +69,10 @@ pub const Lines = struct {
 /// The longest input line, without its newline; a longer one is answered
 /// with `LineTooLong` and skipped.
 pub const max_line_bytes = 64 * 1024;
+
+/// The smallest input buffer `Lines` reads from: a line of max_line_bytes
+/// and its newline.
+pub const line_buffer_bytes = max_line_bytes + 1;
 
 /// Whether reading the file would return at once, with data or its end.
 fn readable(file: *Io.File.Reader) bool {
