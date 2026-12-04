@@ -124,7 +124,8 @@ fn tracedOutline(pair: value.Pair, top: Box, right: Box, bottom: Box, lower_righ
 fn rail(pair: value.Pair, start: Box, end: Box, direction: RailDirection, max_rail: f64) bool {
     // The rail lies between the two corners. Collector boxes come from the
     // before image, which holds them; the after image may be smaller.
-    if (!inside(pair.after, start) or !inside(pair.after, end)) return false;
+    const after_area: Box = .fromPixels(0, 0, pair.after.width, pair.after.height);
+    if (!after_area.contains(start) or !after_area.contains(end)) return false;
     const along = direction.axis;
     const across = along.other();
     const rail_start = device.index(along.extent(start)[1]);
@@ -162,10 +163,6 @@ fn railPixel(image: Image, axis: value.Axis, line: usize, x: usize) value.Pixel 
         .column => image.row(line)[x],
         .row => image.row(x)[line],
     };
-}
-
-fn inside(image: Image, box: Box) bool {
-    return box.right() <= @as(f64, @floatFromInt(image.width)) and box.bottom() <= @as(f64, @floatFromInt(image.height));
 }
 
 /// The index just outside the half-open range [first, end) at one of its
