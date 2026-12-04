@@ -4,7 +4,6 @@ const uidiff = @import("uidiff");
 const fixtures = @import("fixtures");
 const testing = std.testing;
 
-const max_fuzz_bytes = 4096;
 const max_mutations = 12;
 const scratch_bytes = 256 * 1024;
 const soi_bytes = 2;
@@ -37,7 +36,7 @@ fn frameFields(bytes: []const u8) struct { start: u16, end: u16 } {
 fn fuzzJpeg(_: void, smith: *testing.Smith) !void {
     const seed = encoded_profiles[smith.valueRangeAtMost(u8, 0, encoded_profiles.len - 1)];
     const frame = frameFields(seed);
-    var bytes: [max_fuzz_bytes]u8 = undefined;
+    var bytes: [fixtures.max_sample_bytes]u8 = undefined;
     @memcpy(bytes[0..seed.len], seed);
     const len: usize = if (smith.value(bool)) frame.end + smith.slice(bytes[frame.end..]) else seeded: {
         for (0..smith.valueRangeAtMost(u8, 0, max_mutations)) |_| {
