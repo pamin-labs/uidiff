@@ -334,7 +334,7 @@ test "revealed content gets a neutral frame on the after pane and a legend entry
     const line = rows.row(frame.y + @divFloor(frame.height, 2), storage);
     const tint = Mark.revealed.tint();
     var found = false;
-    for (line[after.x .. frame.x + 1]) |pixel| found = found or std.meta.eql(pixel, tint);
+    for (line[after.x .. frame.x + 1]) |pixel| found = found or value.samePixel(pixel, tint);
     try std.testing.expect(found);
 }
 
