@@ -29,7 +29,7 @@ pub const Mapped = struct {
         if (onPages(alignment)) return std.heap.page_allocator.rawAlloc(len, alignment, ra);
         // An aligned start needs one huge page of slack, trimmed off below.
         // A len this close to the address space limit fails in mmap anyway.
-        const mapped = std.mem.alignForward(usize, len, std.heap.pageSize());
+        const mapped = mappedLength(len);
         const raw = linux.mmap(null, mapped + huge_page_bytes, .{ .READ = true, .WRITE = true }, .{ .TYPE = .PRIVATE, .ANONYMOUS = true }, -1, 0);
         // musl and glibc malloc map blocks this large too, so falling back to
         // backing would fail the same way.
@@ -61,7 +61,7 @@ pub const Mapped = struct {
         const self: *Mapped = @ptrCast(@alignCast(context));
         if (memory.len < mapped_bytes) return self.backing.rawFree(memory, alignment, ra);
         if (onPages(alignment)) return std.heap.page_allocator.rawFree(memory, alignment, ra);
-        _ = linux.munmap(memory.ptr, std.mem.alignForward(usize, memory.len, std.heap.pageSize()));
+        _ = linux.munmap(memory.ptr, mappedLength(memory.len));
     }
 };
 
@@ -85,6 +85,12 @@ const mapped_bytes = switch (mapping) {
 /// always on macOS, and on Linux when a huge page cannot satisfy it.
 fn onPages(alignment: Alignment) bool {
     return mapping == .pages or alignment.toByteUnits() > huge_page_bytes;
+}
+
+/// The bytes of a block's own mapping: alloc keeps exactly these and free
+/// unmaps them.
+fn mappedLength(len: usize) usize {
+    return std.mem.alignForward(usize, len, std.heap.pageSize());
 }
 
 test "large blocks get their own mapping and small blocks use backing" {
