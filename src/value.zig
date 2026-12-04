@@ -88,6 +88,8 @@ pub const displacement = geometry.displacement;
 pub const shift = geometry.shift;
 /// Reports whether two half-open extents share an index.
 pub const extentsOverlap = geometry.extentsOverlap;
+/// Returns how far two boxes overlap along an axis; negative across a gap.
+pub const overlapAlong = geometry.overlapAlong;
 /// Expands a whole-pixel rectangle by separate column and row amounts.
 pub const outsetAxes = geometry.outsetAxes;
 /// Returns the same borrowed images with their sides exchanged.

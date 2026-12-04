@@ -67,8 +67,7 @@ pub const Box = struct {
 
     /// Returns the intersection area in square pixels.
     pub fn overlap(self: Self, other: Self) f64 {
-        return @max(0, @min(self.right(), other.right()) - @max(self.x, other.x)) *
-            @max(0, @min(self.bottom(), other.bottom()) - @max(self.y, other.y));
+        return @max(0, overlapAlong(.column, self, other)) * @max(0, overlapAlong(.row, self, other));
     }
 
     /// Returns the smallest box enclosing both, or whichever is present.
@@ -206,6 +205,14 @@ pub fn shift(before: usize, after: usize) usize {
 /// index and an exclusive end, as Axis.extent returns them.
 pub fn extentsOverlap(a: [2]usize, b: [2]usize) bool {
     return a[0] < b[1] and b[0] < a[1];
+}
+
+/// Returns how far two boxes overlap along `axis`. A negative result is the
+/// gap between them.
+pub fn overlapAlong(axis: Axis, a: Box, b: Box) f64 {
+    const a_first, const a_end = axis.extent(a);
+    const b_first, const b_end = axis.extent(b);
+    return @min(a_end, b_end) - @max(a_first, b_first);
 }
 
 /// Expands a whole-pixel rectangle by `horizontal` columns on the left and
@@ -366,6 +373,18 @@ test "a box contains another only when every edge lies inside it" {
     try std.testing.expect(cover.contains(Box.fromPixels(4, 5, 2, 2)));
     try std.testing.expect(!cover.contains(Box.fromPixels(1, 5, 2, 2)));
     try std.testing.expect(!cover.contains(Box.fromPixels(4, 5, 9, 2)));
+}
+
+test "overlap along an axis is negative across a gap" {
+    const a = Box.fromPixels(0, 0, 10, 4);
+    const b = Box.fromPixels(6, 7, 10, 4);
+    try std.testing.expectEqual(@as(f64, 4), overlapAlong(.column, a, b));
+    try std.testing.expectEqual(@as(f64, 4), overlapAlong(.column, b, a));
+    try std.testing.expectEqual(@as(f64, -3), overlapAlong(.row, a, b));
+    try std.testing.expectEqual(@as(f64, -3), overlapAlong(.row, b, a));
+    const inner = Box.fromPixels(2, 1, 3, 2);
+    try std.testing.expectEqual(@as(f64, 3), overlapAlong(.column, a, inner));
+    try std.testing.expectEqual(@as(f64, 2), overlapAlong(.row, a, inner));
 }
 
 test "displacement is after minus before" {

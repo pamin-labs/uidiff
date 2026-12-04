@@ -206,7 +206,7 @@ fn railTurns(image: Image, corner_box: Box, y: usize, ink: value.Pixel, flank: c
 fn sameRange(axis: value.Axis, a: Box, b: Box) bool {
     const a_first, const a_end = axis.extent(a);
     const b_first, const b_end = axis.extent(b);
-    return device.overlapAlong(axis, a, b) >= corner_overlap * @max(a_end - a_first, b_end - b_first);
+    return value.overlapAlong(axis, a, b) >= corner_overlap * @max(a_end - a_first, b_end - b_first);
 }
 
 fn hasInk(row: []const value.Pixel, ink: value.Pixel) bool {
