@@ -65,11 +65,11 @@ pub const Line = struct {
     /// Draws centered badge digits clipped to the badge's circle.
     pub fn badgeText(self: Line, inner: SheetRect, number: []const u8, color: Pixel) void {
         if (number.len == 0) return;
-        const em = Face.bold.em();
+        const em = badge_face.em();
         var ink_width = digit_gap * (number.len - 1);
         var ink_height: usize = 0;
         for (number) |digit| {
-            const g = glyph(.bold, digit);
+            const g = glyph(badge_face, digit);
             ink_width += g.width;
             ink_height = @max(ink_height, g.height);
         }
@@ -82,7 +82,7 @@ pub const Line = struct {
         const start = inner.x + @divFloor(inner.width - @divFloor(ink_width * size, em), 2);
         var pen: usize = 0;
         for (number) |digit| {
-            const g = glyph(.bold, digit);
+            const g = glyph(badge_face, digit);
             const first = start + @divFloor(pen * size, em);
             const end = start + @divFloor((pen + g.width) * size, em);
             pen += @as(usize, g.width) + digit_gap;
@@ -111,6 +111,9 @@ pub const Line = struct {
         }
     }
 };
+
+/// Face of badge digits, measured and drawn by badgeText.
+pub const badge_face: Face = .bold;
 
 /// Atlas columns between two badge digits, measured and drawn alike.
 const digit_gap = 2;

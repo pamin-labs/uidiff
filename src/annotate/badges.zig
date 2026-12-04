@@ -231,7 +231,7 @@ test "badge digits preserve native bold bitmap coverage" {
     defer std.testing.allocator.free(storage);
     const base = palette.Mark.changed.tint();
     for ("0123456789") |digit| {
-        const g = text.glyph(.bold, digit);
+        const g = text.glyph(drawing.canvas.badge_face, digit);
         const x = @divFloor(diameter - g.width, 2);
         const y = @divFloor(diameter - g.height, 2);
         for (0..g.height) |gy| {

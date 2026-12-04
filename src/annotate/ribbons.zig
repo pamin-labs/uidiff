@@ -75,7 +75,7 @@ const LabelBox = struct { width: usize, height: usize, margin: usize };
 /// Ribbon label text size.
 const label_size: BaseUnit = .init(20);
 /// Ribbon label face, measured by labelBox and drawn by drawGutter.
-const label_face: Face = .bold;
+pub const label_face: Face = .bold;
 /// Space kept clear on either side of a ribbon label.
 const label_margin: BaseUnit = .init(8);
 

@@ -143,7 +143,8 @@ pub fn glyph(face: Face, c: u8) Glyph {
     return findGlyph(face, c) orelse @panic("report label uses a glyph missing from the atlas");
 }
 
-fn findGlyph(face: Face, c: u8) ?Glyph {
+/// Returns c's glyph in the face, or null when the face's atlas lacks it.
+pub fn findGlyph(face: Face, c: u8) ?Glyph {
     if (c < ascii_first or c > ascii_last) return null;
     const parsed = faces.get(face).glyphs;
     const entry = parsed.entries[c - ascii_first];
@@ -239,21 +240,7 @@ fn offsetOf(comptime table: []const u8, c: usize) usize {
     return std.mem.readInt(u16, table[@sizeOf(u16) * (c - ascii_first) ..][0..@sizeOf(u16)], .little);
 }
 
-test "every sheet label can be rendered by its assigned face" {
-    const palette = @import("palette.zig");
-    const print = std.fmt.comptimePrint;
-    const digits = "0123456789";
-    const regular = [_][]const u8{
-        copy.not_on_side,                                     copy.before,                                                copy.after, digits,
-        print(copy.focus_format, .{ copy.before, 123, 456 }), print(copy.scaled_focus_format, .{ copy.after, 1, 2, 50 }),
-    };
-    const bold = [_][]const u8{
-        copy.before,                             copy.after,                      copy.moved,                                      copy.detail_section_title,                        copy.at_full_size,                                                               digits,
-        print(copy.positive_shift_format, .{3}), print(copy.shift_format, .{-2}), print(copy.heading_format, .{ 1, copy.change }), print(copy.heading_format, .{ 2, copy.changes }), print(copy.moved_heading_format, .{ 1, copy.change, 1, copy.block, copy.down }), print(copy.moved_heading_format, .{ 2, copy.changes, 2, copy.blocks, copy.up }),
-    };
-    for (std.enums.values(palette.Mark)) |mark| for (mark.name()) |c| try std.testing.expect(findGlyph(.regular, c) != null);
-    for (regular) |label| for (label) |c| try std.testing.expect(findGlyph(.regular, c) != null);
-    for (bold) |label| for (label) |c| try std.testing.expect(findGlyph(.bold, c) != null);
+test "a character outside the atlas has no glyph" {
     try std.testing.expectEqual(@as(?Glyph, null), findGlyph(.regular, '~'));
 }
 
