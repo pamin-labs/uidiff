@@ -58,9 +58,9 @@ pub fn focusWindow(box: ?PixelRect, image: Image, scale: Scale) ?PixelRect {
 pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize, pane_layout: geometry.PaneLayout) error{SheetTooLarge}!usize {
     // A merged window can overlap one that none of its parts did, so merge
     // again until a pass merges nothing. Each merging pass leaves at least
-    // one focus fewer, so at most focuses.len - 1 passes merge.
+    // one group fewer, so at most focuses.len - 1 passes merge.
     var merging_passes: usize = 0;
-    while (mergeOverlapping(details, focuses)) {
+    while (mergeOverlappingOnce(details, focuses)) {
         merging_passes += 1;
         std.debug.assert(merging_passes < focuses.len);
     }
@@ -105,10 +105,10 @@ pub fn layoutFocus(details: []Detail, focuses: []Focus, start: usize, pane_layou
     return top;
 }
 
-/// Merges each focus into the first earlier focus its windows overlap,
-/// keeping the first region's position in the sheet, and returns whether any
-/// merged.
-fn mergeOverlapping(details: []Detail, focuses: []Focus) bool {
+/// Merges, in one pass, each unmerged focus into the first earlier unmerged
+/// focus whose united windows overlap it, keeping the first region's position
+/// in the sheet, and returns whether any merged.
+fn mergeOverlappingOnce(details: []Detail, focuses: []Focus) bool {
     var merged = false;
     for (focuses, 0..) |*focus, i| {
         if (details[i].focusMarks().focus != i) continue;
