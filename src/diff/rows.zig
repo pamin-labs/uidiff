@@ -134,8 +134,8 @@ fn matchBands(allocator: Allocator, row_keys: *const band.KeyPair, bounds: band.
         const skip = @abs(first_displacement);
         const before_start = if (first_displacement < 0) skip else 0;
         const after_start = if (first_displacement > 0) skip else 0;
-        const rows = overlap - skip;
-        const support = shiftSupport(before[before_start..][0..rows], after[after_start..][0..rows], &backgrounds, counts);
+        const height = overlap - skip;
+        const support = shiftSupport(before[before_start..][0..height], after[after_start..][0..height], &backgrounds, counts);
 
         // A short, mostly repeated shift can win Myers' row count by matching
         // background at the expense of content. Check the content-only path
@@ -150,8 +150,8 @@ fn matchBands(allocator: Allocator, row_keys: *const band.KeyPair, bounds: band.
             first_displacement = content[0].displacement();
         } else if (count == 1 and support.explained >= found.content_rows) {
             var len: usize = 0;
-            band.append(bands, &len, .{ .before = before_start, .after = after_start, .removed = rows, .inserted = rows });
-            if (first_displacement < 0) assembly.reveal(bands, &len, after, before.len, rows, backgrounds.after);
+            band.append(bands, &len, .{ .before = before_start, .after = after_start, .removed = height, .inserted = height });
+            if (first_displacement < 0) assembly.reveal(bands, &len, after, before.len, height, backgrounds.after);
             return bands[0..len];
         }
     }

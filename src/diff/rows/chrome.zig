@@ -86,9 +86,9 @@ pub fn joinsFooter(bounds: band.Bounds, height: usize) bool {
 /// Reports whether a short run contains visible foreground paint.
 pub fn hasVisibleStripe(row_keys: band.Keys, background_key: ?u64, bounds: band.Bounds, y: usize, height: usize) bool {
     const image = bounds.sample.pair.before;
-    const background_row = background_key orelse return false;
+    const background = background_key orelse return false;
     for (row_keys[y..][0..height], y..) |key, row_y| {
-        if (key != background_row) return insetStripe(row_keys, background_row, image, row_y);
+        if (key != background) return insetStripe(row_keys, background, image, row_y);
     }
     return false;
 }
