@@ -1,6 +1,7 @@
 //! Recognizes full-viewport scrims and their opaque panels.
 
 const std = @import("std");
+const candidate = @import("../candidate.zig");
 const device = @import("device.zig");
 const scrim = @import("scrim.zig");
 const value = @import("../../../value.zig");
@@ -34,9 +35,8 @@ const scrim_window_contrast = 12.0;
 /// panel explain a full-viewport change.
 pub fn classify(region: *Region, pair: value.Pair, scale: value.Scale) void {
     const viewport = device.viewport(pair) orelse return;
-    const before_box = region.before orelse return;
-    const after_box = region.after orelse return;
-    if (!std.meta.eql(before_box, viewport) or !std.meta.eql(after_box, viewport)) return;
+    const box = candidate.stationaryBox(region.*) orelse return;
+    if (!std.meta.eql(box, viewport)) return;
     const radius: usize = device.index(@min(scale.toDevice(scrim_shadow_radius), max_scrim_shadow_radius_px));
     if (overlaid(pair, radius)) region.before = null else if (overlaid(value.reversePair(pair), radius)) region.after = null;
 }
