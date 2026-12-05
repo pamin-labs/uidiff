@@ -36,10 +36,10 @@ pub const Image = struct {
         // One alpha test per four vector steps instead of one per step: AND
         // keeps an alpha byte at 255 only if every pixel's alpha is 255.
         const alpha_step = 4 * pixel_lanes;
-        const alpha: u32 = @bitCast(Pixel{ 0, 0, 0, 255 });
         var i: usize = 0;
         while (i + alpha_step <= self.pixels.len) : (i += alpha_step) {
-            if (@reduce(.And, loadWords(alpha_step, self.pixels[i..][0..alpha_step])) & alpha != alpha) return false;
+            const folded: @Vector(1, u32) = @splat(@reduce(.And, loadWords(alpha_step, self.pixels[i..][0..alpha_step])));
+            if (!opaqueWords(1, folded)[0]) return false;
         }
         for (self.pixels[i..]) |p| if (!isOpaquePixel(p)) return false;
         return true;
@@ -185,6 +185,12 @@ pub fn sameLanes(loaded: @Vector(pixel_lanes, u32), pixels: *const [pixel_lanes]
     return sameWords(pixel_lanes, loaded, pixels);
 }
 
+/// Reports, per lane, whether one vector step of packed pixels, already
+/// loaded as words, or the AND of two loaded steps, has full alpha coverage.
+pub fn opaqueLanes(loaded: @Vector(pixel_lanes, u32)) @Vector(pixel_lanes, bool) {
+    return opaqueWords(pixel_lanes, loaded);
+}
+
 /// Loads one vector step of packed pixels as 32-bit words.
 pub fn loadLanes(pixels: *const [pixel_lanes]Pixel) @Vector(pixel_lanes, u32) {
     return loadWords(pixel_lanes, pixels);
@@ -194,6 +200,13 @@ pub fn loadLanes(pixels: *const [pixel_lanes]Pixel) @Vector(pixel_lanes, u32) {
 // in a single reduction.
 fn sameWords(comptime count: usize, loaded: @Vector(count, u32), pixels: *const [count]Pixel) bool {
     return @reduce(.And, loaded == loadWords(count, pixels));
+}
+
+// Tests the alpha byte of count packed words in place, so no byte-order
+// switch is needed.
+fn opaqueWords(comptime count: usize, words: @Vector(count, u32)) @Vector(count, bool) {
+    const alpha: @Vector(count, u32) = @splat(@bitCast(Pixel{ 0, 0, 0, 255 }));
+    return words & alpha == alpha;
 }
 
 // Loads count packed pixels as 32-bit words, one word per pixel.
@@ -207,6 +220,13 @@ fn next(comptime from: From, len: usize, remaining: usize, count: usize) usize {
     std.debug.assert(remaining <= len);
     std.debug.assert(count <= remaining);
     return if (from == .first) len - remaining else remaining - count;
+}
+
+test "opaqueLanes tests only each lane's alpha" {
+    var pixels: [pixel_lanes]Pixel = @splat(.{ 0, 0, 0, 255 });
+    pixels[0] = .{ 255, 255, 255, 254 };
+    const all_but_first = ~@as(@Int(.unsigned, pixel_lanes), 1);
+    try std.testing.expectEqual(all_but_first, laneBits(pixel_lanes, opaqueLanes(loadLanes(&pixels))));
 }
 
 test "samePixel compares every channel" {

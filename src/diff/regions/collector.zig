@@ -33,7 +33,7 @@ pub const Collector = struct {
     /// The gap at which every box on a side merges.
     max_gap_px: f64,
     /// Minimum changed pixels in a merged region, from minPixels.
-    min_pixels: usize = min_region_pixels,
+    min_pixels: usize,
 
     /// Initializes collection over caller-owned storage and validated image
     /// dimensions. Asserts storage is not empty and gap_px is not negative
