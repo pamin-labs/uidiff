@@ -47,8 +47,8 @@ fn placeWithin(mark: SheetRect, bounds: SheetRect, diameter: usize, obstacles: [
     const y: isize = @intCast(mark.y);
     const right: isize = @intCast(mark.right());
     const bottom: isize = @intCast(mark.bottom());
-    const xs = [_]isize{ x, right - d, @divFloor(x + right - d, 2) };
-    const ys = [_]isize{ y, bottom - d, @divFloor(y + bottom - d, 2) };
+    const xs = [_]isize{ x, right - d, @intCast(centeredAlong(.column, mark, bounds, diameter)) };
+    const ys = [_]isize{ y, bottom - d, @intCast(centeredAlong(.row, mark, bounds, diameter)) };
     const sides_x = [_]isize{ x - d - gap, right + gap };
     const sides_y = [_]isize{ y - d - gap, bottom + gap };
     var best: Search = .{ .distance = limit };
@@ -136,6 +136,21 @@ test "blocked badge ties preserve top, left, bottom and right probe order" {
     for (expected, 0..) |spot, n| {
         try std.testing.expectEqual(@as(?SheetRect, spot), place(mark, bounds, diameter, blocked[0..n]));
     }
+}
+
+test "centered probe rounds as centeredAlong for an even-width mark" {
+    const mark: SheetRect = .{ .x = 10, .y = 20, .width = 10, .height = 4 };
+    const bounds: SheetRect = .{ .x = 0, .y = 0, .width = 40, .height = 40 };
+    const diameter = 5;
+    // Block the probes level with the mark's edges above it, so only the
+    // centered one is free there.
+    const blocked = [_]SheetRect{
+        .{ .x = 10, .y = 0, .width = 1, .height = 15 },
+        .{ .x = 19, .y = 0, .width = 1, .height = 15 },
+    };
+    const x = centeredAlong(.column, mark, bounds, diameter);
+    try std.testing.expectEqual(13, x);
+    try std.testing.expectEqual(@as(?SheetRect, .{ .x = x, .y = 9, .width = diameter, .height = diameter }), place(mark, bounds, diameter, &blocked));
 }
 
 test {
