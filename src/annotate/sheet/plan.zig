@@ -633,6 +633,34 @@ test "a merged focus window takes in a window that overlaps only the merge" {
     }
 }
 
+test "a focus header badge does not sit over another change's mark" {
+    const allocator = std.testing.allocator;
+    const pixels = try allocator.alloc(value.Pixel, 3000 * 1000);
+    defer allocator.free(pixels);
+    @memset(pixels, palette.page);
+    const image: Image = .{ .width = 3000, .height = 1000, .pixels = pixels };
+    // A strip at the top edge, and a larger change just below it whose
+    // columns hold the strip's. The second change's centered header spot
+    // fits between the caption and the first badge, over the strip's mark,
+    // so the header must give way to beside or below.
+    const boxes = [_]value.Box{ value.Box.fromPixels(2120, 0, 64, 14), value.Box.fromPixels(2113, 32, 84, 89) };
+    var regions: [boxes.len]Region = undefined;
+    for (&regions, boxes, 1..) |*region, box, number| region.* = .{ .number = number, .before = box, .after = box };
+    var plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &regions });
+    defer plan.deinit(allocator);
+    const strip = plan.details[0].focusMarks();
+    const lower = plan.details[1].focusMarks();
+    try std.testing.expectEqual(strip.focus, lower.focus);
+    for (std.enums.values(value.Side)) |side| {
+        const crop = plan.focuses[lower.focus].crops.get(side).?.target;
+        const badge = lower.badges.get(side).position().?;
+        const strip_mark = strip.marks.get(side).?;
+        const columns = value.Axis.column;
+        const in_header = badge.bottom() <= crop.y;
+        try std.testing.expect(!(in_header and value.extentsOverlap(columns.extent(badge), columns.extent(strip_mark))));
+    }
+}
+
 test "wide removed strips get distinct focus badges and a scaled caption" {
     const page = palette.page;
     const Pixel = value.Pixel;

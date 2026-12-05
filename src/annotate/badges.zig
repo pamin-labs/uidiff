@@ -228,6 +228,7 @@ fn placeFocus(details: []Detail, storage: []SheetRect, image: Image, focus: *con
         if (shown.focus != group) continue;
         if (shown.marks.get(side)) |mark| placed.appendAssumeCapacity(mark);
     }
+    const marks = placed.items[1..];
     const header: SheetRect = .{ .x = pane.x, .y = pane.y -| reach, .width = focus_slot_width, .height = reach };
     const beside: SheetRect = .{ .x = pane.right(), .y = pane.y, .width = focus_slot_width - pane.width, .height = pane.height };
     const below: SheetRect = .{ .x = pane.x, .y = pane.bottom(), .width = pane.width, .height = row_bottom - pane.bottom() };
@@ -236,12 +237,27 @@ fn placeFocus(details: []Detail, storage: []SheetRect, image: Image, focus: *con
         if (shown.focus != group) continue;
         const mark = shown.marks.get(side) orelse continue;
         const used = placed.items;
-        const outside = placement.placeOutside(mark, header, diameter, used) orelse placement.placeOutside(mark, beside, diameter, used) orelse
-            placement.placeOutside(mark, below, diameter, used);
-        const route = routing.routeBadge(mark, outside, image, crop, diameter, used);
+        const lower = placement.placeOutside(mark, beside, diameter, used) orelse placement.placeOutside(mark, below, diameter, used);
+        var route = routing.routeBadge(mark, placement.placeOutside(mark, header, diameter, used) orelse lower, image, crop, diameter, used);
+        // A badge that ends in the header over a mark above its own reads as
+        // that change's, so it gives way to beside and below; it stays only
+        // when neither has room, so no badge is lost.
+        if (route.position()) |position| if (position.bottom() <= pane.y and overMarkAbove(position, marks, mark)) {
+            if (lower) |spot| route = routing.routeBadge(mark, spot, image, crop, diameter, used);
+        };
         shown.badges.set(side, route);
         if (route.position()) |position| placed.appendAssumeCapacity(position);
     }
+}
+
+// Reports whether a header spot shares columns with a mark of the focus row
+// that starts above `own`, so lies between the header and `own`.
+fn overMarkAbove(spot: SheetRect, marks: []const SheetRect, own: SheetRect) bool {
+    const columns = value.Axis.column.extent(spot);
+    for (marks) |other| {
+        if (other.y < own.y and value.extentsOverlap(columns, value.Axis.column.extent(other))) return true;
+    }
+    return false;
 }
 
 /// A badge's outside diameter: its inner radius and ring on either side of
