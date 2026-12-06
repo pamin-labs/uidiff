@@ -112,6 +112,11 @@ const fuzz_coverage_flags = [_][]const u8{"-fno-sanitize-coverage=inline-8bit-co
 /// Lets the linker drop unused entry points from the C decoder objects, and
 /// keeps their symbols out of the binary's export table.
 const codec_section_flags = [_][]const u8{ "-ffunction-sections", "-fdata-sections", "-fvisibility=hidden" };
+/// The flags every C unit addDecoderSources compiles starts from, in every
+/// build mode: zlib-ng, stb_image, libjpeg-turbo, libwebp and their bridges.
+/// The fixture encoders outside it (tools/fixtures/stb_write.c and
+/// jpegFixtureModule's JPEG encoder) take only fixture_float_flag.
+const vendor_flags = codec_section_flags ++ fuzz_coverage_flags;
 /// Drops WebP's rarer output colorspaces and its rescaler, since uidiff decodes
 /// WebP to RGBA at full size only.
 const webp_reduced_flags = [_][]const u8{ "-DWEBP_REDUCE_CSP", "-DWEBP_REDUCE_SIZE" };
@@ -355,14 +360,13 @@ fn addJpegDecoder(b: *Build, module: *Build.Module, target: Build.ResolvedTarget
         std.Target.aarch64.featureSetHas(target.result.cpu.features, .neon);
     const files = b.addWriteFiles();
     configureJpeg(b, module, jpeg, files, neon);
-    const vendor_flags = std.mem.concat(b.allocator, []const u8, &.{
-        &codec_section_flags,
-        &fuzz_coverage_flags,
+    const jpeg_flags = std.mem.concat(b.allocator, []const u8, &.{
+        &vendor_flags,
         flags,
         &.{ "-DNO_GETENV", "-include", b.root.joinString(b.allocator, jpeg_bridge_directory ++ "/build_config.h") catch @panic("OOM") },
     }) catch @panic("OOM");
-    module.addCSourceFile(.{ .file = b.path(jpeg_bridge_directory ++ "/bridge.c"), .flags = &(codec_section_flags ++ fuzz_coverage_flags) });
-    module.addCSourceFiles(.{ .root = jpeg.path("src"), .flags = vendor_flags, .files = &.{
+    module.addCSourceFile(.{ .file = b.path(jpeg_bridge_directory ++ "/bridge.c"), .flags = &vendor_flags });
+    module.addCSourceFiles(.{ .root = jpeg.path("src"), .flags = jpeg_flags, .files = &.{
         "jcomapi.c",            "jdapimin.c",           "jdatasrc.c",           "jdhuff.c",
         "jdinput.c",            "jdmarker.c",           "jdphuff.c",            "jmemmgr.c",
         "wrapper/jdapistd-8.c", "wrapper/jdcoefct-8.c", "wrapper/jddctmgr-8.c", "wrapper/jdmainct-8.c",
@@ -377,13 +381,13 @@ fn addJpegDecoder(b: *Build, module: *Build.Module, target: Build.ResolvedTarget
         .{ "cinfo->data_precision == 12", "0", 5 },
         .{ "cinfo->data_precision <= 12", "0", 6 },
     }) |edit| master.replaceExactly(b.allocator, edit[0], edit[1], edit[2]);
-    module.addCSourceFile(.{ .file = files.add("jdmaster.c", modifiedJpeg(b, master.text)), .flags = vendor_flags });
+    module.addCSourceFile(.{ .file = files.add("jdmaster.c", modifiedJpeg(b, master.text)), .flags = jpeg_flags });
 
     var backing = readDependencySource(b, jpeg, "src/jmemnobs.c");
     backing.replaceExactly(b.allocator, "#include \"jmemsys.h\"", "#include \"memory.h\"\n#include \"jmemsys.h\"", 1);
     backing.replaceExactly(b.allocator, "MALLOC(sizeofobject)", "uidiff_codec_malloc(sizeofobject)", 2);
     backing.replaceExactly(b.allocator, "free(object);", "uidiff_codec_free(object);", 2);
-    module.addCSourceFile(.{ .file = files.add("jmemnobs.c", modifiedJpeg(b, backing.text)), .flags = vendor_flags });
+    module.addCSourceFile(.{ .file = files.add("jmemnobs.c", modifiedJpeg(b, backing.text)), .flags = jpeg_flags });
 
     var color = readDependencySource(b, jpeg, "src/jdcolor.c");
     color.replaceRange(b.allocator, "  switch (cinfo->out_color_space) {\n  case JCS_GRAYSCALE:", "  case JCS_CMYK:\n#ifdef D_LOSSLESS_SUPPORTED",
@@ -415,10 +419,10 @@ fn addJpegDecoder(b: *Build, module: *Build.Module, target: Build.ResolvedTarget
         \\
     );
     color.replaceRange(b.allocator, "    /* Permit null conversion to same output space */", "\n  }\n\n  if (cinfo->quantize_colors)", "    ERREXIT(cinfo, JERR_CONVERSION_NOTIMPL);");
-    module.addCSourceFile(.{ .file = files.add("jdcolor.c", modifiedJpeg(b, color.text)), .flags = vendor_flags });
+    module.addCSourceFile(.{ .file = files.add("jdcolor.c", modifiedJpeg(b, color.text)), .flags = jpeg_flags });
 
     // Upstream's x86 paths need NASM. Its Arm64 paths use C intrinsics.
-    if (neon) addJpegNeon(b, jpeg, files, module, vendor_flags);
+    if (neon) addJpegNeon(b, jpeg, files, module, jpeg_flags);
 }
 
 fn configureJpeg(b: *Build, module: *Build.Module, jpeg: *Build.Dependency, files: *Build.Step.WriteFile, neon: bool) void {
@@ -474,7 +478,7 @@ fn addStbDecoder(b: *Build, module: *Build.Module, legacy_flags: []const []const
     module.addCSourceFile(.{
         .file = b.path(png_directory ++ "/stb.c"),
         .flags = std.mem.concat(b.allocator, []const u8, &.{
-            &.{b.fmt("-DSTBI_MAX_DIMENSIONS={d}", .{value.max_extent})}, &codec_section_flags, &fuzz_coverage_flags, legacy_flags,
+            &.{b.fmt("-DSTBI_MAX_DIMENSIONS={d}", .{value.max_extent})}, &vendor_flags, legacy_flags,
         }) catch @panic("OOM"),
     });
 }
@@ -584,7 +588,7 @@ fn addZlibNg(b: *Build, module: *Build.Module, target: Build.ResolvedTarget, x86
     const arch = target.result.cpu.arch;
     const os = target.result.os.tag;
     var common: std.ArrayList([]const u8) = .empty;
-    common.appendSlice(b.allocator, &(.{ "-DZLIBNG_NATIVE_API", "-DNO_GZIP", "-DWITH_OPTIM", "-DHAVE_BUILTIN_CTZ", "-DHAVE_BUILTIN_CTZLL", "-DHAVE_ATTRIBUTE_ALIGNED", "-DHAVE_BUILTIN_ASSUME_ALIGNED", "-DHAVE_VISIBILITY_HIDDEN", "-DNDEBUG" } ++ codec_section_flags ++ fuzz_coverage_flags)) catch @panic("OOM");
+    common.appendSlice(b.allocator, &(.{ "-DZLIBNG_NATIVE_API", "-DNO_GZIP", "-DWITH_OPTIM", "-DHAVE_BUILTIN_CTZ", "-DHAVE_BUILTIN_CTZLL", "-DHAVE_ATTRIBUTE_ALIGNED", "-DHAVE_BUILTIN_ASSUME_ALIGNED", "-DHAVE_VISIBILITY_HIDDEN", "-DNDEBUG" } ++ vendor_flags)) catch @panic("OOM");
     if (os == .linux) common.appendSlice(b.allocator, &.{ "-DHAVE_SYS_AUXV_H", "-DHAVE_LINUX_AUXVEC_H" }) catch @panic("OOM");
     const stream = [_][]const u8{
         "adler32.c",
@@ -685,7 +689,7 @@ fn addZlibNg(b: *Build, module: *Build.Module, target: Build.ResolvedTarget, x86
 }
 
 fn webpFlags(b: *Build, extra: []const []const u8) []const []const u8 {
-    const base = [_][]const u8{b.fmt("-DWEBP_MAX_ALLOCABLE_MEMORY={d}ULL", .{value.max_decode_bytes})} ++ codec_section_flags ++ fuzz_coverage_flags;
+    const base = [_][]const u8{b.fmt("-DWEBP_MAX_ALLOCABLE_MEMORY={d}ULL", .{value.max_decode_bytes})} ++ vendor_flags;
     return std.mem.concat(b.allocator, []const u8, &.{ &base, extra }) catch @panic("OOM");
 }
 
