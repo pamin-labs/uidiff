@@ -242,7 +242,7 @@ fn placeFocus(details: []Detail, storage: []SheetRect, image: Image, focus: *con
         // A badge that ends in the header over a mark above its own reads as
         // that change's, so it gives way to the route from beside or below;
         // it stays only when neither has room, so no badge is lost.
-        if (route.position()) |position| if (position.bottom() <= pane.y and overMarkAbove(position, marks, mark)) {
+        if (route.position()) |position| if (header.overlaps(position) and overMarkAbove(position, marks, mark)) {
             if (lower) |spot| route = routing.routeBadge(mark, spot, image, crop, diameter, used);
         };
         shown.badges.set(side, route);
