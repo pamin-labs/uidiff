@@ -14,8 +14,10 @@ const region_padding = uidiff.region_padding;
 
 /// Rows from one `listPage` row's top to the next.
 const list_row_pitch = 18;
-/// Rows of `fixedChrome`'s footer.
+/// Rows of the footer the chrome cases paint.
 const footer_height = 50;
+/// Left edge of the footer's button.
+const button_x = 20;
 
 fn listPage(image: canvas.Canvas, first_row: usize, insertion: ?usize, deletion: ?usize, rows_count: usize) void {
     @memset(image.pixels, canvas.white);
@@ -31,13 +33,6 @@ fn listPage(image: canvas.Canvas, first_row: usize, insertion: ?usize, deletion:
         if (y + 9 <= height) image.line(8, 58, y, i * 7, 30);
         y += list_row_pitch;
     }
-}
-
-fn fixedChrome(image: canvas.Canvas) void {
-    const height = image.view.height;
-    image.fill(0, 0, 240, 41, .{ 220, 220, 235, 255 });
-    image.fill(0, height - footer_height, 240, footer_height, .{ 235, 225, 220, 255 });
-    image.fill(20, height - footer_height + 10, 61, 21, .{ 50, 50, 200, 255 });
 }
 
 test "middle insertions box only new content with and without image growth" {
@@ -322,16 +317,16 @@ test "balanced insertion and deletion detect every visible loss in both directio
         defer clipped.deinit();
         const first_row: usize = if (chrome) 44 else 8;
         listPage(before, first_row, null, null, 0);
-        if (chrome) fixedChrome(before);
+        if (chrome) canvas.fixedChrome(before, footer_height, button_x);
         for ([_]usize{ 1, 3, 6 }) |insert_at| {
             for (1..4) |rows_count| {
                 listPage(clipped, first_row, insert_at, null, rows_count);
-                if (chrome) fixedChrome(clipped);
+                if (chrome) canvas.fixedChrome(clipped, footer_height, button_x);
                 for (insert_at + 1..20) |delete_at| {
                     const y = first_row + list_row_pitch * delete_at;
                     if (y + list_row_pitch * rows_count > height - (if (chrome) @as(usize, footer_height) else 0)) continue;
                     listPage(after, first_row, insert_at, delete_at, rows_count);
-                    if (chrome) fixedChrome(after);
+                    if (chrome) canvas.fixedChrome(after, footer_height, button_x);
                     const observable = !std.mem.eql(u8, std.mem.sliceAsBytes(after.pixels), std.mem.sliceAsBytes(clipped.pixels));
                     for ([_]bool{ false, true }) |reverse| {
                         var result = try expect.compareCanvases(if (reverse) after else before, if (reverse) before else after, .one);

@@ -213,6 +213,19 @@ pub fn Painters(comptime Image: type) type {
             if (visible >= 17) page.line(x + 12, x + 86, y + 8, seed, 40);
         }
 
+        /// Paints fixed page chrome across the full width: a header at the top
+        /// and a footer of `footer_height` rows at the bottom holding one
+        /// button whose left edge is `button_x`. The button starts 10 rows
+        /// into the footer and is clamped to the footer's remaining rows.
+        /// Asserts the footer has at least 10 rows.
+        pub fn fixedChrome(page: Canvas, footer_height: usize, button_x: usize) void {
+            const width = page.view.width;
+            const footer_y = page.view.height - footer_height;
+            page.fill(0, 0, width, 41, .{ 220, 220, 235, 255 });
+            page.fill(0, footer_y, width, footer_height, .{ 235, 225, 220, 255 });
+            page.fill(button_x, footer_y + 10, 61, @min(21, footer_height - 10), .{ 50, 50, 200, 255 });
+        }
+
         /// Paints one pixel per row key in a one-column image, so its rows
         /// differ exactly where the keys do, for an alignment sample beside
         /// hand-written keys. Asserts each key fits the red channel.
