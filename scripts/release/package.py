@@ -15,6 +15,8 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 PROGRAM = "uidiff"
+# Where `zig build` installs its binaries.
+BUILT = ROOT / "zig-out/bin"
 REPOSITORY = "https://github.com/pamin-labs/uidiff"
 # The R2 bucket `uidiff` mirrors the release layout for hosts that cannot reach GitHub.
 DOWNLOADS = "https://uidiff.paminlabs.com"
@@ -282,10 +284,10 @@ def main():
     commands.add_parser("tap")
     commands.add_parser("version")
     commands.add_parser("set-version").add_argument("version")
+    commands.add_parser("built").add_argument("target", choices=[target.zig for target in TARGETS])
     for command in ("pack", "installer-fixture"):
         package = commands.add_parser(command)
         package.add_argument("target", choices=[target.zig for target in TARGETS])
-        package.add_argument("bin_dir", type=Path)
         package.add_argument("output", type=Path)
     commands.add_parser("finalize").add_argument("output", type=Path)
     bucket = commands.add_parser("mirror")
@@ -310,10 +312,12 @@ def main():
         print(f"version={release_version}")
     elif args.command == "version":
         print(release_version)
+    elif args.command == "built":
+        print(BUILT / Target(args.target).binary)
     elif args.command == "pack":
-        print(pack(Target(args.target), release_version, args.bin_dir, args.output))
+        print(pack(Target(args.target), release_version, BUILT, args.output))
     elif args.command == "installer-fixture":
-        print("\t".join(installer_fixture(Target(args.target), release_version, args.bin_dir, args.output)))
+        print("\t".join(installer_fixture(Target(args.target), release_version, BUILT, args.output)))
     elif args.command == "finalize":
         finalize(release_version, args.output)
     elif args.command == "mirror":

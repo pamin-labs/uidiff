@@ -18,8 +18,9 @@ export HOME="$tmp/home"
 export FIXTURE_RELEASE="$tmp/release"
 export PATH="$tmp/bin:$PATH"
 unset UIDIFF_VERSION
+built=$(python3 scripts/release/package.py built "$target_cpu-$target_os")
 
-fixture=$(python3 scripts/release/package.py installer-fixture "$target_cpu-$target_os" zig-out/bin "$FIXTURE_RELEASE")
+fixture=$(python3 scripts/release/package.py installer-fixture "$target_cpu-$target_os" "$FIXTURE_RELEASE")
 IFS=$(printf '\t') read -r version asset hash <<EOF
 $fixture
 EOF
@@ -42,7 +43,7 @@ chmod +x "$tmp/bin/curl"
 
 installed=$HOME/.local/bin/uidiff
 [ "$(UIDIFF_VERSION=v$version sh install.sh)" = "$installed" ]
-cmp "$installed" zig-out/bin/uidiff
+cmp "$installed" "$built"
 [ "$(sh install.sh)" = "$installed" ]
 "$installed" --help > /dev/null
 
@@ -53,7 +54,7 @@ if sh install.sh > "$tmp/output" 2> "$tmp/error"; then
     exit 1
 fi
 grep -q "expected one binary entry" "$tmp/error"
-cmp "$installed" zig-out/bin/uidiff
+cmp "$installed" "$built"
 cp "$tagged/SHA256SUMS" "$latest/SHA256SUMS"
 
 printf "corrupt\n" > "$tagged/$asset"
@@ -62,4 +63,4 @@ if sh install.sh > "$tmp/output" 2> "$tmp/error"; then
     exit 1
 fi
 grep -q "SHA-256 mismatch" "$tmp/error"
-cmp "$installed" zig-out/bin/uidiff
+cmp "$installed" "$built"
