@@ -255,7 +255,7 @@ fn sameSpacing(scope: Scope, band: rows.Band, background_y: usize) bool {
 }
 
 fn sameBandPixels(scope: Scope, band: rows.Band) bool {
-    return pixel.sameBand(scope.pair, band.before, band.after, band.removed, scope.span);
+    return pixel.sameBand(scope.pair, band.before, band.after, band.removed, scope.span, scope.span);
 }
 
 /// A scene for a row-key collision: images whose rows alignment pairs by key.

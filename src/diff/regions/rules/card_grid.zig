@@ -68,9 +68,7 @@ fn shiftedGrid(pair: value.Pair, slots: []const Box, first: usize, end: usize) b
     for (slots[1..], slots[0 .. slots.len - 1]) |before_slot, after_slot| {
         const source = pixel.columnsOf(device.wholePixels(before_slot));
         const target = pixel.columnsOf(device.wholePixels(after_slot));
-        for (first..end) |y| {
-            if (!value.sameRun(pair.before.rowRun(y, source), pair.after.rowRun(y, target))) return false;
-        }
+        if (!pixel.sameBand(pair, first, first, end - first, source, target)) return false;
     }
     return true;
 }
