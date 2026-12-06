@@ -199,7 +199,6 @@ const pane_caption_size: BaseUnit = .init(24);
 /// Face of the pane captions, measured here and drawn by the compositor.
 pub const pane_caption_face: text.Face = .bold;
 
-const legend_marks = std.enums.values(Mark);
 const title_size: BaseUnit = .init(34);
 /// Face of the sheet title, measured here and drawn by the compositor.
 pub const title_face: text.Face = .bold;
@@ -359,14 +358,15 @@ fn layoutLabels(pane_layout: PaneLayout, left: usize, pane_end: usize, shown: st
     };
     var x = left;
     const swatch = pane_layout.toSheet(swatch_size);
-    for (legend_marks) |legend_mark| {
-        if (!shown.contains(legend_mark)) continue;
-        labels.legend.set(legend_mark, .{
+    // Mark's declaration order is the legend order and sets each swatch's x.
+    for (std.enums.values(Mark)) |mark| {
+        if (!shown.contains(mark)) continue;
+        labels.legend.set(mark, .{
             .box = .{ .x = x, .y = pane_layout.toSheet(swatch_top), .width = swatch, .height = swatch },
             .radius = pane_layout.toSheet(swatch_rounding),
             .label = buildLabel(x + pane_layout.toSheet(legend_text_x), pane_layout.toSheet(legend_top), body, legend_face),
         });
-        x += pane_layout.toSheet(legend_spacing) + textWidth(legend_face, body, legend_mark.name());
+        x += pane_layout.toSheet(legend_spacing) + textWidth(legend_face, body, mark.name());
     }
     return labels;
 }
