@@ -26,7 +26,7 @@ const Flag = enum {
 };
 
 /// What the arguments ask for.
-pub const Command = union(enum) {
+const Command = union(enum) {
     /// The comparisons named on the command line, in order, at least one.
     /// Slices borrow the arguments.
     compare: []const Request,
