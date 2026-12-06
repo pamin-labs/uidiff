@@ -31,16 +31,20 @@ pub fn sameRows(image: Image, y: usize, height: usize, columns: ColumnRange, exp
     return true;
 }
 
-/// Reports whether `height` rows of the pair's before image from `before_y`
-/// show the same pixels as its after image's rows from `after_y` across the
-/// columns. Asserts both bands are within their images.
-pub fn sameBand(pair: value.Pair, before_y: usize, after_y: usize, height: usize, columns: ColumnRange) bool {
-    std.debug.assert(before_y <= pair.before.height);
-    std.debug.assert(height <= pair.before.height - before_y);
-    std.debug.assert(after_y <= pair.after.height);
-    std.debug.assert(height <= pair.after.height - after_y);
-    for (0..height) |row| {
-        if (!value.sameRun(pair.before.rowRun(before_y + row, columns), pair.after.rowRun(after_y + row, columns))) return false;
+/// Reports whether the pair's before image shows the same pixels inside
+/// `before` as its after image does inside `after`. Asserts both rectangles
+/// are equally sized and their rows are within their images.
+pub fn sameBand(pair: value.Pair, before: value.PixelRect, after: value.PixelRect) bool {
+    std.debug.assert(before.width == after.width);
+    std.debug.assert(before.height == after.height);
+    std.debug.assert(before.y <= pair.before.height);
+    std.debug.assert(before.height <= pair.before.height - before.y);
+    std.debug.assert(after.y <= pair.after.height);
+    std.debug.assert(after.height <= pair.after.height - after.y);
+    const before_columns, const after_columns = .{ columnsOf(before), columnsOf(after) };
+    for (0..before.height) |row| {
+        const before_run = pair.before.rowRun(before.y + row, before_columns);
+        if (!value.sameRun(before_run, pair.after.rowRun(after.y + row, after_columns))) return false;
     }
     return true;
 }
