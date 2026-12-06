@@ -15,13 +15,13 @@ pub const DecodeError = memory.Error || error{UnsupportedImageFormat};
 /// The RIFF container's signature, which opens every WebP file.
 pub const riff = "RIFF";
 /// The form type after the RIFF size that marks the container as WebP.
-pub const webp = "WEBP";
+pub const form_type = "WEBP";
 const form_offset = riff.len + @sizeOf(u32);
-const form_end = form_offset + webp.len;
+const form_end = form_offset + form_type.len;
 
 /// Recognizes the WebP RIFF form.
 pub fn matches(prefix: []const u8) bool {
-    return prefix.len >= form_end and std.mem.eql(u8, prefix[0..riff.len], riff) and std.mem.eql(u8, prefix[form_offset..form_end], webp);
+    return prefix.len >= form_end and std.mem.eql(u8, prefix[0..riff.len], riff) and std.mem.eql(u8, prefix[form_offset..form_end], form_type);
 }
 
 /// Probes the WebP image without allocating decoded pixels.
@@ -63,11 +63,11 @@ fn dimensions(bytes: []const u8) (value.Image.Invalid || error{UnsupportedImageF
 }
 
 test "a RIFF header without a WebP image is rejected" {
-    try std.testing.expectError(error.InvalidImage, dimensions(riff ++ "\x04\x00\x00\x00" ++ webp));
+    try std.testing.expectError(error.InvalidImage, dimensions(riff ++ "\x04\x00\x00\x00" ++ form_type));
 }
 
 test "the animated WebP flag is rejected as unsupported" {
-    const animated = riff ++ "\x16\x00\x00\x00" ++ webp ++
+    const animated = riff ++ "\x16\x00\x00\x00" ++ form_type ++
         "VP8X\x0a\x00\x00\x00\x02\x00\x00\x00\x00\x00\x00\x00\x00\x00";
     try std.testing.expectError(error.UnsupportedImageFormat, probe(animated));
 }
