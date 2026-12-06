@@ -284,7 +284,7 @@ fn packRgb(comptime subtract: bool, bytes: []u8, current: []const u8, predictor:
         var block = @as(*align(1) const Blocks, @ptrCast(current[i..][0..lanes])).*;
         if (subtract) block -%= @as(*align(1) const Blocks, @ptrCast(predictor[i..][0..lanes])).*;
         @as(*align(1) Blocks, @ptrCast(bytes[out..][0..lanes])).* = @shuffle(u8, block, undefined, picks);
-        out += @divExact(lanes, channels) * rgb_samples;
+        out += simd.rgb_block_bytes;
     }
     while (i < current.len) : (i += channels) {
         const block: @Vector(rgb_samples, u8) = current[i..][0..rgb_samples].*;

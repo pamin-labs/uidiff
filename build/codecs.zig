@@ -323,14 +323,14 @@ fn addDecoderSources(b: *Build, module: *Build.Module, target: Build.ResolvedTar
         return;
     }
     addWebpRgbaOutput(b, module, webp, webp_flags);
+    const dsp = webp.path("src/dsp");
     switch (target.result.cpu.arch) {
         .aarch64, .aarch64_be, .arm, .armeb, .thumb, .thumbeb => module.addCSourceFiles(.{
-            .root = webp.path("src/dsp"),
+            .root = dsp,
             .files = &.{ "alpha_processing_neon.c", "dec_neon.c", "filters_neon.c", "lossless_neon.c", "rescaler_neon.c", "upsampling_neon.c", "yuv_neon.c" },
             .flags = webp_flags,
         }),
         .x86, .x86_64 => {
-            const dsp = webp.path("src/dsp");
             const features = target.result.cpu.features;
             module.addCSourceFiles(.{
                 .root = dsp,
@@ -346,7 +346,7 @@ fn addDecoderSources(b: *Build, module: *Build.Module, target: Build.ResolvedTar
                 .flags = webp_flags,
             });
             if (std.Target.x86.featureSetHas(features, .avx2)) module.addCSourceFile(.{
-                .file = webp.path("src/dsp/lossless_avx2.c"),
+                .file = dsp.path(b, "lossless_avx2.c"),
                 .flags = webp_flags,
             });
         },

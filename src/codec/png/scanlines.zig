@@ -10,6 +10,7 @@ const simd = @import("simd.zig");
 
 const Filter = format.Filter;
 const scanline_bytes = simd.scanline_bytes;
+const rgb_block_bytes = simd.rgb_block_bytes;
 const ByteSpan = struct { start: usize, length: usize };
 const Block = @Vector(scanline_bytes, u8);
 const BlockBytes = [scanline_bytes]u8;
@@ -65,7 +66,18 @@ const Samples = struct {
 };
 
 /// The samples of a profile that the row path expands into RGBA pixels.
-const RowSamples = union(enum) { rgb, gray, indexed: []const value.Pixel };
+const RowSamples = union(enum) {
+    rgb,
+    gray,
+    indexed: []const value.Pixel,
+
+    /// The PNG color type of these samples: that of the profile of the same name.
+    fn color(self: RowSamples) format.Color {
+        return switch (self) {
+            inline else => |_, name| comptime @field(Profile, @tagName(name)).color(),
+        };
+    }
+};
 
 const Expansion = union(enum) { rgb: []u8, samples: Samples };
 
@@ -190,7 +202,6 @@ comptime {
     std.debug.assert(channels == @sizeOf(value.Pixel));
 }
 const rgb_samples = format.Color.rgb.samples();
-const rgb_block_bytes = @divExact(scanline_bytes, channels) * rgb_samples;
 // The larger span amortizes dictionary updates on Apple silicon; see
 // PR #116.
 const inflate_bytes = if (builtin.os.tag == .macos and builtin.cpu.arch == .aarch64) 64 * 1024 else 32 * 1024;
@@ -219,12 +230,13 @@ pub fn decode(bytes: []const u8, size: value.Size) memory.Error!?[]value.Pixel {
     const chunks = @call(if (builtin.cpu.arch == .aarch64) .never_inline else .auto, collectChunks, .{ bytes, profile, &palette }) orelse return null;
     if (size.width != header.width or size.height != header.height) return null;
     const idat = bytes[chunks.idat.start..][0..chunks.idat.length];
-    return switch (profile) {
-        .rgba => decodeInPlace(idat, size),
-        .rgb => decodeRows(idat, size, .rgb),
-        .gray => decodeRows(idat, size, .gray),
-        .indexed => decodeRows(idat, size, .{ .indexed = chunks.palette }),
+    const samples: RowSamples = switch (profile) {
+        .rgba => return decodeInPlace(idat, size),
+        .rgb => .rgb,
+        .gray => .gray,
+        .indexed => .{ .indexed = chunks.palette },
     };
+    return decodeRows(idat, size, samples);
 }
 
 fn decodeInPlace(idat: []const u8, size: value.Size) memory.Error!?[]value.Pixel {
@@ -244,10 +256,10 @@ fn decodeInPlace(idat: []const u8, size: value.Size) memory.Error!?[]value.Pixel
 fn decodeRows(idat: []const u8, size: value.Size, samples: RowSamples) memory.Error!?[]value.Pixel {
     const width = size.width;
     const stride = width * channels;
-    const input_bytes, const expansion_bytes = switch (samples) {
-        .rgb => .{ format.filteredRowBytes(width, .rgb), stride },
-        .gray => .{ format.filteredRowBytes(width, .gray), 2 * width },
-        .indexed => .{ format.filteredRowBytes(width, .indexed), 2 * width },
+    const input_bytes = format.filteredRowBytes(width, samples.color());
+    const expansion_bytes = switch (samples) {
+        .rgb => stride,
+        .gray, .indexed => 2 * width,
     };
     // Inflate writes the whole accepted pixel buffer. Scratch is consumed only
     // through rows written by inflate, the split-row copy or the unfilter.
