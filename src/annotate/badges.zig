@@ -30,7 +30,7 @@ pub const mark_overhang = draw.mark_overhang;
 pub const drawBadge = draw.drawBadge;
 
 /// Whether the gutter carries an alignment ribbon.
-pub const Gutter = enum { plain, ribbons };
+const Gutter = enum { plain, ribbons };
 
 /// The sheet layout overview badges are placed in.
 const OverviewLayout = struct {
