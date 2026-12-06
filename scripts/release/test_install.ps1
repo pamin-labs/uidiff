@@ -20,7 +20,7 @@ function Invoke-WebRequest {
 }
 
 try {
-    $metadata = python scripts/release/package.py installer-fixture $target zig-out/bin $fixtureRelease
+    $metadata = python scripts/release/package.py installer-fixture $target $fixtureRelease
     if ($LASTEXITCODE -ne 0) { throw "Cannot build the release fixture" }
     $version, $asset, $hash = $metadata -split "`t"
     $fixture = Join-Path $fixtureRelease "download/v$version/$asset"
