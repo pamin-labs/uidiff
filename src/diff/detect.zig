@@ -19,7 +19,6 @@
 
 const std = @import("std");
 const value = @import("../value.zig");
-const pixel = @import("pixel.zig");
 const mask = @import("mask.zig");
 const Pixel = value.Pixel;
 const lanes = value.pixel_lanes;

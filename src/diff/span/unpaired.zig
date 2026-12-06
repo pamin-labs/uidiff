@@ -64,28 +64,28 @@ const min_bar_rows = 2;
 pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows: Rows) void {
     if (rows.height == 0) return;
     const side: value.Side = rows.side;
-    const source = scope.pair.get(side);
+    const image = scope.pair.get(side);
     const left = scope.span.x;
     const width = scope.span.width;
     const y = rows.y;
     if (rows.against == .element) {
-        if (cards.enclosingCard(source, scope.span, scope.lane, y, cards.CardSearch.motion(scope.span, rows.height))) |card| {
+        if (cards.enclosingCard(image, scope.span, scope.lane, y, cards.CardSearch.motion(scope.span, rows.height))) |card| {
             collector.addSide(side, Box.fromRect(card));
             return;
         }
     }
-    const raster: Raster = .{ .image = source, .x = left, .y = y, .width = width, .height = rows.height };
+    const raster: Raster = .{ .image = image, .x = left, .y = y, .width = width, .height = rows.height };
     var backdrop = raster.marginBackdrop();
     switch (rows.against) {
         .backdrop => |row| backdrop = raster.rowBackdrop(row),
-        .plain, .element => if (y > 0 and y + rows.height < source.height) {
-            const above = source.rowRun(y - 1, scope.span);
-            const below = source.rowRun(y + rows.height, scope.span);
-            const last = source.rowRun(y + rows.height - 1, scope.span);
+        .plain, .element => if (y > 0 and y + rows.height < image.height) {
+            const above = image.rowRun(y - 1, scope.span);
+            const below = image.rowRun(y + rows.height, scope.span);
+            const last = image.rowRun(y + rows.height - 1, scope.span);
             if (value.sameRun(above, below) or
                 (rows.against == .element and value.sameRun(above, last)))
             {
-                backdrop = raster.rowBackdrop(source.row(y - 1));
+                backdrop = raster.rowBackdrop(image.row(y - 1));
             }
         },
     }
@@ -105,14 +105,14 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
     }
     if (rows.against == .backdrop) return;
     const scope_bounds = scope.bounds();
-    const blank = pixel.blankBand(source, y, rows.height, scope_bounds);
+    const blank = pixel.blankBand(image, y, rows.height, scope_bounds);
     // An empty band that changes layout spans its column.
     const bounds = if (blank) scope_bounds else scope.span;
     switch (rows.side) {
         .before => |maybe_opposite| if (maybe_opposite) |opposite| {
             // Unchanged columns outside the reported span can contain unrelated
             // paint. Test the same columns that the fallback would report.
-            if ((blank or (bounds.width != scope_bounds.width and pixel.blankBand(source, y, rows.height, bounds))) and
+            if ((blank or (bounds.width != scope_bounds.width and pixel.blankBand(image, y, rows.height, bounds))) and
                 unchangedBlank(scope, bounds, y, opposite, rows.height)) return;
         },
         .after => {},

@@ -3,7 +3,6 @@ const std = @import("std");
 const value = @import("value.zig");
 const columns = @import("diff/columns.zig");
 const pixel = @import("diff/pixel.zig");
-const rows = @import("diff/rows.zig");
 const regions = @import("diff/regions.zig");
 const span = @import("diff/span.zig");
 const Limits = @import("diff/scope.zig").Limits;

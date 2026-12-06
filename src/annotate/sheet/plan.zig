@@ -552,15 +552,15 @@ test "edge badges use the gutter margins and the space above the caption" {
     var plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &regions });
     defer plan.deinit(allocator);
     const left = plan.details[0].badges.get(.before).position().?;
-    const gap = plan.details[1].badges.get(.before).position().?;
+    const gutter_badge = plan.details[1].badges.get(.before).position().?;
     const right = plan.details[1].badges.get(.after).position().?;
     const top = plan.details[2].badges.get(.after).position().?;
     try std.testing.expect(left.right() <= plan.panes.get(.before).x);
-    try std.testing.expect(gap.x >= plan.panes.get(.before).right() and gap.right() <= plan.panes.get(.after).x);
+    try std.testing.expect(gutter_badge.x >= plan.panes.get(.before).right() and gutter_badge.right() <= plan.panes.get(.after).x);
     try std.testing.expect(right.x >= plan.panes.get(.after).right());
     try std.testing.expect(top.bottom() <= plan.panes.get(.after).y);
     const center = plan.details[3].badges.get(.before).position().?;
-    for ([_]SheetRect{ left, gap, right, top }) |badge_rect| {
+    for ([_]SheetRect{ left, gutter_badge, right, top }) |badge_rect| {
         for (plan.panes.values) |pane| try std.testing.expect(!badge_rect.overlaps(pane));
     }
     const center_mark = plan.details[3].marks.get(.before).?;
