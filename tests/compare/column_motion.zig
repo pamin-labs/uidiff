@@ -92,18 +92,23 @@ test "a blank sidebar group keeps a new mark stationary beside inserted cards" {
     before.fill(0, 0, 180, 500, sidebar);
     for (0..10) |index| before.line(12, 55, 20 + 36 * index, 19 + index, 40);
     fillCardList(before, null);
-    for ([_][2]usize{ .{ 60, 92 }, .{ 130, 122 }, .{ 160, 142 }, .{ 130, 205 }, .{ 160, 390 } }) |position| {
-        const mark_x, const mark_y = position;
+    for ([_]struct { x: usize, y: usize }{
+        .{ .x = 60, .y = 92 },
+        .{ .x = 130, .y = 122 },
+        .{ .x = 160, .y = 142 },
+        .{ .x = 130, .y = 205 },
+        .{ .x = 160, .y = 390 },
+    }) |mark| {
         @memcpy(after.pixels, before.pixels);
         after.fill(180, 0, 420, 500, canvas.white);
         fillCardList(after, 3);
-        after.fill(mark_x, mark_y, 17, 17, .{ 200, 40, 40, 255 });
+        after.fill(mark.x, mark.y, 17, 17, .{ 200, 40, 40, 255 });
 
         var result = try expect.compareCanvases(before, after, .one);
         defer result.deinit(std.testing.allocator);
         try std.testing.expectEqual(@as(usize, 2), result.regions.len);
-        try std.testing.expect(expect.hasRegion(result.regions, .before, mark_x + 4, mark_y + 6, .changed));
-        try std.testing.expect(expect.hasRegion(result.regions, .after, mark_x + 4, mark_y + 6, .changed));
+        try std.testing.expect(expect.hasRegion(result.regions, .before, mark.x + 4, mark.y + 6, .changed));
+        try std.testing.expect(expect.hasRegion(result.regions, .after, mark.x + 4, mark.y + 6, .changed));
         try std.testing.expect(expect.hasRegion(result.regions, .after, 560, 150, .inserted));
         try std.testing.expectEqual(@as(usize, 1), result.moves.len);
         try std.testing.expectEqual(@as(isize, 40), result.moves[0].displacement());

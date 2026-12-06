@@ -164,16 +164,16 @@ test "recoloring diagonals, dots, stems and crosses preserves thin aliased marks
             const new: Pixel = if (mark == .red) .{ 220, 70, 0, 255 } else canvas.inkShade(tone, 4);
             const points: usize = if (mark == .cross) 7 else 40;
             for (0..points) |i| {
-                const pos: [2]usize = switch (mark) {
-                    .diagonal, .red, .cross => .{ 50 + i, 50 + i },
-                    .dots => .{ 50 + 2 * i, 50 },
-                    .stem => .{ 50, 50 + i },
+                const pos: struct { x: usize, y: usize } = switch (mark) {
+                    .diagonal, .red, .cross => .{ .x = 50 + i, .y = 50 + i },
+                    .dots => .{ .x = 50 + 2 * i, .y = 50 },
+                    .stem => .{ .x = 50, .y = 50 + i },
                 };
-                before.row(pos[1])[pos[0]] = old;
-                after.row(pos[1])[pos[0]] = new;
+                before.row(pos.y)[pos.x] = old;
+                after.row(pos.y)[pos.x] = new;
                 if (mark == .cross) {
-                    before.row(pos[1])[56 - i] = old;
-                    after.row(pos[1])[56 - i] = new;
+                    before.row(pos.y)[56 - i] = old;
+                    after.row(pos.y)[56 - i] = new;
                 }
             }
             var result = try expect.compareCanvases(before, after, .one);
