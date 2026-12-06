@@ -10,6 +10,7 @@ const simd = @import("simd.zig");
 
 const Filter = format.Filter;
 const scanline_bytes = simd.scanline_bytes;
+const rgb_block_bytes = simd.rgb_block_bytes;
 const ByteSpan = struct { start: usize, length: usize };
 const Block = @Vector(scanline_bytes, u8);
 const BlockBytes = [scanline_bytes]u8;
@@ -190,7 +191,6 @@ comptime {
     std.debug.assert(channels == @sizeOf(value.Pixel));
 }
 const rgb_samples = format.Color.rgb.samples();
-const rgb_block_bytes = @divExact(scanline_bytes, channels) * rgb_samples;
 // The larger span amortizes dictionary updates on Apple silicon; see
 // PR #116.
 const inflate_bytes = if (builtin.os.tag == .macos and builtin.cpu.arch == .aarch64) 64 * 1024 else 32 * 1024;
