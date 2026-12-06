@@ -83,7 +83,8 @@ pub const Answers = struct {
         uidiff.report.write(result.findings(), result.canvas(), &self.report.writer) catch |err| switch (err) {
             // The report buffer fails only when it cannot grow.
             error.WriteFailed => return error.OutOfMemory,
-            error.InvalidRegionBox, error.InvalidRegionNumber, error.InvalidMove, error.InvalidRevealed, error.InvalidScale => |invalid| return invalid,
+            // The rest are the findings' check errors, which RequestError holds.
+            else => |invalid| return invalid,
         };
         return Status.of(result);
     }
