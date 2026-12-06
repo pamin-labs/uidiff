@@ -122,12 +122,12 @@ fn fitScrim(pair: value.Pair) ?scrim.Scrim {
     var y: usize = 0;
     while (y < pair.before.height) : (y += scrim_fit_pitch_px) {
         if (y >= margin and y < pair.before.height - margin) continue;
-        const source = pair.before.row(y);
-        const dimmed = pair.after.row(y);
+        const before_row = pair.before.row(y);
+        const after_row = pair.after.row(y);
         var x: usize = 0;
         while (x < pair.before.width) : (x += scrim_fit_pitch_px) {
-            const old: Channels = source[x];
-            const new: Channels = dimmed[x];
+            const old: Channels = before_row[x];
+            const new: Channels = after_row[x];
             if (!value.bothOpaque(old, new)) return null;
             bright_overlay = @select(u8, old >= brightest, new, bright_overlay);
             dark_overlay = @select(u8, old <= darkest, new, dark_overlay);
