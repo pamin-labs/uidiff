@@ -95,9 +95,6 @@ const ColumnBatch = struct {
     }
 };
 
-/// Maximum detail column width.
-pub const max_crop_width: BaseUnit = .init(360);
-
 const max_crop_height: BaseUnit = .init(220);
 const detail_inset: BaseUnit = .init(3);
 const detail_border: BaseUnit = .init(3);
@@ -322,13 +319,13 @@ test "paired close-ups render enlarged content at the same zoom" {
     const before = before_page.view;
     const after = after_page.view;
     const pane_layout: PaneLayout = .{ .arrangement = .side_by_side, .percent = 100, .zoom = .{ .numerator = 1 } };
-    const pair = cropPair(.{ .before = before, .after = after }, .init(.{ .before = before_box, .after = after_box }), .initFill(0), 0, pane_layout.toSheet(max_crop_width), pane_layout, .one);
+    const pair = cropPair(.{ .before = before, .after = after }, .init(.{ .before = before_box, .after = after_box }), .initFill(0), 0, pane_layout.toSheet(geometry.max_crop_width), pane_layout, .one);
     const before_crop = pair.get(.before).?;
     const after_crop = pair.get(.after).?;
     try std.testing.expectEqual(before_crop.target.width * after_crop.source.width, after_crop.target.width * before_crop.source.width);
     try std.testing.expectEqual(before_crop.target.height * after_crop.source.height, after_crop.target.height * before_crop.source.height);
     var counts: [2]usize = @splat(0);
-    const output = try std.testing.allocator.alloc(Pixel, pane_layout.toSheet(max_crop_width));
+    const output = try std.testing.allocator.alloc(Pixel, pane_layout.toSheet(geometry.max_crop_width));
     defer std.testing.allocator.free(output);
     for ([_]Crop{ before_crop, after_crop }, [_]Image{ before, after }, [_]PixelRect{ before_box, after_box }, &counts) |crop, image, box, *count| {
         const y = crop.targetAt(.row, box.y - crop.source.y) - crop.target.y;
@@ -345,7 +342,7 @@ test "close-ups enlarge a tiny edit and average samples when shrinking" {
     const pixels = [_]Pixel{ ink, white, ink, white };
     const image: Image = .{ .width = 4, .height = 1, .pixels = &pixels };
     const pane_layout = PaneLayout.init(image.size(), image.size());
-    const crop = singleCrop(image, .{ .x = 1, .y = 0, .width = 1, .height = 1 }, pane_layout.toSheet(max_crop_width), pane_layout);
+    const crop = singleCrop(image, .{ .x = 1, .y = 0, .width = 1, .height = 1 }, pane_layout.toSheet(geometry.max_crop_width), pane_layout);
     try std.testing.expect(@divFloor(crop.target.width, crop.source.width) >= 80);
     try std.testing.expectEqual(@divFloor(crop.target.width, crop.source.width), @divFloor(crop.target.height, crop.source.height));
 
@@ -363,7 +360,7 @@ test "close-up bounds extend outward to nearby blank rows" {
     page.fill(20, 64, 1, 9, palette.ink);
     const image = page.view;
     const pane_layout = PaneLayout.init(image.size(), image.size());
-    const cut = cropBounds(image, .{ .x = 18, .y = 38, .width = 12, .height = 8 }, pane_layout.toSheet(max_crop_width), .one);
+    const cut = cropBounds(image, .{ .x = 18, .y = 38, .width = 12, .height = 8 }, pane_layout.toSheet(geometry.max_crop_width), .one);
     try std.testing.expectEqual(@as(usize, 9), cut.y);
     try std.testing.expectEqual(@as(usize, 74), cut.bottom());
 }
@@ -386,7 +383,7 @@ test "detail crop clips the height of a one-pixel-wide source" {
     const pixels: [height]Pixel = @splat(palette.white);
     const image: Image = .{ .width = 1, .height = height, .pixels = &pixels };
     const pane_layout = PaneLayout.init(image.size(), image.size());
-    const crop = singleCrop(image, .{ .x = 0, .y = 0, .width = 1, .height = height }, pane_layout.toSheet(max_crop_width), pane_layout);
+    const crop = singleCrop(image, .{ .x = 0, .y = 0, .width = 1, .height = height }, pane_layout.toSheet(geometry.max_crop_width), pane_layout);
     try std.testing.expectEqual(@as(usize, 1), crop.target.width);
     try std.testing.expectEqual(pane_layout.toSheet(max_crop_height) - 2 * pane_layout.toSheet(detail_inset), crop.target.height);
 }
@@ -446,10 +443,10 @@ test "a wide close-up keeps a neighboring partial line out of its context" {
     const image = page.view;
     const pane_layout: PaneLayout = .{ .arrangement = .side_by_side, .percent = 100, .zoom = .{ .numerator = 1 } };
     const edit: PixelRect = .{ .x = 30, .y = 50, .width = 380, .height = 50 };
-    const crop = singleCrop(image, edit, pane_layout.toSheet(max_crop_width), pane_layout);
+    const crop = singleCrop(image, edit, pane_layout.toSheet(geometry.max_crop_width), pane_layout);
     try std.testing.expect(crop.source.bottom() >= edit.bottom());
     try std.testing.expect(crop.source.bottom() <= 113);
-    try std.testing.expect(crop.target.width <= pane_layout.toSheet(max_crop_width));
+    try std.testing.expect(crop.target.width <= pane_layout.toSheet(geometry.max_crop_width));
 }
 
 test "a close-up keeps the same context around the same edit on a wider sheet" {
@@ -464,7 +461,7 @@ test "a close-up keeps the same context around the same edit on a wider sheet" {
         page.fill(edit.x, edit.y, edit.width, edit.height, palette.ink);
         const image = page.view;
         const pane_layout = PaneLayout.init(image.size(), image.size());
-        const crop = cropPair(.{ .before = image, .after = image }, .init(.{ .before = edit, .after = null }), .initFill(0), 0, pane_layout.toSheet(max_crop_width), pane_layout, scale).get(.before).?;
+        const crop = cropPair(.{ .before = image, .after = image }, .init(.{ .before = edit, .after = null }), .initFill(0), 0, pane_layout.toSheet(geometry.max_crop_width), pane_layout, scale).get(.before).?;
         kept.* = edit.x - crop.source.x;
     }
     try std.testing.expectEqual(context[0], context[1]);
@@ -503,7 +500,7 @@ test "the absent label fills a close-up slot at every UI scale" {
     // Past the widest UI scale; the slot and the label scale together.
     for (100..401) |percent| {
         const pane_layout: PaneLayout = .{ .arrangement = .side_by_side, .percent = percent, .zoom = .{ .numerator = 1 } };
-        const slot_width = pane_layout.toSheet(max_crop_width);
+        const slot_width = pane_layout.toSheet(geometry.max_crop_width);
         try std.testing.expectEqual(pane_layout.toSheet(geometry.caption_size), absentLabelSize(slot_width, pane_layout));
     }
 }
