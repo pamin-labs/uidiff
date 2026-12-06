@@ -13,6 +13,9 @@ pub fn Painters(comptime Image: type) type {
             view: Image,
             pixels: []Pixel,
 
+            /// Rows from one `text` line's top to the next.
+            pub const line_pitch = 14;
+
             /// Allocates a blank procedural image.
             pub fn init(width: usize, height: usize) Allocator.Error!Canvas {
                 const pixels = try test_allocator.alloc(Pixel, width * height);
@@ -52,7 +55,7 @@ pub fn Painters(comptime Image: type) type {
                 var y = first;
                 var row_seed = seed;
                 while (y + 9 <= self.view.height) : ({
-                    y += 14;
+                    y += line_pitch;
                     row_seed += 1;
                 }) {
                     self.line(left, right, y, row_seed, ink);
@@ -208,6 +211,19 @@ pub fn Painters(comptime Image: type) type {
             page.fill(x, y, 1, visible, edge);
             page.fill(x + width - 1, y, 1, visible, edge);
             if (visible >= 17) page.line(x + 12, x + 86, y + 8, seed, 40);
+        }
+
+        /// Paints fixed page chrome across the full width: a header at the top
+        /// and a footer of `footer_height` rows at the bottom holding one
+        /// button whose left edge is `button_x`. The button starts 10 rows
+        /// into the footer and is clamped to the footer's remaining rows.
+        /// Asserts the footer has at least 10 rows.
+        pub fn fixedChrome(page: Canvas, footer_height: usize, button_x: usize) void {
+            const width = page.view.width;
+            const footer_y = page.view.height - footer_height;
+            page.fill(0, 0, width, 41, .{ 220, 220, 235, 255 });
+            page.fill(0, footer_y, width, footer_height, .{ 235, 225, 220, 255 });
+            page.fill(button_x, footer_y + 10, 61, @min(21, footer_height - 10), .{ 50, 50, 200, 255 });
         }
 
         /// Paints one pixel per row key in a one-column image, so its rows

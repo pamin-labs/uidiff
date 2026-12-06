@@ -11,6 +11,9 @@ const region_min_pixels = uidiff.region_min_pixels;
 const Kind = uidiff.Kind;
 const region_padding = uidiff.region_padding;
 
+/// The panel painted into the main column's inserted rows.
+const banner: uidiff.PixelRect = .{ .x = 100, .y = 44, .width = 200, .height = 50 };
+
 fn sidebarPage() !canvas.Canvas {
     var before = try canvas.Canvas.init(320, 400);
     before.text(4, 56, 6, 100, 30);
@@ -26,7 +29,7 @@ fn growMainColumn(before: canvas.Canvas) !canvas.Canvas {
     after.copyColumns(0, before, 0, height, 0, 60);
     after.copyColumns(0, before, 0, 40, 96, width);
     after.copyColumns(40 + inserted, before, 40, height, 96, width);
-    after.fill(100, 44, 200, 50, .{ 200, 220, 240, 255 });
+    after.fill(banner.x, banner.y, banner.width, banner.height, .{ 200, 220, 240, 255 });
     return after;
 }
 
@@ -170,7 +173,7 @@ test "a growing main column aligns beside a static sidebar" {
     defer before.deinit();
     var after = try growMainColumn(before);
     defer after.deinit();
-    try expect.check(before, after, .one, &.{.{ .after = expect.paddedBox(100, 44, 200, 50) }});
+    try expect.check(before, after, .one, &.{.{ .after = Box.fromRect(banner.outset(region_padding)) }});
 }
 
 test "growing and shrinking columns keep their insertion and independent edits" {
@@ -219,7 +222,7 @@ test "both moving columns preserve a two-sided edit in each" {
     after.copyColumns(0, before, 0, 40, 96, 320);
     after.copyColumns(100, before, 40, height - 60, 96, 320);
     after.fill(4, 32, 50, 16, .{ 220, 200, 240, 255 });
-    after.fill(100, 44, 200, 50, .{ 200, 220, 240, 255 });
+    after.fill(banner.x, banner.y, banner.width, banner.height, .{ 200, 220, 240, 255 });
     after.fill(28, 302, 3, 6, canvas.inkShade(30, 4));
     after.fill(200, 250, 3, 6, canvas.inkShade(30, 4));
     var result = try expect.compareCanvases(before, after, .one);
@@ -230,15 +233,10 @@ test "both moving columns preserve a two-sided edit in each" {
 }
 
 test "sparse marks and real extensions survive independent column alignment" {
-    const height = 400;
     var before = try sidebarPage();
     defer before.deinit();
-    var after = try canvas.Canvas.init(320, height + 60);
+    var after = try growMainColumn(before);
     defer after.deinit();
-    after.copyColumns(0, before, 0, height, 0, 60);
-    after.copyColumns(0, before, 0, 40, 96, 320);
-    after.copyColumns(100, before, 40, height, 96, 320);
-    after.fill(100, 44, 200, 50, .{ 200, 220, 240, 255 });
     for ([_]struct { x: usize, y: usize, width: usize, height: usize }{
         .{ .x = 20, .y = 430, .width = 2, .height = 2 },
         .{ .x = 20, .y = 430, .width = 1, .height = 4 },

@@ -12,27 +12,27 @@ const Pixel = uidiff.Pixel;
 const Kind = uidiff.Kind;
 const region_padding = uidiff.region_padding;
 
+/// Rows from one `listPage` row's top to the next.
+const list_row_pitch = 18;
+/// Rows of the footer the chrome cases paint.
+const footer_height = 50;
+/// Left edge of the footer's button.
+const button_x = 20;
+
 fn listPage(image: canvas.Canvas, first_row: usize, insertion: ?usize, deletion: ?usize, rows_count: usize) void {
     @memset(image.pixels, canvas.white);
     const height = image.view.height;
     var y = first_row;
     for (0..25) |i| {
         if (insertion == i) {
-            const bottom = @min(height, y + 18 * rows_count - 3);
+            const bottom = @min(height, y + list_row_pitch * rows_count - 3);
             if (y < bottom) image.fill(8, y, 225, bottom - y, .{ 60, 140, 90, 255 });
-            y += 18 * rows_count;
+            y += list_row_pitch * rows_count;
         }
         if (deletion) |start| if (i >= start and i < start + rows_count) continue;
         if (y + 9 <= height) image.line(8, 58, y, i * 7, 30);
-        y += 18;
+        y += list_row_pitch;
     }
-}
-
-fn fixedChrome(image: canvas.Canvas) void {
-    const height = image.view.height;
-    image.fill(0, 0, 240, 41, .{ 220, 220, 235, 255 });
-    image.fill(0, height - 50, 240, 50, .{ 235, 225, 220, 255 });
-    image.fill(20, height - 40, 61, 21, .{ 50, 50, 200, 255 });
 }
 
 test "middle insertions box only new content with and without image growth" {
@@ -317,16 +317,16 @@ test "balanced insertion and deletion detect every visible loss in both directio
         defer clipped.deinit();
         const first_row: usize = if (chrome) 44 else 8;
         listPage(before, first_row, null, null, 0);
-        if (chrome) fixedChrome(before);
+        if (chrome) canvas.fixedChrome(before, footer_height, button_x);
         for ([_]usize{ 1, 3, 6 }) |insert_at| {
             for (1..4) |rows_count| {
                 listPage(clipped, first_row, insert_at, null, rows_count);
-                if (chrome) fixedChrome(clipped);
+                if (chrome) canvas.fixedChrome(clipped, footer_height, button_x);
                 for (insert_at + 1..20) |delete_at| {
-                    const y = first_row + 18 * delete_at;
-                    if (y + 18 * rows_count > height - (if (chrome) @as(usize, 50) else 0)) continue;
+                    const y = first_row + list_row_pitch * delete_at;
+                    if (y + list_row_pitch * rows_count > height - (if (chrome) @as(usize, footer_height) else 0)) continue;
                     listPage(after, first_row, insert_at, delete_at, rows_count);
-                    if (chrome) fixedChrome(after);
+                    if (chrome) canvas.fixedChrome(after, footer_height, button_x);
                     const observable = !std.mem.eql(u8, std.mem.sliceAsBytes(after.pixels), std.mem.sliceAsBytes(clipped.pixels));
                     for ([_]bool{ false, true }) |reverse| {
                         var result = try expect.compareCanvases(if (reverse) after else before, if (reverse) before else after, .one);
@@ -339,7 +339,7 @@ test "balanced insertion and deletion detect every visible loss in both directio
                         for (result.regions) |r| {
                             if (r.kind() != kind) continue;
                             const box = r.boxOn(side).?;
-                            if (box.y < @as(f64, @floatFromInt(y + 18 * rows_count)) and box.bottom() > @as(f64, @floatFromInt(y))) visible = true;
+                            if (box.y < @as(f64, @floatFromInt(y + list_row_pitch * rows_count)) and box.bottom() > @as(f64, @floatFromInt(y))) visible = true;
                         }
                         errdefer std.debug.print("regions {any}, moves {any}\n", .{ result.regions, result.moves });
                         try std.testing.expect(visible);
@@ -356,20 +356,21 @@ test "exchanging separated cards preserves the removed card height" {
     var after = try canvas.Canvas.init(240, 520);
     defer after.deinit();
     listPage(before, 8, null, null, 0);
-    const before_y = 8 + 10 * 18;
-    const after_y = 8 + 18;
-    before.fill(8, before_y, 220, 30, .{ 220, 30, 30, 255 });
+    const before_y = 8 + 10 * list_row_pitch;
+    const after_y = 8 + list_row_pitch;
+    const card_height = 30;
+    before.fill(8, before_y, 220, card_height, .{ 220, 30, 30, 255 });
     after.copyRows(0, before, 0, after_y);
-    after.fill(8, after_y, 220, 30, .{ 30, 70, 230, 255 });
-    after.copyRows(after_y + 30, before, after_y, before_y);
-    after.copyRows(before_y + 30, before, before_y + 30, 520);
+    after.fill(8, after_y, 220, card_height, .{ 30, 70, 230, 255 });
+    after.copyRows(after_y + card_height, before, after_y, before_y);
+    after.copyRows(before_y + card_height, before, before_y + card_height, 520);
     var result = try expect.compareCanvases(before, after, .one);
     defer result.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 2), result.regions.len);
     try std.testing.expect(expect.hasRegion(result.regions, .after, 60, after_y + 15, .inserted));
     try std.testing.expect(expect.hasRegion(result.regions, .before, 60, before_y + 15, .removed));
     for (result.regions) |r| if (r.kind() == .removed) {
-        try std.testing.expectEqual(@as(f64, 38), r.before.?.height);
+        try std.testing.expectEqual(@as(f64, card_height + 2 * region_padding), r.before.?.height);
     };
 }
 
@@ -385,12 +386,13 @@ test "overpainting repetitive wide pages stays positional" {
             while (x + 120 < width) : (x += 600) before.line(x, x + 120, y, @divFloor(y, 40), 30);
         }
         @memcpy(after.pixels, before.pixels);
-        after.fill(@divFloor(width, 2), @divFloor(height, 2), 100, 100, .{ 255, 0, 0, 255 });
+        const overpaint_side = 100;
+        after.fill(@divFloor(width, 2), @divFloor(height, 2), overpaint_side, overpaint_side, .{ 255, 0, 0, 255 });
         var found = try expect.compareCanvases(before, after, .one);
         defer found.deinit(std.testing.allocator);
         try std.testing.expectEqual(@as(usize, 1), found.regions.len);
         try std.testing.expectEqual(@as(usize, 0), found.moves.len);
         try std.testing.expectEqual(found.regions[0].before.?, found.regions[0].after.?);
-        try std.testing.expectEqual(@as(f64, 108), found.regions[0].after.?.width);
+        try std.testing.expectEqual(@as(f64, overpaint_side + 2 * region_padding), found.regions[0].after.?.width);
     }
 }
