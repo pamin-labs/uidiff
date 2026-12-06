@@ -160,7 +160,7 @@ pub const PaneLayout = struct {
         const limit = max_side_pane_width;
         // Callers pass sizes that passed Size.pixelCount, so no side is zero.
         const fitted = (Zoom{ .numerator = 1 }).limitedBy(limit, source_width).limitedBy(max_preview_height, source_height);
-        // A source that fits at 1:1 is enlarged by a whole factor instead.
+        // A source that fits at 1:1 takes a whole-number zoom of at least 1.
         const zoom: Zoom = if (fitted.numerator < fitted.denominator) fitted else .{ .numerator = @min(@divCeil(min_preview_side, shortest), @divFloor(limit, source_width), @divFloor(max_preview_height, source_height)) };
         const view_width = zoom.extent(source_width);
         return .{
