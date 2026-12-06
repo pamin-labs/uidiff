@@ -82,12 +82,13 @@ const Samples = struct {
 /// The samples of a profile that the row path expands into RGBA pixels.
 const RowSamples = union(enum) {
     rgb,
-    sampled: SampleColor,
+    mapped: SampleColor,
 
-    /// The PNG color type of these samples: that of the profile of the same name.
+    /// The PNG color type of these samples: that of the profile named by the
+    /// tag, or by the mapped sample color's tag.
     fn color(self: RowSamples) format.Color {
         return switch (self) {
-            .sampled => |sampled| sampled.color(),
+            .mapped => |mapped| mapped.color(),
             inline else => |_, name| profileColor(@tagName(name)),
         };
     }
@@ -247,8 +248,8 @@ pub fn decode(bytes: []const u8, size: value.Size) memory.Error!?[]value.Pixel {
     const samples: RowSamples = switch (profile) {
         .rgba => return decodeInPlace(idat, size),
         .rgb => .rgb,
-        .gray => .{ .sampled = .gray },
-        .indexed => .{ .sampled = .{ .indexed = chunks.palette } },
+        .gray => .{ .mapped = .gray },
+        .indexed => .{ .mapped = .{ .indexed = chunks.palette } },
     };
     return decodeRows(idat, size, samples);
 }
@@ -273,7 +274,7 @@ fn decodeRows(idat: []const u8, size: value.Size, samples: RowSamples) memory.Er
     const input_bytes = format.filteredRowBytes(width, samples.color());
     const expansion_bytes = switch (samples) {
         .rgb => stride,
-        .sampled => 2 * width,
+        .mapped => 2 * width,
     };
     // Inflate writes the whole accepted pixel buffer. Scratch is consumed only
     // through rows written by inflate, the split-row copy or the unfilter.
@@ -289,7 +290,7 @@ fn decodeRows(idat: []const u8, size: value.Size, samples: RowSamples) memory.Er
         .partial = scratch[inflate_bytes..][0..input_bytes],
         .expansion = switch (samples) {
             .rgb => .{ .rgb = expansion },
-            .sampled => |color| .{ .samples = .{ .current = expansion[0..width], .previous = expansion[width..], .color = color } },
+            .mapped => |mapped| .{ .samples = .{ .current = expansion[0..width], .previous = expansion[width..], .color = mapped } },
         },
         .stride = stride,
     };
