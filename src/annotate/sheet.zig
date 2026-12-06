@@ -157,7 +157,7 @@ pub const Rows = struct {
                 const close_ups = region_detail.closeUps();
                 const rows = close_ups.rows;
                 if (!rows.containsRow(y)) continue;
-                const diameter = labels.detail_badge;
+                const diameter = labels.detail_badge_diameter;
                 drawBadge(line, .{ .x = left_x, .y = rows.y, .width = diameter, .height = diameter }, region_detail.mark(), region_detail.number.bytes(), pane_layout);
                 line.text(labels.detail_kind_x, rows.y + labels.detail_kind_top, region_detail.mark().name(), plan.detail_kind_face, labels.body_size, secondary);
                 for (&close_ups.crops.values, &sheet_plan.sources.values, &sheet_plan.detail_x.values) |crop, *source, x| {

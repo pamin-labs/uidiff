@@ -70,7 +70,7 @@ const Labels = struct {
     detail_kind_x: usize,
     /// Rows from a detail row's top to its kind label's top.
     detail_kind_top: usize,
-    detail_badge: usize,
+    detail_badge_diameter: usize,
     body_size: usize,
 };
 
@@ -355,7 +355,7 @@ fn layoutLabels(pane_layout: PaneLayout, left: usize, pane_end: usize, shown: st
         .details = buildLabel(if (pane_layout.arrangement == .panoramic) pane_layout.toSheet(margin) else left, pane_end + pane_layout.toSheet(detail_title_gap), pane_layout.toSheet(detail_title_size), detail_title_face),
         .detail_kind_x = left + pane_layout.toSheet(detail_kind_gap),
         .detail_kind_top = @divFloor(diameter, 2) - @divFloor(detail_kind_face.height(body), 2),
-        .detail_badge = diameter,
+        .detail_badge_diameter = diameter,
         .body_size = body,
     };
     var x = left;
