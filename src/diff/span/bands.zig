@@ -91,11 +91,11 @@ pub fn compareSpan(allocator: Allocator, collector: *Collector, revealed: *std.A
             .against = unpairedAgainst(scope, band, grouped, .before),
         });
         if (band.mode == .revealed) {
-            const count = band.inserted - paired;
-            if (knownPaint(after, after_tail, count, scope.span)) continue;
+            const height = band.inserted - paired;
+            if (knownPaint(after, after_tail, height, scope.span)) continue;
             try unpaired.revealed(allocator, revealed, scope, scratch, .{
                 .y = after_tail,
-                .height = count,
+                .height = height,
                 .background = after.row(band.mode.revealed),
                 .merge_gap_rows = collector.merge_gap_px,
                 .min_pixels = collector.min_pixels,

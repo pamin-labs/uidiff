@@ -127,19 +127,19 @@ pub fn collect(collector: *Collector, scope: Scope, scratch: mask.Scratch, rows:
 /// differing pixels is left out.
 pub fn revealed(allocator: std.mem.Allocator, list: *std.ArrayList(value.Revealed), scope: Scope, scratch: mask.Scratch, rows: RevealedRows) std.mem.Allocator.Error!void {
     const y = rows.y;
-    const count = rows.height;
-    if (count == 0) return;
+    const height = rows.height;
+    if (height == 0) return;
     const width = scope.span.width;
-    const raster: Raster = .{ .image = scope.pair.after, .x = scope.span.x, .y = y, .width = width, .height = count };
-    const cells = scratch.cells[0 .. width * count];
-    if (!detect.writeMask(raster, raster.rowBackdrop(rows.background), 0, count, cells)) return;
+    const raster: Raster = .{ .image = scope.pair.after, .x = scope.span.x, .y = y, .width = width, .height = height };
+    const cells = scratch.cells[0 .. width * height];
+    if (!detect.writeMask(raster, raster.rowBackdrop(rows.background), 0, height, cells)) return;
     var first: usize = 0;
-    while (first < count) {
-        while (first < count and clearRow(cells, width, first)) first += 1;
-        if (first == count) break;
+    while (first < height) {
+        while (first < height and clearRow(cells, width, first)) first += 1;
+        if (first == height) break;
         var end = first;
         var clear: usize = 0;
-        for (first..count) |row| {
+        for (first..height) |row| {
             if (!clearRow(cells, width, row)) {
                 end = row + 1;
                 clear = 0;

@@ -176,17 +176,17 @@ test "rounded panel sides connect to the rule rather than nearby ink" {
     var page = try canvas.Canvas.init(width, height);
     defer page.deinit();
     const image = page.view;
-    const band: ColumnRange = .{ .x = 24, .width = 48 };
+    const ink_columns: ColumnRange = .{ .x = 24, .width = 48 };
     page.fill(20, y, 56, 1, ink);
     page.fill(12, y - 16, 1, 4, ink);
     page.fill(83, y - 16, 1, 4, ink);
-    try std.testing.expect(!closesRoundedPanel(image, band, y, 32));
+    try std.testing.expect(!closesRoundedPanel(image, ink_columns, y, 32));
     for (1..17) |rise| {
         const x = @as(usize, 20) - @min(rise, 8);
         page.row(y - rise)[x] = ink;
         page.row(y - rise)[width - x - 1] = ink;
     }
-    try std.testing.expect(closesRoundedPanel(image, band, y, 32));
+    try std.testing.expect(closesRoundedPanel(image, ink_columns, y, 32));
 }
 
 test {

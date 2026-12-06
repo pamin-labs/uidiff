@@ -145,10 +145,10 @@ pub fn reveal(bands: []band.Band, len: *usize, after: band.Keys, before_end: usi
 // would have landed on held nothing more. Every other dropped row between the
 // first and last such row is removed. Stationary before rows from the first
 // trimmed after row on are left to the gap, which pairs them in place.
-fn trimmedRemoval(before: band.Keys, after: band.Keys, sample: *const band.Sample, first_y: usize, edge: usize, count: usize) band.Band {
+fn trimmedRemoval(before: band.Keys, after: band.Keys, sample: *const band.Sample, first_y: usize, edge: usize, height: usize) band.Band {
     std.debug.assert(first_y <= edge);
-    std.debug.assert(count != 0);
-    const dropped = @min(count, edge - first_y);
+    std.debug.assert(height != 0);
+    const dropped = @min(height, edge - first_y);
     std.debug.assert(first_y + dropped <= before.len);
     std.debug.assert(edge + dropped <= after.len);
     var first: usize = 0;

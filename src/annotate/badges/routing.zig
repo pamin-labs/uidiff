@@ -84,7 +84,7 @@ fn adjacentOnPaint(mark: SheetRect, image: Image, crop: Crop, diameter: usize, o
         .{ .x = mark.right(), .y = pane.y, .width = pane.right() - mark.right(), .height = pane.height },
     };
     var best: ?SheetRect = null;
-    var distance: usize = std.math.maxInt(usize);
+    var best_distance: usize = std.math.maxInt(usize);
     // Above, left, below, right, as placement probes: a badge above or below
     // the mark slides across columns.
     for (around, [_]Axis{ .column, .row, .column, .row }) |bounds, axis| {
@@ -104,11 +104,11 @@ fn adjacentOnPaint(mark: SheetRect, image: Image, crop: Crop, diameter: usize, o
                 .column => candidate.x = along,
                 .row => candidate.y = along,
             }
-            const gap = candidate.distanceSquared(mark);
-            if (gap >= distance or gap > diameter * diameter) continue;
+            const distance = candidate.distanceSquared(mark);
+            if (distance >= best_distance or distance > diameter * diameter) continue;
             if (placement.overlapsAny(candidate, obstacles) or !badgeOnPaint(image, crop, candidate)) continue;
             best = candidate;
-            distance = gap;
+            best_distance = distance;
         }
     }
     return best;

@@ -46,8 +46,8 @@ pub fn refineElements(row_keys: *const band.KeyPair, bounds: band.Bounds, bands:
     for (bands[0 .. bands.len - 1], bands[1..]) |*row_band, next| {
         if (row_band.mode != .regular or row_band.paired() != 0) continue;
         const side = row_band.surplusSide();
-        const count = @max(row_band.removed, row_band.inserted);
-        if (count <= 2 * bounds.scroll_px or next.paired() < @divFloor(count, 2)) continue;
+        const height = @max(row_band.removed, row_band.inserted);
+        if (height <= 2 * bounds.scroll_px or next.paired() < @divFloor(height, 2)) continue;
         if (!row_band.abuts(next)) continue;
         const shorter = row_keys.get(side.other());
         const longer = row_keys.get(side);
@@ -55,13 +55,13 @@ pub fn refineElements(row_keys: *const band.KeyPair, bounds: band.Bounds, bands:
         const original = row_band.rows(side).y;
         const aligned = row_band.rows(side.other()).y;
         var distance: usize = 0;
-        const max_distance = @min(aligned, original, count, insertion.max_panel_shift_rows);
+        const max_distance = @min(aligned, original, height, insertion.max_panel_shift_rows);
         while (distance < max_distance) : (distance += 1) {
             const key = shorter[aligned - distance - 1];
             const y = original - distance - 1;
-            if (key != longer[y] or key != longer[y + count]) break;
+            if (key != longer[y] or key != longer[y + height]) break;
         }
-        const best = compactElement(image, original - distance, original, count, sample.columns);
+        const best = compactElement(image, original - distance, original, height, sample.columns);
         row_band.before -= original - best;
         row_band.after -= original - best;
         row_band.mode = .element;
@@ -75,11 +75,11 @@ fn recoverGrowingEdits(sample: band.Sample, scroll_px: usize, bands: []band.Band
     if (growth <= scroll_px) return;
     for (bands[0 .. bands.len - 1], 0..) |*row_band, index| {
         const next = &bands[index + 1];
-        const count = row_band.removed;
-        if (count == 0 or count > growth or row_band.inserted != count + growth or row_band.mode != .regular) continue;
+        const height = row_band.removed;
+        if (height == 0 or height > growth or row_band.inserted != height + growth or row_band.mode != .regular) continue;
         if (!row_band.abuts(next.*) or next.removed != next.inserted or next.removed < growth) continue;
         if (!prefersGrowthOffset(sample, row_band.*, growth)) continue;
-        next.* = .{ .before = row_band.before, .after = row_band.after + growth, .removed = next.removed + count, .inserted = next.inserted + count };
+        next.* = .{ .before = row_band.before, .after = row_band.after + growth, .removed = next.removed + height, .inserted = next.inserted + height };
         row_band.removed = 0;
         row_band.inserted = growth;
     }
@@ -98,16 +98,16 @@ fn prefersGrowthOffset(sample: band.Sample, row_band: band.Band, growth: usize) 
 
 // Equivalent repeated rows can match at several boundaries. Prefer the
 // smallest enclosure that covers the changed content.
-fn compactElement(image: Image, first: usize, last: usize, count: usize, sample_columns: value.ColumnRange) usize {
+fn compactElement(image: Image, first: usize, last: usize, element_height: usize, sample_columns: value.ColumnRange) usize {
     if (first == last) return last;
     var best = last;
     var best_ink_first = image.height;
-    var best_height = count + 1;
+    var best_height = element_height + 1;
     var ink_first = first;
     var scan_end = first;
     var ink_end = first;
     for (first..last + 1) |y| {
-        const candidate_end = y + count;
+        const candidate_end = y + element_height;
         while (scan_end < candidate_end) : (scan_end += 1) {
             if (!pixel.blankBand(image, scan_end, 1, sample_columns)) ink_end = scan_end + 1;
         }

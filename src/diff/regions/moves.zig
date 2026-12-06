@@ -195,12 +195,12 @@ test "a band of one color the page beside the move does not show stays in the mo
     defer before.deinit();
     var after = try canvas.Canvas.init(64, 80);
     defer after.deinit();
-    const band = shortest_move_px + 1;
-    const height = 4 + band;
+    const band_height = shortest_move_px + 1;
+    const height = 4 + band_height;
     before.fill(11, 12, 8, 2, canvas.inkShade(70, 4));
     after.fill(11, 28, 8, 2, canvas.inkShade(70, 4));
-    before.fill(8, 10 + 4, 48, band, canvas.inkShade(200, 4));
-    after.fill(8, 26 + 4, 48, band, canvas.inkShade(200, 4));
+    before.fill(8, 10 + 4, 48, band_height, canvas.inkShade(200, 4));
+    after.fill(8, 26 + 4, 48, band_height, canvas.inkShade(200, 4));
     const card = value.Move{ .before = .{ .y = 10, .height = height }, .after = .{ .y = 26, .height = height }, .columns = .{ .x = 8, .width = 48 } };
     var moves = [_]value.Move{card};
     trimBlankTails(&moves, .{ .before = before.view, .after = after.view }, .one);
