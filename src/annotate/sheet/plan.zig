@@ -447,10 +447,9 @@ test "two stacked badges stay level with their own marks" {
 }
 
 test "a badge for a change in the pane corner sits above the pane, clear of its mark" {
-    const page = palette.page;
     const Pixel = value.Pixel;
     const allocator = std.testing.allocator;
-    const pixels: [80 * 80]Pixel = @splat(page);
+    const pixels: [80 * 80]Pixel = @splat(palette.page);
     const image: Image = .{ .width = 80, .height = 80, .pixels = &pixels };
     const insert: Region = .{ .number = 1, .after = value.Box.fromPixels(0, 0, 4, 4) };
     var plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{insert} });
@@ -461,10 +460,9 @@ test "a badge for a change in the pane corner sits above the pane, clear of its 
 }
 
 test "overview and focus badges end on the top edges of their pane and crop" {
-    const page = palette.page;
     const Pixel = value.Pixel;
     const allocator = std.testing.allocator;
-    const pixels: [900 * 12]Pixel = @splat(page);
+    const pixels: [900 * 12]Pixel = @splat(palette.page);
     const image: Image = .{ .width = 900, .height = 12, .pixels = &pixels };
     const region: Region = .{ .number = 1, .after = value.Box.fromPixels(400, 0, 12, 12) };
     var plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{region} });
@@ -480,10 +478,9 @@ test "overview and focus badges end on the top edges of their pane and crop" {
 }
 
 test "plans refuse invalid caller regions, moves and scales before laying out" {
-    const page = palette.page;
     const Pixel = value.Pixel;
     const allocator = std.testing.allocator;
-    const pixels: [40 * 40]Pixel = @splat(page);
+    const pixels: [40 * 40]Pixel = @splat(palette.page);
     const image: Image = .{ .width = 40, .height = 40, .pixels = &pixels };
     const pair: value.Pair = .{ .before = image, .after = image };
     var fractional = value.Box.fromPixels(1, 1, 4, 4);
@@ -525,10 +522,9 @@ test "edge badges stay near their numbered boxes and avoid all other marks" {
 }
 
 test "whole-image wide changes have a badge in both overviews" {
-    const page = palette.page;
     const Pixel = value.Pixel;
     const allocator = std.testing.allocator;
-    const pixels: [900 * 12]Pixel = @splat(page);
+    const pixels: [900 * 12]Pixel = @splat(palette.page);
     const image: Image = .{ .width = 900, .height = 12, .pixels = &pixels };
     const box = value.Box.fromPixels(0, 0, 900, 12);
     var plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{.{ .number = 1, .before = box, .after = box }} });
