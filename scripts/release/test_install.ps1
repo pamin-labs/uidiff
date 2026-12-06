@@ -1,10 +1,7 @@
 $ErrorActionPreference = 'Stop'
 
-$target = switch ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture) {
-    X64 { 'x86_64-windows' }
-    Arm64 { 'aarch64-windows' }
-    default { throw 'Unsupported test architecture' }
-}
+$target = python scripts/release/package.py host
+if ($LASTEXITCODE -ne 0) { throw 'No release target for this host' }
 $root = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
 $savedLocalAppData = $env:LOCALAPPDATA
 $savedVersion = $env:UIDIFF_VERSION

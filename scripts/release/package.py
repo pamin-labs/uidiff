@@ -285,6 +285,7 @@ def main():
     commands.add_parser("matrix")
     commands.add_parser("tap")
     commands.add_parser("version")
+    commands.add_parser("host")
     commands.add_parser("set-version").add_argument("version")
     commands.add_parser("built").add_argument("target", choices=[target.zig for target in TARGETS])
     for command in ("pack", "installer-fixture"):
@@ -314,6 +315,8 @@ def main():
         print(f"version={release_version}")
     elif args.command == "version":
         print(release_version)
+    elif args.command == "host":
+        print(Target.host().zig)
     elif args.command == "built":
         print(BUILT / Target(args.target).binary)
     elif args.command == "pack":
