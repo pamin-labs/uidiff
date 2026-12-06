@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 import zipfile
 
 from package import (
-    BUILT, CHECKSUMS, DOWNLOADS, FORMULA_ASSET, HOST_MACHINES, HOST_SYSTEMS, INSTALLERS, LATEST, LAUNCHER,
+    BIN, BUILT, CHECKSUMS, DOWNLOADS, FORMULA_ASSET, HOST_MACHINES, HOST_SYSTEMS, INSTALLERS, LATEST, LAUNCHER,
     NATIVE_ENTRY, NOTICES, NPM_PACKAGE, PROGRAM, README, ROOT, TARGETS, VERSION_PATTERN, Target, ZON, digest,
     finalize, mirror, tag_path, tagged_dir, with_version, npm_packages, pack, version,
 )
@@ -108,7 +108,7 @@ def check_installed_notices(prefix):
     # the CLI and its Windows debug info, which Zig's install step puts beside
     # the executable as <name>.pdb.
     subprocess.run(["zig", "build", "install", "--prefix", str(prefix)], cwd=ROOT, check=True)
-    installed = sorted(path.name for path in (prefix / "bin").iterdir() if path.stem != PROGRAM)
+    installed = sorted(path.name for path in (prefix / BIN).iterdir() if path.stem != PROGRAM)
     assert installed == sorted(NOTICES), f"zig build install put notices {installed} in bin, NOTICES lists {sorted(NOTICES)}"
 
 

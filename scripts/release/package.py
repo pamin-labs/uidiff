@@ -15,8 +15,10 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 PROGRAM = "uidiff"
-# Where `zig build` installs its binaries.
-BUILT = ROOT / "zig-out/bin"
+# The directory under an install prefix where `zig build` puts its binaries.
+BIN = "bin"
+# Where `zig build` installs its binaries without --prefix.
+BUILT = ROOT / "zig-out" / BIN
 REPOSITORY = "https://github.com/pamin-labs/uidiff"
 # The R2 bucket `uidiff` mirrors the release layout for hosts that cannot reach GitHub.
 DOWNLOADS = "https://uidiff.paminlabs.com"
