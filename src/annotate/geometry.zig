@@ -323,8 +323,8 @@ pub fn gutterWidth(panes: SideRects) usize {
 
 /// Returns the source index at which target position `at` starts when
 /// source_length pixels are drawn over target_length, rounding down: the one
-/// sampling rule of panes, close-ups and leader checks. `at` may equal
-/// target_length, giving source_length. target_length is positive.
+/// sampling rule of panes, close-ups, leader checks and glyph rows. `at` may
+/// equal target_length, giving source_length. target_length is positive.
 pub fn sampleAt(at: usize, source_length: usize, target_length: usize) usize {
     return @divFloor(at * source_length, target_length);
 }
