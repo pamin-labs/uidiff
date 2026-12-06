@@ -157,7 +157,7 @@ pub const Rows = struct {
                 const close_ups = region_detail.closeUps();
                 const rows = close_ups.rows;
                 if (!rows.containsRow(y)) continue;
-                const diameter = labels.detail_badge;
+                const diameter = labels.detail_badge_diameter;
                 drawBadge(line, .{ .x = left_x, .y = rows.y, .width = diameter, .height = diameter }, region_detail.mark(), region_detail.number.bytes(), pane_layout);
                 line.text(labels.detail_kind_x, rows.y + labels.detail_kind_top, region_detail.mark().name(), plan.detail_kind_face, labels.body_size, secondary);
                 for (&close_ups.crops.values, &sheet_plan.sources.values, &sheet_plan.detail_x.values) |crop, *source, x| {
@@ -388,10 +388,10 @@ test "the pane shadow's last row is drawn when its scaled parts round up" {
     const allocator = std.testing.allocator;
     // A 930-pixel square previews at 119%, where toSheet(8) + toSheet(4) exceeds toSheet(12).
     const side = 930;
-    const pixels = try allocator.alloc(Pixel, side * side);
-    defer allocator.free(pixels);
-    @memset(pixels, white);
-    const image: Image = .{ .width = side, .height = side, .pixels = pixels };
+    const painters = @import("uidiff_test_canvas").Painters(Image);
+    var painted = try painters.Canvas.init(side, side);
+    defer painted.deinit();
+    const image = painted.view;
     var rows = try Rows.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{} });
     defer rows.deinit(allocator);
     const pane_layout = rows.plan.pane_layout;

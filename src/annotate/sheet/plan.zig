@@ -29,7 +29,7 @@ const focusWindow = detail.focusWindow;
 const layoutFocus = detail.layoutFocus;
 const cropPair = detail.cropPair;
 const framedHeight = detail.framedHeight;
-const max_crop_width = detail.max_crop_width;
+const max_crop_width = geometry.max_crop_width;
 const placeBadges = badges.placeBadges;
 const reserveLanes = badges.reserveLanes;
 const Ribbon = ribbons.Ribbon;
@@ -70,7 +70,7 @@ const Labels = struct {
     detail_kind_x: usize,
     /// Rows from a detail row's top to its kind label's top.
     detail_kind_top: usize,
-    detail_badge: usize,
+    detail_badge_diameter: usize,
     body_size: usize,
 };
 
@@ -136,7 +136,7 @@ pub const Plan = struct {
         const focuses = content.focuses;
         errdefer allocator.free(details);
         errdefer allocator.free(focuses);
-        const planned_ribbons = try planRibbons(allocator, moves, details, pane_layout, panes);
+        const planned_ribbons = try planRibbons(allocator, moves, regions, pane_layout, panes);
         errdefer allocator.free(planned_ribbons);
         const captions = layoutCaptions(pane_layout, panes, size.width);
         try placeBadges(allocator, details, focuses, pair, &.{
@@ -289,7 +289,7 @@ fn planDetails(allocator: Allocator, pair: value.Pair, regions: []const Region, 
     return .{ .details = details, .focuses = focuses, .end = top };
 }
 
-fn planRibbons(allocator: Allocator, moves: []const Move, details: []const Detail, pane_layout: PaneLayout, panes: geometry.SideRects) RenderError![]Ribbon {
+fn planRibbons(allocator: Allocator, moves: []const Move, regions: []const Region, pane_layout: PaneLayout, panes: geometry.SideRects) RenderError![]Ribbon {
     // A single gutter represents a single vertical path. For independent
     // columns depict the path that covers the most moved pixels.
     var area: usize = 0;
@@ -309,7 +309,7 @@ fn planRibbons(allocator: Allocator, moves: []const Move, details: []const Detai
             if (!std.meta.eql(move.columns, chosen.columns)) continue;
             const drawn = previewMove(move, pane_layout) orelse continue;
             const displacement = move.displacement();
-            const wedge = wedgeTop(details, move);
+            const wedge = wedgeTop(regions, move);
             planned_ribbons.appendAssumeCapacity(.{ .move = drawn, .place = null, .wedge_top = if (wedge) |y| pane_layout.toPreview(y) else null, .label = if (displacement >= 0)
                 Text.format(copy.positive_shift_format, .{displacement})
             else
@@ -355,7 +355,7 @@ fn layoutLabels(pane_layout: PaneLayout, left: usize, pane_end: usize, shown: st
         .details = buildLabel(if (pane_layout.arrangement == .panoramic) pane_layout.toSheet(margin) else left, pane_end + pane_layout.toSheet(detail_title_gap), pane_layout.toSheet(detail_title_size), detail_title_face),
         .detail_kind_x = left + pane_layout.toSheet(detail_kind_gap),
         .detail_kind_top = @divFloor(diameter, 2) - @divFloor(detail_kind_face.height(body), 2),
-        .detail_badge = diameter,
+        .detail_badge_diameter = diameter,
         .body_size = body,
     };
     var x = left;
@@ -412,10 +412,11 @@ test "thin tall previews have room for both pane captions" {
 test "a top change in a thin preview can use the beside lane" {
     const source: Size = .{ .width = 200, .height = 20_030 };
     const allocator = std.testing.allocator;
-    const pixels = try allocator.alloc(value.Pixel, source.width * source.height);
-    defer allocator.free(pixels);
-    @memset(pixels, .{ 240, 241, 242, 255 });
-    const image: Image = .{ .width = source.width, .height = source.height, .pixels = pixels };
+    const painters = @import("uidiff_test_canvas").Painters(Image);
+    var page = try painters.Canvas.init(source.width, source.height);
+    defer page.deinit();
+    page.fill(0, 0, source.width, source.height, .{ 240, 241, 242, 255 });
+    const image = page.view;
     const mark = value.Box.fromPixels(20, 0, 160, 160);
     var plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{.{ .number = 1, .before = mark, .after = mark }} });
     defer plan.deinit(allocator);
@@ -427,10 +428,11 @@ test "a top change in a thin preview can use the beside lane" {
 test "two stacked badges stay level with their own marks" {
     const size: Size = .{ .width = 320, .height = 520 };
     const allocator = std.testing.allocator;
-    const pixels = try allocator.alloc(value.Pixel, size.width * size.height);
-    defer allocator.free(pixels);
-    @memset(pixels, .{ 240, 242, 245, 255 });
-    const image: Image = .{ .width = size.width, .height = size.height, .pixels = pixels };
+    const painters = @import("uidiff_test_canvas").Painters(Image);
+    var page = try painters.Canvas.init(size.width, size.height);
+    defer page.deinit();
+    page.fill(0, 0, size.width, size.height, .{ 240, 242, 245, 255 });
+    const image = page.view;
     const regions = [_]Region{
         .{ .number = 1, .after = value.Box.fromPixels(280, 80, 25, 30) },
         .{ .number = 2, .after = value.Box.fromPixels(280, 190, 25, 30) },
@@ -445,10 +447,9 @@ test "two stacked badges stay level with their own marks" {
 }
 
 test "a badge for a change in the pane corner sits above the pane, clear of its mark" {
-    const page = palette.page;
     const Pixel = value.Pixel;
     const allocator = std.testing.allocator;
-    const pixels: [80 * 80]Pixel = @splat(page);
+    const pixels: [80 * 80]Pixel = @splat(palette.page);
     const image: Image = .{ .width = 80, .height = 80, .pixels = &pixels };
     const insert: Region = .{ .number = 1, .after = value.Box.fromPixels(0, 0, 4, 4) };
     var plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{insert} });
@@ -459,10 +460,9 @@ test "a badge for a change in the pane corner sits above the pane, clear of its 
 }
 
 test "overview and focus badges end on the top edges of their pane and crop" {
-    const page = palette.page;
     const Pixel = value.Pixel;
     const allocator = std.testing.allocator;
-    const pixels: [900 * 12]Pixel = @splat(page);
+    const pixels: [900 * 12]Pixel = @splat(palette.page);
     const image: Image = .{ .width = 900, .height = 12, .pixels = &pixels };
     const region: Region = .{ .number = 1, .after = value.Box.fromPixels(400, 0, 12, 12) };
     var plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{region} });
@@ -478,10 +478,9 @@ test "overview and focus badges end on the top edges of their pane and crop" {
 }
 
 test "plans refuse invalid caller regions, moves and scales before laying out" {
-    const page = palette.page;
     const Pixel = value.Pixel;
     const allocator = std.testing.allocator;
-    const pixels: [40 * 40]Pixel = @splat(page);
+    const pixels: [40 * 40]Pixel = @splat(palette.page);
     const image: Image = .{ .width = 40, .height = 40, .pixels = &pixels };
     const pair: value.Pair = .{ .before = image, .after = image };
     var fractional = value.Box.fromPixels(1, 1, 4, 4);
@@ -498,13 +497,12 @@ test "plans refuse invalid caller regions, moves and scales before laying out" {
 }
 
 test "edge badges stay near their numbered boxes and avoid all other marks" {
-    const page = palette.page;
-    const Pixel = value.Pixel;
     const allocator = std.testing.allocator;
-    const pixels = try allocator.alloc(Pixel, 400 * 300);
-    defer allocator.free(pixels);
-    @memset(pixels, page);
-    const image: Image = .{ .width = 400, .height = 300, .pixels = pixels };
+    const painters = @import("uidiff_test_canvas").Painters(Image);
+    var page = try painters.Canvas.init(400, 300);
+    defer page.deinit();
+    page.fill(0, 0, 400, 300, palette.page);
+    const image = page.view;
     const boxes = [_]value.Box{
         .fromPixels(0, 0, 4, 4),   .fromPixels(396, 0, 4, 4),   .fromPixels(198, 0, 5, 3),
         .fromPixels(0, 296, 4, 4), .fromPixels(396, 296, 4, 4),
@@ -524,10 +522,9 @@ test "edge badges stay near their numbered boxes and avoid all other marks" {
 }
 
 test "whole-image wide changes have a badge in both overviews" {
-    const page = palette.page;
     const Pixel = value.Pixel;
     const allocator = std.testing.allocator;
-    const pixels: [900 * 12]Pixel = @splat(page);
+    const pixels: [900 * 12]Pixel = @splat(palette.page);
     const image: Image = .{ .width = 900, .height = 12, .pixels = &pixels };
     const box = value.Box.fromPixels(0, 0, 900, 12);
     var plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{.{ .number = 1, .before = box, .after = box }} });
@@ -537,12 +534,12 @@ test "whole-image wide changes have a badge in both overviews" {
 }
 
 test "edge badges use the gutter margins and the space above the caption" {
-    const Pixel = value.Pixel;
     const allocator = std.testing.allocator;
-    const pixels = try allocator.alloc(Pixel, 400 * 300);
-    defer allocator.free(pixels);
-    @memset(pixels, .{ 45, 67, 85, 255 });
-    const image: Image = .{ .width = 400, .height = 300, .pixels = pixels };
+    const painters = @import("uidiff_test_canvas").Painters(Image);
+    var page = try painters.Canvas.init(400, 300);
+    defer page.deinit();
+    page.fill(0, 0, 400, 300, .{ 45, 67, 85, 255 });
+    const image = page.view;
     const regions = [_]Region{
         .{ .number = 1, .before = .fromPixels(0, 145, 5, 10) },
         .{ .number = 2, .before = .fromPixels(395, 130, 5, 10), .after = .fromPixels(395, 130, 5, 10) },
@@ -571,13 +568,11 @@ test "edge badges use the gutter margins and the space above the caption" {
 
 test "panoramic sheets use bounded overviews and merge overlapping focus crops" {
     const overview_caption_gap = geometry.overview_caption_gap;
-    const Pixel = value.Pixel;
     const allocator = std.testing.allocator;
-    const pixels = try allocator.alloc(Pixel, 3600 * 300);
-    defer allocator.free(pixels);
-    const painters = @import("uidiff_test_canvas").Painters(value.Image);
-    @memset(pixels, painters.white);
-    const image: Image = .{ .width = 3600, .height = 300, .pixels = pixels };
+    const painters = @import("uidiff_test_canvas").Painters(Image);
+    var page = try painters.Canvas.init(3600, 300);
+    defer page.deinit();
+    const image = page.view;
     const regions = [_]Region{
         .{ .number = 1, .before = value.Box.fromPixels(450, 30, 80, 20), .after = value.Box.fromPixels(450, 30, 80, 20) },
         .{ .number = 2, .before = value.Box.fromPixels(900, 185, 80, 20), .after = value.Box.fromPixels(900, 185, 80, 20) },
@@ -611,11 +606,12 @@ test "panoramic sheets use bounded overviews and merge overlapping focus crops" 
 
 test "a merged focus window takes in a window that overlaps only the merge" {
     const allocator = std.testing.allocator;
-    const pixels = try allocator.alloc(value.Pixel, 3000 * 1000);
-    defer allocator.free(pixels);
-    @memset(pixels, palette.page);
+    const painters = @import("uidiff_test_canvas").Painters(Image);
     // Taller than the full-height limit, so each window keeps its own rows.
-    const image: Image = .{ .width = 3000, .height = 1000, .pixels = pixels };
+    var page = try painters.Canvas.init(3000, 1000);
+    defer page.deinit();
+    page.fill(0, 0, 3000, 1000, palette.page);
+    const image = page.view;
     // The windows of a and b overlap. The window of c overlaps neither a's
     // (by columns) nor b's (by rows), only their merged window.
     const a = value.Box.fromPixels(100, 100, 10, 10);
@@ -635,10 +631,11 @@ test "a merged focus window takes in a window that overlaps only the merge" {
 
 test "a focus header badge does not sit over another change's mark" {
     const allocator = std.testing.allocator;
-    const pixels = try allocator.alloc(value.Pixel, 3000 * 1000);
-    defer allocator.free(pixels);
-    @memset(pixels, palette.page);
-    const image: Image = .{ .width = 3000, .height = 1000, .pixels = pixels };
+    const painters = @import("uidiff_test_canvas").Painters(Image);
+    var page = try painters.Canvas.init(3000, 1000);
+    defer page.deinit();
+    page.fill(0, 0, 3000, 1000, palette.page);
+    const image = page.view;
     // A strip at the top edge, and a larger change just below it whose
     // columns hold the strip's. The second change's centered header spot
     // fits between the caption and the first badge, over the strip's mark.
@@ -665,13 +662,12 @@ test "a focus header badge does not sit over another change's mark" {
 }
 
 test "wide removed strips get distinct focus badges and a scaled caption" {
-    const page = palette.page;
-    const Pixel = value.Pixel;
     const allocator = std.testing.allocator;
-    const pixels = try allocator.alloc(Pixel, 3800 * 120);
-    defer allocator.free(pixels);
-    @memset(pixels, page);
-    const image: Image = .{ .width = 3800, .height = 120, .pixels = pixels };
+    const painters = @import("uidiff_test_canvas").Painters(Image);
+    var page = try painters.Canvas.init(3800, 120);
+    defer page.deinit();
+    page.fill(0, 0, 3800, 120, palette.page);
+    const image = page.view;
     const regions = [_]Region{
         .{ .number = 1, .before = value.Box.fromPixels(100, 4, 3100, 14) },
         .{ .number = 2, .before = value.Box.fromPixels(100, 44, 3100, 14) },
@@ -689,10 +685,11 @@ test "wide removed strips get distinct focus badges and a scaled caption" {
 test "a move too small to draw a ribbon leaves the gutter to badges" {
     const allocator = std.testing.allocator;
     const size: Size = .{ .width = 1400, .height = 800 };
-    const pixels = try allocator.alloc(value.Pixel, size.width * size.height);
-    defer allocator.free(pixels);
-    @memset(pixels, .{ 45, 67, 85, 255 });
-    const image: Image = .{ .width = size.width, .height = size.height, .pixels = pixels };
+    const painters = @import("uidiff_test_canvas").Painters(Image);
+    var page = try painters.Canvas.init(size.width, size.height);
+    defer page.deinit();
+    page.fill(0, 0, size.width, size.height, .{ 45, 67, 85, 255 });
+    const image = page.view;
     const pair: value.Pair = .{ .before = image, .after = image };
     // Rows 35 and 36 share preview row 34 at 1360/1400, so the move has no ribbon.
     const small_move: Move = .{ .before = .{ .y = 35, .height = 200 }, .after = .{ .y = 36, .height = 200 }, .columns = .{ .x = 0, .width = size.width } };
@@ -708,13 +705,12 @@ test "a move too small to draw a ribbon leaves the gutter to badges" {
 }
 
 test "focus badges use space outside a crop when available" {
-    const page = palette.page;
-    const Pixel = value.Pixel;
     const allocator = std.testing.allocator;
-    const pixels = try allocator.alloc(Pixel, 1600 * 530);
-    defer allocator.free(pixels);
-    @memset(pixels, page);
-    const image: Image = .{ .width = 1600, .height = 530, .pixels = pixels };
+    const painters = @import("uidiff_test_canvas").Painters(Image);
+    var page = try painters.Canvas.init(1600, 530);
+    defer page.deinit();
+    page.fill(0, 0, 1600, 530, palette.page);
+    const image = page.view;
     const box = value.Box.fromPixels(1588, 460, 8, 6);
     var plan = try Plan.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{.{ .number = 1, .before = box, .after = box }} });
     defer plan.deinit(allocator);
