@@ -301,13 +301,16 @@ test "small CSS dividers above and below stationary headers count as scroll" {
     before.red(4, 0, 60, 10, 0);
     before.red(12, 35, 27, 6, 0);
     before.red(20, 72, 36, 9, 0);
-    for ([_][3]usize{ .{ 0, 1, 1 }, .{ 10, 2, 2 } }) |p| {
-        const rows = p[1] * p[2];
-        var after = try before.insert(p[0], rows, 0);
+    for ([_]struct { y: usize, css_rows: usize, factor: usize }{
+        .{ .y = 0, .css_rows = 1, .factor = 1 },
+        .{ .y = 10, .css_rows = 2, .factor = 2 },
+    }) |divider| {
+        const rows = divider.css_rows * divider.factor;
+        var after = try before.insert(divider.y, rows, 0);
         defer after.deinit();
-        after.red(0, p[0], 80, rows, 140);
-        try expect.check(before, after, .{ .factor = @floatFromInt(p[2]) }, &.{});
-        try expect.check(after, before, .{ .factor = @floatFromInt(p[2]) }, &.{});
+        after.red(0, divider.y, 80, rows, 140);
+        try expect.check(before, after, .{ .factor = @floatFromInt(divider.factor) }, &.{});
+        try expect.check(after, before, .{ .factor = @floatFromInt(divider.factor) }, &.{});
     }
 }
 
