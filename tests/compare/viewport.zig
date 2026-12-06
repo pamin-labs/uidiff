@@ -521,7 +521,7 @@ test "a clipped list shifts by one row without reporting the obscured tail" {
         for (1..15) |rise| {
             const x = 30 - rise;
             image.fill(x, 260 - rise, 1, 1, canvas.inkShade(120, 4));
-            image.fill(367 - x, 260 - rise, 1, 1, canvas.inkShade(120, 4));
+            image.fill(image.view.width - 1 - x, 260 - rise, 1, 1, canvas.inkShade(120, 4));
         }
     }
     for (0..4) |row| {
@@ -529,7 +529,7 @@ test "a clipped list shifts by one row without reporting the obscured tail" {
         before.fill(256, 70 + 48 * row, 30 + 10 * row, if (row == 3) 46 else 16, canvas.inkShade(64, 4));
     }
     after.copyRows(70, before, 70, 86);
-    for (166..260) |y| @memcpy(after.pixels[y * 368 + 34 ..][0..302], before.view.row(y - 48)[34..][0..302]);
+    for (166..260) |y| @memcpy(after.row(y)[34..][0..302], before.view.row(y - 48)[34..][0..302]);
     after.fill(36, 118, 90, 18, canvas.inkShade(80, 4));
     after.fill(256, 118, 64, 18, canvas.inkShade(38, 4));
     var result = try expect.compareCanvases(before, after, .one);
