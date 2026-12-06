@@ -183,16 +183,16 @@ test "moved coverage clears a balanced edge redraw and keeps a stroke weight edi
     const higher: Pixel = .{ 164, 164, 164, 255 };
     var before_pixels: [width * height]Pixel = @splat(background);
     for (0..height) |row| before_pixels[row * width + edge_x ..][0..3].* = .{ lower, ink, higher };
-    const a: Raster = .{ .image = .{ .width = width, .height = height, .pixels = &before_pixels }, .x = 0, .y = 0, .width = width, .height = height };
+    const before_raster: Raster = .{ .image = .{ .width = width, .height = height, .pixels = &before_pixels }, .x = 0, .y = 0, .width = width, .height = height };
     for ([_]Pixel{ lower, higher }, [_]mask.Cell{ .clear, .changed }) |right_edge, expected| {
         var after_pixels = before_pixels;
         for (0..height) |row| after_pixels[row * width + edge_x ..][0..3].* = .{ higher, ink, right_edge };
-        var b = a;
-        b.image.pixels = &after_pixels;
+        var after_raster = before_raster;
+        after_raster.image.pixels = &after_pixels;
         var cells: [width * height]mask.Cell = @splat(.clear);
         cells[left] = .changed;
         cells[right] = if (value.samePixel(higher, right_edge)) .clear else .changed;
-        clearMovedCoverage(a, b, 0, &cells);
+        clearMovedCoverage(before_raster, after_raster, 0, &cells);
         try std.testing.expectEqual(expected, cells[left]);
         try std.testing.expectEqual(mask.Cell.clear, cells[right]);
     }

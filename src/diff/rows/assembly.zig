@@ -194,9 +194,9 @@ test "fixed-header scroll reveals its tail, blank or new paint" {
     const backdrop = canvas.white;
     var before_rows: [height][width]value.Pixel = @splat(@splat(backdrop));
     var after_rows = before_rows;
-    for (before_rows[0..header], after_rows[0..header]) |*a, *b| {
-        a.* = @splat(.{ 210, 215, 220, 255 });
-        b.* = a.*;
+    for (before_rows[0..header], after_rows[0..header]) |*before_row, *after_row| {
+        before_row.* = @splat(.{ 210, 215, 220, 255 });
+        after_row.* = before_row.*;
     }
     for (before_rows[body..], body..) |*row, y| {
         for (row[4..36]) |*ink| ink.* = .{ @intCast(y), 90, 40, 255 };

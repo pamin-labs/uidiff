@@ -40,11 +40,15 @@ test "middle insertions box only new content with and without image growth" {
     defer before.deinit();
     before.red(10, 8, 18, 4, 0);
     before.red(28, 40, 12, 4, 0);
-    for ([_][2]usize{ .{ 0, 2 }, .{ 0, 6 }, .{ 6, 6 } }) |p| {
-        var after = try before.insert(24, p[1], p[0]);
+    for ([_]struct { growth: usize, rows: usize }{
+        .{ .growth = 0, .rows = 2 },
+        .{ .growth = 0, .rows = 6 },
+        .{ .growth = 6, .rows = 6 },
+    }) |insertion| {
+        var after = try before.insert(24, insertion.rows, insertion.growth);
         defer after.deinit();
-        after.red(15, 24, 20, p[1], 0);
-        try expect.checkInsertion(before, after, expect.paddedBox(15, 24, 20, p[1]));
+        after.red(15, 24, 20, insertion.rows, 0);
+        try expect.checkInsertion(before, after, expect.paddedBox(15, 24, 20, insertion.rows));
     }
 }
 

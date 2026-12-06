@@ -6,6 +6,7 @@ const uidiff_testing = @import("uidiff_testing");
 const expect = uidiff_testing.expect;
 const canvas = uidiff_testing.canvas;
 const Pixel = uidiff.Pixel;
+const Size = uidiff.Size;
 const region_min_pixels = uidiff.region_min_pixels;
 const Kind = uidiff.Kind;
 const region_padding = uidiff.region_padding;
@@ -90,7 +91,15 @@ test "edited moved lines still report narrow changes when matching nearby stroke
     var before = try canvas.Canvas.init(240, 400);
     defer before.deinit();
     before.text(8, 232, 6, 0, 30);
-    const sizes = [_][2]usize{ .{ 3, 6 }, .{ 1, 1 }, .{ 2, 2 }, .{ 6, 2 }, .{ 12, 9 }, .{ 3, 20 }, .{ 3, 30 } };
+    const sizes = [_]Size{
+        .{ .width = 3, .height = 6 },
+        .{ .width = 1, .height = 1 },
+        .{ .width = 2, .height = 2 },
+        .{ .width = 6, .height = 2 },
+        .{ .width = 12, .height = 9 },
+        .{ .width = 3, .height = 20 },
+        .{ .width = 3, .height = 30 },
+    };
     for ([_]usize{ 0, 60 }) |growth| {
         var base = try before.insert(40, 60, growth);
         defer base.deinit();
@@ -101,21 +110,21 @@ test "edited moved lines still report narrow changes when matching nearby stroke
         const limit: usize = if (growth == 0) 380 else 440;
         for (sizes) |size| {
             var y: usize = 110;
-            while (y + size[1] < limit) : (y += 3) {
+            while (y + size.height < limit) : (y += 3) {
                 const tone = canvas.inkShade(30, 4);
                 var hits: usize = 0;
-                for (y..y + size[1]) |row| {
-                    for (base.row(row)[150..][0..size[0]]) |pixel| hits += @intFromBool(!std.meta.eql(pixel, tone));
+                for (y..y + size.height) |row| {
+                    for (base.row(row)[150..][0..size.width]) |pixel| hits += @intFromBool(!std.meta.eql(pixel, tone));
                 }
                 if (hits < region_min_pixels) continue;
-                after.fill(150, y, size[0], size[1], tone);
+                after.fill(150, y, size.width, size.height, tone);
                 var result = try expect.compareCanvases(before, after, .one);
                 defer result.deinit(std.testing.allocator);
-                const banner_kind: ?Kind = if (size[0] == 3 and size[1] == 6) .inserted else null;
+                const banner_kind: ?Kind = if (size.width == 3 and size.height == 6) .inserted else null;
                 try std.testing.expect(expect.hasRegion(result.regions, .after, 30, 50, banner_kind));
                 var seen = false;
-                for (y..y + size[1]) |row| {
-                    for (150..150 + size[0]) |x| {
+                for (y..y + size.height) |row| {
+                    for (150..150 + size.width) |x| {
                         if (!std.meta.eql(base.row(row)[x], tone) and expect.hasRegion(result.regions, .after, x, row, null)) seen = true;
                     }
                 }
@@ -124,11 +133,11 @@ test "edited moved lines still report narrow changes when matching nearby stroke
                     if (region.after) |box| {
                         if (box.y < 100 and box.height >= 50) continue;
                     }
-                    if (region.before) |box| try std.testing.expect(box.width <= @as(f64, @floatFromInt(size[0] + 60)));
-                    if (region.after) |box| try std.testing.expect(box.width <= @as(f64, @floatFromInt(size[0] + 60)));
+                    if (region.before) |box| try std.testing.expect(box.width <= @as(f64, @floatFromInt(size.width + 60)));
+                    if (region.after) |box| try std.testing.expect(box.width <= @as(f64, @floatFromInt(size.width + 60)));
                 }
-                if (y == 374 and size[0] == 3 and size[1] == 6) try std.testing.expect(expect.hasRegion(result.regions, .after, 151, y + 2, .changed));
-                after.copyColumns(y, base, y, y + size[1], 150, 150 + size[0]);
+                if (y == 374 and size.width == 3 and size.height == 6) try std.testing.expect(expect.hasRegion(result.regions, .after, 151, y + 2, .changed));
+                after.copyColumns(y, base, y, y + size.height, 150, 150 + size.width);
             }
         }
     }

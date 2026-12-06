@@ -222,27 +222,30 @@ test "insertion above a fixed footer preserves a narrow edit inside the footer" 
 }
 
 test "a fixed footer hides clipped cards with either palette" {
-    for ([_][4]u8{ .{ 18, 32, 26, 57 }, .{ 246, 255, 255, 222 } }) |palette| {
+    for ([_]struct { page: u8, card: u8, header: u8, divider: u8 }{
+        .{ .page = 18, .card = 32, .header = 26, .divider = 57 },
+        .{ .page = 246, .card = 255, .header = 255, .divider = 222 },
+    }) |palette| {
         var before = try canvas.Canvas.init(240, 320);
         defer before.deinit();
         var after = try canvas.Canvas.init(240, 320);
         defer after.deinit();
-        @memset(before.pixels, canvas.inkShade(palette[0], 4));
-        before.fill(0, 0, 240, 32, canvas.inkShade(palette[2], 4));
-        before.fill(0, 31, 240, 2, canvas.inkShade(palette[3], 4));
+        @memset(before.pixels, canvas.inkShade(palette.page, 4));
+        before.fill(0, 0, 240, 32, canvas.inkShade(palette.header, 4));
+        before.fill(0, 31, 240, 2, canvas.inkShade(palette.divider, 4));
         for (0..5) |i_card| {
             const y = 40 + 47 * i_card;
-            before.fill(44, y, 140 - 8 * i_card, 37, canvas.inkShade(palette[1], 4));
+            before.fill(44, y, 140 - 8 * i_card, 37, canvas.inkShade(palette.card, 4));
             before.line(52, 169, y + 7, i_card, 110);
         }
-        before.fill(0, 270, 240, 50, canvas.inkShade(palette[2], 4));
-        before.fill(0, 270, 240, 2, canvas.inkShade(palette[3], 4));
+        before.fill(0, 270, 240, 50, canvas.inkShade(palette.header, 4));
+        before.fill(0, 270, 240, 2, canvas.inkShade(palette.divider, 4));
         before.line(16, 210, 292, 77, 140);
         after.copyRows(0, before, 0, 134);
         after.copyRows(181, before, 134, 223);
         after.copyRows(270, before, 270, 320);
-        after.fill(0, 134, 240, 47, canvas.inkShade(palette[0], 4));
-        after.fill(44, 134, 140, 37, canvas.inkShade(palette[1], 4));
+        after.fill(0, 134, 240, 47, canvas.inkShade(palette.page, 4));
+        after.fill(44, 134, 140, 37, canvas.inkShade(palette.card, 4));
         after.line(52, 169, 141, 22, 110);
 
         var result = try expect.compareCanvases(before, after, .one);
@@ -301,13 +304,16 @@ test "small CSS dividers above and below stationary headers count as scroll" {
     before.red(4, 0, 60, 10, 0);
     before.red(12, 35, 27, 6, 0);
     before.red(20, 72, 36, 9, 0);
-    for ([_][3]usize{ .{ 0, 1, 1 }, .{ 10, 2, 2 } }) |p| {
-        const rows = p[1] * p[2];
-        var after = try before.insert(p[0], rows, 0);
+    for ([_]struct { y: usize, css_rows: usize, factor: usize }{
+        .{ .y = 0, .css_rows = 1, .factor = 1 },
+        .{ .y = 10, .css_rows = 2, .factor = 2 },
+    }) |divider| {
+        const rows = divider.css_rows * divider.factor;
+        var after = try before.insert(divider.y, rows, 0);
         defer after.deinit();
-        after.red(0, p[0], 80, rows, 140);
-        try expect.check(before, after, .{ .factor = @floatFromInt(p[2]) }, &.{});
-        try expect.check(after, before, .{ .factor = @floatFromInt(p[2]) }, &.{});
+        after.red(0, divider.y, 80, rows, 140);
+        try expect.check(before, after, .{ .factor = @floatFromInt(divider.factor) }, &.{});
+        try expect.check(after, before, .{ .factor = @floatFromInt(divider.factor) }, &.{});
     }
 }
 

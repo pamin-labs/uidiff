@@ -92,18 +92,23 @@ test "a blank sidebar group keeps a new mark stationary beside inserted cards" {
     before.fill(0, 0, 180, 500, sidebar);
     for (0..10) |index| before.line(12, 55, 20 + 36 * index, 19 + index, 40);
     fillCardList(before, null);
-    for ([_][2]usize{ .{ 60, 92 }, .{ 130, 122 }, .{ 160, 142 }, .{ 130, 205 }, .{ 160, 390 } }) |position| {
-        const mark_x, const mark_y = position;
+    for ([_]struct { x: usize, y: usize }{
+        .{ .x = 60, .y = 92 },
+        .{ .x = 130, .y = 122 },
+        .{ .x = 160, .y = 142 },
+        .{ .x = 130, .y = 205 },
+        .{ .x = 160, .y = 390 },
+    }) |mark| {
         @memcpy(after.pixels, before.pixels);
         after.fill(180, 0, 420, 500, canvas.white);
         fillCardList(after, 3);
-        after.fill(mark_x, mark_y, 17, 17, .{ 200, 40, 40, 255 });
+        after.fill(mark.x, mark.y, 17, 17, .{ 200, 40, 40, 255 });
 
         var result = try expect.compareCanvases(before, after, .one);
         defer result.deinit(std.testing.allocator);
         try std.testing.expectEqual(@as(usize, 2), result.regions.len);
-        try std.testing.expect(expect.hasRegion(result.regions, .before, mark_x + 4, mark_y + 6, .changed));
-        try std.testing.expect(expect.hasRegion(result.regions, .after, mark_x + 4, mark_y + 6, .changed));
+        try std.testing.expect(expect.hasRegion(result.regions, .before, mark.x + 4, mark.y + 6, .changed));
+        try std.testing.expect(expect.hasRegion(result.regions, .after, mark.x + 4, mark.y + 6, .changed));
         try std.testing.expect(expect.hasRegion(result.regions, .after, 560, 150, .inserted));
         try std.testing.expectEqual(@as(usize, 1), result.moves.len);
         try std.testing.expectEqual(@as(isize, 40), result.moves[0].displacement());
@@ -234,20 +239,24 @@ test "sparse marks and real extensions survive independent column alignment" {
     after.copyColumns(0, before, 0, 40, 96, 320);
     after.copyColumns(100, before, 40, height, 96, 320);
     after.fill(100, 44, 200, 50, .{ 200, 220, 240, 255 });
-    for ([_][4]usize{
-        .{ 20, 430, 2, 2 }, .{ 20, 430, 1, 4 }, .{ 20, 430, 4, 1 },
-        .{ 20, 450, 1, 1 }, .{ 5, 455, 30, 1 }, .{ 20, 430, 10, 10 },
+    for ([_]struct { x: usize, y: usize, width: usize, height: usize }{
+        .{ .x = 20, .y = 430, .width = 2, .height = 2 },
+        .{ .x = 20, .y = 430, .width = 1, .height = 4 },
+        .{ .x = 20, .y = 430, .width = 4, .height = 1 },
+        .{ .x = 20, .y = 450, .width = 1, .height = 1 },
+        .{ .x = 5, .y = 455, .width = 30, .height = 1 },
+        .{ .x = 20, .y = 430, .width = 10, .height = 10 },
     }, 0..) |m, i| {
         const tone: u8 = if (i == 5) 240 else 30;
-        after.fill(m[0], m[1], m[2], m[3], canvas.inkShade(tone, 4));
+        after.fill(m.x, m.y, m.width, m.height, canvas.inkShade(tone, 4));
         var result = try expect.compareCanvases(before, after, .one);
         defer result.deinit(std.testing.allocator);
         try std.testing.expect(expect.hasRegion(result.regions, .after, 120, 50, .inserted));
-        try std.testing.expectEqual(m[2] * m[3] >= region_min_pixels, expect.hasRegion(result.regions, .after, m[0], m[1], .inserted));
+        try std.testing.expectEqual(m.width * m.height >= region_min_pixels, expect.hasRegion(result.regions, .after, m.x, m.y, .inserted));
         var reverse = try expect.compareCanvases(after, before, .one);
         defer reverse.deinit(std.testing.allocator);
-        try std.testing.expectEqual(m[2] * m[3] >= region_min_pixels, expect.hasRegion(reverse.regions, .before, m[0], m[1], .removed));
-        after.fill(m[0], m[1], m[2], m[3], canvas.white);
+        try std.testing.expectEqual(m.width * m.height >= region_min_pixels, expect.hasRegion(reverse.regions, .before, m.x, m.y, .removed));
+        after.fill(m.x, m.y, m.width, m.height, canvas.white);
     }
 }
 
@@ -256,30 +265,38 @@ test "independently aligned columns retain clipped text and different strides" {
     defer full.deinit();
     full.text(4, 56, 6, 100, 30);
     full.text(96, 296, 6, 0, 30);
-    for ([_]usize{ 300, 320 }, [_]usize{ 400, 403 }) |width, height| {
+    const growth = 60;
+    const Exact = struct { region_count: usize, inserted_x: usize, inserted_y: usize };
+    const cases = [_]struct { width: usize, height: usize, sidebar_growth: usize, mark_x: usize, mark_y: usize, mark_width: usize, exact: ?Exact = null }{
+        .{ .width = 300, .height = 400, .sidebar_growth = 0, .mark_x = 20, .mark_y = 440, .mark_width = 6 },
+        .{ .width = 320, .height = 403, .sidebar_growth = growth, .mark_x = 30, .mark_y = 300, .mark_width = 3, .exact = .{ .region_count = 3, .inserted_x = 30, .inserted_y = 440 } },
+    };
+    for (cases) |page| {
+        const width = page.width;
+        const height = page.height;
         var before = try canvas.Canvas.init(width, height);
         defer before.deinit();
         before.copyColumns(0, full, 0, height, 0, width);
-        var after = try canvas.Canvas.init(320, height + 60);
+        var after = try canvas.Canvas.init(320, height + growth);
         defer after.deinit();
-        after.copyColumns(0, full, 0, if (width == 300) height else height + 60, 0, 60);
+        after.copyColumns(0, full, 0, height + page.sidebar_growth, 0, 60);
         after.copyColumns(0, before, 0, 40, 96, width);
         after.copyColumns(100, before, 40, height, 96, width);
         after.fill(100, 44, 180, 50, .{ 200, 220, 240, 255 });
-        const x: usize = if (width == 300) 20 else 30;
-        const y: usize = if (width == 300) 440 else 300;
-        after.fill(x, y, if (width == 300) 6 else 3, 6, canvas.inkShade(30, 4));
+        const x = page.mark_x;
+        const y = page.mark_y;
+        after.fill(x, y, page.mark_width, 6, canvas.inkShade(30, 4));
         var result = try expect.compareCanvases(before, after, .one);
         defer result.deinit(std.testing.allocator);
         try std.testing.expect(expect.hasRegion(result.regions, .after, 120, 50, .inserted));
         try std.testing.expect(expect.hasRegion(result.regions, .after, x + 2, y + 2, null));
-        if (width == 320) {
-            try std.testing.expectEqual(@as(usize, 3), result.regions.len);
-            try std.testing.expect(expect.hasRegion(result.regions, .after, 30, 440, .inserted));
+        if (page.exact) |exact| {
+            try std.testing.expectEqual(exact.region_count, result.regions.len);
+            try std.testing.expect(expect.hasRegion(result.regions, .after, exact.inserted_x, exact.inserted_y, .inserted));
             try std.testing.expect(expect.hasRegion(result.regions, .after, x + 2, y + 2, .changed));
             for (result.regions) |region| {
                 if (region.kind() != .changed) continue;
-                try std.testing.expect(region.after.?.width <= 3 + 2 * region_padding);
+                try std.testing.expect(region.after.?.width <= @as(f64, @floatFromInt(page.mark_width + 2 * region_padding)));
             }
         }
     }
@@ -338,12 +355,17 @@ test "solid overpaints of repeated lines stay two-sided across column widths" {
         defer after.deinit();
         var y: usize = 10;
         while (y + 10 < height) : (y += 18) before.line(10, 170, y, @divFloor(y, 18), 30);
-        for ([_][2]usize{ .{ 50, 121 }, .{ 10, 191 }, .{ 10, 231 }, .{ 0, 400 } }) |columns| {
+        for ([_]struct { first: usize, end: usize }{
+            .{ .first = 50, .end = 121 },
+            .{ .first = 10, .end = 191 },
+            .{ .first = 10, .end = 231 },
+            .{ .first = 0, .end = 400 },
+        }) |columns| {
             y = 40;
             while (y < height - 80) : (y += 37) {
                 for ([_]usize{ 8, 20, 41 }) |fill_height| {
                     @memcpy(after.pixels, before.pixels);
-                    after.fill(columns[0], y, columns[1] - columns[0], fill_height, .{ 255, 0, 0, 255 });
+                    after.fill(columns.first, y, columns.end - columns.first, fill_height, .{ 255, 0, 0, 255 });
                     var found = try expect.compareCanvases(before, after, .one);
                     defer found.deinit(std.testing.allocator);
                     try std.testing.expectEqual(@as(usize, 1), found.regions.len);

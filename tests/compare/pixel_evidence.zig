@@ -9,6 +9,7 @@ const compare = uidiff.compare;
 const Box = uidiff.Box;
 const Image = uidiff.Image;
 const Pixel = uidiff.Pixel;
+const Size = uidiff.Size;
 const region_min_pixels = uidiff.region_min_pixels;
 const Kind = uidiff.Kind;
 
@@ -163,16 +164,16 @@ test "recoloring diagonals, dots, stems and crosses preserves thin aliased marks
             const new: Pixel = if (mark == .red) .{ 220, 70, 0, 255 } else canvas.inkShade(tone, 4);
             const points: usize = if (mark == .cross) 7 else 40;
             for (0..points) |i| {
-                const pos: [2]usize = switch (mark) {
-                    .diagonal, .red, .cross => .{ 50 + i, 50 + i },
-                    .dots => .{ 50 + 2 * i, 50 },
-                    .stem => .{ 50, 50 + i },
+                const pos: struct { x: usize, y: usize } = switch (mark) {
+                    .diagonal, .red, .cross => .{ .x = 50 + i, .y = 50 + i },
+                    .dots => .{ .x = 50 + 2 * i, .y = 50 },
+                    .stem => .{ .x = 50, .y = 50 + i },
                 };
-                before.row(pos[1])[pos[0]] = old;
-                after.row(pos[1])[pos[0]] = new;
+                before.row(pos.y)[pos.x] = old;
+                after.row(pos.y)[pos.x] = new;
                 if (mark == .cross) {
-                    before.row(pos[1])[56 - i] = old;
-                    after.row(pos[1])[56 - i] = new;
+                    before.row(pos.y)[56 - i] = old;
+                    after.row(pos.y)[56 - i] = new;
                 }
             }
             var result = try expect.compareCanvases(before, after, .one);
@@ -247,12 +248,19 @@ test "a whole-image change smaller than the noise minimum is reported" {
 }
 
 test "one changed pixel is reported consistently in small rasters" {
-    for ([_][2]usize{ .{ 1, 1 }, .{ 3, 2 }, .{ 10, 5 }, .{ 30, 30 }, .{ 1, 200 }, .{ 200, 1 } }) |size| {
-        var before = try canvas.Canvas.init(size[0], size[1]);
+    for ([_]Size{
+        .{ .width = 1, .height = 1 },
+        .{ .width = 3, .height = 2 },
+        .{ .width = 10, .height = 5 },
+        .{ .width = 30, .height = 30 },
+        .{ .width = 1, .height = 200 },
+        .{ .width = 200, .height = 1 },
+    }) |size| {
+        var before = try canvas.Canvas.init(size.width, size.height);
         defer before.deinit();
-        var after = try canvas.Canvas.init(size[0], size[1]);
+        var after = try canvas.Canvas.init(size.width, size.height);
         defer after.deinit();
-        after.fill(size[0] - 1, size[1] - 1, 1, 1, .{ 255, 0, 0, 255 });
+        after.fill(size.width - 1, size.height - 1, 1, 1, .{ 255, 0, 0, 255 });
         var found = try expect.compareCanvases(before, after, .one);
         defer found.deinit(std.testing.allocator);
         try std.testing.expectEqual(@as(usize, 1), found.regions.len);

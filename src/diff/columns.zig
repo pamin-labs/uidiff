@@ -79,14 +79,14 @@ pub fn spanRows(pair: value.Pair, bounds: ColumnRange, first: usize, end: usize)
     var right: usize = 0;
     for (first..end) |y| {
         if (left == 0 and right == width) break;
-        const a = pair.before.rowRun(y, bounds);
-        const b = pair.after.rowRun(y, bounds);
-        if (value.findDiff(.first, a[0..left], b[0..left])) |x| {
+        const before_row = pair.before.rowRun(y, bounds);
+        const after_row = pair.after.rowRun(y, bounds);
+        if (value.findDiff(.first, before_row[0..left], after_row[0..left])) |x| {
             left = x;
             right = @max(right, x + 1);
         }
         if (right == 0) continue;
-        if (value.findDiff(.last, a[right..], b[right..])) |x| right += x + 1;
+        if (value.findDiff(.last, before_row[right..], after_row[right..])) |x| right += x + 1;
     }
     return .{ .x = if (right == 0) 0 else bounds.x + left, .width = right -| left };
 }
