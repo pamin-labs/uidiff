@@ -106,7 +106,8 @@ fn checkImportNames(allocator: Allocator, tree: *const Ast, finding: *Finding) C
         const path = try std.zig.string_literal.parseAlloc(allocator, literal);
         defer allocator.free(path);
         if (!files.isZig(path)) continue;
-        const stem = std.fs.path.stem(path);
+        const basename = std.fs.path.basenamePosix(path);
+        const stem = basename[0 .. basename.len - files.zig_suffix.len];
         if (!snakeCaseIdentifier(stem)) return error.InvalidImportBasename;
         if (!std.mem.eql(u8, name, stem)) return error.ImportNameMismatch;
     }

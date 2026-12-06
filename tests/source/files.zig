@@ -115,6 +115,9 @@ pub const roots = [_][]const u8{ "src", "build", "bench", "tools", "tests", "npm
 /// does not read it.
 pub const case_path = "case.zig";
 
+/// The suffix that names a Zig source file.
+pub const zig_suffix = ".zig";
+
 /// The builtin that imports a file or module.
 const import_name = "@import";
 
@@ -169,7 +172,7 @@ pub fn fromLiteral(allocator: Allocator, path: []const u8, text: []const u8) Par
 
 /// Reports whether a path names a Zig file.
 pub fn isZig(path: []const u8) bool {
-    return std.mem.endsWith(u8, path, ".zig");
+    return std.mem.endsWith(u8, path, zig_suffix);
 }
 
 /// Reports whether a node is an @import call, whatever its arguments.
