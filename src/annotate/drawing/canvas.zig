@@ -82,12 +82,12 @@ pub const Line = struct {
         const top = inner.y + @divFloor(inner.height - height, 2);
         if (!(SheetRowRange{ .y = top, .height = height }).containsRow(self.y)) return;
         const columns = roundedColumns(inner, @divFloor(inner.width, 2), self.y) orelse return;
-        const start = inner.x + @divFloor(inner.width - @divFloor(ink_width * size, em), 2);
+        const start = inner.x + @divFloor(inner.width - zoom.scaled(ink_width), 2);
         var pen: usize = 0;
         for (number) |digit| {
             const g = glyph(badge_face, digit);
-            const first = start + @divFloor(pen * size, em);
-            const end = start + @divFloor((pen + g.width) * size, em);
+            const first = start + zoom.scaled(pen);
+            const end = start + zoom.scaled(pen + g.width);
             pen += @as(usize, g.width) + digit_gap;
             const glyph_height = zoom.extent(g.height);
             const baseline = top + height;
