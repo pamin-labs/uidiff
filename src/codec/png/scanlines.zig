@@ -66,7 +66,18 @@ const Samples = struct {
 };
 
 /// The samples of a profile that the row path expands into RGBA pixels.
-const RowSamples = union(enum) { rgb, gray, indexed: []const value.Pixel };
+const RowSamples = union(enum) {
+    rgb,
+    gray,
+    indexed: []const value.Pixel,
+
+    /// The PNG color type of these samples: that of the profile of the same name.
+    fn color(self: RowSamples) format.Color {
+        return switch (self) {
+            inline else => |_, name| comptime @field(Profile, @tagName(name)).color(),
+        };
+    }
+};
 
 const Expansion = union(enum) { rgb: []u8, samples: Samples };
 
@@ -225,7 +236,7 @@ pub fn decode(bytes: []const u8, size: value.Size) memory.Error!?[]value.Pixel {
         .gray => .gray,
         .indexed => .{ .indexed = chunks.palette },
     };
-    return decodeRows(idat, size, profile.color(), samples);
+    return decodeRows(idat, size, samples);
 }
 
 fn decodeInPlace(idat: []const u8, size: value.Size) memory.Error!?[]value.Pixel {
@@ -242,10 +253,10 @@ fn decodeInPlace(idat: []const u8, size: value.Size) memory.Error!?[]value.Pixel
     return std.mem.bytesAsSlice(value.Pixel, buffer[0..types.pixelBytes(size)]);
 }
 
-fn decodeRows(idat: []const u8, size: value.Size, color: format.Color, samples: RowSamples) memory.Error!?[]value.Pixel {
+fn decodeRows(idat: []const u8, size: value.Size, samples: RowSamples) memory.Error!?[]value.Pixel {
     const width = size.width;
     const stride = width * channels;
-    const input_bytes = format.filteredRowBytes(width, color);
+    const input_bytes = format.filteredRowBytes(width, samples.color());
     const expansion_bytes = switch (samples) {
         .rgb => stride,
         .gray, .indexed => 2 * width,
