@@ -265,10 +265,11 @@ test "independently aligned columns retain clipped text and different strides" {
     defer full.deinit();
     full.text(4, 56, 6, 100, 30);
     full.text(96, 296, 6, 0, 30);
+    const growth = 60;
     const Exact = struct { region_count: usize, inserted_x: usize, inserted_y: usize };
     const cases = [_]struct { width: usize, height: usize, sidebar_growth: usize, mark_x: usize, mark_y: usize, mark_width: usize, exact: ?Exact = null }{
         .{ .width = 300, .height = 400, .sidebar_growth = 0, .mark_x = 20, .mark_y = 440, .mark_width = 6 },
-        .{ .width = 320, .height = 403, .sidebar_growth = 60, .mark_x = 30, .mark_y = 300, .mark_width = 3, .exact = .{ .region_count = 3, .inserted_x = 30, .inserted_y = 440 } },
+        .{ .width = 320, .height = 403, .sidebar_growth = growth, .mark_x = 30, .mark_y = 300, .mark_width = 3, .exact = .{ .region_count = 3, .inserted_x = 30, .inserted_y = 440 } },
     };
     for (cases) |page| {
         const width = page.width;
@@ -276,7 +277,7 @@ test "independently aligned columns retain clipped text and different strides" {
         var before = try canvas.Canvas.init(width, height);
         defer before.deinit();
         before.copyColumns(0, full, 0, height, 0, width);
-        var after = try canvas.Canvas.init(320, height + 60);
+        var after = try canvas.Canvas.init(320, height + growth);
         defer after.deinit();
         after.copyColumns(0, full, 0, height + page.sidebar_growth, 0, 60);
         after.copyColumns(0, before, 0, 40, 96, width);
