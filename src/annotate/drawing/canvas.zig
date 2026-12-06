@@ -53,7 +53,7 @@ pub const Line = struct {
     pub fn text(self: Line, x: usize, top: usize, label: []const u8, face: Face, size: usize, color: Pixel) void {
         if (!(SheetRowRange{ .y = top, .height = face.height(size) }).containsRow(self.y)) return;
         const em = face.em();
-        const gy = @divFloor((self.y - top) * em, size);
+        const gy = geometry.sampleAt(self.y - top, em, size);
         var left = x;
         for (label) |c| {
             const g = glyph(face, c);
@@ -92,7 +92,7 @@ pub const Line = struct {
             const glyph_height = zoom.extent(g.height);
             const baseline = top + height;
             if (self.y < baseline - glyph_height or first == end) continue;
-            const gy = @divFloor((self.y - (baseline - glyph_height)) * g.height, glyph_height);
+            const gy = geometry.sampleAt(self.y - (baseline - glyph_height), g.height, glyph_height);
             self.glyphRow(g, gy, .fitted, first, end - first, g.width, columns, color);
         }
     }
