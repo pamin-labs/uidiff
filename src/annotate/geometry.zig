@@ -159,12 +159,9 @@ pub const PaneLayout = struct {
         const source_height = @max(before.height, after.height);
         const limit = max_side_pane_width;
         // Callers pass sizes that passed Size.pixelCount, so no side is zero.
-        const zoom: Zoom = if (source_height > max_preview_height and source_height * limit > source_width * max_preview_height)
-            .{ .numerator = max_preview_height, .denominator = source_height }
-        else if (source_width > limit)
-            .{ .numerator = limit, .denominator = source_width }
-        else
-            .{ .numerator = @min(@divCeil(min_preview_side, shortest), @divFloor(limit, source_width), @divFloor(max_preview_height, source_height)) };
+        const fitted = (Zoom{ .numerator = 1 }).limitedBy(limit, source_width).limitedBy(max_preview_height, source_height);
+        // A source that fits at 1:1 is enlarged by a whole factor instead.
+        const zoom: Zoom = if (fitted.numerator < fitted.denominator) fitted else .{ .numerator = @min(@divCeil(min_preview_side, shortest), @divFloor(limit, source_width), @divFloor(max_preview_height, source_height)) };
         const view_width = zoom.extent(source_width);
         return .{
             .percent = if (panoramic) 100 else @min(max_ui_percent, @max(100, value.divRound(view_width * 100, ui_base_width))),
