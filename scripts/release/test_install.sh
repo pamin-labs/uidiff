@@ -18,7 +18,7 @@ export HOME="$tmp/home"
 export FIXTURE_RELEASE="$tmp/release"
 export PATH="$tmp/bin:$PATH"
 unset UIDIFF_VERSION
-built=zig-out/bin/uidiff
+built=$(python3 scripts/release/package.py built "$target_cpu-$target_os")
 
 fixture=$(python3 scripts/release/package.py installer-fixture "$target_cpu-$target_os" "$FIXTURE_RELEASE")
 IFS=$(printf '\t') read -r version asset hash <<EOF

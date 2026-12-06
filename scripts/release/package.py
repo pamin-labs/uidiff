@@ -15,7 +15,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 PROGRAM = "uidiff"
-# Where `zig build` installs its binaries, which the pack and installer-fixture commands read.
+# Where `zig build` installs its binaries.
 BUILT = ROOT / "zig-out/bin"
 REPOSITORY = "https://github.com/pamin-labs/uidiff"
 # The R2 bucket `uidiff` mirrors the release layout for hosts that cannot reach GitHub.
@@ -284,6 +284,7 @@ def main():
     commands.add_parser("tap")
     commands.add_parser("version")
     commands.add_parser("set-version").add_argument("version")
+    commands.add_parser("built").add_argument("target", choices=[target.zig for target in TARGETS])
     for command in ("pack", "installer-fixture"):
         package = commands.add_parser(command)
         package.add_argument("target", choices=[target.zig for target in TARGETS])
@@ -311,6 +312,8 @@ def main():
         print(f"version={release_version}")
     elif args.command == "version":
         print(release_version)
+    elif args.command == "built":
+        print(BUILT / Target(args.target).binary)
     elif args.command == "pack":
         print(pack(Target(args.target), release_version, BUILT, args.output))
     elif args.command == "installer-fixture":
