@@ -172,13 +172,6 @@ pub fn isZig(path: []const u8) bool {
     return std.mem.endsWith(u8, path, ".zig");
 }
 
-/// Returns node as a builtin call, or null for any other node. The call's
-/// params may point into buffer.
-pub fn builtinCall(tree: *const Ast, buffer: *[2]Ast.Node.Index, node: Ast.Node.Index) ?BuiltinCall {
-    const params = tree.builtinCallParams(buffer, node) orelse return null;
-    return .{ .node = node, .name = tree.tokenSlice(tree.nodeMainToken(node)), .params = params };
-}
-
 /// Reports whether a node is an @import call, whatever its arguments.
 pub fn isImport(tree: *const Ast, node: Ast.Node.Index) bool {
     var buffer: [2]Ast.Node.Index = undefined;
@@ -199,6 +192,13 @@ pub fn importLiteral(tree: *const Ast, node: Ast.Node.Index) ?[]const u8 {
 /// Tests whether a normalized source path belongs to a named directory.
 pub fn inDirectory(path: []const u8, directory: []const u8) bool {
     return std.mem.endsWith(u8, directory, "/") and std.mem.startsWith(u8, path, directory);
+}
+
+/// Returns node as a builtin call, or null for any other node. The call's
+/// params may point into buffer.
+fn builtinCall(tree: *const Ast, buffer: *[2]Ast.Node.Index, node: Ast.Node.Index) ?BuiltinCall {
+    const params = tree.builtinCallParams(buffer, node) orelse return null;
+    return .{ .node = node, .name = tree.tokenSlice(tree.nodeMainToken(node)), .params = params };
 }
 
 /// Parses text the caller allocated; the source then owns it. On an error
