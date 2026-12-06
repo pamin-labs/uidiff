@@ -240,8 +240,8 @@ fn placeFocus(details: []Detail, storage: []SheetRect, image: Image, focus: *con
         const lower = placement.placeOutside(mark, beside, diameter, used) orelse placement.placeOutside(mark, below, diameter, used);
         var route = routing.routeBadge(mark, placement.placeOutside(mark, header, diameter, used) orelse lower, image, crop, diameter, used);
         // A badge that ends in the header over a mark above its own reads as
-        // that change's, so it gives way to beside and below; it stays only
-        // when neither has room, so no badge is lost.
+        // that change's, so it gives way to the route from beside or below;
+        // it stays only when neither has room, so no badge is lost.
         if (route.position()) |position| if (position.bottom() <= pane.y and overMarkAbove(position, marks, mark)) {
             if (lower) |spot| route = routing.routeBadge(mark, spot, image, crop, diameter, used);
         };
@@ -251,7 +251,7 @@ fn placeFocus(details: []Detail, storage: []SheetRect, image: Image, focus: *con
 }
 
 // Reports whether a header spot shares columns with a mark of the focus row
-// that starts above `own`, so lies between the header and `own`.
+// whose top is above `own`'s top.
 fn overMarkAbove(spot: SheetRect, marks: []const SheetRect, own: SheetRect) bool {
     const columns = value.Axis.column.extent(spot);
     for (marks) |other| {
