@@ -10,9 +10,9 @@ from tempfile import TemporaryDirectory
 import zipfile
 
 from package import (
-    CHECKSUMS, DOWNLOADS, FORMULA_ASSET, HOST_MACHINES, HOST_SYSTEMS, INSTALLERS, LATEST, LAUNCHER, NATIVE_ENTRY,
-    NOTICES, NPM_PACKAGE, PROGRAM, README, ROOT, TARGETS, VERSION_PATTERN, Target, ZON, digest, finalize, mirror,
-    tag_path, tagged_dir, with_version, npm_packages, pack, version,
+    BUILT, CHECKSUMS, DOWNLOADS, FORMULA_ASSET, HOST_MACHINES, HOST_SYSTEMS, INSTALLERS, LATEST, LAUNCHER,
+    NATIVE_ENTRY, NOTICES, NPM_PACKAGE, PROGRAM, README, ROOT, TARGETS, VERSION_PATTERN, Target, ZON, digest,
+    finalize, mirror, tag_path, tagged_dir, with_version, npm_packages, pack, version,
 )
 
 
@@ -136,7 +136,7 @@ def main():
         bin_dir.mkdir()
         release = temp / "release"
         packages = temp / "node_modules"
-        binary = ROOT / "zig-out/bin" / host.binary
+        binary = BUILT / host.binary
         check_installed_notices(temp / "install")
         # Only the host package is executed. The other archives exercise the artifact layout.
         for target in TARGETS:

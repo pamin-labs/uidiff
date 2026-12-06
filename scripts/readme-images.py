@@ -8,7 +8,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 from urllib.parse import unquote, urlsplit
 
-from release.package import Target
+from release.package import BUILT, Target
 
 ROOT = Path(__file__).resolve().parents[1]
 IMAGES = ROOT / "docs/images"
@@ -47,7 +47,7 @@ def check(root):
 
 
 def render(args):
-    binary = args.binary or ROOT / "zig-out/bin" / Target.host().binary
+    binary = args.binary or BUILT / Target.host().binary
     IMAGES.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=IMAGES) as directory:
         work = Path(directory)
@@ -70,7 +70,7 @@ def main():
     commands.add_parser("check")
     generate = commands.add_parser("render")
     generate.add_argument("pairs", type=Path)
-    generate.add_argument("--binary", type=Path, help="default: this host's build in zig-out/bin")
+    generate.add_argument("--binary", type=Path, help=f"default: this host's build in {BUILT.relative_to(ROOT)}")
     for name in SHEETS:
         generate.add_argument(f"--{name}", required=True, help="pair directory relative to the corpus")
     args = parser.parse_args()
