@@ -219,12 +219,13 @@ pub fn decode(bytes: []const u8, size: value.Size) memory.Error!?[]value.Pixel {
     const chunks = @call(if (builtin.cpu.arch == .aarch64) .never_inline else .auto, collectChunks, .{ bytes, profile, &palette }) orelse return null;
     if (size.width != header.width or size.height != header.height) return null;
     const idat = bytes[chunks.idat.start..][0..chunks.idat.length];
-    return switch (profile) {
-        .rgba => decodeInPlace(idat, size),
-        .rgb => decodeRows(idat, size, .rgb),
-        .gray => decodeRows(idat, size, .gray),
-        .indexed => decodeRows(idat, size, .{ .indexed = chunks.palette }),
+    const samples: RowSamples = switch (profile) {
+        .rgba => return decodeInPlace(idat, size),
+        .rgb => .rgb,
+        .gray => .gray,
+        .indexed => .{ .indexed = chunks.palette },
     };
+    return decodeRows(idat, size, profile.color(), samples);
 }
 
 fn decodeInPlace(idat: []const u8, size: value.Size) memory.Error!?[]value.Pixel {
@@ -241,13 +242,13 @@ fn decodeInPlace(idat: []const u8, size: value.Size) memory.Error!?[]value.Pixel
     return std.mem.bytesAsSlice(value.Pixel, buffer[0..types.pixelBytes(size)]);
 }
 
-fn decodeRows(idat: []const u8, size: value.Size, samples: RowSamples) memory.Error!?[]value.Pixel {
+fn decodeRows(idat: []const u8, size: value.Size, color: format.Color, samples: RowSamples) memory.Error!?[]value.Pixel {
     const width = size.width;
     const stride = width * channels;
-    const input_bytes, const expansion_bytes = switch (samples) {
-        .rgb => .{ format.filteredRowBytes(width, .rgb), stride },
-        .gray => .{ format.filteredRowBytes(width, .gray), 2 * width },
-        .indexed => .{ format.filteredRowBytes(width, .indexed), 2 * width },
+    const input_bytes = format.filteredRowBytes(width, color);
+    const expansion_bytes = switch (samples) {
+        .rgb => stride,
+        .gray, .indexed => 2 * width,
     };
     // Inflate writes the whole accepted pixel buffer. Scratch is consumed only
     // through rows written by inflate, the split-row copy or the unfilter.
