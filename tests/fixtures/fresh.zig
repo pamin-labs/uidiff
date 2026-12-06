@@ -4,12 +4,19 @@ const options = @import("fixture_options");
 const cases = @import("cases.zig");
 const jpeg = @import("jpeg.zig");
 
+/// A fixture file and the build step that regenerates it.
+const Fixture = struct {
+    directory: []const u8,
+    file: []const u8,
+    step: []const u8,
+};
+
 const max_fixture_bytes = 4 * 1024 * 1024;
 
-/// Fails, naming the step that regenerates the file, when the fresh bytes differ from the committed ones.
-fn expectFresh(directory: []const u8, file: []const u8, fresh: []const u8, committed: []const u8, step: []const u8) error{StaleFixture}!void {
-    if (std.mem.eql(u8, fresh, committed)) return;
-    std.debug.print("{s}/{s} is stale; run zig build {s}\n", .{ directory, file, step });
+/// Fails, naming the step that regenerates the fixture, when the fresh bytes differ from the stored ones.
+fn expectFresh(fixture: Fixture, fresh: []const u8, stored: []const u8) error{StaleFixture}!void {
+    if (std.mem.eql(u8, fresh, stored)) return;
+    std.debug.print("{s}/{s} is stale; run zig build {s}\n", .{ fixture.directory, fixture.file, fixture.step });
     return error.StaleFixture;
 }
 
@@ -28,7 +35,7 @@ test "committed fixtures match a fresh generation byte for byte" {
             return err;
         };
         defer allocator.free(stored);
-        try expectFresh(cases.directory, file, fresh, stored, options.fixtures_step);
+        try expectFresh(.{ .directory = cases.directory, .file = file, .step = options.fixtures_step }, fresh, stored);
     }
 }
 
@@ -40,7 +47,7 @@ test "JPEG profiles match the pinned scalar encoder byte for byte" {
     inline for (jpeg.profiles) |profile| {
         const fresh = try generated.readFileAlloc(io, profile.file, allocator, .limited(max_fixture_bytes));
         defer allocator.free(fresh);
-        try expectFresh(jpeg.directory, profile.file, fresh, profile.encoded(), options.jpeg_fixtures_step);
+        try expectFresh(.{ .directory = jpeg.directory, .file = profile.file, .step = options.jpeg_fixtures_step }, fresh, profile.encoded());
     }
 }
 
