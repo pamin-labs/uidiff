@@ -209,7 +209,7 @@ fn hasInk(row: []const value.Pixel, ink: value.Pixel) bool {
     return false;
 }
 
-test "four corners follow a continuous outline, read with each image's width, even when its straight edges differ in color" {
+test "four corners follow a continuous outline, read with each image's width, even when its straight edges differ in color, and do not when the after image is too narrow to hold them" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
     const boxes = [_]Box{
         Box.fromPixels(32, 26, 14, 14),
@@ -217,6 +217,17 @@ test "four corners follow a continuous outline, read with each image's width, ev
         Box.fromPixels(32, 116, 14, 14),
         Box.fromPixels(202, 116, 14, 14),
     };
+    const outline = struct {
+        /// Paints the two straight edges and the corners' legs that join them.
+        fn paint(image: canvas.Canvas) void {
+            image.fill(32, 28, 184, 3, .{ 60, 90, 150, 255 });
+            image.fill(32, 124, 184, 3, .{ 120, 90, 62, 255 });
+            for ([_]usize{ 32, 214 }) |x| {
+                image.fill(x, 28, 2, 12, .{ 60, 90, 150, 255 });
+                image.fill(x, 116, 2, 11, .{ 120, 90, 62, 255 });
+            }
+        }
+    }.paint;
     // The after image is as wide as the before or narrower but still holds the outline.
     for ([_]usize{ 250, 230 }) |after_width| {
         var before = try canvas.Canvas.init(250, 150);
@@ -225,12 +236,7 @@ test "four corners follow a continuous outline, read with each image's width, ev
         defer after.deinit();
         var edits: [boxes.len]candidate.Candidate = undefined;
         for ([_]canvas.Canvas{ before, after }) |image| {
-            image.fill(32, 28, 184, 3, .{ 60, 90, 150, 255 });
-            image.fill(32, 124, 184, 3, .{ 120, 90, 62, 255 });
-            for ([_]usize{ 32, 214 }) |x| {
-                image.fill(x, 28, 2, 12, .{ 60, 90, 150, 255 });
-                image.fill(x, 116, 2, 11, .{ 120, 90, 62, 255 });
-            }
+            outline(image);
             image.fill(35, 40, 4, 76, canvas.inkShade(75, 4));
             image.fill(210, 40, 4, 76, canvas.inkShade(75, 4));
         }
@@ -249,26 +255,12 @@ test "four corners follow a continuous outline, read with each image's width, ev
         try std.testing.expectEqual(edits.len, apply(&pass, &candidates, candidates.len));
         try std.testing.expectEqualDeep(edits, candidates);
     }
-}
-
-test "corners outside a narrower after image do not form an outline" {
-    const canvas = @import("uidiff_test_canvas").Painters(value.Image);
+    // Corners outside a narrower after image do not form an outline.
     var before = try canvas.Canvas.init(250, 150);
     defer before.deinit();
     var after = try canvas.Canvas.init(125, 150);
     defer after.deinit();
-    const boxes = [_]Box{
-        Box.fromPixels(32, 26, 14, 14),
-        Box.fromPixels(202, 26, 14, 14),
-        Box.fromPixels(32, 116, 14, 14),
-        Box.fromPixels(202, 116, 14, 14),
-    };
-    before.fill(32, 28, 184, 3, .{ 60, 90, 150, 255 });
-    before.fill(32, 124, 184, 3, .{ 120, 90, 62, 255 });
-    for ([_]usize{ 32, 214 }) |x| {
-        before.fill(x, 28, 2, 12, .{ 60, 90, 150, 255 });
-        before.fill(x, 116, 2, 11, .{ 120, 90, 62, 255 });
-    }
+    outline(before);
     var candidates: [boxes.len]candidate.Candidate = undefined;
     for (boxes, &candidates) |box, *edit| edit.* = .{ .region = .{ .before = box, .after = box }, .pixels = 8 };
     var pass = Pass.init(.{ .before = before.view, .after = after.view }, .one, &.{}, collector.min_region_pixels);
