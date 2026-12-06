@@ -1,8 +1,12 @@
-//! Device-pixel indexes, whole-pixel boxes and the viewport shared by region
-//! rules.
+//! Device-pixel indexes, whole-pixel boxes, the viewport and the end of an
+//! extent a scan reads from, shared by region rules.
 
 const std = @import("std");
 const value = @import("../../../value.zig");
+
+/// Which end of an extent along an axis a scan reads from: its first index
+/// or its last.
+pub const ExtentEnd = enum { first, last };
 
 /// Converts a validated device coordinate to a pixel index. Out of line
 /// because one shared copy measured no larger than inlining on any release

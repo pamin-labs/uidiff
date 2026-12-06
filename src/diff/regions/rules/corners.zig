@@ -13,12 +13,9 @@ const Box = value.Box;
 const Region = value.Region;
 const Image = value.Image;
 
-/// Selects the start or end edge along an axis.
-const RailEnd = enum { start, end };
-
 /// A rail runs along `axis` between two corners; `exterior` is the side of
 /// the rail, across that axis, where the outline's outside lies.
-const RailDirection = struct { axis: value.Axis, exterior: RailEnd };
+const RailDirection = struct { axis: value.Axis, exterior: device.ExtentEnd };
 
 /// A complete rectangular outline has a mark at each of its corners.
 const outline_corners = 4;
@@ -91,14 +88,14 @@ fn croppedCorners(boxes: []const candidate.Candidate, pair: value.Pair, line_hei
     const height: f64 = @floatFromInt(pair.before.height);
     if (height - @min(left.bottom(), right.bottom()) > clip_slack or
         !sameRange(.row, left, right)) return false;
-    return rail(pair, left, right, .{ .axis = .column, .exterior = .start }, max_rail);
+    return rail(pair, left, right, .{ .axis = .column, .exterior = .first }, max_rail);
 }
 
 fn tracedOutline(pair: value.Pair, top: Box, right: Box, bottom: Box, lower_right: Box, max_rail: f64) bool {
-    if (rail(pair, top, right, .{ .axis = .column, .exterior = .start }, max_rail) and
-        rail(pair, bottom, lower_right, .{ .axis = .column, .exterior = .end }, max_rail) and
-        rail(pair, top, bottom, .{ .axis = .row, .exterior = .start }, max_rail) and
-        rail(pair, right, lower_right, .{ .axis = .row, .exterior = .end }, max_rail)) return true;
+    if (rail(pair, top, right, .{ .axis = .column, .exterior = .first }, max_rail) and
+        rail(pair, bottom, lower_right, .{ .axis = .column, .exterior = .last }, max_rail) and
+        rail(pair, top, bottom, .{ .axis = .row, .exterior = .first }, max_rail) and
+        rail(pair, right, lower_right, .{ .axis = .row, .exterior = .last }, max_rail)) return true;
 
     // Collector boxes use whole non-negative coordinates within the source image.
     const mid_x: usize = device.index((top.right() + right.x) / 2);
@@ -166,24 +163,24 @@ fn railPixel(image: Image, axis: value.Axis, line: usize, x: usize) value.Pixel 
 }
 
 /// The index just outside the half-open range [first, end) at one of its
-/// ends. Null at the start when first is 0, and at the end when end is not
-/// below limit.
-fn beyond(first: usize, end: usize, limit: usize, at: RailEnd) ?usize {
+/// ends. Null at the first end when first is 0, and at the last end when end
+/// is not below limit.
+fn beyond(first: usize, end: usize, limit: usize, at: device.ExtentEnd) ?usize {
     return switch (at) {
-        .start => if (first != 0) first - 1 else null,
-        .end => if (end < limit) end else null,
+        .first => if (first != 0) first - 1 else null,
+        .last => if (end < limit) end else null,
     };
 }
 
-fn railTurns(image: Image, corner_box: Box, y: usize, ink: value.Pixel, flank: value.Flank, exterior: RailEnd) bool {
+fn railTurns(image: Image, corner_box: Box, y: usize, ink: value.Pixel, flank: value.Flank, exterior: device.ExtentEnd) bool {
     const area = device.wholePixels(corner_box);
     const left = area.x;
     const right = area.right();
     const outside = beyond(left, right, image.width, switch (flank) {
-        .left => .start,
-        .right => .end,
+        .left => .first,
+        .right => .last,
     }) orelse return false;
-    const interior_y = if (exterior == .start) area.bottom() - 1 else area.y;
+    const interior_y = if (exterior == .first) area.bottom() - 1 else area.y;
     const leg_y = @min(y, interior_y) + @divCeil(value.shift(y, interior_y), 2);
     if (leg_y == y) return false;
     const leg = image.row(leg_y);
