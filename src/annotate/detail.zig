@@ -13,8 +13,6 @@ pub const View = types.View;
 pub const CloseUps = types.CloseUps;
 /// Where a badge landed: nowhere, alone, or joined to its mark by a leader whose route is clear.
 pub const Badge = types.Badge;
-/// Widest a close-up may be, in base units; the plan scales it to sheet pixels.
-pub const max_crop_width = crops.max_crop_width;
 /// Plans both sides' crops at one zoom, the largest that fits each slot, so both show at one scale.
 pub const cropPair = crops.cropPair;
 /// Sheet rows a close-up takes, counting its border above and below.

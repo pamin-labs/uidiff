@@ -13,13 +13,13 @@ const Text = text.Text;
 const Line = canvas.Line;
 const Face = text.Face;
 const textWidth = text.textWidth;
-const Detail = @import("detail.zig").Detail;
 const stationary = palette.stationary;
 const moved_band = palette.moved_band;
 const insert_band = palette.insert_band;
 const remove_band = palette.remove_band;
 const blue = palette.blue;
 const Move = value.Move;
+const Region = value.Region;
 const Pixel = value.Pixel;
 
 /// A move's rows on the preview, the same height on both sides.
@@ -101,7 +101,7 @@ pub fn earlierRibbonEnd(_: void, a: Ribbon, b: Ribbon) bool {
 
 /// Finds the source row where the insert or removal meets the ribbon: an
 /// insert on the after side for a move down, else a removal on the before side.
-pub fn wedgeTop(details: []const Detail, move: Move) ?usize {
+pub fn wedgeTop(regions: []const Region, move: Move) ?usize {
     const side: value.Side = if (move.displacement() > 0) .after else .before;
     const low = @min(move.before.y, move.after.y);
     const high = @max(move.before.y, move.after.y);
@@ -109,9 +109,9 @@ pub fn wedgeTop(details: []const Detail, move: Move) ?usize {
     // A box meets the rows reach_low through reach_high, both included.
     const reach_low: f64 = @floatFromInt(reach_top);
     const reach_high: f64 = @floatFromInt(high);
-    for (details) |region_detail| {
-        if (value.soleSide(region_detail.region.kind()) != side) continue;
-        if (region_detail.region.boxOn(side)) |box| {
+    for (regions) |region| {
+        if (value.soleSide(region.kind()) != side) continue;
+        if (region.boxOn(side)) |box| {
             if (box.y >= 0 and box.y <= reach_high and box.bottom() >= reach_low) {
                 return @max(reach_top, @min(low, @as(usize, @intFromFloat(box.y))));
             }

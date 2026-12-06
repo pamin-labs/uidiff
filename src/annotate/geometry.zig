@@ -305,6 +305,9 @@ pub const caption_size: BaseUnit = .init(22);
 /// Vertical space between consecutive detail rows.
 pub const detail_gap: BaseUnit = .init(30);
 
+/// Widest a close-up may be: a detail slot's width before the plan scales it.
+pub const max_crop_width: BaseUnit = .init(360);
+
 /// Returns the row past the lower of the two panes.
 pub fn panesEnd(panes: SideRects) usize {
     return @max(panes.get(.before).bottom(), panes.get(.after).bottom());
