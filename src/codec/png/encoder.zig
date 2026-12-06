@@ -12,7 +12,7 @@ const Image = value.Image;
 
 /// A parallel encode failed, and a compression worker it waited for before
 /// freeing their buffers failed too. Neither failure's own error is kept.
-pub const TwoFailures = error{EncodeFailedTwice};
+const TwoFailures = error{EncodeFailedTwice};
 
 /// Allocation, invalid image or output failures while encoding, or two of them.
 pub const EncodeError = zlib.CompressError || Image.Invalid || TwoFailures;
