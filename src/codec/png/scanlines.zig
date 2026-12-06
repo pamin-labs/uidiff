@@ -45,10 +45,24 @@ const Chunks = struct {
     palette: []const value.Pixel,
 };
 
+/// The one-sample profiles whose rows expand through a sample row: gray, or
+/// indexed with its palette.
+const SampleColor = union(enum) {
+    gray,
+    indexed: []const value.Pixel,
+
+    /// The PNG color type of these samples: that of the profile of the same name.
+    fn color(self: SampleColor) format.Color {
+        return switch (self) {
+            inline else => |_, name| profileColor(@tagName(name)),
+        };
+    }
+};
+
 const Samples = struct {
     current: []u8,
     previous: []u8,
-    color: union(enum) { gray, indexed: []const value.Pixel },
+    color: SampleColor,
 
     fn expand(self: *const Samples, dst: []u8) bool {
         const pixels = std.mem.bytesAsSlice(value.Pixel, dst);
@@ -68,13 +82,13 @@ const Samples = struct {
 /// The samples of a profile that the row path expands into RGBA pixels.
 const RowSamples = union(enum) {
     rgb,
-    gray,
-    indexed: []const value.Pixel,
+    sampled: SampleColor,
 
     /// The PNG color type of these samples: that of the profile of the same name.
     fn color(self: RowSamples) format.Color {
         return switch (self) {
-            inline else => |_, name| comptime @field(Profile, @tagName(name)).color(),
+            .sampled => |sampled| sampled.color(),
+            inline else => |_, name| profileColor(@tagName(name)),
         };
     }
 };
@@ -233,8 +247,8 @@ pub fn decode(bytes: []const u8, size: value.Size) memory.Error!?[]value.Pixel {
     const samples: RowSamples = switch (profile) {
         .rgba => return decodeInPlace(idat, size),
         .rgb => .rgb,
-        .gray => .gray,
-        .indexed => .{ .indexed = chunks.palette },
+        .gray => .{ .sampled = .gray },
+        .indexed => .{ .sampled = .{ .indexed = chunks.palette } },
     };
     return decodeRows(idat, size, samples);
 }
@@ -259,7 +273,7 @@ fn decodeRows(idat: []const u8, size: value.Size, samples: RowSamples) memory.Er
     const input_bytes = format.filteredRowBytes(width, samples.color());
     const expansion_bytes = switch (samples) {
         .rgb => stride,
-        .gray, .indexed => 2 * width,
+        .sampled => 2 * width,
     };
     // Inflate writes the whole accepted pixel buffer. Scratch is consumed only
     // through rows written by inflate, the split-row copy or the unfilter.
@@ -275,8 +289,7 @@ fn decodeRows(idat: []const u8, size: value.Size, samples: RowSamples) memory.Er
         .partial = scratch[inflate_bytes..][0..input_bytes],
         .expansion = switch (samples) {
             .rgb => .{ .rgb = expansion },
-            .gray => .{ .samples = .{ .current = expansion[0..width], .previous = expansion[width..], .color = .gray } },
-            .indexed => |palette| .{ .samples = .{ .current = expansion[0..width], .previous = expansion[width..], .color = .{ .indexed = palette } } },
+            .sampled => |color| .{ .samples = .{ .current = expansion[0..width], .previous = expansion[width..], .color = color } },
         },
         .stride = stride,
     };
@@ -330,6 +343,11 @@ fn collectChunks(bytes: []const u8, profile: Profile, palette: *[format.max_pale
         start = end;
     }
     return null;
+}
+
+/// The PNG color type of the profile named `name`.
+fn profileColor(comptime name: []const u8) format.Color {
+    return comptime @field(Profile, name).color();
 }
 
 /// Reads a chunk tag as one integer, so a switch matches it.
