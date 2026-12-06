@@ -358,18 +358,19 @@ test "exchanging separated cards preserves the removed card height" {
     listPage(before, 8, null, null, 0);
     const before_y = 8 + 10 * 18;
     const after_y = 8 + 18;
-    before.fill(8, before_y, 220, 30, .{ 220, 30, 30, 255 });
+    const card_height = 30;
+    before.fill(8, before_y, 220, card_height, .{ 220, 30, 30, 255 });
     after.copyRows(0, before, 0, after_y);
-    after.fill(8, after_y, 220, 30, .{ 30, 70, 230, 255 });
-    after.copyRows(after_y + 30, before, after_y, before_y);
-    after.copyRows(before_y + 30, before, before_y + 30, 520);
+    after.fill(8, after_y, 220, card_height, .{ 30, 70, 230, 255 });
+    after.copyRows(after_y + card_height, before, after_y, before_y);
+    after.copyRows(before_y + card_height, before, before_y + card_height, 520);
     var result = try expect.compareCanvases(before, after, .one);
     defer result.deinit(std.testing.allocator);
     try std.testing.expectEqual(@as(usize, 2), result.regions.len);
     try std.testing.expect(expect.hasRegion(result.regions, .after, 60, after_y + 15, .inserted));
     try std.testing.expect(expect.hasRegion(result.regions, .before, 60, before_y + 15, .removed));
     for (result.regions) |r| if (r.kind() == .removed) {
-        try std.testing.expectEqual(@as(f64, 38), r.before.?.height);
+        try std.testing.expectEqual(@as(f64, card_height + 2 * region_padding), r.before.?.height);
     };
 }
 
@@ -385,12 +386,13 @@ test "overpainting repetitive wide pages stays positional" {
             while (x + 120 < width) : (x += 600) before.line(x, x + 120, y, @divFloor(y, 40), 30);
         }
         @memcpy(after.pixels, before.pixels);
-        after.fill(@divFloor(width, 2), @divFloor(height, 2), 100, 100, .{ 255, 0, 0, 255 });
+        const overpaint_side = 100;
+        after.fill(@divFloor(width, 2), @divFloor(height, 2), overpaint_side, overpaint_side, .{ 255, 0, 0, 255 });
         var found = try expect.compareCanvases(before, after, .one);
         defer found.deinit(std.testing.allocator);
         try std.testing.expectEqual(@as(usize, 1), found.regions.len);
         try std.testing.expectEqual(@as(usize, 0), found.moves.len);
         try std.testing.expectEqual(found.regions[0].before.?, found.regions[0].after.?);
-        try std.testing.expectEqual(@as(f64, 108), found.regions[0].after.?.width);
+        try std.testing.expectEqual(@as(f64, overpaint_side + 2 * region_padding), found.regions[0].after.?.width);
     }
 }
