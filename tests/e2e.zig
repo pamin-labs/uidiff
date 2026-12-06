@@ -275,12 +275,11 @@ test "a wide source uses the preview bounds and rejects a truncated input" {
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const width = 32_768;
-    const pixels = try allocator.alloc(uidiff.Pixel, width);
-    defer allocator.free(pixels);
-    @memset(pixels, canvas.white);
+    var page = try canvas.Canvas.init(width, 1);
+    defer page.deinit();
     var encoded: std.Io.Writer.Allocating = .init(allocator);
     defer encoded.deinit();
-    try uidiff.encodePng(allocator, .{ .width = width, .height = 1, .pixels = pixels }, &encoded.writer);
+    try uidiff.encodePng(allocator, page.view, &encoded.writer);
     try tmp.dir.writeFile(testing.io, .{ .sub_path = "wide.png", .data = encoded.written() });
     const preview = try run(.{ .dir = tmp.dir }, 4, .{ "wide.png", "wide.png", "--annotate", "sheet.png" });
     defer free(preview);
@@ -531,17 +530,15 @@ test "a PNG with a one-pixel diagonal exits with a change report" {
     const height = 200;
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
-    const pixels = try allocator.alloc(uidiff.Pixel, width * height);
-    defer allocator.free(pixels);
-    @memset(pixels, canvas.white);
+    var page = try canvas.Canvas.init(width, height);
+    defer page.deinit();
     var encoded: std.Io.Writer.Allocating = .init(allocator);
     defer encoded.deinit();
-    const image: uidiff.Image = .{ .width = width, .height = height, .pixels = pixels };
-    try uidiff.encodePng(allocator, image, &encoded.writer);
+    try uidiff.encodePng(allocator, page.view, &encoded.writer);
     try tmp.dir.writeFile(testing.io, .{ .sub_path = "before.png", .data = encoded.written() });
-    for (50..90) |p| pixels[p * width + p] = .{ 0, 0, 0, 255 };
+    for (50..90) |p| page.row(p)[p] = .{ 0, 0, 0, 255 };
     encoded.clearRetainingCapacity();
-    try uidiff.encodePng(allocator, image, &encoded.writer);
+    try uidiff.encodePng(allocator, page.view, &encoded.writer);
     try tmp.dir.writeFile(testing.io, .{ .sub_path = "after.png", .data = encoded.written() });
 
     const result = try run(.{ .dir = tmp.dir }, 2, .{ "before.png", "after.png" });
