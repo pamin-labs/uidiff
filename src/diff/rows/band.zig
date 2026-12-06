@@ -129,8 +129,8 @@ pub fn append(bands: []Band, len: *usize, band: Band) void {
 /// inserted.
 pub fn gapBefore(bands: []const Band, index: usize, before_len: usize, after_len: usize) Band {
     const gap = gapBounds(bands, index, before_len, after_len);
-    const count = @min(gap.before_end -| gap.before_y, gap.after_end -| gap.after_y);
-    return .{ .before = gap.before_y, .after = gap.after_y, .removed = count, .inserted = count };
+    const height = @min(gap.before_end -| gap.before_y, gap.after_end -| gap.after_y);
+    return .{ .before = gap.before_y, .after = gap.after_y, .removed = height, .inserted = height };
 }
 
 /// Gives the rows of the same gap that sit at the same index on both sides.
@@ -139,8 +139,8 @@ pub fn gapBefore(bands: []const Band, index: usize, before_len: usize, after_len
 pub fn stationaryGap(bands: []const Band, index: usize, before_len: usize, after_len: usize) Band {
     const gap = gapBounds(bands, index, before_len, after_len);
     const first_y = @max(gap.before_y, gap.after_y);
-    const count = if (gap.before_y == gap.after_y) 0 else @min(gap.before_end, gap.after_end) -| first_y;
-    return .{ .before = first_y, .after = first_y, .removed = count, .inserted = count };
+    const height = if (gap.before_y == gap.after_y) 0 else @min(gap.before_end, gap.after_end) -| first_y;
+    return .{ .before = first_y, .after = first_y, .removed = height, .inserted = height };
 }
 
 /// Finds the exclusive end after skipping stationary keys in the supplied range.
