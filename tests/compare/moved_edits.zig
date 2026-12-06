@@ -21,7 +21,6 @@ fn expectEditAt(before: canvas.Canvas, after: canvas.Canvas, x: usize, y: usize,
 test "stroke edits survive row movement, neighboring dark text and a wider crop" {
     const width = 240;
     const height = 400;
-    const first = 40;
     const moved = 30;
     const edited_line = 14;
     const dark_y = 6 + edited_line * canvas.Canvas.line_pitch;
@@ -49,9 +48,8 @@ test "stroke edits survive row movement, neighboring dark text and a wider crop"
     }
 
     for ([_]enum { dark_widen, light_shift, light_widen }{ .dark_widen, .light_shift, .light_widen }) |edit_kind| {
-        var after = try before.insert(first, moved, moved);
+        var after = try canvas.insertBanner(before, moved, moved);
         defer after.deinit();
-        after.fill(10, 44, 200, 20, .{ 200, 220, 240, 255 });
         const y = light_y + moved;
         switch (edit_kind) {
             .dark_widen => after.fill(dark_x + 2, dark_y + moved, 1, 9, canvas.inkShade(30, 4)),
@@ -102,9 +100,8 @@ test "edited moved lines still report narrow changes when matching nearby stroke
         .{ .width = 3, .height = 30 },
     };
     for ([_]usize{ 0, 60 }) |growth| {
-        var base = try before.insert(40, 60, growth);
+        var base = try canvas.insertBanner(before, 60, growth);
         defer base.deinit();
-        base.fill(10, 44, 200, 50, .{ 200, 220, 240, 255 });
         var after = try canvas.Canvas.init(base.view.width, base.view.height);
         defer after.deinit();
         @memcpy(after.pixels, base.pixels);
@@ -142,9 +139,8 @@ test "edited moved lines still report narrow changes when matching nearby stroke
             }
         }
     }
-    var after = try before.insert(40, 60, 60);
+    var after = try canvas.insertBanner(before, 60, 60);
     defer after.deinit();
-    after.fill(10, 44, 200, 50, .{ 200, 220, 240, 255 });
     after.fill(29, 110, 3, 6, canvas.inkShade(30, 4));
     var edit = try expect.compareCanvases(before, after, .one);
     defer edit.deinit(std.testing.allocator);
@@ -159,9 +155,8 @@ test "thickened or recolored underlines on moved text stay local" {
     before.fill(40, 250, 120, 1, canvas.inkShade(30, 4));
     before.fill(40, 300, 120, 1, canvas.inkShade(200, 4));
     for ([_]usize{ 0, 281, 331, 330 }, [_]u8{ 0, 30, 200, 230 }) |y, tone| {
-        var after = try before.insert(40, 30, 30);
+        var after = try canvas.insertBanner(before, 30, 30);
         defer after.deinit();
-        after.fill(10, 44, 200, 20, .{ 200, 220, 240, 255 });
         if (y != 0) after.fill(40, y, 120, 1, canvas.inkShade(tone, 4));
         var result = try expect.compareCanvases(before, after, .one);
         defer result.deinit(std.testing.allocator);
@@ -282,9 +277,8 @@ test "anchor boundaries and translucent edits remain visible on moved rows" {
     defer before.deinit();
     before.text(8, 232, 6, 0, 30);
     for ([_]usize{ 99, 100, 101, 113, 114, 115 }) |y| {
-        var after = try before.insert(40, 60, 60);
+        var after = try canvas.insertBanner(before, 60, 60);
         defer after.deinit();
-        after.fill(10, 44, 200, 50, .{ 200, 220, 240, 255 });
         after.fill(60, y, 3, 3, canvas.inkShade(30, 4));
         var result = try expect.compareCanvases(before, after, .one);
         defer result.deinit(std.testing.allocator);
