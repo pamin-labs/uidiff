@@ -200,9 +200,12 @@ test "insertion above a fixed footer preserves a narrow edit inside the footer" 
     after.fill(660, 1496, 88, 88, canvas.inkShade(24, 4));
     var result = try expect.compareCanvases(before, after, .{ .factor = 2 });
     defer result.deinit(std.testing.allocator);
-    const button = Box.fromPixels(652, 1488, 104, 104);
+    // At factor 2 each region is padded by twice region_padding.
+    const pad = 2 * region_padding;
+    const button = Box.fromPixels(660 - pad, 1496 - pad, 88 + 2 * pad, 88 + 2 * pad);
+    const inserted = Box.fromPixels(257 - pad, 476 - pad, 266 + 2 * pad, 18 + 2 * pad);
     try expect.checkRegions(result.regions, &.{
-        .{ .after = Box.fromPixels(249, 468, 282, 34) },
+        .{ .after = inserted },
         .{ .before = button, .after = button },
     });
     try std.testing.expectEqual(@as(usize, 1), result.moves.len);
@@ -211,7 +214,7 @@ test "insertion above a fixed footer preserves a narrow edit inside the footer" 
     // The move ends at the card's last row, not on the backdrop above the footer.
     try std.testing.expectEqual(@as(usize, card_end + inserted_rows), move.after.end());
     try expect.check(after, before, .{ .factor = 2 }, &.{
-        .{ .before = Box.fromPixels(249, 468, 282, 34) },
+        .{ .before = inserted },
         .{ .before = button, .after = button },
     });
 }
@@ -403,7 +406,7 @@ test "fixed footers with internal edits clip shifted content" {
             try std.testing.expectEqual(@as(isize, 30), move.displacement());
             try std.testing.expectEqual(@as(usize, 350), move.after.end());
             if (edit) |row| {
-                const expected = Box.fromPixels(26, row - 4, 18, 18);
+                const expected = expect.paddedBox(30, row, 10, 10);
                 try std.testing.expectEqual(expected, result.regions[1].before.?);
                 try std.testing.expectEqual(expected, result.regions[1].after.?);
                 after.fill(30, row, 10, 10, .{ 60, 60, 60, 255 });
