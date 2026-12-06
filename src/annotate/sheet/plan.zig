@@ -136,7 +136,7 @@ pub const Plan = struct {
         const focuses = content.focuses;
         errdefer allocator.free(details);
         errdefer allocator.free(focuses);
-        const planned_ribbons = try planRibbons(allocator, moves, details, pane_layout, panes);
+        const planned_ribbons = try planRibbons(allocator, moves, regions, pane_layout, panes);
         errdefer allocator.free(planned_ribbons);
         const captions = layoutCaptions(pane_layout, panes, size.width);
         try placeBadges(allocator, details, focuses, pair, &.{
@@ -289,7 +289,7 @@ fn planDetails(allocator: Allocator, pair: value.Pair, regions: []const Region, 
     return .{ .details = details, .focuses = focuses, .end = top };
 }
 
-fn planRibbons(allocator: Allocator, moves: []const Move, details: []const Detail, pane_layout: PaneLayout, panes: geometry.SideRects) RenderError![]Ribbon {
+fn planRibbons(allocator: Allocator, moves: []const Move, regions: []const Region, pane_layout: PaneLayout, panes: geometry.SideRects) RenderError![]Ribbon {
     // A single gutter represents a single vertical path. For independent
     // columns depict the path that covers the most moved pixels.
     var area: usize = 0;
@@ -309,7 +309,7 @@ fn planRibbons(allocator: Allocator, moves: []const Move, details: []const Detai
             if (!std.meta.eql(move.columns, chosen.columns)) continue;
             const drawn = previewMove(move, pane_layout) orelse continue;
             const displacement = move.displacement();
-            const wedge = wedgeTop(details, move);
+            const wedge = wedgeTop(regions, move);
             planned_ribbons.appendAssumeCapacity(.{ .move = drawn, .place = null, .wedge_top = if (wedge) |y| pane_layout.toPreview(y) else null, .label = if (displacement >= 0)
                 Text.format(copy.positive_shift_format, .{displacement})
             else
