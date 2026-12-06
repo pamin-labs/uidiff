@@ -64,11 +64,16 @@ fn shiftedGrid(pair: value.Pair, slots: []const Box, first: usize, end: usize) b
     // holds a row and a column, and source and target columns are equally
     // wide.
     const last = pixel.columnsOf(device.wholePixels(slots[slots.len - 1]));
-    if (!pixel.blankBand(pair.after, first, end - first, last)) return false;
+    const height = end - first;
+    if (!pixel.blankBand(pair.after, first, height, last)) return false;
     for (slots[1..], slots[0 .. slots.len - 1]) |before_slot, after_slot| {
-        const source = pixel.columnsOf(device.wholePixels(before_slot));
-        const target = pixel.columnsOf(device.wholePixels(after_slot));
-        if (!pixel.sameBand(pair, first, first, end - first, source, target)) return false;
+        const source = device.wholePixels(before_slot);
+        const target = device.wholePixels(after_slot);
+        if (!pixel.sameBand(
+            pair,
+            .{ .x = source.x, .y = first, .width = source.width, .height = height },
+            .{ .x = target.x, .y = first, .width = target.width, .height = height },
+        )) return false;
     }
     return true;
 }
