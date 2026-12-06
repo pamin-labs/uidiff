@@ -202,13 +202,13 @@ fn levelWithMark(mark: SheetRect, lanes: []const SheetRect, diameter: usize, obs
 
 fn nearestOutside(mark: SheetRect, bounds: []const SheetRect, diameter: usize, obstacles: []const SheetRect) ?SheetRect {
     var best: ?SheetRect = null;
-    var distance: usize = std.math.maxInt(usize);
+    var best_distance: usize = std.math.maxInt(usize);
     for (bounds) |area| {
         const candidate = placement.placeOutside(mark, area, diameter, obstacles) orelse continue;
-        const gap = candidate.distanceSquared(mark);
-        if (gap >= distance) continue;
+        const distance = candidate.distanceSquared(mark);
+        if (distance >= best_distance) continue;
         best = candidate;
-        distance = gap;
+        best_distance = distance;
     }
     return best;
 }
