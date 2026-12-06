@@ -474,6 +474,8 @@ test "an inset item after a deletion is not a footer" {
 }
 
 test "fixed chrome stays stationary across heights and button edits" {
+    const button_x = 20;
+    const moved_button_x = 120;
     for ([_]usize{ 20, 50, 80 }) |footer_height| {
         const footer = 400 - footer_height;
         var before = try canvas.Canvas.init(240, 400);
@@ -481,10 +483,7 @@ test "fixed chrome stays stationary across heights and button edits" {
         var after = try canvas.Canvas.init(240, 400);
         defer after.deinit();
         before.text(8, 58, 44, 0, 30);
-        before.fill(0, 0, 240, 41, .{ 220, 220, 235, 255 });
-        before.fill(0, footer, 240, footer_height, .{ 235, 225, 220, 255 });
-        const button_h = @min(21, footer_height - 10);
-        before.fill(20, footer + 10, 61, button_h, .{ 50, 50, 200, 255 });
+        canvas.fixedChrome(before, footer_height, button_x);
         for ([_]usize{ 2, 16 }) |at| {
             if (at == 16 and footer_height != 50) continue;
             const y = 44 + at * 18;
@@ -498,12 +497,11 @@ test "fixed chrome stays stationary across heights and button edits" {
             try std.testing.expectEqual(@as(usize, 1), inserted.regions.len);
             try std.testing.expect(expect.hasRegion(inserted.regions, .after, 100, y + 3, if (at == 2) .inserted else null));
             if (at == 2 and footer_height == 50) {
-                after.fill(20, footer + 10, 61, button_h, .{ 235, 225, 220, 255 });
-                after.fill(120, footer + 10, 61, button_h, .{ 50, 50, 200, 255 });
+                canvas.fixedChrome(after, footer_height, moved_button_x);
                 var moved = try expect.compareCanvases(before, after, .one);
                 defer moved.deinit(std.testing.allocator);
-                try std.testing.expect(expect.hasRegion(moved.regions, .after, 130, footer + 15, .changed));
-                try std.testing.expect(expect.hasRegion(moved.regions, .before, 25, footer + 15, .changed));
+                try std.testing.expect(expect.hasRegion(moved.regions, .after, moved_button_x + 10, footer + 15, .changed));
+                try std.testing.expect(expect.hasRegion(moved.regions, .before, button_x + 5, footer + 15, .changed));
             }
         }
     }

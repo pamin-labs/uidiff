@@ -23,8 +23,9 @@ test "stroke edits survive row movement, neighboring dark text and a wider crop"
     const height = 400;
     const first = 40;
     const moved = 30;
-    const dark_y = 6 + 14 * 14;
-    const light_y = 13 + 14 * 14;
+    const edited_line = 14;
+    const dark_y = 6 + edited_line * canvas.Canvas.line_pitch;
+    const light_y = 13 + edited_line * canvas.Canvas.line_pitch;
     var before = try canvas.Canvas.init(width, height);
     defer before.deinit();
     before.text(8, 232, 6, 0, 30);
