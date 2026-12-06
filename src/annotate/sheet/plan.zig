@@ -641,8 +641,8 @@ test "a focus header badge does not sit over another change's mark" {
     const image: Image = .{ .width = 3000, .height = 1000, .pixels = pixels };
     // A strip at the top edge, and a larger change just below it whose
     // columns hold the strip's. The second change's centered header spot
-    // fits between the caption and the first badge, over the strip's mark,
-    // so the header must give way to beside or below.
+    // fits between the caption and the first badge, over the strip's mark.
+    // Any badge for it passes except one in the header over the strip.
     const boxes = [_]value.Box{ value.Box.fromPixels(2120, 0, 64, 14), value.Box.fromPixels(2113, 32, 84, 89) };
     var regions: [boxes.len]Region = undefined;
     for (&regions, boxes, 1..) |*region, box, number| region.* = .{ .number = number, .before = box, .after = box };
@@ -652,12 +652,15 @@ test "a focus header badge does not sit over another change's mark" {
     const lower = plan.details[1].focusMarks();
     try std.testing.expectEqual(strip.focus, lower.focus);
     for (std.enums.values(value.Side)) |side| {
-        const crop = plan.focuses[lower.focus].crops.get(side).?.target;
-        const badge = lower.badges.get(side).position().?;
-        const strip_mark = strip.marks.get(side).?;
+        const shown = plan.focuses[lower.focus].crops.get(side);
+        const position = lower.badges.get(side).position();
+        const strip_mark = strip.marks.get(side);
+        try std.testing.expect(shown != null and position != null and strip_mark != null);
+        const crop = shown.?.target;
+        const badge = position.?;
         const columns = value.Axis.column;
         const in_header = badge.bottom() <= crop.y;
-        try std.testing.expect(!(in_header and value.extentsOverlap(columns.extent(badge), columns.extent(strip_mark))));
+        try std.testing.expect(!(in_header and value.extentsOverlap(columns.extent(badge), columns.extent(strip_mark.?))));
     }
 }
 
