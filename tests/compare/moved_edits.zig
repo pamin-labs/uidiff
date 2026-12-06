@@ -48,7 +48,7 @@ test "stroke edits survive row movement, neighboring dark text and a wider crop"
     }
 
     for ([_]enum { dark_widen, light_shift, light_widen }{ .dark_widen, .light_shift, .light_widen }) |edit_kind| {
-        var after = try canvas.insertBanner(before, moved, moved);
+        var after = try canvas.insertBanner(before, 40, moved, moved);
         defer after.deinit();
         const y = light_y + moved;
         switch (edit_kind) {
@@ -100,7 +100,7 @@ test "edited moved lines still report narrow changes when matching nearby stroke
         .{ .width = 3, .height = 30 },
     };
     for ([_]usize{ 0, 60 }) |growth| {
-        var base = try canvas.insertBanner(before, 60, growth);
+        var base = try canvas.insertBanner(before, 40, 60, growth);
         defer base.deinit();
         var after = try canvas.Canvas.init(base.view.width, base.view.height);
         defer after.deinit();
@@ -139,7 +139,7 @@ test "edited moved lines still report narrow changes when matching nearby stroke
             }
         }
     }
-    var after = try canvas.insertBanner(before, 60, 60);
+    var after = try canvas.insertBanner(before, 40, 60, 60);
     defer after.deinit();
     after.fill(29, 110, 3, 6, canvas.inkShade(30, 4));
     var edit = try expect.compareCanvases(before, after, .one);
@@ -155,7 +155,7 @@ test "thickened or recolored underlines on moved text stay local" {
     before.fill(40, 250, 120, 1, canvas.inkShade(30, 4));
     before.fill(40, 300, 120, 1, canvas.inkShade(200, 4));
     for ([_]usize{ 0, 281, 331, 330 }, [_]u8{ 0, 30, 200, 230 }) |y, tone| {
-        var after = try canvas.insertBanner(before, 30, 30);
+        var after = try canvas.insertBanner(before, 40, 30, 30);
         defer after.deinit();
         if (y != 0) after.fill(40, y, 120, 1, canvas.inkShade(tone, 4));
         var result = try expect.compareCanvases(before, after, .one);
@@ -252,9 +252,8 @@ test "repeated table rows keep recolored or deleted cells after a shift" {
         before.fill(120, y + 8, 40, 6, canvas.inkShade(90, 4));
     }
     for ([_]usize{ 0, 40 }) |growth| {
-        var after = try before.insert(60, 40, growth);
+        var after = try canvas.insertBanner(before, 60, 40, growth);
         defer after.deinit();
-        after.fill(10, 64, 200, 30, .{ 200, 220, 240, 255 });
         for ([_]Pixel{ .{ 90, 90, 160, 255 }, canvas.white }) |color| {
             after.fill(120, 248, 40, 6, color);
             var result = try expect.compareCanvases(before, after, .one);
@@ -277,7 +276,7 @@ test "anchor boundaries and translucent edits remain visible on moved rows" {
     defer before.deinit();
     before.text(8, 232, 6, 0, 30);
     for ([_]usize{ 99, 100, 101, 113, 114, 115 }) |y| {
-        var after = try canvas.insertBanner(before, 60, 60);
+        var after = try canvas.insertBanner(before, 40, 60, 60);
         defer after.deinit();
         after.fill(60, y, 3, 3, canvas.inkShade(30, 4));
         var result = try expect.compareCanvases(before, after, .one);

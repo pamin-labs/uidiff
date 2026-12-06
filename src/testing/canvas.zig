@@ -226,13 +226,12 @@ pub fn Painters(comptime Image: type) type {
             page.fill(button_x, footer_y + 10, 61, @min(21, footer_height - 10), .{ 50, 50, 200, 255 });
         }
 
-        /// Copies page with `rows` blank rows inserted at row 40, growing it by
+        /// Copies page with `rows` blank rows inserted at row `y`, growing it by
         /// `growth`, and paints a panel across them from 4 rows in, 10 rows
         /// shorter than the insertion. Asserts `rows` is at least 10.
-        pub fn insertBanner(page: Canvas, rows: usize, growth: usize) Allocator.Error!Canvas {
-            const at = 40;
-            const after = try page.insert(at, rows, growth);
-            after.fill(10, at + 4, 200, rows - 10, .{ 200, 220, 240, 255 });
+        pub fn insertBanner(page: Canvas, y: usize, rows: usize, growth: usize) Allocator.Error!Canvas {
+            const after = try page.insert(y, rows, growth);
+            after.fill(10, y + 4, 200, rows - 10, .{ 200, 220, 240, 255 });
             return after;
         }
 

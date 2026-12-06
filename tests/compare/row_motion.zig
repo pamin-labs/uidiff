@@ -182,7 +182,7 @@ test "swapped and repeated lines remain visible between shifted anchors" {
     defer before.deinit();
     before.text(8, 232, 6, 0, 30);
     for ([_]bool{ true, false }) |swap| {
-        var after = try canvas.insertBanner(before, 30, 30);
+        var after = try canvas.insertBanner(before, 40, 30, 30);
         defer after.deinit();
         after.copyRows(232, before, if (swap) 216 else 34, if (swap) 225 else 43);
         if (swap) after.copyRows(246, before, 202, 211);
