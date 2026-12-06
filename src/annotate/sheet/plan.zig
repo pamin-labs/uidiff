@@ -57,7 +57,6 @@ const Label = struct {
 };
 
 const LegendEntry = struct {
-    mark: Mark,
     box: SheetRect,
     radius: usize,
     label: Label,
@@ -65,7 +64,7 @@ const LegendEntry = struct {
 
 const Labels = struct {
     title: Label,
-    legend: [legend_marks.len]?LegendEntry,
+    legend: std.EnumArray(Mark, ?LegendEntry),
     details: Label,
     detail_kind_x: usize,
     /// Rows from a detail row's top to its kind label's top.
@@ -351,7 +350,7 @@ fn layoutLabels(pane_layout: PaneLayout, left: usize, pane_end: usize, shown: st
     const diameter = badges.badgeDiameter(pane_layout);
     var labels: Labels = .{
         .title = buildLabel(left, pane_layout.toSheet(title_top), pane_layout.toSheet(title_size), title_face),
-        .legend = @splat(null),
+        .legend = .initFill(null),
         .details = buildLabel(if (pane_layout.arrangement == .panoramic) pane_layout.toSheet(margin) else left, pane_end + pane_layout.toSheet(detail_title_gap), pane_layout.toSheet(detail_title_size), detail_title_face),
         .detail_kind_x = left + pane_layout.toSheet(detail_kind_gap),
         .detail_kind_top = @divFloor(diameter, 2) - @divFloor(detail_kind_face.height(body), 2),
@@ -360,14 +359,13 @@ fn layoutLabels(pane_layout: PaneLayout, left: usize, pane_end: usize, shown: st
     };
     var x = left;
     const swatch = pane_layout.toSheet(swatch_size);
-    for (legend_marks, &labels.legend) |legend_mark, *entry| {
+    for (legend_marks) |legend_mark| {
         if (!shown.contains(legend_mark)) continue;
-        entry.* = .{
-            .mark = legend_mark,
+        labels.legend.set(legend_mark, .{
             .box = .{ .x = x, .y = pane_layout.toSheet(swatch_top), .width = swatch, .height = swatch },
             .radius = pane_layout.toSheet(swatch_rounding),
             .label = buildLabel(x + pane_layout.toSheet(legend_text_x), pane_layout.toSheet(legend_top), body, legend_face),
-        };
+        });
         x += pane_layout.toSheet(legend_spacing) + textWidth(legend_face, body, legend_mark.name());
     }
     return labels;
