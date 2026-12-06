@@ -22,9 +22,11 @@ def rotated_runs(arms, count):
             yield run, arm
 
 
-def build(step, variant="all_levels", *options):
+def build(step, *options, variant=None):
+    """Run a build step; without a variant the build applies its own x86 SIMD default."""
+    simd = () if variant is None else (f"-Dx86-simd={variant}",)
     result = subprocess.run(
-        ["zig", "build", step, "-Doptimize=safe", "-Dcpu=baseline", f"-Dx86-simd={variant}", *options],
+        ["zig", "build", step, "-Doptimize=safe", "-Dcpu=baseline", *simd, *options],
         check=False,
         text=True,
         stdout=subprocess.PIPE,
@@ -35,9 +37,9 @@ def build(step, variant="all_levels", *options):
     return result.stdout
 
 
-def build_file(step, variant, prefix, *options):
+def build_file(step, prefix, *options):
     """Run a step that installs one file into the empty prefix, and return that file."""
-    build(step, variant, *options, "--prefix", str(prefix))
+    build(step, *options, "--prefix", str(prefix))
     files = sorted(Path(prefix).iterdir())
     if len(files) != 1:
         raise RuntimeError(f"zig build {step} installed {[path.name for path in files]}, expected one file")
@@ -56,19 +58,19 @@ def bench_simd():
     sizes = {}
     executable = x86_64_host().binary
     with tempfile.TemporaryDirectory(prefix="uidiff-simd-") as scratch:
-        variants = tuple(json.loads(build_file("bench-variants", "shipped", scratch).read_text()))
+        variants = tuple(json.loads(build_file("bench-variants", scratch).read_text()))
         if not variants:
             raise RuntimeError("Build has no x86 SIMD variants")
         for variant in variants:
             print(f"{variant} size", flush=True)
             prefix = Path(scratch) / variant
-            build("install", variant, "size", "--prefix", str(prefix))
+            build("install", "size", "--prefix", str(prefix), variant=variant)
             sizes[variant] = measure(prefix / "bin" / executable)
 
     samples = {}
     for run, variant in rotated_runs(variants, len(variants)):
         print(f"{variant} run {run + 1}", flush=True)
-        output = build("bench", variant)
+        output = build("bench", variant=variant)
         for line in output.splitlines():
             if not line.startswith("{"):
                 continue
@@ -113,14 +115,14 @@ def bench_lto():
     with tempfile.TemporaryDirectory(prefix="uidiff-lto-") as scratch:
         root = Path(scratch)
         workloads = [
-            line.split("\t") for line in build_file("bench-inputs", "all_levels", root, target).read_text().splitlines()
+            line.split("\t") for line in build_file("bench-inputs", root, target).read_text().splitlines()
         ]
         if not workloads:
             raise RuntimeError("No CLI benchmark workloads")
         binaries = {}
         for arm in ("false", "true"):
             prefix = root / arm
-            build("install", "shipped", "size", target, f"-Dcli-lto={arm}", "--prefix", str(prefix))
+            build("install", "size", target, f"-Dcli-lto={arm}", "--prefix", str(prefix))
             binaries[arm] = prefix / "bin" / executable
 
         sizes = {arm: measure(binary) for arm, binary in binaries.items()}
