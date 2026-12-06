@@ -260,9 +260,9 @@ test "independently aligned columns retain clipped text and different strides" {
     defer full.deinit();
     full.text(4, 56, 6, 100, 30);
     full.text(96, 296, 6, 0, 30);
-    const cases = [_]struct { width: usize, height: usize, sidebar_height: usize, mark_x: usize, mark_y: usize, mark_width: usize }{
-        .{ .width = 300, .height = 400, .sidebar_height = 400, .mark_x = 20, .mark_y = 440, .mark_width = 6 },
-        .{ .width = 320, .height = 403, .sidebar_height = 403 + 60, .mark_x = 30, .mark_y = 300, .mark_width = 3 },
+    const cases = [_]struct { width: usize, height: usize, sidebar_growth: usize, mark_x: usize, mark_y: usize, mark_width: usize }{
+        .{ .width = 300, .height = 400, .sidebar_growth = 0, .mark_x = 20, .mark_y = 440, .mark_width = 6 },
+        .{ .width = 320, .height = 403, .sidebar_growth = 60, .mark_x = 30, .mark_y = 300, .mark_width = 3 },
     };
     for (cases) |page| {
         const width = page.width;
@@ -272,7 +272,7 @@ test "independently aligned columns retain clipped text and different strides" {
         before.copyColumns(0, full, 0, height, 0, width);
         var after = try canvas.Canvas.init(320, height + 60);
         defer after.deinit();
-        after.copyColumns(0, full, 0, page.sidebar_height, 0, 60);
+        after.copyColumns(0, full, 0, height + page.sidebar_growth, 0, 60);
         after.copyColumns(0, before, 0, 40, 96, width);
         after.copyColumns(100, before, 40, height, 96, width);
         after.fill(100, 44, 180, 50, .{ 200, 220, 240, 255 });
