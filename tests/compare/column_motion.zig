@@ -260,9 +260,10 @@ test "independently aligned columns retain clipped text and different strides" {
     defer full.deinit();
     full.text(4, 56, 6, 100, 30);
     full.text(96, 296, 6, 0, 30);
-    const cases = [_]struct { width: usize, height: usize, sidebar_growth: usize, mark_x: usize, mark_y: usize, mark_width: usize }{
+    const Exact = struct { region_count: usize, inserted_x: usize, inserted_y: usize };
+    const cases = [_]struct { width: usize, height: usize, sidebar_growth: usize, mark_x: usize, mark_y: usize, mark_width: usize, exact: ?Exact = null }{
         .{ .width = 300, .height = 400, .sidebar_growth = 0, .mark_x = 20, .mark_y = 440, .mark_width = 6 },
-        .{ .width = 320, .height = 403, .sidebar_growth = 60, .mark_x = 30, .mark_y = 300, .mark_width = 3 },
+        .{ .width = 320, .height = 403, .sidebar_growth = 60, .mark_x = 30, .mark_y = 300, .mark_width = 3, .exact = .{ .region_count = 3, .inserted_x = 30, .inserted_y = 440 } },
     };
     for (cases) |page| {
         const width = page.width;
@@ -283,13 +284,13 @@ test "independently aligned columns retain clipped text and different strides" {
         defer result.deinit(std.testing.allocator);
         try std.testing.expect(expect.hasRegion(result.regions, .after, 120, 50, .inserted));
         try std.testing.expect(expect.hasRegion(result.regions, .after, x + 2, y + 2, null));
-        if (width == 320) {
-            try std.testing.expectEqual(@as(usize, 3), result.regions.len);
-            try std.testing.expect(expect.hasRegion(result.regions, .after, 30, 440, .inserted));
+        if (page.exact) |exact| {
+            try std.testing.expectEqual(exact.region_count, result.regions.len);
+            try std.testing.expect(expect.hasRegion(result.regions, .after, exact.inserted_x, exact.inserted_y, .inserted));
             try std.testing.expect(expect.hasRegion(result.regions, .after, x + 2, y + 2, .changed));
             for (result.regions) |region| {
                 if (region.kind() != .changed) continue;
-                try std.testing.expect(region.after.?.width <= 3 + 2 * region_padding);
+                try std.testing.expect(region.after.?.width <= @as(f64, @floatFromInt(page.mark_width + 2 * region_padding)));
             }
         }
     }
