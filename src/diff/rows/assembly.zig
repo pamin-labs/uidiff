@@ -4,7 +4,6 @@ const std = @import("std");
 const band = @import("band.zig");
 const search = @import("search.zig");
 const chrome = @import("chrome.zig");
-const refinement = @import("refinement.zig");
 const value = @import("../../value.zig");
 const Backgrounds = @import("anchors.zig").Backgrounds;
 
@@ -23,6 +22,9 @@ const detour_scroll_multiplier = 2;
 // A short viewport scroll can move through several rows of blank top padding.
 const leading_scroll_multiplier = 4;
 
+/// Caps the rows of a two-sided replacement band.
+const max_replacement_rows = 64;
+
 /// Writes paired and one-sided comparison bands from verified row anchors.
 pub fn buildBands(row_keys: *const band.KeyPair, bounds: band.Bounds, anchors: Anchors, frontier: []search.Diagonal, raw: []band.Match, bands: []band.Band) []band.Band {
     const before = row_keys.before;
@@ -34,7 +36,7 @@ pub fn buildBands(row_keys: *const band.KeyPair, bounds: band.Bounds, anchors: A
     const count = content.len;
     const viewport = before.len == after.len;
     const scroll_px = bounds.scroll_px;
-    const replacement_rows = @min(refinement.max_replacement_rows, bounds.replacement_rows);
+    const replacement_rows = @min(max_replacement_rows, bounds.replacement_rows);
     var len: usize = 0;
     var before_y: usize = 0;
     var after_y: usize = 0;
