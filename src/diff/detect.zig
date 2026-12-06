@@ -190,19 +190,19 @@ test "mask handles one pixel and a vector tail on the last cropped row" {
     after[lanes + 1] = black;
     after[after.len - 1] = .{ 0, 0, 0, 128 };
     var output: [lanes + 1]mask.Cell = undefined;
-    const left: Raster = .{ .image = .{ .width = lanes + 1, .height = 2, .pixels = &before }, .x = 0, .y = 0, .width = lanes + 1, .height = 2 };
-    var right = left;
-    right.image.pixels = &after;
-    try std.testing.expect(writeMask(left, right, 1, 1, &output));
+    const before_raster: Raster = .{ .image = .{ .width = lanes + 1, .height = 2, .pixels = &before }, .x = 0, .y = 0, .width = lanes + 1, .height = 2 };
+    var after_raster = before_raster;
+    after_raster.image.pixels = &after;
+    try std.testing.expect(writeMask(before_raster, after_raster, 1, 1, &output));
     // The first pixel and the vector tail changed; every pixel between did not.
     var expected: [lanes + 1]mask.Cell = @splat(.clear);
     expected[0] = .changed;
     expected[lanes] = .changed;
     try std.testing.expectEqualSlices(mask.Cell, &expected, &output);
-    const a: Raster = .{ .image = .{ .width = 1, .height = 1, .pixels = &.{white} }, .x = 0, .y = 0, .width = 1, .height = 1 };
-    var b = a;
-    b.image.pixels = &.{black};
-    try std.testing.expect(writeMask(a, b, 0, 1, output[0..1]));
+    const before_pixel_raster: Raster = .{ .image = .{ .width = 1, .height = 1, .pixels = &.{white} }, .x = 0, .y = 0, .width = 1, .height = 1 };
+    var after_pixel_raster = before_pixel_raster;
+    after_pixel_raster.image.pixels = &.{black};
+    try std.testing.expect(writeMask(before_pixel_raster, after_pixel_raster, 0, 1, output[0..1]));
     try std.testing.expectEqual(mask.Cell.changed, output[0]);
 }
 
@@ -215,20 +215,20 @@ test "repeated rows and repeated columns agree across vector blocks and the tail
     var pixels: [width * height]Pixel = @splat(white);
     @memset(pixels[0..lanes], ink);
     pixels[pixels.len - 1] = faded;
-    const backdrop: [width * height]Pixel = @splat(white);
-    const a: Raster = .{
+    const backdrop_pixels: [width * height]Pixel = @splat(white);
+    const raster: Raster = .{
         .image = .{ .width = width, .height = height, .pixels = &pixels },
         .x = 0,
         .y = 0,
         .width = width,
         .height = height,
     };
-    var b = a;
-    b.image.pixels = &backdrop;
+    var backdrop = raster;
+    backdrop.image.pixels = &backdrop_pixels;
     var rows: [pixels.len]mask.Cell = undefined;
-    try std.testing.expect(writeMask(a, b.rowBackdrop(backdrop[0..width]), 0, height, &rows));
+    try std.testing.expect(writeMask(raster, backdrop.rowBackdrop(backdrop_pixels[0..width]), 0, height, &rows));
     var columns: [pixels.len]mask.Cell = undefined;
-    try std.testing.expect(writeMask(a, b.marginBackdrop(), 0, height, &columns));
+    try std.testing.expect(writeMask(raster, backdrop.marginBackdrop(), 0, height, &columns));
     try std.testing.expectEqualSlices(mask.Cell, &rows, &columns);
 }
 
