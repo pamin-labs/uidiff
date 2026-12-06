@@ -13,6 +13,9 @@ pub fn Painters(comptime Image: type) type {
             view: Image,
             pixels: []Pixel,
 
+            /// Rows from one `text` line's top to the next.
+            pub const line_pitch = 14;
+
             /// Allocates a blank procedural image.
             pub fn init(width: usize, height: usize) Allocator.Error!Canvas {
                 const pixels = try test_allocator.alloc(Pixel, width * height);
@@ -52,7 +55,7 @@ pub fn Painters(comptime Image: type) type {
                 var y = first;
                 var row_seed = seed;
                 while (y + 9 <= self.view.height) : ({
-                    y += 14;
+                    y += line_pitch;
                     row_seed += 1;
                 }) {
                     self.line(left, right, y, row_seed, ink);

@@ -12,27 +12,32 @@ const Pixel = uidiff.Pixel;
 const Kind = uidiff.Kind;
 const region_padding = uidiff.region_padding;
 
+/// Rows from one `listPage` row's top to the next.
+const list_row_pitch = 18;
+/// Rows of `fixedChrome`'s footer.
+const footer_height = 50;
+
 fn listPage(image: canvas.Canvas, first_row: usize, insertion: ?usize, deletion: ?usize, rows_count: usize) void {
     @memset(image.pixels, canvas.white);
     const height = image.view.height;
     var y = first_row;
     for (0..25) |i| {
         if (insertion == i) {
-            const bottom = @min(height, y + 18 * rows_count - 3);
+            const bottom = @min(height, y + list_row_pitch * rows_count - 3);
             if (y < bottom) image.fill(8, y, 225, bottom - y, .{ 60, 140, 90, 255 });
-            y += 18 * rows_count;
+            y += list_row_pitch * rows_count;
         }
         if (deletion) |start| if (i >= start and i < start + rows_count) continue;
         if (y + 9 <= height) image.line(8, 58, y, i * 7, 30);
-        y += 18;
+        y += list_row_pitch;
     }
 }
 
 fn fixedChrome(image: canvas.Canvas) void {
     const height = image.view.height;
     image.fill(0, 0, 240, 41, .{ 220, 220, 235, 255 });
-    image.fill(0, height - 50, 240, 50, .{ 235, 225, 220, 255 });
-    image.fill(20, height - 40, 61, 21, .{ 50, 50, 200, 255 });
+    image.fill(0, height - footer_height, 240, footer_height, .{ 235, 225, 220, 255 });
+    image.fill(20, height - footer_height + 10, 61, 21, .{ 50, 50, 200, 255 });
 }
 
 test "middle insertions box only new content with and without image growth" {
@@ -323,8 +328,8 @@ test "balanced insertion and deletion detect every visible loss in both directio
                 listPage(clipped, first_row, insert_at, null, rows_count);
                 if (chrome) fixedChrome(clipped);
                 for (insert_at + 1..20) |delete_at| {
-                    const y = first_row + 18 * delete_at;
-                    if (y + 18 * rows_count > height - (if (chrome) @as(usize, 50) else 0)) continue;
+                    const y = first_row + list_row_pitch * delete_at;
+                    if (y + list_row_pitch * rows_count > height - (if (chrome) @as(usize, footer_height) else 0)) continue;
                     listPage(after, first_row, insert_at, delete_at, rows_count);
                     if (chrome) fixedChrome(after);
                     const observable = !std.mem.eql(u8, std.mem.sliceAsBytes(after.pixels), std.mem.sliceAsBytes(clipped.pixels));
@@ -339,7 +344,7 @@ test "balanced insertion and deletion detect every visible loss in both directio
                         for (result.regions) |r| {
                             if (r.kind() != kind) continue;
                             const box = r.boxOn(side).?;
-                            if (box.y < @as(f64, @floatFromInt(y + 18 * rows_count)) and box.bottom() > @as(f64, @floatFromInt(y))) visible = true;
+                            if (box.y < @as(f64, @floatFromInt(y + list_row_pitch * rows_count)) and box.bottom() > @as(f64, @floatFromInt(y))) visible = true;
                         }
                         errdefer std.debug.print("regions {any}, moves {any}\n", .{ result.regions, result.moves });
                         try std.testing.expect(visible);
@@ -356,8 +361,8 @@ test "exchanging separated cards preserves the removed card height" {
     var after = try canvas.Canvas.init(240, 520);
     defer after.deinit();
     listPage(before, 8, null, null, 0);
-    const before_y = 8 + 10 * 18;
-    const after_y = 8 + 18;
+    const before_y = 8 + 10 * list_row_pitch;
+    const after_y = 8 + list_row_pitch;
     const card_height = 30;
     before.fill(8, before_y, 220, card_height, .{ 220, 30, 30, 255 });
     after.copyRows(0, before, 0, after_y);
