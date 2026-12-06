@@ -209,7 +209,7 @@ fn hasInk(row: []const value.Pixel, ink: value.Pixel) bool {
     return false;
 }
 
-test "four corners follow a continuous outline, read with each image's width, even when its straight edges differ in color" {
+test "four corners follow a continuous outline, read with each image's width, even when its straight edges differ in color, and do not when the after image is too narrow to hold them" {
     const canvas = @import("uidiff_test_canvas").Painters(value.Image);
     const boxes = [_]Box{
         Box.fromPixels(32, 26, 14, 14),
