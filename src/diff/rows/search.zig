@@ -26,9 +26,9 @@ pub const Problem = struct {
 
     /// Returns the minimum bounded edit distance.
     pub fn distance(self: Problem, budget: usize, frontier: []Diagonal) ?usize {
-        const delta = value.shift(self.before.len, self.after.len);
-        if (@min(self.before.len, self.after.len) == 0) return delta;
-        if (delta != 0 and self.oneDirection(null, 0, 0)) return delta;
+        const shift = value.shift(self.before.len, self.after.len);
+        if (@min(self.before.len, self.after.len) == 0) return shift;
+        if (shift != 0 and self.oneDirection(null, 0, 0)) return shift;
         return (search(false, self.before, self.after, budget, 0, frontier) orelse return null).edits;
     }
 
@@ -52,8 +52,8 @@ pub const Problem = struct {
         if (tail.len == 0) return true;
         const tail_before_y = before_y + self.prefix;
         const tail_after_y = after_y + self.prefix;
-        const delta = value.shift(self.before.len, self.after.len);
-        if (edits == delta) return self.oneDirection(tail, tail_before_y, tail_after_y);
+        const shift = value.shift(self.before.len, self.after.len);
+        if (edits == shift) return self.oneDirection(tail, tail_before_y, tail_after_y);
 
         // Carry the chosen path's middle coordinate on each diagonal. Split at
         // that coordinate, then reuse the frontier. Each half has at most

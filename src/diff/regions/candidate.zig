@@ -1,4 +1,4 @@
-//! Pending deltas and operations on the candidate list.
+//! Pending regions and operations on the candidate list.
 
 const std = @import("std");
 const value = @import("../../value.zig");
