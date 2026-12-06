@@ -112,8 +112,10 @@ const fuzz_coverage_flags = [_][]const u8{"-fno-sanitize-coverage=inline-8bit-co
 /// Lets the linker drop unused entry points from the C decoder objects, and
 /// keeps their symbols out of the binary's export table.
 const codec_section_flags = [_][]const u8{ "-ffunction-sections", "-fdata-sections", "-fvisibility=hidden" };
-/// The flags every C decoder unit of the CLI and tests starts from; the
-/// fixture generators' codecs take only fixture_float_flag.
+/// The flags every C unit addDecoderSources compiles starts from, in every
+/// build mode: zlib-ng, stb_image, libjpeg-turbo, libwebp and their bridges.
+/// The fixture encoders outside it (tools/fixtures/stb_write.c and
+/// jpegFixtureModule's JPEG encoder) take only fixture_float_flag.
 const vendor_flags = codec_section_flags ++ fuzz_coverage_flags;
 /// Drops WebP's rarer output colorspaces and its rescaler, since uidiff decodes
 /// WebP to RGBA at full size only.
