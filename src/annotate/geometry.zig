@@ -159,10 +159,10 @@ pub const PaneLayout = struct {
         const source_height = @max(before.height, after.height);
         const limit = max_side_pane_width;
         // Callers pass sizes that passed Size.pixelCount, so no side is zero.
-        const zoom: Zoom = if (source_height > max_preview_height and source_height * limit > source_width * max_preview_height)
-            .{ .numerator = max_preview_height, .denominator = source_height }
-        else if (source_width > limit)
-            .{ .numerator = limit, .denominator = source_width }
+        const fitted = (Zoom{ .numerator = 1 }).limitedBy(limit, source_width).limitedBy(max_preview_height, source_height);
+        // A source that fits at 1:1 takes a whole-number zoom of at least 1.
+        const zoom: Zoom = if (fitted.numerator < fitted.denominator)
+            fitted
         else
             .{ .numerator = @min(@divCeil(min_preview_side, shortest), @divFloor(limit, source_width), @divFloor(max_preview_height, source_height)) };
         const view_width = zoom.extent(source_width);
@@ -323,8 +323,8 @@ pub fn gutterWidth(panes: SideRects) usize {
 
 /// Returns the source index at which target position `at` starts when
 /// source_length pixels are drawn over target_length, rounding down: the one
-/// sampling rule of panes, close-ups and leader checks. `at` may equal
-/// target_length, giving source_length. target_length is positive.
+/// sampling rule of panes, close-ups, leader checks and glyph rows. `at` may
+/// equal target_length, giving source_length. target_length is positive.
 pub fn sampleAt(at: usize, source_length: usize, target_length: usize) usize {
     return @divFloor(at * source_length, target_length);
 }
