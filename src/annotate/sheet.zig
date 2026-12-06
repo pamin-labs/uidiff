@@ -388,10 +388,10 @@ test "the pane shadow's last row is drawn when its scaled parts round up" {
     const allocator = std.testing.allocator;
     // A 930-pixel square previews at 119%, where toSheet(8) + toSheet(4) exceeds toSheet(12).
     const side = 930;
-    const pixels = try allocator.alloc(Pixel, side * side);
-    defer allocator.free(pixels);
-    @memset(pixels, white);
-    const image: Image = .{ .width = side, .height = side, .pixels = pixels };
+    const painters = @import("uidiff_test_canvas").Painters(Image);
+    var painted = try painters.Canvas.init(side, side);
+    defer painted.deinit();
+    const image = painted.view;
     var rows = try Rows.init(allocator, .{ .before = image, .after = image }, .{ .regions = &.{} });
     defer rows.deinit(allocator);
     const pane_layout = rows.plan.pane_layout;
