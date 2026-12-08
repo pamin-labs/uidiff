@@ -114,10 +114,10 @@ pub const Rows = struct {
         if (y < before_pane.y) {
             const title = labels.title;
             if (title.rows.containsRow(y)) line.text(title.x, title.rows.y, sheet_plan.heading.bytes(), plan.title_face, title.size, ink);
-            for (labels.legend) |entry| if (entry) |legend_entry| {
-                if (legend_entry.box.containsRow(y)) line.rounded(legend_entry.box, legend_entry.radius, legend_entry.mark.tint());
+            for (std.enums.values(palette.Mark)) |mark| if (labels.legend.get(mark)) |legend_entry| {
+                if (legend_entry.box.containsRow(y)) line.rounded(legend_entry.box, legend_entry.radius, mark.tint());
                 const label = legend_entry.label;
-                if (label.rows.containsRow(y)) line.text(label.x, label.rows.y, legend_entry.mark.name(), plan.legend_face, label.size, secondary);
+                if (label.rows.containsRow(y)) line.text(label.x, label.rows.y, mark.name(), plan.legend_face, label.size, secondary);
             };
             const caption = sheet_plan.captions.bounds.get(.before);
             if (caption.containsRow(y)) line.text(caption.x, caption.y, copy.before, plan.pane_caption_face, sheet_plan.captions.size, secondary);
@@ -319,10 +319,9 @@ test "revealed content gets a neutral frame on the after pane and a legend entry
     const frame = rows.plan.revealed[0];
     const after = rows.plan.panes.get(.after);
     try std.testing.expect(frame.x >= after.x and frame.bottom() <= after.bottom());
-    const legend = rows.plan.labels.legend[@backingInt(Mark.revealed)] orelse return error.TestExpectedEqual;
-    try std.testing.expectEqual(Mark.revealed, legend.mark);
-    for (rows.plan.labels.legend, 0..) |entry, index| {
-        if (index != @backingInt(Mark.revealed)) try std.testing.expectEqual(null, entry);
+    try std.testing.expect(rows.plan.labels.legend.get(.revealed) != null);
+    for (std.enums.values(Mark)) |mark| {
+        if (mark != .revealed) try std.testing.expectEqual(null, rows.plan.labels.legend.get(mark));
     }
     const storage = try allocator.alloc(Pixel, rows.plan.size.width);
     defer allocator.free(storage);

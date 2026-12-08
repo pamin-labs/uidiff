@@ -57,7 +57,6 @@ const Label = struct {
 };
 
 const LegendEntry = struct {
-    mark: Mark,
     box: SheetRect,
     radius: usize,
     label: Label,
@@ -65,7 +64,7 @@ const LegendEntry = struct {
 
 const Labels = struct {
     title: Label,
-    legend: [legend_marks.len]?LegendEntry,
+    legend: std.EnumArray(Mark, ?LegendEntry),
     details: Label,
     detail_kind_x: usize,
     /// Rows from a detail row's top to its kind label's top.
@@ -200,7 +199,6 @@ const pane_caption_size: BaseUnit = .init(24);
 /// Face of the pane captions, measured here and drawn by the compositor.
 pub const pane_caption_face: text.Face = .bold;
 
-const legend_marks = std.enums.values(Mark);
 const title_size: BaseUnit = .init(34);
 /// Face of the sheet title, measured here and drawn by the compositor.
 pub const title_face: text.Face = .bold;
@@ -351,7 +349,7 @@ fn layoutLabels(pane_layout: PaneLayout, left: usize, pane_end: usize, shown: st
     const diameter = badges.badgeDiameter(pane_layout);
     var labels: Labels = .{
         .title = buildLabel(left, pane_layout.toSheet(title_top), pane_layout.toSheet(title_size), title_face),
-        .legend = @splat(null),
+        .legend = .initFill(null),
         .details = buildLabel(if (pane_layout.arrangement == .panoramic) pane_layout.toSheet(margin) else left, pane_end + pane_layout.toSheet(detail_title_gap), pane_layout.toSheet(detail_title_size), detail_title_face),
         .detail_kind_x = left + pane_layout.toSheet(detail_kind_gap),
         .detail_kind_top = @divFloor(diameter, 2) - @divFloor(detail_kind_face.height(body), 2),
@@ -360,15 +358,15 @@ fn layoutLabels(pane_layout: PaneLayout, left: usize, pane_end: usize, shown: st
     };
     var x = left;
     const swatch = pane_layout.toSheet(swatch_size);
-    for (legend_marks, &labels.legend) |legend_mark, *entry| {
-        if (!shown.contains(legend_mark)) continue;
-        entry.* = .{
-            .mark = legend_mark,
+    // Mark's declaration order is the legend order and sets each swatch's x.
+    for (std.enums.values(Mark)) |mark| {
+        if (!shown.contains(mark)) continue;
+        labels.legend.set(mark, .{
             .box = .{ .x = x, .y = pane_layout.toSheet(swatch_top), .width = swatch, .height = swatch },
             .radius = pane_layout.toSheet(swatch_rounding),
             .label = buildLabel(x + pane_layout.toSheet(legend_text_x), pane_layout.toSheet(legend_top), body, legend_face),
-        };
-        x += pane_layout.toSheet(legend_spacing) + textWidth(legend_face, body, legend_mark.name());
+        });
+        x += pane_layout.toSheet(legend_spacing) + textWidth(legend_face, body, mark.name());
     }
     return labels;
 }
