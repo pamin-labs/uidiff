@@ -232,13 +232,14 @@ test "both moving columns preserve a two-sided edit in each" {
     const height = 400;
     var before = try sidebarPage();
     defer before.deinit();
-    var after = try canvas.Canvas.init(320, height);
+    const width = before.view.width;
+    var after = try canvas.Canvas.init(width, height);
     defer after.deinit();
     // The sidebar moves too: 20 rows open at its row 30, its own split.
     after.copyColumns(0, before, 0, 30, 0, sidebar_width);
     after.copyColumns(50, before, 30, height - 20, 0, sidebar_width);
-    after.copyColumns(0, before, 0, split_row, main_x, 320);
-    after.copyColumns(split_row + inserted_rows, before, split_row, height - inserted_rows, main_x, 320);
+    after.copyColumns(0, before, 0, split_row, main_x, width);
+    after.copyColumns(split_row + inserted_rows, before, split_row, height - inserted_rows, main_x, width);
     after.fill(4, 32, 50, 16, .{ 220, 200, 240, 255 });
     after.fill(banner.x, banner.y, banner.width, banner.height, .{ 200, 220, 240, 255 });
     after.fill(28, 302, 3, 6, canvas.inkShade(30, 4));
