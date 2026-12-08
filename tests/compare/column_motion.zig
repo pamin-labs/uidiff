@@ -281,7 +281,7 @@ test "independently aligned columns retain clipped text and different strides" {
     defer full.deinit();
     full.text(4, 56, 6, 100, 30);
     full.text(96, 296, 6, 0, 30);
-    // Narrower than `banner`, so it fits the 300-pixel page too.
+    // This scene keeps its own panel, narrower than `banner`.
     const banner_width = 180;
     const Exact = struct { region_count: usize, inserted_x: usize, inserted_y: usize };
     const cases = [_]struct { width: usize, height: usize, sidebar_growth: usize, mark_x: usize, mark_y: usize, mark_width: usize, exact: ?Exact = null }{
