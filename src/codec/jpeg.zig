@@ -19,6 +19,9 @@ const Decode = struct {
     pixels: ?[]Pixel = null,
 };
 
+/// A pixel's samples as one vector.
+const Bytes = @Vector(@sizeOf(Pixel), u8);
+
 // Limit progressive scans to keep bounded-memory decoding bounded in work.
 const max_scans = 500;
 const coverage_rounding_bias = 128;
@@ -140,10 +143,10 @@ fn limitScans(common: c.j_common_ptr) callconv(.c) void {
     if (decoder.*.input_scan_number > max_scans) c.uidiff_jpeg_fail(common);
 }
 
-/// Converts a row of CMYK samples to opaque RGBA in place, multiplying each
-/// sample XOR `ink_mask` by the K lane's.
+/// Converts a row of CMYK samples to opaque RGBA in place: each sample is
+/// XORed with `ink_mask`, then multiplied by the masked K sample and scaled
+/// back to 0-255.
 fn convertCmyk(row: []Pixel, ink_mask: u8) void {
-    const Bytes = @Vector(@sizeOf(Pixel), u8);
     const Words = @Vector(@sizeOf(Pixel), u32);
     for (row) |*pixel| {
         const samples: Bytes = pixel.*;
@@ -234,8 +237,9 @@ test "plain CMYK converts as the complement of Adobe CMYK" {
     convertCmyk(&converted, 0);
     try std.testing.expectEqual(Pixel{ 255, 255, 255, 255 }, converted[0]);
     try std.testing.expectEqual(Pixel{ 0, 255, 255, 255 }, converted[1]);
+    try std.testing.expectEqual(Pixel{ 100, 50, 25, 255 }, converted[2]);
     var plain: [adobe.len]Pixel = undefined;
-    for (&plain, adobe) |*sample, inverted| sample.* = ~@as(@Vector(@sizeOf(Pixel), u8), inverted);
+    for (&plain, adobe) |*sample, inverted| sample.* = ~@as(Bytes, inverted);
     convertCmyk(&plain, 0xff);
     try std.testing.expectEqualSlices(Pixel, &converted, &plain);
 }
