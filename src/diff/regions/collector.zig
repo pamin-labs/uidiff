@@ -4,6 +4,7 @@ const std = @import("std");
 const candidate = @import("candidate.zig");
 const value = @import("../../value.zig");
 const Size = value.Size;
+const Sizes = value.Sizes;
 const Box = value.Box;
 const Region = value.Region;
 
@@ -39,17 +40,19 @@ pub const Collector = struct {
     /// dimensions. Asserts storage is not empty and gap_px is not negative
     /// and at most max_gap_px, which the caller clamps to the validated image
     /// dimensions.
-    pub fn init(storage: []candidate.Candidate, before: Size, after: Size, gap_px: f64, max_gap_px: f64) Collector {
+    pub fn init(storage: []candidate.Candidate, sizes: Sizes, gap_px: f64, max_gap_px: f64) Collector {
         std.debug.assert(storage.len > 0);
         std.debug.assert(gap_px >= 0);
         std.debug.assert(gap_px <= max_gap_px);
-        return .{ .boxes = storage, .gap_px = gap_px, .merge_gap_px = wholeGap(gap_px), .max_gap_px = max_gap_px, .min_pixels = minPixels(before, after) };
+        return .{ .boxes = storage, .gap_px = gap_px, .merge_gap_px = wholeGap(gap_px), .max_gap_px = max_gap_px, .min_pixels = minPixels(sizes) };
     }
 
     /// Returns scratch capacity for the two validated image sizes at the
     /// merging distance collection starts at, the gap_px init takes. Asserts
     /// neither size is empty and gap_px is not negative.
-    pub fn capacity(before: Size, after: Size, gap_px: f64) usize {
+    pub fn capacity(sizes: Sizes, gap_px: f64) usize {
+        const before = sizes.get(.before);
+        const after = sizes.get(.after);
         std.debug.assert(before.width > 0);
         std.debug.assert(before.height > 0);
         std.debug.assert(after.width > 0);
@@ -198,7 +201,9 @@ fn wholeGap(gap_px: f64) usize {
 // Faint specks and weak edges cannot gain evidence just by touching
 // diagonally. Keep the original cardinal support before joining corners.
 // The component minimum is one for small captures.
-fn minPixels(before: Size, after: Size) usize {
+fn minPixels(sizes: Sizes) usize {
+    const before = sizes.get(.before);
+    const after = sizes.get(.after);
     const smallest = @min(before.width * before.height, after.width * after.height);
     return if (smallest <= single_pixel_area) 1 else min_region_pixels;
 }
@@ -212,7 +217,7 @@ fn nearby(a: ?Box, b: ?Box, gap_px: f64) bool {
 test "a gap between an insertion and a recolor separates their boxes" {
     var boxes: [4]candidate.Candidate = undefined;
     const size: Size = .{ .width = single_pixel_area + 1, .height = 1 };
-    var collector: Collector = .init(&boxes, size, size, @floatFromInt(candidate.merge_gap.length()), 100);
+    var collector: Collector = .init(&boxes, .initFill(size), @floatFromInt(candidate.merge_gap.length()), 100);
     const insertion = Box.fromPixels(10, 10, 30, 10);
     const recolor = Box.fromPixels(12, 32, 26, 5);
     collector.add(.{ .after = insertion });
@@ -224,7 +229,7 @@ test "a gap between an insertion and a recolor separates their boxes" {
 test "a full pending buffer expands and accepts another distinct box" {
     var storage: [max_pending_regions]candidate.Candidate = undefined;
     const size: Size = .{ .width = single_pixel_area + 1, .height = 1 };
-    var collector: Collector = .init(&storage, size, size, @floatFromInt(candidate.merge_gap.length()), 65_536);
+    var collector: Collector = .init(&storage, .initFill(size), @floatFromInt(candidate.merge_gap.length()), 65_536);
     for (0..storage.len + 1) |i| collector.add(.{ .after = Box.fromPixels(i * 15, 0, 1, 1) });
     collector.growGap();
     try std.testing.expectEqual(@as(usize, 1), collector.count);
@@ -234,7 +239,7 @@ test "a full pending buffer expands and accepts another distinct box" {
 test "a full buffer of one-sided boxes takes a paired box at the widest gap" {
     var storage: [2]candidate.Candidate = undefined;
     const size: Size = .{ .width = single_pixel_area, .height = 1 };
-    var collector: Collector = .init(&storage, size, size, 12, 13);
+    var collector: Collector = .init(&storage, .initFill(size), 12, 13);
     collector.add(.{ .before = Box.fromPixels(0, 0, 2, 2) });
     collector.add(.{ .after = Box.fromPixels(11, 0, 2, 2) });
     collector.add(.{ .before = Box.fromPixels(0, 11, 2, 2), .after = Box.fromPixels(0, 11, 2, 2) });
@@ -246,7 +251,7 @@ test "a full buffer of one-sided boxes takes a paired box at the widest gap" {
 test "a full buffer of one-sided boxes drops a sparse paired box at the widest gap" {
     var storage: [2]candidate.Candidate = undefined;
     const size: Size = .{ .width = single_pixel_area + 1, .height = 1 };
-    var collector: Collector = .init(&storage, size, size, 12, 13);
+    var collector: Collector = .init(&storage, .initFill(size), 12, 13);
     collector.add(.{ .before = Box.fromPixels(0, 0, 2, 2) });
     collector.add(.{ .after = Box.fromPixels(11, 0, 2, 2) });
     try std.testing.expect(!collector.addPixels(.{ .before = Box.fromPixels(0, 11, 2, 2), .after = Box.fromPixels(0, 11, 2, 2) }, 1));
@@ -254,8 +259,8 @@ test "a full buffer of one-sided boxes drops a sparse paired box at the widest g
 }
 
 test "an image smaller than the noise minimum keeps single-pixel changes" {
-    try std.testing.expectEqual(@as(usize, 1), minPixels(.{ .width = 1, .height = 1 }, .{ .width = 64, .height = 64 }));
-    try std.testing.expectEqual(@as(usize, min_region_pixels), minPixels(.{ .width = 33, .height = 33 }, .{ .width = 33, .height = 33 }));
+    try std.testing.expectEqual(@as(usize, 1), minPixels(.init(.{ .before = .{ .width = 1, .height = 1 }, .after = .{ .width = 64, .height = 64 } })));
+    try std.testing.expectEqual(@as(usize, min_region_pixels), minPixels(.initFill(.{ .width = 33, .height = 33 })));
 }
 
 test {

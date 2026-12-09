@@ -3,19 +3,20 @@
 const std = @import("std");
 const value = @import("../../value.zig");
 const Size = value.Size;
+const Sizes = value.Sizes;
 const Box = value.Box;
 const Region = value.Region;
 
 /// Sorts by the before box when present, then assigns numbers and pads each
 /// box by padding_px device pixels, clipped to its image.
-pub fn number(output: []Region, before: Size, after: Size, padding_px: f64) void {
+pub fn number(output: []Region, sizes: Sizes, padding_px: f64) void {
     // The collector caps output at max_regions. Stable insertion sort keeps
     // the ordering rule without linking a general-purpose sort into the CLI.
     std.sort.insertion(Region, output, {}, lessThan);
     for (output, 1..) |*region, ordinal| {
         region.number = ordinal;
-        if (region.before) |box| region.before = pad(box, before, padding_px);
-        if (region.after) |box| region.after = pad(box, after, padding_px);
+        if (region.before) |box| region.before = pad(box, sizes.get(.before), padding_px);
+        if (region.after) |box| region.after = pad(box, sizes.get(.after), padding_px);
     }
 }
 
