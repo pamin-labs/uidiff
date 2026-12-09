@@ -72,7 +72,7 @@ fn strokeOutside(line: Line, frame: SheetRect, radius: usize, thickness: usize, 
     if (!protected.containsRow(line.y)) return line.stroke(frame, radius, thickness, color);
     const outline = canvas.outlineColumns(frame, radius, thickness, line.y) orelse return;
     const inner = outline.hole orelse value.SheetColumnRange{ .x = protected.x, .width = protected.width };
-    // The hole spans both the ring's inside and the protected columns.
+    // The hole spans both the outline's inside and the protected columns.
     const first = @min(inner.x, protected.x);
     line.fillAround(outline.outer, .{ .x = first, .width = @max(inner.end(), protected.right()) - first }, color);
 }

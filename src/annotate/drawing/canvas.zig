@@ -19,7 +19,7 @@ const GlyphMapping = enum { scaled, fitted };
 
 /// One row of a rounded outline: the outer edge's columns and, where the row
 /// crosses the outline's inside, the columns it leaves open.
-pub const OutlineColumns = struct {
+const OutlineColumns = struct {
     outer: SheetColumnRange,
     hole: ?SheetColumnRange,
 };
