@@ -17,6 +17,13 @@ const max_alpha = text.max_alpha;
 /// each edge down, fitted digits round it up.
 const GlyphMapping = enum { scaled, fitted };
 
+/// One row of a rounded outline: the outer edge's columns and, where the row
+/// crosses the outline's inside, the columns it leaves open.
+const OutlineColumns = struct {
+    outer: SheetColumnRange,
+    hole: ?SheetColumnRange,
+};
+
 /// A row being drawn and its absolute sheet coordinate.
 pub const Line = struct {
     pixels: []Pixel,
@@ -37,8 +44,8 @@ pub const Line = struct {
 
     /// Draws one row of a rounded outline.
     pub fn stroke(self: Line, rect: SheetRect, radius: usize, thickness: usize, color: Pixel) void {
-        const outer = roundedColumns(rect, radius, self.y) orelse return;
-        self.fillAround(outer, roundedColumns(rect.inset(thickness), radius -| thickness, self.y), color);
+        const outline = outlineColumns(rect, radius, thickness, self.y) orelse return;
+        self.fillAround(outline.outer, outline.hole, color);
     }
 
     /// Draws the columns of outer that hole leaves uncovered, or all of
@@ -135,6 +142,13 @@ pub noinline fn roundedColumns(rect: SheetRect, radius: usize, y: usize) ?SheetC
     const dy = corner_radius -| distance;
     const cut = if (dy == 0) 0 else corner_radius - @as(usize, @intFromFloat(@sqrt(@as(f64, @floatFromInt(corner_radius * corner_radius - dy * dy)))));
     return .{ .x = rect.x + cut, .width = rect.width - 2 * cut };
+}
+
+/// Finds one row of a rounded outline: the outer edge is rect at radius, the
+/// inner edge rect inset by thickness at the radius less thickness.
+pub fn outlineColumns(rect: SheetRect, radius: usize, thickness: usize, y: usize) ?OutlineColumns {
+    const outer = roundedColumns(rect, radius, y) orelse return null;
+    return .{ .outer = outer, .hole = roundedColumns(rect.inset(thickness), radius -| thickness, y) };
 }
 
 // Converts an atlas edge, already multiplied by the destination width, to

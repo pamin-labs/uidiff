@@ -12,7 +12,6 @@ const SheetRect = value.SheetRect;
 const PaneLayout = geometry.PaneLayout;
 const BaseUnit = geometry.BaseUnit;
 const Line = canvas.Line;
-const roundedColumns = canvas.roundedColumns;
 const Badge = @import("../detail.zig").Badge;
 const white = palette.white;
 const Mark = palette.Mark;
@@ -71,11 +70,11 @@ fn drawLeader(line: Line, mark: SheetRect, badge_box: SheetRect, color: Pixel) v
 
 fn strokeOutside(line: Line, frame: SheetRect, radius: usize, thickness: usize, color: Pixel, protected: SheetRect) void {
     if (!protected.containsRow(line.y)) return line.stroke(frame, radius, thickness, color);
-    const outer = roundedColumns(frame, radius, line.y) orelse return;
-    const inner = roundedColumns(frame.inset(thickness), radius -| thickness, line.y) orelse value.SheetColumnRange{ .x = protected.x, .width = protected.width };
-    // The hole spans both the ring's inside and the protected columns.
+    const outline = canvas.outlineColumns(frame, radius, thickness, line.y) orelse return;
+    const inner = outline.hole orelse value.SheetColumnRange{ .x = protected.x, .width = protected.width };
+    // The hole spans both the outline's inside and the protected columns.
     const first = @min(inner.x, protected.x);
-    line.fillAround(outer, .{ .x = first, .width = @max(inner.end(), protected.right()) - first }, color);
+    line.fillAround(outline.outer, .{ .x = first, .width = @max(inner.end(), protected.right()) - first }, color);
 }
 
 test "a distant badge gets a leader outside the marked pixels" {
