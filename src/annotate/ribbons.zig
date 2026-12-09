@@ -110,7 +110,7 @@ pub fn wedgeTop(regions: []const Region, move: Move) ?usize {
     for (regions) |region| {
         if (value.soleSide(region.kind()) != side) continue;
         const rect = geometry.sourceRect(region.boxOn(side)) orelse continue;
-        // A box meets the rows reach_top through high, both included.
+        // A box that overlaps or touches the rows reach_top through high counts.
         if (rect.y <= high and rect.bottom() >= reach_top) return @max(reach_top, @min(low, rect.y));
     }
     return null;
