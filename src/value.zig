@@ -97,6 +97,8 @@ pub const wholeDevice = scale.wholeDevice;
 pub const displacement = geometry.displacement;
 /// Returns the absolute distance between two rows, or between two row counts.
 pub const shift = geometry.shift;
+/// Returns the combined canvas of two sizes: the larger width and height.
+pub const canvasSize = geometry.canvasSize;
 /// Reports whether two half-open extents share an index.
 pub const extentsOverlap = geometry.extentsOverlap;
 /// Returns the indices two half-open extents share, or null when none.

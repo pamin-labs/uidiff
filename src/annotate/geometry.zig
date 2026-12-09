@@ -155,11 +155,12 @@ pub const PaneLayout = struct {
     pub fn init(sizes: Sizes) PaneLayout {
         const before = sizes.get(.before);
         const after = sizes.get(.after);
-        const source_width = @max(before.width, after.width);
+        const canvas = value.canvasSize(sizes);
+        const source_width = canvas.width;
         // A panoramic capture gets a full-width slot even beside a portrait.
         const panoramic = before.width > 2 * before.height or after.width > 2 * after.height;
         const shortest = @min(before.width, before.height, after.width, after.height);
-        const source_height = @max(before.height, after.height);
+        const source_height = canvas.height;
         const limit = max_side_pane_width;
         // Callers pass sizes that passed Size.pixelCount, so no side is zero.
         const fitted = (Zoom{ .numerator = 1 }).limitedBy(limit, source_width).limitedBy(max_preview_height, source_height);
