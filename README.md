@@ -39,7 +39,7 @@ irm https://uidiff.paminlabs.com/install.ps1 | iex
 
 ### The sheet
 
-`--annotate sheet.png` draws the before and after panes with numbered boxes: amber for changed, green for inserted, red for removed. Content a scroll brought into view gets an unnumbered slate frame, labelled revealed. The gutter between them shows which rows stayed and which shifted, and by how much. Each change gets a close-up of both sides below the panes. A wide capture, either side more than twice as wide as it is tall, stacks the panes instead, draws no gutter of shifted rows, and shows changes that lie close together in shared windows at full size, scaled down only when a window is too wide to fit.
+`--annotate sheet.png` draws the before and after panes with numbered boxes: amber for changed, green for inserted, red for removed. Content a scroll brought into view gets an unnumbered slate frame, labelled revealed. The gutter between them shows which rows stayed and which shifted, and by how much. Each change gets a close-up of both sides below the panes. A wide capture, either side more than 2 times as wide as it is tall, stacks the panes instead, draws no gutter of shifted rows, and shows changes that lie close together in shared windows at full size, scaled down only when a window is too wide to fit.
 
 <table>
   <tr>

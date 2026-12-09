@@ -88,7 +88,7 @@ pub const Pair = struct {
 
     /// Returns the combined canvas: the larger width and height of the two images.
     pub fn canvas(self: Pair) Size {
-        return .{ .width = @max(self.before.width, self.after.width), .height = @max(self.before.height, self.after.height) };
+        return geometry.canvasSize(self.sizes());
     }
 
     /// Returns the common part: the smaller width and height of the two images.

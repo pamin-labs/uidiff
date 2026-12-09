@@ -40,6 +40,7 @@ const moves = "src/diff/regions/moves.zig";
 const collector = "src/diff/regions/collector.zig";
 const scale = "src/value/scale.zig";
 const report = "src/report.zig";
+const annotate_geometry = "src/annotate/geometry.zig";
 const move_unit: Anchor = .{ .unit = " CSS px" };
 const region_unit: Anchor = .{ .unit = " pixels are treated as noise" };
 const json_version: Anchor = .{ .prefix = "\"version\":" };
@@ -52,6 +53,7 @@ const figures = [_]Figure{
     .{ .source = scale, .constant = "max_fraction_digits", .anchor = .{ .unit = " decimal places after trailing zeros" }, .documents = &.{readme} },
     .{ .source = report, .constant = "version", .anchor = json_version, .documents = &.{ readme, skill } },
     .{ .source = report, .constant = "version", .anchor = prose_version, .documents = &.{skill} },
+    .{ .source = annotate_geometry, .constant = "panoramic_aspect", .anchor = .{ .unit = " times as wide as it is tall" }, .documents = &.{ readme, skill } },
 };
 
 /// Returns the integer a top-level constant is initialized with, directly

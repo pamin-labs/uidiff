@@ -88,7 +88,7 @@ changed, green for inserted, red for removed. An unnumbered slate frame marks
 content a scroll brought into view (revealed). The gutter between them shows
 which rows stayed and which shifted, with the offset. Below, each numbered
 change has a close-up of both sides. A wide capture, either side more than
-twice as wide as it is tall, stacks the panes instead, draws no gutter of
+2 times as wide as it is tall, stacks the panes instead, draws no gutter of
 shifted rows, and shows changes that lie close together in shared windows at
 full size, scaled down only when a window is too wide to fit.
 

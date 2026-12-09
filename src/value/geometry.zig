@@ -211,6 +211,13 @@ pub fn shift(before: usize, after: usize) usize {
     return @max(before, after) - @min(before, after);
 }
 
+/// Returns the combined canvas: the larger width and the larger height.
+pub fn canvasSize(sizes: Sizes) Size {
+    const before = sizes.get(.before);
+    const after = sizes.get(.after);
+    return .{ .width = @max(before.width, after.width), .height = @max(before.height, after.height) };
+}
+
 /// Returns the size both sides cover: the smaller width and the smaller height.
 pub fn commonSize(sizes: Sizes) Size {
     const before = sizes.get(.before);
