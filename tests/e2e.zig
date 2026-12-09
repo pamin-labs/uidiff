@@ -393,7 +393,7 @@ test "groups and request lines are answered as one run per pair would be" {
     child.stdin = null;
     var buffer: [4096]u8 = undefined;
     var reader = child.stdout.?.readerStreaming(testing.io, &buffer);
-    const output = try reader.interface.allocRemaining(allocator, .limited(1 << 20));
+    const output = try reader.interface.allocRemaining(allocator, output_limit);
     defer allocator.free(output);
     try testing.expectEqual(std.process.Child.Term{ .exited = 2 }, try child.wait(testing.io));
     try testing.expectEqualStrings(expected.written(), output);
