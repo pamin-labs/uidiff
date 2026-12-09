@@ -271,8 +271,8 @@ test "small panes enlarge by an integer and keep badges clear of their boxes" {
     const offsetMark = geometry.offsetMark;
     const Size = value.Size;
     const source: Size = .{ .width = 124, .height = 114 };
-    const pane_layout = PaneLayout.init(source, source);
-    const panes = pane_layout.panes(source, source);
+    const pane_layout = PaneLayout.init(.initFill(source));
+    const panes = pane_layout.panes(.initFill(source));
     try std.testing.expect(panes.get(.before).width >= min_preview_side and panes.get(.before).height >= min_preview_side);
     try std.testing.expectEqual(@as(usize, 0), panes.get(.before).height % source.height);
     const gap = geometry.gutterWidth(panes);
@@ -292,7 +292,7 @@ test "badge digits preserve native bold bitmap coverage" {
     const palette = drawing.palette;
     const Pixel = value.Pixel;
     const page = palette.page;
-    const pane_layout = PaneLayout.init(.{ .width = 900, .height = 12 }, .{ .width = 900, .height = 12 });
+    const pane_layout = PaneLayout.init(.initFill(.{ .width = 900, .height = 12 }));
     const diameter = overviewDiameter(pane_layout);
     const bounds: SheetRect = .{ .x = 0, .y = 0, .width = diameter, .height = diameter };
     const storage = try std.testing.allocator.alloc(Pixel, diameter);

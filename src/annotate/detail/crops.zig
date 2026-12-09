@@ -341,7 +341,7 @@ test "close-ups enlarge a tiny edit and average samples when shrinking" {
     const white = palette.white;
     const pixels = [_]Pixel{ ink, white, ink, white };
     const image: Image = .{ .width = 4, .height = 1, .pixels = &pixels };
-    const pane_layout = PaneLayout.init(image.size(), image.size());
+    const pane_layout = PaneLayout.init(.initFill(image.size()));
     const crop = singleCrop(image, .{ .x = 1, .y = 0, .width = 1, .height = 1 }, pane_layout.toSheet(geometry.max_crop_width), pane_layout);
     try std.testing.expect(@divFloor(crop.target.width, crop.source.width) >= 80);
     try std.testing.expectEqual(@divFloor(crop.target.width, crop.source.width), @divFloor(crop.target.height, crop.source.height));
@@ -359,7 +359,7 @@ test "close-up bounds extend outward to nearby blank rows" {
     page.fill(20, 10, 1, 11, palette.ink);
     page.fill(20, 64, 1, 9, palette.ink);
     const image = page.view;
-    const pane_layout = PaneLayout.init(image.size(), image.size());
+    const pane_layout = PaneLayout.init(.initFill(image.size()));
     const cut = cropBounds(image, .{ .x = 18, .y = 38, .width = 12, .height = 8 }, pane_layout.toSheet(geometry.max_crop_width), .one);
     try std.testing.expectEqual(@as(usize, 9), cut.y);
     try std.testing.expectEqual(@as(usize, 74), cut.bottom());
@@ -372,7 +372,7 @@ test "a narrow close-up keeps the complete labels above and beside an edit" {
     page.fill(53, 23, 24, 12, palette.ink);
     page.fill(68, 48, 27, 8, palette.ink);
     const image = page.view;
-    const pane_layout = PaneLayout.init(image.size(), image.size());
+    const pane_layout = PaneLayout.init(.initFill(image.size()));
     const crop = singleCrop(image, .{ .x = 62, .y = 50, .width = 6, .height = 5 }, pane_layout.toSheet(.init(90)), pane_layout);
     try std.testing.expect(crop.source.y < 23);
     try std.testing.expect(crop.source.right() > 95);
@@ -382,7 +382,7 @@ test "detail crop clips the height of a one-pixel-wide source" {
     const height = 2 * @backingInt(max_crop_height);
     const pixels: [height]Pixel = @splat(palette.white);
     const image: Image = .{ .width = 1, .height = height, .pixels = &pixels };
-    const pane_layout = PaneLayout.init(image.size(), image.size());
+    const pane_layout = PaneLayout.init(.initFill(image.size()));
     const crop = singleCrop(image, .{ .x = 0, .y = 0, .width = 1, .height = height }, pane_layout.toSheet(geometry.max_crop_width), pane_layout);
     try std.testing.expectEqual(@as(usize, 1), crop.target.width);
     try std.testing.expectEqual(pane_layout.toSheet(max_crop_height) - 2 * pane_layout.toSheet(detail_inset), crop.target.height);
@@ -460,7 +460,7 @@ test "a close-up keeps the same context around the same edit on a wider sheet" {
         defer page.deinit();
         page.fill(edit.x, edit.y, edit.width, edit.height, palette.ink);
         const image = page.view;
-        const pane_layout = PaneLayout.init(image.size(), image.size());
+        const pane_layout = PaneLayout.init(.initFill(image.size()));
         const crop = cropPair(.{ .before = image, .after = image }, .init(.{ .before = edit, .after = null }), .initFill(0), 0, pane_layout.toSheet(geometry.max_crop_width), pane_layout, scale).get(.before).?;
         kept.* = edit.x - crop.source.x;
     }

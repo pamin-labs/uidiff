@@ -134,11 +134,11 @@ pub fn placeLabels(ribbons: []Ribbon, pane_layout: PaneLayout, panes: geometry.S
 /// Composites alignment ribbons between the panes on the line's row, which
 /// must not be above the before pane.
 pub fn drawGutter(line: Line, pane_layout: PaneLayout, panes: geometry.SideRects, ribbons: []const Ribbon) void {
-    const before = panes.get(.before);
-    std.debug.assert(line.y >= before.y);
+    const before_pane = panes.get(.before);
+    std.debug.assert(line.y >= before_pane.y);
     // Preview moves and wedge tops count rows from the before pane's top.
-    const y = line.y - before.y;
-    const x = before.right();
+    const y = line.y - before_pane.y;
+    const x = before_pane.right();
     const width = geometry.gutterWidth(panes);
     line.fill(x, x + width, stationary);
     for (ribbons[firstEndingAfter(ribbons, y)..]) |ribbon| {
@@ -158,11 +158,11 @@ pub fn drawGutter(line: Line, pane_layout: PaneLayout, panes: geometry.SideRects
         }
         if (ribbon.place) |place| {
             const rows = place.rows;
-            if (rows.containsRow(y)) line.text(x + place.column, before.y + rows.y, ribbon.label.bytes(), label_face, pane_layout.toSheet(label_size), blue);
+            if (rows.containsRow(y)) line.text(x + place.column, before_pane.y + rows.y, ribbon.label.bytes(), label_face, pane_layout.toSheet(label_size), blue);
         }
         return;
     }
-    const before_height = before.height;
+    const before_height = before_pane.height;
     const after_height = panes.get(.after).height;
     const overlap = @min(before_height, after_height);
     if (y >= overlap and before_height != after_height) {
@@ -279,9 +279,9 @@ fn fillGutter(line: Line, x: usize, columns: value.SheetColumnRange, color: Pixe
 
 fn testLabelBox(pane_width: usize, shift: isize) !struct { usize, LabelBox } {
     const size = value.Size{ .width = pane_width, .height = 900 };
-    const pane_layout = PaneLayout.init(size, size);
+    const pane_layout = PaneLayout.init(.initFill(size));
     const label = Text.format(copy.positive_shift_format, .{shift});
-    return .{ geometry.gutterWidth(pane_layout.panes(size, size)), labelBox(pane_layout, label.bytes()) };
+    return .{ geometry.gutterWidth(pane_layout.panes(.initFill(size))), labelBox(pane_layout, label.bytes()) };
 }
 
 fn testMove(before_y: usize, after_y: usize, height: usize) PreviewMove {
@@ -316,8 +316,8 @@ test "a wedge starts where an insert for a move down or a removal for a move up 
 
 test "a three-digit shift label leaves space at both gutter edges" {
     const size = value.Size{ .width = 400, .height = 500 };
-    const pane_layout = PaneLayout.init(size, size);
-    const panes = pane_layout.panes(size, size);
+    const pane_layout = PaneLayout.init(.initFill(size));
+    const panes = pane_layout.panes(.initFill(size));
     var ribbons = [_]Ribbon{.{
         .move = .{ .before = .{ .y = 120, .height = 250 }, .after = .{ .y = 20, .height = 250 } },
         .label = Text.format(copy.shift_format, .{-100}),
@@ -341,8 +341,8 @@ test "a three-digit shift label leaves space at both gutter edges" {
 
 test "a ribbon too short to hold its shift label still draws it" {
     const size = value.Size{ .width = 400, .height = 500 };
-    const pane_layout = PaneLayout.init(size, size);
-    const panes = pane_layout.panes(size, size);
+    const pane_layout = PaneLayout.init(.initFill(size));
+    const panes = pane_layout.panes(.initFill(size));
     var ribbons = [_]Ribbon{.{
         .move = .{ .before = .{ .y = 120, .height = 8 }, .after = .{ .y = 420, .height = 8 } },
         .label = Text.format(copy.positive_shift_format, .{300}),
@@ -409,8 +409,8 @@ test "a label wider than the gutter with its margins is not drawn" {
 
 test "a label on rows an earlier-ending ribbon draws is dropped, not torn" {
     const size = value.Size{ .width = 400, .height = 500 };
-    const pane_layout = PaneLayout.init(size, size);
-    const panes = pane_layout.panes(size, size);
+    const pane_layout = PaneLayout.init(.initFill(size));
+    const panes = pane_layout.panes(.initFill(size));
     var ribbons = [_]Ribbon{ .{
         .move = .{ .before = .{ .y = 100, .height = 450 }, .after = .{ .y = 0, .height = 450 } },
         .label = Text.format(copy.shift_format, .{-100}),
@@ -434,8 +434,8 @@ test "a label on rows an earlier-ending ribbon draws is dropped, not torn" {
 
 test "a label on rows only an earlier ribbon's wedge draws is dropped" {
     const size = value.Size{ .width = 400, .height = 500 };
-    const pane_layout = PaneLayout.init(size, size);
-    const panes = pane_layout.panes(size, size);
+    const pane_layout = PaneLayout.init(.initFill(size));
+    const panes = pane_layout.panes(.initFill(size));
     const short: Ribbon = .{
         .move = .{ .before = .{ .y = 300, .height = 10 }, .after = .{ .y = 550, .height = 10 } },
         .label = Text.format(copy.positive_shift_format, .{250}),

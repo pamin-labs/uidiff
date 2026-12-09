@@ -74,7 +74,7 @@ pub const Loaded = struct {
         if (self.paths.sheet) |path| {
             // A file may have changed since its header was checked.
             diagnostics.path = path;
-            _ = try annotate.minimumSheetSize(pair.before.size(), pair.after.size());
+            _ = try annotate.minimumSheetSize(pair.sizes());
         }
         diagnostics.path = null;
         var result = try diff.compareChecked(allocator, pair, self.checked);
