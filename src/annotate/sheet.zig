@@ -317,8 +317,8 @@ test "revealed content gets a neutral frame on the after pane and a legend entry
     defer rows.deinit(allocator);
     try std.testing.expectEqual(@as(usize, 1), rows.plan.revealed.len);
     const frame = rows.plan.revealed[0];
-    const after = rows.plan.panes.get(.after);
-    try std.testing.expect(frame.x >= after.x and frame.bottom() <= after.bottom());
+    const after_pane = rows.plan.panes.get(.after);
+    try std.testing.expect(frame.x >= after_pane.x and frame.bottom() <= after_pane.bottom());
     try std.testing.expect(rows.plan.labels.legend.get(.revealed) != null);
     for (std.enums.values(Mark)) |mark| {
         if (mark != .revealed) try std.testing.expectEqual(null, rows.plan.labels.legend.get(mark));
@@ -329,7 +329,7 @@ test "revealed content gets a neutral frame on the after pane and a legend entry
     const line = rows.row(frame.y + @divFloor(frame.height, 2), storage);
     const tint = Mark.revealed.tint();
     var found = false;
-    for (line[after.x .. frame.x + 1]) |pixel| found = found or value.samePixel(pixel, tint);
+    for (line[after_pane.x .. frame.x + 1]) |pixel| found = found or value.samePixel(pixel, tint);
     try std.testing.expect(found);
 }
 
