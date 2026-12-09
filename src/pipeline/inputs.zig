@@ -62,7 +62,7 @@ pub fn open(io: Io, allocator: Allocator, paths: Paths, budget_bytes: usize, dia
     errdefer after.close(io);
     const after_size = try after.probe(io, allocator, budget_bytes);
     diagnostics.path = sheet_path;
-    _ = try annotate.minimumSheetSize(before_size, after_size);
+    _ = try annotate.minimumSheetSize(.init(.{ .before = before_size, .after = after_size }));
     return .{ .before = before, .after = after };
 }
 
