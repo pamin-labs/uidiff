@@ -124,7 +124,7 @@ pub const Rows = struct {
         } else if (pane_layout.arrangement == .side_by_side and both_panes.containsRow(y)) {
             line.fill(0, left_x, page);
             line.fill(after_pane.right(), pixels.len, page);
-            ribbons.drawGutter(line, y - before_pane.y, pane_layout, sheet_plan.panes, sheet_plan.ribbons);
+            ribbons.drawGutter(line, pane_layout, sheet_plan.panes, sheet_plan.ribbons);
         }
         const caption = sheet_plan.captions.bounds.get(.after);
         if (caption.containsRow(y)) line.text(caption.x, caption.y, copy.after, plan.pane_caption_face, sheet_plan.captions.size, secondary);
