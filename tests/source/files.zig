@@ -121,8 +121,8 @@ pub const zig_suffix = ".zig";
 /// The builtin that imports a file or module.
 const import_name = "@import";
 
-/// Largest source file read.
-const max_source_bytes = 1024 * 1024;
+/// The largest file a source test reads.
+pub const max_file_bytes = 1024 * 1024;
 
 /// Lists every file under the roots as repository-relative paths with
 /// forward slashes. The caller frees each path and the list.
@@ -157,7 +157,7 @@ pub fn freeFiles(allocator: Allocator, paths: []const []const u8) void {
 
 /// Reads and parses one Zig file. Fails on a syntax error.
 pub fn parse(io: Io, allocator: Allocator, path: []const u8) ParseError!Source {
-    const text = try Io.Dir.cwd().readFileAllocOptions(io, path, allocator, .limited(max_source_bytes), .of(u8), 0);
+    const text = try Io.Dir.cwd().readFileAllocOptions(io, path, allocator, .limited(max_file_bytes), .of(u8), 0);
     errdefer allocator.free(text);
     return fromText(allocator, path, text);
 }

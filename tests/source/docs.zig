@@ -36,9 +36,6 @@ const figures = [_]Figure{
     .{ .document = readme, .unit = " decimal places after trailing zeros", .source = scale, .constant = "max_fraction_digits" },
 };
 
-/// Largest document read.
-const max_document_bytes = 1024 * 1024;
-
 /// Returns the integer a top-level constant is initialized with, directly
 /// or as the one argument of a call such as `CssPx.init(4)`.
 fn constantValue(tree: *const Ast, name: []const u8) FigureError!u64 {
@@ -79,7 +76,7 @@ test "every figure a document restates equals its constant" {
         var source = try files.parse(io, allocator, figure.source);
         defer source.deinit(allocator);
         const expected = try constantValue(&source.tree, figure.constant);
-        const text = try std.Io.Dir.cwd().readFileAlloc(io, figure.document, allocator, .limited(max_document_bytes));
+        const text = try std.Io.Dir.cwd().readFileAlloc(io, figure.document, allocator, .limited(files.max_file_bytes));
         defer allocator.free(text);
         checkText(text, figure.unit, expected) catch |err| {
             std.debug.print("{s}: \"{s}\" is not stated as {s}'s {s} = {d}: {t}\n", .{ figure.document, figure.unit, figure.source, figure.constant, expected, err });
