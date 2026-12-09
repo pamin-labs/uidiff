@@ -338,7 +338,7 @@ fn CollisionScene(comptime width: usize, comptime before_height: usize, comptime
 
 // A collector over a test scene's images at its merging gaps.
 fn testCollector(storage: []regions.Candidate, pair: value.Pair) Collector {
-    return .init(storage, pair.before.size(), pair.after.size(), test_gap_px, test_max_gap_px);
+    return .init(storage, pair.sizes(), test_gap_px, test_max_gap_px);
 }
 
 fn expectFound(found: []const Box, inked: Box) !void {

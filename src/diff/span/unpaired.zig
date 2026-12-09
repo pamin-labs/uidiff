@@ -271,7 +271,7 @@ test "blank space above a fixed input bar does not inherit unrelated sidebar pai
     }
     const scope: Scope = .{ .pair = .{ .before = before.view, .after = after.view }, .span = .{ .x = 24, .width = 96 }, .limits = test_limits, .lane = .{ .x = 0, .width = 144 }, .part = .whole };
     var boxes: [2]regions.Candidate = undefined;
-    var collector: Collector = .init(&boxes, before.view.size(), after.view.size(), 0, 144);
+    var collector: Collector = .init(&boxes, scope.pair.sizes(), 0, 144);
     var mask_cells: [96 * 20]mask.Cell = undefined;
     var seeds: [20]u32 = undefined;
     collect(&collector, scope, .{ .cells = &mask_cells, .seeds = &seeds }, .{ .side = .{ .before = 130 }, .y = 110, .height = 20 });
@@ -296,7 +296,7 @@ test "an equal unpaired bottom margin does not produce a removal" {
             .part = .whole,
         };
         var boxes: [2]regions.Candidate = undefined;
-        var collector: Collector = .init(&boxes, before.view.size(), after.view.size(), 0, 64);
+        var collector: Collector = .init(&boxes, scope.pair.sizes(), 0, 64);
         var mask_cells: [64 * 6]mask.Cell = undefined;
         var seeds: [6]u32 = undefined;
         const margin: Rows = .{ .side = .{ .before = 44 }, .y = 34, .height = 6 };

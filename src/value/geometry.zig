@@ -179,7 +179,7 @@ pub const Axis = enum {
     }
 };
 
-/// Source dimensions per side, which caller-built regions and moves are checked against.
+/// Source dimensions per side.
 pub const Sizes = std.EnumArray(Side, Size);
 
 /// One column range in device pixels: the half-open columns from x to

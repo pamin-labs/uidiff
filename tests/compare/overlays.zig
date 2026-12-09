@@ -7,6 +7,10 @@ const expect = uidiff_testing.expect;
 const canvas = uidiff_testing.canvas;
 const Kind = uidiff.Kind;
 
+/// A point inside the toast's dark inner panel, which paintToast paints.
+const toast_body_x = 110;
+const toast_body_y = 75;
+
 fn dimmedPage() !struct { canvas.Canvas, canvas.Canvas } {
     var before = try canvas.Canvas.init(192, 160);
     errdefer before.deinit();
@@ -17,6 +21,13 @@ fn dimmedPage() !struct { canvas.Canvas, canvas.Canvas } {
         shade.* = .{ @divFloor(ink[0], 2), @divFloor(ink[1], 2), @divFloor(ink[2], 2), 255 };
     }
     return .{ before, after };
+}
+
+/// Paints a toast on page: a light outer panel of shade outer_ink around a
+/// dark inner one.
+fn paintToast(page: canvas.Canvas, outer_ink: u8) void {
+    page.fill(22, 50, 196, 46, canvas.inkShade(outer_ink, 4));
+    page.fill(28, 54, 184, 32, canvas.inkShade(36, 4));
 }
 
 fn hasSeparateMark(found: []const uidiff.Region, x: usize, y: usize, body_x: usize, body_y: usize) bool {
@@ -53,12 +64,11 @@ test "a colored edit next to a floating panel remains visible on both sides" {
     var after = try canvas.Canvas.init(256, 144);
     defer after.deinit();
     before.line(54, 160, 62, 1, 64);
-    after.fill(22, 50, 196, 46, canvas.inkShade(220, 4));
-    after.fill(28, 54, 184, 32, canvas.inkShade(36, 4));
+    paintToast(after, 220);
     after.fill(22, 50, 18, 4, .{ 168, 31, 48, 255 });
     var result = try expect.compareCanvases(before, after, .one);
     defer result.deinit(std.testing.allocator);
-    try std.testing.expect(hasSeparateMark(result.regions, 26, 52, 100, 70));
+    try std.testing.expect(hasSeparateMark(result.regions, 26, 52, toast_body_x, toast_body_y));
 }
 
 test "a two-pixel mark next to a floating panel on a tiny capture remains visible" {
@@ -81,12 +91,11 @@ test "a gray label turning black beside a toast remains two-sided" {
     var after = try canvas.Canvas.init(256, 144);
     defer after.deinit();
     before.fill(28, 88, 18, 5, .{ 136, 136, 136, 255 });
-    after.fill(22, 50, 196, 46, .{ 220, 220, 220, 255 });
-    after.fill(28, 54, 184, 32, .{ 36, 36, 36, 255 });
+    paintToast(after, 220);
     after.fill(28, 88, 18, 5, .{ 0, 0, 0, 255 });
     var result = try expect.compareCanvases(before, after, .one);
     defer result.deinit(std.testing.allocator);
-    try std.testing.expect(hasSeparateMark(result.regions, 34, 90, 110, 75));
+    try std.testing.expect(hasSeparateMark(result.regions, 34, 90, toast_body_x, toast_body_y));
 }
 
 test "a darkened gray label cannot set its own shadow transmission" {
@@ -95,12 +104,11 @@ test "a darkened gray label cannot set its own shadow transmission" {
     var after = try canvas.Canvas.init(256, 144);
     defer after.deinit();
     before.fill(28, 88, 18, 5, .{ 136, 136, 136, 255 });
-    after.fill(22, 50, 196, 46, .{ 230, 230, 230, 255 });
-    after.fill(28, 54, 184, 32, .{ 36, 36, 36, 255 });
+    paintToast(after, 230);
     after.fill(28, 88, 18, 5, .{ 115, 115, 115, 255 });
     var result = try expect.compareCanvases(before, after, .one);
     defer result.deinit(std.testing.allocator);
-    try std.testing.expect(hasSeparateMark(result.regions, 34, 90, 110, 75));
+    try std.testing.expect(hasSeparateMark(result.regions, 34, 90, toast_body_x, toast_body_y));
 }
 
 test "narrow, edge-touching and gradient panels retain the old side" {

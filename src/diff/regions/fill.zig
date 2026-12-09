@@ -221,7 +221,7 @@ test "a serpentine larger than the seed stack is one component" {
     }
     var storage: [4]candidate.Candidate = undefined;
     const size: value.Size = .{ .width = width, .height = height };
-    var collector: Collector = .init(&storage, size, size, 0, width);
+    var collector: Collector = .init(&storage, .initFill(size), 0, width);
     var seeds: [2]u32 = undefined;
     try std.testing.expectEqual(GroupResult.kept, group(&collector, .{ .cells = &cells, .width = width }, &seeds, .{ .left = 3, .rows = .{ .before = 5 } }));
     try std.testing.expectEqual(@as(usize, 1), collector.count);

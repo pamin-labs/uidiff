@@ -21,10 +21,10 @@ pub const Evidence = struct {
     /// Allocates storage for capacity candidate boxes and starts collecting
     /// over the validated image sizes, as `Collector.init` asserts. Caller
     /// frees the result with deinit.
-    pub fn init(allocator: Allocator, capacity: usize, before: value.Size, after: value.Size, gap_px: f64, max_gap_px: f64) Allocator.Error!Evidence {
+    pub fn init(allocator: Allocator, capacity: usize, sizes: value.Sizes, gap_px: f64, max_gap_px: f64) Allocator.Error!Evidence {
         // The collector reads only the boxes it has stored.
         const storage = try value.allocUnfilled(regions.Candidate, allocator, capacity);
-        return .{ .collector = Collector.init(storage, before, after, gap_px, max_gap_px) };
+        return .{ .collector = Collector.init(storage, sizes, gap_px, max_gap_px) };
     }
 
     /// Releases the candidate storage, moves and revealed content.
@@ -56,7 +56,7 @@ pub const Evidence = struct {
 test "restore drops what was gathered since the snapshot" {
     const allocator = std.testing.allocator;
     const size: value.Size = .{ .width = 8, .height = 8 };
-    var evidence: Evidence = try .init(allocator, 4, size, size, 0, 8);
+    var evidence: Evidence = try .init(allocator, 4, .initFill(size), 0, 8);
     defer evidence.deinit(allocator);
     const saved = evidence.snapshot();
     evidence.collector.addSide(.after, value.Box.fromPixels(0, 0, 8, 8));
