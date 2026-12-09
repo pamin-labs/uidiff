@@ -110,8 +110,8 @@ pub fn wedgeTop(regions: []const Region, move: Move) ?usize {
     for (regions) |region| {
         if (value.soleSide(region.kind()) != side) continue;
         const rect = geometry.sourceRect(region.boxOn(side)) orelse continue;
-        // A box that overlaps or touches the rows reach_top through high counts.
-        if (rect.y <= high and rect.bottom() >= reach_top) return @max(reach_top, @min(low, rect.y));
+        // A box that shares a row with rows reach_top up to high counts.
+        if (value.extentsOverlap(value.Axis.row.extent(rect), .{ reach_top, high })) return @max(reach_top, @min(low, rect.y));
     }
     return null;
 }
@@ -289,15 +289,17 @@ fn testMove(before_y: usize, after_y: usize, height: usize) PreviewMove {
 }
 
 test "a wedge starts where an insert for a move down or a removal for a move up meets the ribbon" {
-    // Down 40 rows from row 100: inserts on the after side, rows 60 through 140.
+    // Down 40 rows from row 100: inserts on the after side, rows 60 up to 140.
     const down: Move = .{ .before = .{ .y = 100, .height = 20 }, .after = .{ .y = 140, .height = 20 }, .columns = .{ .x = 0, .width = 10 } };
     const up: Move = .{ .before = down.after, .after = down.before, .columns = down.columns };
     const shallow: Move = .{ .before = .{ .y = 10, .height = 20 }, .after = .{ .y = 50, .height = 20 }, .columns = down.columns };
     const cases = [_]struct { region: Region, move: Move, wedge_top: ?usize }{
         .{ .region = .{ .number = 1, .after = .fromPixels(0, 70, 4, 4) }, .move = down, .wedge_top = 70 },
         .{ .region = .{ .number = 1, .after = .fromPixels(0, 120, 4, 4) }, .move = down, .wedge_top = 100 },
-        .{ .region = .{ .number = 1, .after = .fromPixels(0, 50, 4, 10) }, .move = down, .wedge_top = 60 },
-        .{ .region = .{ .number = 1, .after = .fromPixels(0, 140, 4, 4) }, .move = down, .wedge_top = 100 },
+        .{ .region = .{ .number = 1, .after = .fromPixels(0, 50, 4, 11) }, .move = down, .wedge_top = 60 },
+        .{ .region = .{ .number = 1, .after = .fromPixels(0, 139, 4, 4) }, .move = down, .wedge_top = 100 },
+        .{ .region = .{ .number = 1, .after = .fromPixels(0, 50, 4, 10) }, .move = down, .wedge_top = null },
+        .{ .region = .{ .number = 1, .after = .fromPixels(0, 140, 4, 4) }, .move = down, .wedge_top = null },
         .{ .region = .{ .number = 1, .after = .fromPixels(0, 50, 4, 9) }, .move = down, .wedge_top = null },
         .{ .region = .{ .number = 1, .after = .fromPixels(0, 141, 4, 4) }, .move = down, .wedge_top = null },
         .{ .region = .{ .number = 1, .before = .fromPixels(0, 70, 4, 4) }, .move = down, .wedge_top = null },
