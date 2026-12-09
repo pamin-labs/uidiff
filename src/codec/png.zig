@@ -14,6 +14,8 @@ const stb = @import("png/stb.zig");
 pub const DecodeError = decoder.DecodeError;
 /// Allocation, invalid image or output failures.
 pub const EncodeError = encoder.EncodeError;
+/// The signature that opens every PNG file.
+pub const signature = png_format.signature;
 /// Decodes the probed dimensions through the scanline or legacy decoder.
 pub const decode = decoder.decode;
 /// Encodes a valid image. Allocates the compressor's window and one filtered row.
