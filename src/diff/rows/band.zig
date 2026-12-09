@@ -63,7 +63,7 @@ pub const Bounds = struct {
     scroll_px: usize,
     /// The rows within which a change counts as a local replacement.
     replacement_rows: usize,
-    /// Whether the changed columns are at most half the shared width, so
+    /// Whether `recolor.narrowPaint` holds for the changed columns, so
     /// unchanged columns beside them are evidence of a local overwrite.
     narrow_edit: bool = false,
     /// The pixels the keys were hashed from. Required: chrome, insertion,
