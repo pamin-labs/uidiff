@@ -19,6 +19,9 @@ const Decode = struct {
     pixels: ?[]Pixel = null,
 };
 
+/// A pixel's samples as one vector.
+const Bytes = @Vector(@sizeOf(Pixel), u8);
+
 // Limit progressive scans to keep bounded-memory decoding bounded in work.
 const max_scans = 500;
 const coverage_rounding_bias = 128;
@@ -122,11 +125,14 @@ fn decodeRows(pointer: c.j_decompress_ptr, context: ?*anyopaque) callconv(.c) c_
     const bytes = memory.allocBytes(types.pixelBytes(run.size)) orelse return 0;
     const pixels = std.mem.bytesAsSlice(Pixel, bytes);
     run.pixels = pixels;
+    // Adobe writes CMYK inverted, the form convertCmyk multiplies; plain CMYK
+    // samples are complemented first.
+    const ink_mask: u8 = if (decoder.saw_Adobe_marker != 0) 0 else 0xff;
     while (decoder.output_scanline < run.size.height) {
         const row = pixels[@as(usize, decoder.output_scanline) * run.size.width ..][0..run.size.width];
         var samples: c.JSAMPROW = std.mem.sliceAsBytes(row).ptr;
         if (c.jpeg_read_scanlines(decoder, &samples, 1) != 1) return 0;
-        if (cmyk) convertCmyk(row, decoder.saw_Adobe_marker != 0);
+        if (cmyk) convertCmyk(row, ink_mask);
     }
     return @intFromBool(c.jpeg_finish_decompress(decoder) != 0);
 }
@@ -137,12 +143,14 @@ fn limitScans(common: c.j_common_ptr) callconv(.c) void {
     if (decoder.*.input_scan_number > max_scans) c.uidiff_jpeg_fail(common);
 }
 
-fn convertCmyk(row: []Pixel, inverted: bool) void {
-    const Bytes = @Vector(@sizeOf(Pixel), u8);
+/// Converts a row of CMYK samples to opaque RGBA in place: each sample is
+/// XORed with `ink_mask`, then multiplied by the masked K sample and scaled
+/// back to 0-255.
+fn convertCmyk(row: []Pixel, ink_mask: u8) void {
     const Words = @Vector(@sizeOf(Pixel), u32);
     for (row) |*pixel| {
         const samples: Bytes = pixel.*;
-        const ink: Words = @intCast(if (inverted) samples else ~samples);
+        const ink: Words = @intCast(samples ^ @as(Bytes, @splat(ink_mask)));
         // Widen before arithmetic so every intermediate fits in a lane.
         const partial = ink * @as(Words, @splat(ink[3])) + @as(Words, @splat(coverage_rounding_bias));
         const rounded = (partial + (partial >> @splat(coverage_bits))) >> @splat(coverage_bits);
@@ -221,6 +229,19 @@ test "JPEG rejects header mismatch before allocating output" {
     var fixed: std.heap.FixedBufferAllocator = .init(&scratch);
     const header: Header = .{ .size = .{ .width = 512, .height = 512 } };
     try std.testing.expectError(error.InvalidImage, decode(fixed.allocator(), &jpeg.gray, header, value.max_decode_bytes));
+}
+
+test "plain CMYK converts as the complement of Adobe CMYK" {
+    const adobe = [_]Pixel{ .{ 255, 255, 255, 255 }, .{ 0, 255, 255, 255 }, .{ 200, 100, 50, 128 } };
+    var converted = adobe;
+    convertCmyk(&converted, 0);
+    try std.testing.expectEqual(Pixel{ 255, 255, 255, 255 }, converted[0]);
+    try std.testing.expectEqual(Pixel{ 0, 255, 255, 255 }, converted[1]);
+    try std.testing.expectEqual(Pixel{ 100, 50, 25, 255 }, converted[2]);
+    var plain: [adobe.len]Pixel = undefined;
+    for (&plain, adobe) |*sample, inverted| sample.* = ~@as(Bytes, inverted);
+    convertCmyk(&plain, 0xff);
+    try std.testing.expectEqualSlices(Pixel, &converted, &plain);
 }
 
 test {

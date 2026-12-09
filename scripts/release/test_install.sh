@@ -1,16 +1,7 @@
 #!/bin/sh
 set -eu
 
-case "$(uname -s)" in
-    Darwin) target_os=macos ;;
-    Linux) target_os=linux-musl ;;
-    *) exit 1 ;;
-esac
-case "$(uname -m)" in
-    arm64|aarch64) target_cpu=aarch64 ;;
-    x86_64|amd64) target_cpu=x86_64 ;;
-    *) exit 1 ;;
-esac
+target=$(python3 scripts/release/package.py host)
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/uidiff-install-test.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
@@ -18,9 +9,9 @@ export HOME="$tmp/home"
 export FIXTURE_RELEASE="$tmp/release"
 export PATH="$tmp/bin:$PATH"
 unset UIDIFF_VERSION
-built=$(python3 scripts/release/package.py built "$target_cpu-$target_os")
+built=$(python3 scripts/release/package.py built "$target")
 
-fixture=$(python3 scripts/release/package.py installer-fixture "$target_cpu-$target_os" "$FIXTURE_RELEASE")
+fixture=$(python3 scripts/release/package.py installer-fixture "$target" "$FIXTURE_RELEASE")
 IFS=$(printf '\t') read -r version asset hash <<EOF
 $fixture
 EOF
