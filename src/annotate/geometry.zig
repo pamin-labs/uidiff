@@ -158,7 +158,7 @@ pub const PaneLayout = struct {
         const canvas = value.canvasSize(sizes);
         const source_width = canvas.width;
         // A panoramic capture gets a full-width slot even beside a portrait.
-        const panoramic = before.width > 2 * before.height or after.width > 2 * after.height;
+        const panoramic = before.width > panoramic_aspect * before.height or after.width > panoramic_aspect * after.height;
         const shortest = @min(before.width, before.height, after.width, after.height);
         const source_height = canvas.height;
         const limit = max_side_pane_width;
@@ -274,6 +274,10 @@ pub const max_preview_height = 1600;
 
 /// Largest supported styled sheet width in pixels.
 pub const max_sheet_width = 3200;
+
+/// How many times its height a side's width must exceed for the sheet to
+/// stack the panes as panoramic.
+const panoramic_aspect = 2;
 
 /// Maximum width of a panoramic overview, in sheet pixels.
 pub const overview_width = 2400;
