@@ -46,7 +46,7 @@ fn shadeMarginEdit(region: Region, pass: *const Pass) ?candidate.Candidate {
     return shadeMargin(pair, area, extent, .first, pass.min_pixels) orelse shadeMargin(pair, area, extent, .last, pass.min_pixels);
 }
 
-fn shadeMargin(pair: value.Pair, area: value.PixelRect, extent: usize, edge: device.ExtentEnd, min_pixels: usize) ?candidate.Candidate {
+fn shadeMargin(pair: value.Pair, area: value.PixelRect, extent: usize, edge: value.ExtentEnd, min_pixels: usize) ?candidate.Candidate {
     const width = area.width;
     const area_right = area.right();
     const area_bottom = area.bottom();

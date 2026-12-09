@@ -15,7 +15,7 @@ const Image = value.Image;
 
 /// A rail runs along `axis` between two corners; `exterior` is the side of
 /// the rail, across that axis, where the outline's outside lies.
-const RailDirection = struct { axis: value.Axis, exterior: device.ExtentEnd };
+const RailDirection = struct { axis: value.Axis, exterior: value.ExtentEnd };
 
 /// A complete rectangular outline has a mark at each of its corners.
 const outline_corners = 4;
@@ -165,14 +165,14 @@ fn railPixel(image: Image, axis: value.Axis, line: usize, x: usize) value.Pixel 
 /// The index just outside the half-open range [first, end) at one of its
 /// ends. Null at the first end when first is 0, and at the last end when end
 /// is not below limit.
-fn beyond(first: usize, end: usize, limit: usize, at: device.ExtentEnd) ?usize {
+fn beyond(first: usize, end: usize, limit: usize, at: value.ExtentEnd) ?usize {
     return switch (at) {
         .first => if (first != 0) first - 1 else null,
         .last => if (end < limit) end else null,
     };
 }
 
-fn railTurns(image: Image, corner_box: Box, y: usize, ink: value.Pixel, flank: value.Flank, exterior: device.ExtentEnd) bool {
+fn railTurns(image: Image, corner_box: Box, y: usize, ink: value.Pixel, flank: value.Flank, exterior: value.ExtentEnd) bool {
     const area = device.wholePixels(corner_box);
     const left = area.x;
     const right = area.right();

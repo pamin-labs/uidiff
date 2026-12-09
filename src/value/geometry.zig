@@ -146,6 +146,9 @@ pub const Side = enum {
 /// and after.
 pub const Flank = enum { left, right };
 
+/// Which end of an extent along an axis: its first index or its last.
+pub const ExtentEnd = enum { first, last };
+
 /// The index a search or probe moves along: a column (x) or a row (y).
 pub const Axis = enum {
     row,

@@ -67,6 +67,8 @@ pub const soleSide = findings.soleSide;
 pub const Side = geometry.Side;
 /// The left or right flank of an outline or a pane.
 pub const Flank = geometry.Flank;
+/// Which end of an extent along an axis: its first index or its last.
+pub const ExtentEnd = geometry.ExtentEnd;
 /// The index a search or probe moves along: a column or a row.
 pub const Axis = geometry.Axis;
 /// One column range in device pixels.
