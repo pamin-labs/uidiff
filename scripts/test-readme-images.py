@@ -5,6 +5,8 @@ import runpy
 from tempfile import TemporaryDirectory
 import unittest
 
+from release.package import README
+
 
 check = runpy.run_path(str(Path(__file__).with_name("readme-images.py")))["check"]
 
@@ -19,7 +21,7 @@ class ReadmeImageTests(unittest.TestCase):
             image.touch()
             outside = parent / "outside.png"
             outside.touch()
-            readme = checkout / "README.md"
+            readme = checkout / README
             readme.write_text('![Example](sample.png)\n<img src="sample.png">\n')
             check(checkout)
 
