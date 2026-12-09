@@ -106,8 +106,9 @@ pub const Plan = struct {
         const moves = findings.moves;
         if (!pair.before.valid() or !pair.after.valid()) return error.InvalidImage;
         if (regions.len > value.max_regions) return error.TooManyRegions;
-        try findings.check(pair.sizes());
-        const overview = try planOverview(pair.before.size(), pair.after.size());
+        const sizes = pair.sizes();
+        try findings.check(sizes);
+        const overview = try planOverview(sizes);
         const pane_layout = overview.pane_layout;
         var size = overview.size;
         var before_pane = try Pane.init(allocator, pair.before, pane_layout);
@@ -223,15 +224,17 @@ const body_size: BaseUnit = .init(24);
 const detail_kind_gap: BaseUnit = .init(71);
 
 /// Checks the preview dimensions before allocating sheet details.
-pub fn minimumSize(before: Size, after: Size) error{SheetTooLarge}!Size {
-    return (try planOverview(before, after)).size;
+pub fn minimumSize(sizes: value.Sizes) error{SheetTooLarge}!Size {
+    return (try planOverview(sizes)).size;
 }
 
 /// Lays out the overview panes and refuses a sheet too large to hold them.
-fn planOverview(before: Size, after: Size) error{SheetTooLarge}!Overview {
-    if (before.pixelCount() == null or after.pixelCount() == null) return error.SheetTooLarge;
-    const pane_layout = PaneLayout.init(before, after);
-    const panes = pane_layout.panes(before, after);
+fn planOverview(sizes: value.Sizes) error{SheetTooLarge}!Overview {
+    for (sizes.values) |size| {
+        if (size.pixelCount() == null) return error.SheetTooLarge;
+    }
+    const pane_layout = PaneLayout.init(sizes);
+    const panes = pane_layout.panes(sizes);
     const size: Size = .{
         .width = if (pane_layout.arrangement == .panoramic)
             geometry.overview_width + 2 * pane_layout.toSheet(margin)
@@ -390,16 +393,16 @@ fn layoutCaptions(pane_layout: PaneLayout, panes: geometry.SideRects, width: usi
 
 test "large sources fit their reduced previews" {
     const source: Size = .{ .width = 3000, .height = 22_000 };
-    const size = try minimumSize(source, source);
+    const size = try minimumSize(.initFill(source));
     try std.testing.expect(size.pixelCount() != null);
     try std.testing.expect(size.height < 2000);
 }
 
 test "thin tall previews have room for both pane captions" {
     const source: Size = .{ .width = 200, .height = 20_030 };
-    const pane_layout = PaneLayout.init(source, source);
-    const panes = pane_layout.panes(source, source);
-    const sheet = try minimumSize(source, source);
+    const pane_layout = PaneLayout.init(.initFill(source));
+    const panes = pane_layout.panes(.initFill(source));
+    const sheet = try minimumSize(.initFill(source));
     const captions = layoutCaptions(pane_layout, panes, sheet.width);
     try std.testing.expect(captions.size < pane_layout.toSheet(pane_caption_size));
     try std.testing.expectEqual(captions.bounds.get(.before).height, captions.bounds.get(.after).height);
@@ -468,7 +471,7 @@ test "overview and focus badges end on the top edges of their pane and crop" {
     const region_detail = plan.details[0];
     const overview = region_detail.badges.get(.after).position().?;
     const focus_badge = region_detail.focusMarks().badges.get(.after).position().?;
-    const pane_layout = PaneLayout.init(image.size(), image.size());
+    const pane_layout = PaneLayout.init(.initFill(image.size()));
     try std.testing.expectEqual(badges.overviewDiameter(pane_layout), overview.width);
     try std.testing.expectEqual(badges.badgeDiameter(pane_layout), focus_badge.width);
     try std.testing.expectEqual(plan.panes.get(.after).y, overview.bottom());

@@ -3,6 +3,7 @@ const std = @import("std");
 const value = @import("../value.zig");
 const Image = value.Image;
 const Size = value.Size;
+const Sizes = value.Sizes;
 const Pixel = value.Pixel;
 const Allocator = std.mem.Allocator;
 
@@ -151,7 +152,9 @@ pub const PaneLayout = struct {
     arrangement: Arrangement,
 
     /// Chooses the preview scale and pane arrangement from source dimensions.
-    pub fn init(before: Size, after: Size) PaneLayout {
+    pub fn init(sizes: Sizes) PaneLayout {
+        const before = sizes.get(.before);
+        const after = sizes.get(.after);
         const source_width = @max(before.width, after.width);
         // A panoramic capture gets a full-width slot even beside a portrait.
         const panoramic = before.width > 2 * before.height or after.width > 2 * after.height;
@@ -195,11 +198,11 @@ pub const PaneLayout = struct {
     }
 
     /// Returns the two overview rectangles in sheet coordinates.
-    pub fn panes(self: PaneLayout, before: Size, after: Size) SideRects {
+    pub fn panes(self: PaneLayout, sizes: Sizes) SideRects {
         const x = self.toSheet(margin);
         const y = self.toSheet(pane_top);
-        const before_pane = paneRect(x, y, self.preview(before));
-        const after_size = self.preview(after);
+        const before_pane = paneRect(x, y, self.preview(sizes.get(.before)));
+        const after_size = self.preview(sizes.get(.after));
         const after_pane = paneRect(
             if (self.arrangement == .panoramic) x else before_pane.right() + self.gutterFor(before_pane.width, after_size.width),
             if (self.arrangement == .panoramic) before_pane.bottom() + overview_caption_gap else y,
@@ -390,7 +393,7 @@ test "stacked overviews fit both axes at a single scale" {
         },
     };
     for (cases) |case| {
-        const pane_layout = PaneLayout.init(case.sources[0], case.sources[1]);
+        const pane_layout = PaneLayout.init(.init(.{ .before = case.sources[0], .after = case.sources[1] }));
         try std.testing.expect(pane_layout.arrangement == .panoramic);
         for (case.sources, case.previews) |source, expected| {
             try std.testing.expectEqual(expected, pane_layout.preview(source));
