@@ -273,7 +273,7 @@ pub fn jpegFixtureModule(b: *Build, generator: Build.LazyPath) *Build.Module {
         .link_libc = true,
         .imports = &.{.{ .name = "jpeg_encode_c", .module = c.createModule() }},
     });
-    configureJpeg(b, module, jpeg, config, false);
+    configureJpeg(b, module, jpeg, config);
     const source = readDependencySource(b, jpeg, "CMakeLists.txt");
     const copyright_year = source.valueBetween("\nset(COPYRIGHT_YEAR \"", '"');
     var version_header = readDependencySource(b, jpeg, "src/jversion.h.in");
@@ -359,7 +359,7 @@ fn addJpegDecoder(b: *Build, module: *Build.Module, target: Build.ResolvedTarget
     const neon = target.result.cpu.arch == .aarch64 and
         std.Target.aarch64.featureSetHas(target.result.cpu.features, .neon);
     const files = b.addWriteFiles();
-    configureJpeg(b, module, jpeg, files, neon);
+    configureJpeg(b, module, jpeg, files);
     const jpeg_flags = std.mem.concat(b.allocator, []const u8, &.{
         &vendor_flags,
         flags,
@@ -425,12 +425,11 @@ fn addJpegDecoder(b: *Build, module: *Build.Module, target: Build.ResolvedTarget
     if (neon) addJpegNeon(b, jpeg, files, module, jpeg_flags);
 }
 
-fn configureJpeg(b: *Build, module: *Build.Module, jpeg: *Build.Dependency, files: *Build.Step.WriteFile, neon: bool) void {
+fn configureJpeg(b: *Build, module: *Build.Module, jpeg: *Build.Dependency, files: *Build.Step.WriteFile) void {
     const source = readDependencySource(b, jpeg, "CMakeLists.txt");
     const version = source.valueBetween("\nset(VERSION ", ')');
     _ = std.SemanticVersion.parse(version) catch std.debug.panic("{s}: invalid pinned JPEG version", .{source.name});
     module.addCMacro("UIDIFF_JPEG_VERSION", b.fmt("\"{s}\"", .{version}));
-    if (neon) module.addCMacro("UIDIFF_JPEG_NEON", "1");
     addJpegPublicConfig(files);
     _ = files.add("jconfigint.h", "#define UIDIFF_JPEG_INTERNAL_CONFIG 1\n#include \"build_config.h\"\n#undef UIDIFF_JPEG_INTERNAL_CONFIG\n");
     module.addIncludePath(files.getDirectory());
@@ -446,6 +445,7 @@ fn addJpegPublicConfig(files: *Build.Step.WriteFile) void {
 }
 
 fn addJpegNeon(b: *Build, jpeg: *Build.Dependency, files: *Build.Step.WriteFile, module: *Build.Module, flags: []const []const u8) void {
+    module.addCMacro("UIDIFF_JPEG_NEON", "1");
     var compat = readDependencySource(b, jpeg, "simd/arm/neon-compat.h.in");
     for ([_][]const u8{ "HAVE_VLD1_S16_X3", "HAVE_VLD1_U16_X2", "HAVE_VLD1Q_U8_X4" }) |feature| {
         compat.replaceExactly(b.allocator, b.fmt("#cmakedefine {s}", .{feature}), b.fmt("#define {s} 1", .{feature}), 1);

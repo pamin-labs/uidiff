@@ -109,7 +109,7 @@ pub const ZigSources = struct {
 };
 
 /// The directories every source test covers.
-pub const roots = [_][]const u8{ "src", "build", "bench", "tools", "tests", "npm", "scripts", "skills", ".github" };
+const roots = [_][]const u8{ "src", "build", "bench", "tools", "tests", "npm", "scripts", "skills", ".github" };
 
 /// The path a source test's in-test case is parsed under, where the check
 /// does not read it.

@@ -3,7 +3,7 @@
 
 --check verifies the committed output against its reproducible build digest.
 --verify-generated compares a fresh rasterization byte for byte. Generation
-uses Pillow 12.0.0 and FreeType 2.14.1. --font accepts the pinned TTF locally.
+uses the pinned Pillow and FreeType. --font accepts the pinned TTF locally.
 """
 import argparse
 import hashlib
@@ -21,6 +21,10 @@ FONT_URL = (
 FONT_SHA256 = "3b031aa4216174205bd8471f88a49b91f093169e9e87bd5262242bc5967fe2e3"
 OUTPUT = Path(__file__).resolve().parents[1] / "src/annotate/drawing/font-ascii.bin"
 ATLAS_SHA256 = "108909447de90437d92992a179320e94e8e4b77eb5bf7cc8a024a6e24240eb3e"
+PILLOW_VERSION = "12.0.0"
+FREETYPE_VERSION = "2.14.1"
+REGULAR_WEIGHT = 400
+BOLD_WEIGHT = 700
 
 
 def metrics():
@@ -44,7 +48,7 @@ def atlas(source, size, height, weight, labels, first, last, bits):
     for glyph in sorted(set(labels + "?")):
         raster = Image.new("L", (size + 4, height))
         # The regular atlas uses two unused internal caption slots.
-        character = {"|": "·", "-": "–"}.get(glyph, glyph) if weight == 400 else glyph
+        character = {"|": "·", "-": "–"}.get(glyph, glyph) if weight == REGULAR_WEIGHT else glyph
         ImageDraw.Draw(raster).text((1, size), character, font=font, fill=255, anchor="ls")
         left, top, right, bottom = raster.getbbox() or (0, 0, 0, 0)
         coverage = [(value + step // 2) // step for value in raster.crop((left, top, right, bottom)).getdata()]
@@ -74,8 +78,8 @@ def main():
             parser.error("the committed glyph table differs from the pinned rasterization")
         return
     from PIL import __version__ as pillow_version, features
-    if pillow_version != "12.0.0" or features.version_module("freetype2") != "2.14.1":
-        parser.error("generation requires Pillow 12.0.0 and FreeType 2.14.1")
+    if pillow_version != PILLOW_VERSION or features.version_module("freetype2") != FREETYPE_VERSION:
+        parser.error(f"generation requires Pillow {PILLOW_VERSION} and FreeType {FREETYPE_VERSION}")
     if args.font:
         source = args.font.read_bytes()
     else:
@@ -84,8 +88,8 @@ def main():
     if hashlib.sha256(source).hexdigest() != FONT_SHA256:
         parser.error("the upstream font SHA-256 does not match")
     regular_em, regular_height, bold_em, bold_height, first, last, bits = layout
-    regular = atlas(source, regular_em, regular_height, 400, "changed inserted removed not on this side Before After | x 0123456789- scaled %", first, last, bits)
-    bold = atlas(source, bold_em, bold_height, 700, "0123456789+- px, changes blocks moved down up Before After Changes up close Each change at full size", first, last, bits)
+    regular = atlas(source, regular_em, regular_height, REGULAR_WEIGHT, "changed inserted removed not on this side Before After | x 0123456789- scaled %", first, last, bits)
+    bold = atlas(source, bold_em, bold_height, BOLD_WEIGHT, "0123456789+- px, changes blocks moved down up Before After Changes up close Each change at full size", first, last, bits)
     output = struct.pack("<H", len(regular)) + regular + bold
     if args.verify_generated:
         if args.output.read_bytes() != output:

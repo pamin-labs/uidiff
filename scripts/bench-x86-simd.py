@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 
 from binary_sections import measure
-from release.package import Target
+from release.package import BIN, Target
 
 CLI_ROUNDS = 25
 
@@ -65,7 +65,7 @@ def bench_simd():
             print(f"{variant} size", flush=True)
             prefix = Path(scratch) / variant
             build("install", "size", "--prefix", str(prefix), variant=variant)
-            sizes[variant] = measure(prefix / "bin" / executable)
+            sizes[variant] = measure(prefix / BIN / executable)
 
     samples = {}
     for run, variant in rotated_runs(variants, len(variants)):
@@ -123,7 +123,7 @@ def bench_lto():
         for arm in ("false", "true"):
             prefix = root / arm
             build("install", "size", target, f"-Dcli-lto={arm}", "--prefix", str(prefix))
-            binaries[arm] = prefix / "bin" / executable
+            binaries[arm] = prefix / BIN / executable
 
         sizes = {arm: measure(binary) for arm, binary in binaries.items()}
         rows = [
