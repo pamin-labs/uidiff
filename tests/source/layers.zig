@@ -102,7 +102,6 @@ const Rules = struct {
 const agents_path = "AGENTS.md";
 const layout_heading = "## Layout";
 const layers_heading = "## Layers";
-const max_agents_bytes = 64 * 1024;
 /// The module-table row naming files whose exported functions C code calls back.
 const export_row = "export";
 const testing_root = "src/testing.zig";
@@ -382,7 +381,7 @@ fn exists(io: std.Io, path: []const u8) bool {
 }
 
 fn readAgents(allocator: Allocator) ![]u8 {
-    return std.Io.Dir.cwd().readFileAlloc(testing.io, agents_path, allocator, .limited(max_agents_bytes));
+    return std.Io.Dir.cwd().readFileAlloc(testing.io, agents_path, allocator, .limited(files.max_file_bytes));
 }
 
 test "every file sits under a path AGENTS.md names, and every named path exists" {
