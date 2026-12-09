@@ -75,7 +75,7 @@ fn constantValue(tree: *const Ast, name: []const u8) FigureError!u64 {
 /// Checks that the text states the figure at least once and that every
 /// occurrence of the anchor's phrase is beside a whole number that equals
 /// expected, so a phrase wrapped across lines counts and part of another
-/// number ("1.4") does not.
+/// number ("1.4") does not. A prefix that begins other words is skipped.
 fn checkText(allocator: Allocator, text: []const u8, anchor: Anchor, expected: u64) (FigureError || Allocator.Error)!void {
     const collapsed = try collapseWhitespace(allocator, text);
     defer allocator.free(collapsed);
@@ -84,7 +84,7 @@ fn checkText(allocator: Allocator, text: []const u8, anchor: Anchor, expected: u
     var start: usize = 0;
     while (std.mem.findPos(u8, collapsed, start, phrase)) |at| : (start = at + phrase.len) {
         const digits = switch (anchor) {
-            .prefix => numberAfter(collapsed, at + phrase.len),
+            .prefix => if (beginsWord(collapsed, at + phrase.len)) continue else numberAfter(collapsed, at + phrase.len),
             .unit => numberBefore(collapsed, at),
         } orelse return error.FigureDiffers;
         const figure = std.fmt.parseInt(u64, digits, 10) catch return error.FigureDiffers;
@@ -103,15 +103,27 @@ fn numberBefore(text: []const u8, end: usize) ?[]const u8 {
     return text[first..end];
 }
 
-/// Returns the digits that start at begin, or after one space there, or null
-/// when a letter or a decimal fraction comes right after them.
+/// Whether a letter comes at begin, or after one space there, so a prefix
+/// ends there inside other words ("(versioned", "(version history)").
+fn beginsWord(text: []const u8, begin: usize) bool {
+    const first = afterSpace(text, begin);
+    return first < text.len and std.ascii.isAlphabetic(text[first]);
+}
+
+/// Returns the digits, possibly none, that start at begin, or after one space
+/// there, or null when a letter or a decimal fraction comes right after them.
 fn numberAfter(text: []const u8, begin: usize) ?[]const u8 {
-    const first = if (begin < text.len and text[begin] == ' ') begin + 1 else begin;
+    const first = afterSpace(text, begin);
     var end = first;
     while (end < text.len and std.ascii.isDigit(text[end])) end += 1;
     if (end < text.len and std.ascii.isAlphabetic(text[end])) return null;
     if (end + 1 < text.len and text[end] == '.' and std.ascii.isDigit(text[end + 1])) return null;
     return text[first..end];
+}
+
+/// Returns the index after the one space at begin, or begin when none is there.
+fn afterSpace(text: []const u8, begin: usize) usize {
+    return if (begin < text.len and text[begin] == ' ') begin + 1 else begin;
 }
 
 /// Returns a copy of text with each whitespace run replaced by one space.
@@ -173,5 +185,7 @@ test "the figure check reads literals and rejects a missing or different figure"
     try testing.expectError(error.FigureDiffers, checkText(allocator, "\"version\": 2.1", json_version, 2));
     try testing.expectError(error.FigureDiffers, checkText(allocator, "\"version\": \"2\"", json_version, 2));
     try testing.expectError(error.FigureDiffers, checkText(allocator, "(version 2a)", prose_version, 2));
+    try checkText(allocator, "(versioned JSON) and (version 2)", prose_version, 2);
+    try testing.expectError(error.FigureMissing, checkText(allocator, "(version history)", prose_version, 2));
     try testing.expectError(error.FigureMissing, checkText(allocator, "Version 2 added `revealed`; version 1 reported it", prose_version, 2));
 }
