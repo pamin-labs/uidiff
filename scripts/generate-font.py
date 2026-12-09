@@ -13,13 +13,15 @@ import struct
 import urllib.request
 from pathlib import Path
 
+from release.package import ROOT
+
 FONT_URL = (
     "https://raw.githubusercontent.com/google/fonts/"
     "8409f033cd7dee08914990602f0df5f5e70e0c14/ofl/ibmplexsans/"
     "IBMPlexSans%5Bwdth,wght%5D.ttf"
 )
 FONT_SHA256 = "3b031aa4216174205bd8471f88a49b91f093169e9e87bd5262242bc5967fe2e3"
-OUTPUT = Path(__file__).resolve().parents[1] / "src/annotate/drawing/font-ascii.bin"
+OUTPUT = ROOT / "src/annotate/drawing/font-ascii.bin"
 ATLAS_SHA256 = "108909447de90437d92992a179320e94e8e4b77eb5bf7cc8a024a6e24240eb3e"
 PILLOW_VERSION = "12.0.0"
 FREETYPE_VERSION = "2.14.1"

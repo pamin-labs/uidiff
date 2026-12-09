@@ -8,9 +8,8 @@ import subprocess
 from tempfile import TemporaryDirectory
 from urllib.parse import unquote, urlsplit
 
-from release.package import BUILT, Target
+from release.package import BUILT, ROOT, Target
 
-ROOT = Path(__file__).resolve().parents[1]
 IMAGES = ROOT / "docs/images"
 SHEETS = ("desktop", "phone-insert", "phone-list")
 SCALE = "2"

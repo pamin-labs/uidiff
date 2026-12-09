@@ -18,7 +18,8 @@ pub const report = @import("report.zig");
 pub const Image = value.Image;
 /// Four channels in RGBA byte order.
 pub const Pixel = value.Pixel;
-/// Source dimensions in device pixels.
+/// Dimensions in whole pixels: a source image's in device pixels, a
+/// rendered sheet's in sheet pixels.
 pub const Size = value.Size;
 /// Rectangle in device pixels.
 pub const Box = value.Box;

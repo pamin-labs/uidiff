@@ -208,7 +208,7 @@ fn readBytes(io: Io, file: Io.File, bytes: []u8) ReadError!void {
 
 test "invalid PNG input fails instead of looking unchanged" {
     try std.testing.expectError(error.UnsupportedImageFormat, decode(std.testing.allocator, "not a PNG", value.max_decode_bytes));
-    try std.testing.expectError(error.InvalidImage, decode(std.testing.allocator, "\x89PNG\r\n\x1a\n", value.max_decode_bytes));
+    try std.testing.expectError(error.InvalidImage, decode(std.testing.allocator, png.signature, value.max_decode_bytes));
 }
 
 test "an encoded PNG decodes to the same pixels" {
@@ -285,7 +285,7 @@ test "reading a file releases each allocation on failure" {
     };
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
-    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "input.png", .data = "\x89PNG\r\n\x1a\n" });
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "input.png", .data = png.signature });
     try std.testing.checkAllAllocationFailures(std.testing.allocator, Check.readOnce, .{ tmp.dir, "input.png" });
 }
 
