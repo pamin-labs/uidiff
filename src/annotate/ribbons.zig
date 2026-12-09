@@ -134,11 +134,11 @@ pub fn placeLabels(ribbons: []Ribbon, pane_layout: PaneLayout, panes: geometry.S
 /// Composites alignment ribbons between the panes on the line's row, which
 /// must not be above the before pane.
 pub fn drawGutter(line: Line, pane_layout: PaneLayout, panes: geometry.SideRects, ribbons: []const Ribbon) void {
-    const before = panes.get(.before);
-    std.debug.assert(line.y >= before.y);
+    const before_pane = panes.get(.before);
+    std.debug.assert(line.y >= before_pane.y);
     // Preview moves and wedge tops count rows from the before pane's top.
-    const y = line.y - before.y;
-    const x = before.right();
+    const y = line.y - before_pane.y;
+    const x = before_pane.right();
     const width = geometry.gutterWidth(panes);
     line.fill(x, x + width, stationary);
     for (ribbons[firstEndingAfter(ribbons, y)..]) |ribbon| {
@@ -158,11 +158,11 @@ pub fn drawGutter(line: Line, pane_layout: PaneLayout, panes: geometry.SideRects
         }
         if (ribbon.place) |place| {
             const rows = place.rows;
-            if (rows.containsRow(y)) line.text(x + place.column, before.y + rows.y, ribbon.label.bytes(), label_face, pane_layout.toSheet(label_size), blue);
+            if (rows.containsRow(y)) line.text(x + place.column, before_pane.y + rows.y, ribbon.label.bytes(), label_face, pane_layout.toSheet(label_size), blue);
         }
         return;
     }
-    const before_height = before.height;
+    const before_height = before_pane.height;
     const after_height = panes.get(.after).height;
     const overlap = @min(before_height, after_height);
     if (y >= overlap and before_height != after_height) {
