@@ -39,6 +39,7 @@ const wedgeTop = ribbons.wedgeTop;
 const Allocator = std.mem.Allocator;
 const Image = value.Image;
 const Size = value.Size;
+const Sizes = value.Sizes;
 const Region = value.Region;
 const Move = value.Move;
 
@@ -224,12 +225,12 @@ const body_size: BaseUnit = .init(24);
 const detail_kind_gap: BaseUnit = .init(71);
 
 /// Checks the preview dimensions before allocating sheet details.
-pub fn minimumSize(sizes: value.Sizes) error{SheetTooLarge}!Size {
+pub fn minimumSize(sizes: Sizes) error{SheetTooLarge}!Size {
     return (try planOverview(sizes)).size;
 }
 
 /// Lays out the overview panes and refuses a sheet too large to hold them.
-fn planOverview(sizes: value.Sizes) error{SheetTooLarge}!Overview {
+fn planOverview(sizes: Sizes) error{SheetTooLarge}!Overview {
     for (sizes.values) |size| {
         if (size.pixelCount() == null) return error.SheetTooLarge;
     }
