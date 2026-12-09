@@ -5,6 +5,7 @@ const std = @import("std");
 const geometry = @import("geometry.zig");
 const Size = geometry.Size;
 const max_pixels = geometry.max_pixels;
+const ExtentEnd = geometry.ExtentEnd;
 
 /// Red, green, blue and alpha channels in byte order.
 pub const Pixel = [4]u8;
@@ -101,9 +102,6 @@ pub const Pair = struct {
     }
 };
 
-/// The pixel of a run a difference scan starts from.
-const From = enum { first, last };
-
 /// Packed RGBA8 lanes are 4 on SSE2 and NEON, and 8 on AVX2. Without SIMD the compiler splits the 4-lane fallback into scalars.
 pub const pixel_lanes = std.simd.suggestVectorLength(u32) orelse 4;
 
@@ -161,7 +159,7 @@ pub fn uniformRun(run: []const Pixel) bool {
 /// Finds the index nearest the first or last pixel where two runs differ.
 /// Scans whole blocks, then vector steps, then single pixels, all from that
 /// pixel. Asserts both runs have equal length.
-pub fn findDiff(comptime from: From, a: []const Pixel, b: []const Pixel) ?usize {
+pub fn findDiff(comptime from: ExtentEnd, a: []const Pixel, b: []const Pixel) ?usize {
     std.debug.assert(a.len == b.len);
     var remaining = a.len;
     while (remaining >= block_pixels) : (remaining -= block_pixels) {
@@ -216,7 +214,7 @@ fn loadWords(comptime count: usize, pixels: *const [count]Pixel) @Vector(count, 
 
 // The start of the next `count` pixels a scan from `from` reads, with
 // `remaining` pixels of a run of length `len` not yet read.
-fn next(comptime from: From, len: usize, remaining: usize, count: usize) usize {
+fn next(comptime from: ExtentEnd, len: usize, remaining: usize, count: usize) usize {
     std.debug.assert(remaining <= len);
     std.debug.assert(count <= remaining);
     return if (from == .first) len - remaining else remaining - count;

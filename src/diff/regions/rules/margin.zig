@@ -11,9 +11,6 @@ const Box = value.Box;
 const Region = value.Region;
 const Image = value.Image;
 
-/// The edge of an area a margin is read from.
-const MarginEdge = enum { top, bottom };
-
 const shade_margin_width = value.CssPx.init(64);
 
 const shade_margin_height = value.CssPx.init(12);
@@ -46,10 +43,10 @@ fn shadeMarginEdit(region: Region, pass: *const Pass) ?candidate.Candidate {
     if (std.meta.eql(box, viewport) or box.width < scale.toDevice(shade_margin_width)) return null;
     const area = device.wholePixels(box);
     const extent = value.wholeDevice(scale, shade_margin_height, box.height / 2);
-    return shadeMargin(pair, area, extent, .top, pass.min_pixels) orelse shadeMargin(pair, area, extent, .bottom, pass.min_pixels);
+    return shadeMargin(pair, area, extent, .first, pass.min_pixels) orelse shadeMargin(pair, area, extent, .last, pass.min_pixels);
 }
 
-fn shadeMargin(pair: value.Pair, area: value.PixelRect, extent: usize, edge: MarginEdge, min_pixels: usize) ?candidate.Candidate {
+fn shadeMargin(pair: value.Pair, area: value.PixelRect, extent: usize, edge: value.ExtentEnd, min_pixels: usize) ?candidate.Candidate {
     const width = area.width;
     const area_right = area.right();
     const area_bottom = area.bottom();
@@ -62,7 +59,7 @@ fn shadeMargin(pair: value.Pair, area: value.PixelRect, extent: usize, edge: Mar
     // A margin must reach a stronger change. A page-wide tint alone does
     // not provide evidence that a smaller mark is independent.
     for (0..extent) |row| {
-        const y = if (edge == .top) area.y + row else area_bottom - 1 - row;
+        const y = if (edge == .first) area.y + row else area_bottom - 1 - row;
         const before_row = pair.before.row(y);
         const after_row = pair.after.row(y);
         const transmission = scrim.shadowTransmission(scrim.tone(before_row[center]), scrim.tone(after_row[center])) orelse break;
@@ -115,7 +112,7 @@ test "faint shadow variation at the margin is not a separate color edit" {
     const before = before_page.view;
     const after = after_page.view;
     const area: value.PixelRect = .{ .x = 0, .y = 0, .width = width, .height = height };
-    try std.testing.expectEqual(null, shadeMargin(.{ .before = before, .after = after }, area, 8, .top, collector.min_region_pixels));
+    try std.testing.expectEqual(null, shadeMargin(.{ .before = before, .after = after }, area, 8, .first, collector.min_region_pixels));
 }
 
 test {

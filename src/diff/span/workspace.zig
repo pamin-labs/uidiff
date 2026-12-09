@@ -81,17 +81,15 @@ pub const Workspace = struct {
     /// lends both for one span. The cells are unfilled.
     pub fn prepare(self: *Workspace, allocator: Allocator, area: usize) Allocator.Error!Scratch {
         const seed_count = @max(1, @min(regions.max_fill_seeds, area));
+        // Remapping lets the allocator reuse the storage. If it cannot,
+        // reserveUnfilled releases the old mask first because
+        // detect.writeMask overwrites every cell.
         if (area > self.mask.len) {
-            // Remapping lets the allocator reuse the storage. If it cannot,
-            // release the old mask first because detect.writeMask overwrites every cell.
-            self.mask = allocator.remap(self.mask, area) orelse grow: {
-                value.freeUnfilled(mask.Cell, allocator, self.mask);
-                self.mask = &.{};
-                break :grow try value.allocUnfilled(mask.Cell, allocator, area);
-            };
+            if (allocator.remap(self.mask, area)) |grown| self.mask = grown;
         }
+        const cells = try value.reserveUnfilled(mask.Cell, allocator, &self.mask, area);
         const seeds = try value.reserveUnfilled(u32, allocator, &self.seeds, seed_count);
-        return .{ .cells = self.mask[0..area], .seeds = seeds };
+        return .{ .cells = cells, .seeds = seeds };
     }
 };
 

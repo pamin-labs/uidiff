@@ -14,6 +14,18 @@ const region_padding = uidiff.region_padding;
 /// The panel painted into the main column's inserted rows.
 const banner: uidiff.PixelRect = .{ .x = 100, .y = 44, .width = 200, .height = 50 };
 
+/// The fixed sidebar's columns, from x 0.
+const sidebar_width = 60;
+
+/// The main column's first x.
+const main_x = 96;
+
+/// The row above which the main column stays and below which it moves down.
+const split_row = 40;
+
+/// The rows the main column grows by at `split_row`.
+const inserted_rows = 60;
+
 fn sidebarPage() !canvas.Canvas {
     var before = try canvas.Canvas.init(320, 400);
     before.text(4, 56, 6, 100, 30);
@@ -22,15 +34,20 @@ fn sidebarPage() !canvas.Canvas {
 }
 
 fn growMainColumn(before: canvas.Canvas) !canvas.Canvas {
-    const width = before.view.width;
     const height = before.view.height;
-    const inserted = 60;
-    var after = try canvas.Canvas.init(width, height + inserted);
-    after.copyColumns(0, before, 0, height, 0, 60);
-    after.copyColumns(0, before, 0, 40, 96, width);
-    after.copyColumns(40 + inserted, before, 40, height, 96, width);
-    after.fill(banner.x, banner.y, banner.width, banner.height, .{ 200, 220, 240, 255 });
+    var after = try canvas.Canvas.init(before.view.width, height + inserted_rows);
+    after.copyColumns(0, before, 0, height, 0, sidebar_width);
+    shiftMainColumn(after, before, banner.width);
     return after;
+}
+
+/// Copies before's main column into after, moved down by `inserted_rows`
+/// below `split_row`, and paints the banner, `banner_width` wide, in the gap.
+fn shiftMainColumn(after: canvas.Canvas, before: canvas.Canvas, banner_width: usize) void {
+    const width = before.view.width;
+    after.copyColumns(0, before, 0, split_row, main_x, width);
+    after.copyColumns(split_row + inserted_rows, before, split_row, before.view.height, main_x, width);
+    after.fill(banner.x, banner.y, banner_width, banner.height, .{ 200, 220, 240, 255 });
 }
 
 fn fillCardList(image: canvas.Canvas, inserted: ?usize) void {
@@ -215,12 +232,14 @@ test "both moving columns preserve a two-sided edit in each" {
     const height = 400;
     var before = try sidebarPage();
     defer before.deinit();
-    var after = try canvas.Canvas.init(320, height);
+    const width = before.view.width;
+    var after = try canvas.Canvas.init(width, height);
     defer after.deinit();
-    after.copyColumns(0, before, 0, 30, 0, 60);
-    after.copyColumns(50, before, 30, height - 20, 0, 60);
-    after.copyColumns(0, before, 0, 40, 96, 320);
-    after.copyColumns(100, before, 40, height - 60, 96, 320);
+    // The sidebar moves too: 20 rows open at its row 30, its own split.
+    after.copyColumns(0, before, 0, 30, 0, sidebar_width);
+    after.copyColumns(50, before, 30, height - 20, 0, sidebar_width);
+    after.copyColumns(0, before, 0, split_row, main_x, width);
+    after.copyColumns(split_row + inserted_rows, before, split_row, height - inserted_rows, main_x, width);
     after.fill(4, 32, 50, 16, .{ 220, 200, 240, 255 });
     after.fill(banner.x, banner.y, banner.width, banner.height, .{ 200, 220, 240, 255 });
     after.fill(28, 302, 3, 6, canvas.inkShade(30, 4));
@@ -263,11 +282,12 @@ test "independently aligned columns retain clipped text and different strides" {
     defer full.deinit();
     full.text(4, 56, 6, 100, 30);
     full.text(96, 296, 6, 0, 30);
-    const growth = 60;
+    // This scene keeps its own panel, narrower than `banner`.
+    const banner_width = 180;
     const Exact = struct { region_count: usize, inserted_x: usize, inserted_y: usize };
     const cases = [_]struct { width: usize, height: usize, sidebar_growth: usize, mark_x: usize, mark_y: usize, mark_width: usize, exact: ?Exact = null }{
         .{ .width = 300, .height = 400, .sidebar_growth = 0, .mark_x = 20, .mark_y = 440, .mark_width = 6 },
-        .{ .width = 320, .height = 403, .sidebar_growth = growth, .mark_x = 30, .mark_y = 300, .mark_width = 3, .exact = .{ .region_count = 3, .inserted_x = 30, .inserted_y = 440 } },
+        .{ .width = 320, .height = 403, .sidebar_growth = inserted_rows, .mark_x = 30, .mark_y = 300, .mark_width = 3, .exact = .{ .region_count = 3, .inserted_x = 30, .inserted_y = 440 } },
     };
     for (cases) |page| {
         const width = page.width;
@@ -275,12 +295,10 @@ test "independently aligned columns retain clipped text and different strides" {
         var before = try canvas.Canvas.init(width, height);
         defer before.deinit();
         before.copyColumns(0, full, 0, height, 0, width);
-        var after = try canvas.Canvas.init(320, height + growth);
+        var after = try canvas.Canvas.init(320, height + inserted_rows);
         defer after.deinit();
-        after.copyColumns(0, full, 0, height + page.sidebar_growth, 0, 60);
-        after.copyColumns(0, before, 0, 40, 96, width);
-        after.copyColumns(100, before, 40, height, 96, width);
-        after.fill(100, 44, 180, 50, .{ 200, 220, 240, 255 });
+        after.copyColumns(0, full, 0, height + page.sidebar_growth, 0, sidebar_width);
+        shiftMainColumn(after, before, banner_width);
         const x = page.mark_x;
         const y = page.mark_y;
         after.fill(x, y, page.mark_width, 6, canvas.inkShade(30, 4));

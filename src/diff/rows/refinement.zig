@@ -34,9 +34,6 @@ const min_silhouette_band_rows = 32;
 
 const min_mixed_anchor_rows = 4;
 
-/// Caps the rows of a two-sided replacement band.
-pub const max_replacement_rows = 64;
-
 /// Places a one-sided element at the best boundary among equivalent row matches.
 pub fn refineElements(row_keys: *const band.KeyPair, bounds: band.Bounds, bands: []band.Band) void {
     const sample = bounds.sample;
