@@ -135,8 +135,11 @@ pub fn placeLabels(ribbons: []Ribbon, pane_layout: PaneLayout, panes: geometry.S
     }
 }
 
-/// Composites alignment ribbons for one row between the panes.
-pub fn drawGutter(line: Line, y: usize, pane_layout: PaneLayout, panes: geometry.SideRects, ribbons: []const Ribbon) void {
+/// Composites alignment ribbons between the panes on the line's row, which
+/// must not be above the before pane.
+pub fn drawGutter(line: Line, pane_layout: PaneLayout, panes: geometry.SideRects, ribbons: []const Ribbon) void {
+    // Preview moves and wedge tops count rows from the before pane's top.
+    const y = line.y - panes.get(.before).y;
     const x = panes.get(.before).right();
     const width = geometry.gutterWidth(panes);
     line.fill(x, x + width, stationary);
@@ -302,7 +305,7 @@ test "a three-digit shift label leaves space at both gutter edges" {
     var drawn = false;
     for (20..370) |y| {
         @memset(&pixels, stationary);
-        drawGutter(.{ .pixels = &pixels, .y = panes.get(.before).y + y }, y, pane_layout, panes, &ribbons);
+        drawGutter(.{ .pixels = &pixels, .y = panes.get(.before).y + y }, pane_layout, panes, &ribbons);
         for (pixels, 0..) |pixel, x| {
             if (!value.samePixel(pixel, blue)) continue;
             drawn = true;
@@ -327,7 +330,7 @@ test "a ribbon too short to hold its shift label still draws it" {
     var drawn = false;
     for (0..428) |y| {
         @memset(&pixels, stationary);
-        drawGutter(.{ .pixels = &pixels, .y = panes.get(.before).y + y }, y, pane_layout, panes, &ribbons);
+        drawGutter(.{ .pixels = &pixels, .y = panes.get(.before).y + y }, pane_layout, panes, &ribbons);
         for (pixels) |pixel| drawn = drawn or value.samePixel(pixel, blue);
     }
     try std.testing.expect(drawn);
