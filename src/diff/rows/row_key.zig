@@ -25,6 +25,7 @@ const has_aes = builtin.cpu.has(.aarch64, .aes);
 /// Hashes each row of an image across the columns. Asserts output.len
 /// equals the image height and the columns lie within its width.
 pub fn keys(image: Image, columns: value.ColumnRange, output: []u64) void {
+    std.debug.assert(output.len == image.height);
     for (output, 0..) |*key, y| key.* = rowKey(image.rowBytes(y, columns.x, columns.width));
 }
 

@@ -20,6 +20,8 @@ const short_shift_rows = 16;
 pub fn collect(allocator: Allocator, evidence: *Evidence, scope: Scope) Allocator.Error!void {
     const before = scope.pair.before;
     const after = scope.pair.after;
+    // Taken before any branch, so every path asserts the evidence starts empty.
+    const empty = evidence.snapshot();
     var workspace: Workspace = try .init(allocator, scope.pair);
     defer workspace.deinit(allocator);
     var aligned = try workspace.alignScope(allocator, scope);
@@ -41,7 +43,6 @@ pub fn collect(allocator: Allocator, evidence: *Evidence, scope: Scope) Allocato
             // The parts' alignments overwrite the keys the global bands pair rows by.
             const preserved_keys = if (aligned != null) try allocator.dupe(u64, workspace.rowKeys()) else &.{};
             defer allocator.free(preserved_keys);
-            const empty = evidence.snapshot();
             var has_movement = false;
             var part = first;
             while (true) {
