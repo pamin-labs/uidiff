@@ -6,13 +6,26 @@ const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const Ast = std.zig.Ast;
 
+/// The text beside a figure's digits, wherever a document states it, with
+/// each whitespace run written as one space.
+const Anchor = union(enum) {
+    /// The text right before the digits, or before one space and the digits.
+    prefix: []const u8,
+    /// The text right after the digits.
+    unit: []const u8,
+
+    fn phrase(anchor: Anchor) []const u8 {
+        return switch (anchor) {
+            inline else => |written| written,
+        };
+    }
+};
+
 /// A source constant and the documents that restate it as a figure.
 const Figure = struct {
     source: []const u8,
     constant: []const u8,
-    /// The text right after the figure's digits, wherever a document states
-    /// it, with each whitespace run written as one space.
-    unit: []const u8,
+    anchor: Anchor,
     documents: []const []const u8,
 };
 
@@ -26,14 +39,19 @@ const skill = "skills/uidiff/SKILL.md";
 const moves = "src/diff/regions/moves.zig";
 const collector = "src/diff/regions/collector.zig";
 const scale = "src/value/scale.zig";
-const move_unit = " CSS px";
-const region_unit = " pixels are treated as noise";
+const report = "src/report.zig";
+const move_unit: Anchor = .{ .unit = " CSS px" };
+const region_unit: Anchor = .{ .unit = " pixels are treated as noise" };
+const json_version: Anchor = .{ .prefix = "\"version\":" };
+const prose_version: Anchor = .{ .prefix = "(version" };
 
 const figures = [_]Figure{
-    .{ .source = moves, .constant = "min_move_height", .unit = move_unit, .documents = &.{ readme, skill } },
-    .{ .source = collector, .constant = "min_region_pixels", .unit = region_unit, .documents = &.{ readme, skill } },
-    .{ .source = scale, .constant = "max_significant_digits", .unit = " digits after leading zeros", .documents = &.{readme} },
-    .{ .source = scale, .constant = "max_fraction_digits", .unit = " decimal places after trailing zeros", .documents = &.{readme} },
+    .{ .source = moves, .constant = "min_move_height", .anchor = move_unit, .documents = &.{ readme, skill } },
+    .{ .source = collector, .constant = "min_region_pixels", .anchor = region_unit, .documents = &.{ readme, skill } },
+    .{ .source = scale, .constant = "max_significant_digits", .anchor = .{ .unit = " digits after leading zeros" }, .documents = &.{readme} },
+    .{ .source = scale, .constant = "max_fraction_digits", .anchor = .{ .unit = " decimal places after trailing zeros" }, .documents = &.{readme} },
+    .{ .source = report, .constant = "version", .anchor = json_version, .documents = &.{ readme, skill } },
+    .{ .source = report, .constant = "version", .anchor = prose_version, .documents = &.{skill} },
 };
 
 /// Returns the integer a top-level constant is initialized with, directly
@@ -55,22 +73,45 @@ fn constantValue(tree: *const Ast, name: []const u8) FigureError!u64 {
 }
 
 /// Checks that the text states the figure at least once and that every
-/// occurrence of unit follows a whole number that equals expected, so a unit
-/// wrapped across lines counts and the end of another number ("1.4") does not.
-fn checkText(allocator: Allocator, text: []const u8, unit: []const u8, expected: u64) (FigureError || Allocator.Error)!void {
+/// occurrence of the anchor's phrase is beside a whole number that equals
+/// expected, so a phrase wrapped across lines counts and part of another
+/// number ("1.4") does not.
+fn checkText(allocator: Allocator, text: []const u8, anchor: Anchor, expected: u64) (FigureError || Allocator.Error)!void {
     const collapsed = try collapseWhitespace(allocator, text);
     defer allocator.free(collapsed);
+    const phrase = anchor.phrase();
     var stated = false;
     var start: usize = 0;
-    while (std.mem.findPos(u8, collapsed, start, unit)) |end| : (start = end + unit.len) {
-        var first = end;
-        while (first > 0 and std.ascii.isDigit(collapsed[first - 1])) first -= 1;
-        if (first > 0 and collapsed[first - 1] != ' ') return error.FigureDiffers;
-        const figure = std.fmt.parseInt(u64, collapsed[first..end], 10) catch return error.FigureDiffers;
+    while (std.mem.findPos(u8, collapsed, start, phrase)) |at| : (start = at + phrase.len) {
+        const digits = switch (anchor) {
+            .prefix => numberAfter(collapsed, at + phrase.len),
+            .unit => numberBefore(collapsed, at),
+        } orelse return error.FigureDiffers;
+        const figure = std.fmt.parseInt(u64, digits, 10) catch return error.FigureDiffers;
         if (figure != expected) return error.FigureDiffers;
         stated = true;
     }
     if (!stated) return error.FigureMissing;
+}
+
+/// Returns the digits that end at end, or null when a character other than
+/// a space comes right before them.
+fn numberBefore(text: []const u8, end: usize) ?[]const u8 {
+    var first = end;
+    while (first > 0 and std.ascii.isDigit(text[first - 1])) first -= 1;
+    if (first > 0 and text[first - 1] != ' ') return null;
+    return text[first..end];
+}
+
+/// Returns the digits that start at begin, or after one space there, or null
+/// when a letter or a decimal fraction comes right after them.
+fn numberAfter(text: []const u8, begin: usize) ?[]const u8 {
+    const first = if (begin < text.len and text[begin] == ' ') begin + 1 else begin;
+    var end = first;
+    while (end < text.len and std.ascii.isDigit(text[end])) end += 1;
+    if (end < text.len and std.ascii.isAlphabetic(text[end])) return null;
+    if (end + 1 < text.len and text[end] == '.' and std.ascii.isDigit(text[end + 1])) return null;
+    return text[first..end];
 }
 
 /// Returns a copy of text with each whitespace run replaced by one space.
@@ -96,8 +137,8 @@ test "every figure a document restates equals its constant" {
         for (figure.documents) |document| {
             const text = try std.Io.Dir.cwd().readFileAlloc(io, document, allocator, .limited(files.max_file_bytes));
             defer allocator.free(text);
-            checkText(allocator, text, figure.unit, expected) catch |err| {
-                std.debug.print("{s}: \"{s}\" is not stated as {s}'s {s} = {d}: {t}\n", .{ document, figure.unit, figure.source, figure.constant, expected, err });
+            checkText(allocator, text, figure.anchor, expected) catch |err| {
+                std.debug.print("{s}: \"{s}\" is not stated as {s}'s {s} = {d}: {t}\n", .{ document, figure.anchor.phrase(), figure.source, figure.constant, expected, err });
                 return err;
             };
         }
@@ -124,4 +165,13 @@ test "the figure check reads literals and rejects a missing or different figure"
     try testing.expectError(error.FigureDiffers, checkText(allocator, "a -4 CSS px run", move_unit, 4));
     try testing.expectError(error.FigureDiffers, checkText(allocator, "smaller than four pixels are treated as noise", region_unit, 4));
     try testing.expectError(error.FigureMissing, checkText(allocator, "no figure here", move_unit, 4));
+    try checkText(allocator, "{ \"version\": 2, \"regions\": [] }", json_version, 2);
+    try checkText(allocator, "{\"report\":{\"version\":2,\"regions\":[]}}", json_version, 2);
+    try checkText(allocator, "The line's `report` (version\n2) carries", prose_version, 2);
+    try testing.expectError(error.FigureDiffers, checkText(allocator, "\"version\": 2, then \"version\": 3", json_version, 2));
+    try testing.expectError(error.FigureDiffers, checkText(allocator, "\"version\": 20", json_version, 2));
+    try testing.expectError(error.FigureDiffers, checkText(allocator, "\"version\": 2.1", json_version, 2));
+    try testing.expectError(error.FigureDiffers, checkText(allocator, "\"version\": \"2\"", json_version, 2));
+    try testing.expectError(error.FigureDiffers, checkText(allocator, "(version 2a)", prose_version, 2));
+    try testing.expectError(error.FigureMissing, checkText(allocator, "Version 2 added `revealed`; version 1 reported it", prose_version, 2));
 }
