@@ -7,11 +7,12 @@ const std = @import("std");
 /// would otherwise be one type.
 const PixelSpace = enum { device, sheet };
 
-/// Image dimensions in device pixels.
+/// Dimensions in whole pixels: a source image's in device pixels, a rendered
+/// sheet's in sheet pixels.
 pub const Size = struct {
-    /// Number of columns in device pixels.
+    /// Number of columns, in device or sheet pixels.
     width: usize,
-    /// Number of rows in device pixels.
+    /// Number of rows, in device or sheet pixels.
     height: usize,
 
     /// Returns the pixel count if both axes and their product are supported.
