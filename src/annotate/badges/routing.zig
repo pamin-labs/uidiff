@@ -160,8 +160,8 @@ fn outsideMark(mark: SheetRect, y: usize, near: usize, first: usize, end: usize)
     return .{ @max(first, mark.right()), end };
 }
 
-fn paintClearance(image: Image, crop: Crop, area: SheetRect, remaining: *usize, background: *?Pixel) LeaderClearance {
-    const shown = area.intersect(crop.target) orelse return .clear;
+fn paintClearance(image: Image, crop: Crop, checked: SheetRect, remaining: *usize, background: *?Pixel) LeaderClearance {
+    const shown = checked.intersect(crop.target) orelse return .clear;
     const left = shown.x - crop.target.x;
     const right = shown.right() - crop.target.x;
     const top = shown.y - crop.target.y;
