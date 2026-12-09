@@ -101,21 +101,17 @@ pub fn earlierRibbonEnd(_: void, a: Ribbon, b: Ribbon) bool {
 
 /// Finds the source row where the insert or removal meets the ribbon: an
 /// insert on the after side for a move down, else a removal on the before side.
+/// The regions passed Region.check.
 pub fn wedgeTop(regions: []const Region, move: Move) ?usize {
     const side: value.Side = if (move.displacement() > 0) .after else .before;
     const low = @min(move.before.y, move.after.y);
     const high = @max(move.before.y, move.after.y);
     const reach_top = low -| move.shift();
-    // A box meets the rows reach_low through reach_high, both included.
-    const reach_low: f64 = @floatFromInt(reach_top);
-    const reach_high: f64 = @floatFromInt(high);
     for (regions) |region| {
         if (value.soleSide(region.kind()) != side) continue;
-        if (region.boxOn(side)) |box| {
-            if (box.y >= 0 and box.y <= reach_high and box.bottom() >= reach_low) {
-                return @max(reach_top, @min(low, @as(usize, @intFromFloat(box.y))));
-            }
-        }
+        const rect = geometry.sourceRect(region.boxOn(side)) orelse continue;
+        // A box meets the rows reach_top through high, both included.
+        if (rect.y <= high and rect.bottom() >= reach_top) return @max(reach_top, @min(low, rect.y));
     }
     return null;
 }
@@ -288,6 +284,28 @@ fn testLabelBox(pane_width: usize, shift: isize) !struct { usize, LabelBox } {
 
 fn testMove(before_y: usize, after_y: usize, height: usize) PreviewMove {
     return .{ .before = .{ .y = before_y, .height = height }, .after = .{ .y = after_y, .height = height } };
+}
+
+test "a wedge starts where a one-sided region on the inserting side meets the ribbon" {
+    // Down 40 rows from row 100: inserts on the after side, rows 60 through 140.
+    const down: Move = .{ .before = .{ .y = 100, .height = 20 }, .after = .{ .y = 140, .height = 20 }, .columns = .{ .x = 0, .width = 10 } };
+    const up: Move = .{ .before = down.after, .after = down.before, .columns = down.columns };
+    const cases = [_]struct { Region, Move, ?usize }{
+        .{ .{ .number = 1, .after = .fromPixels(0, 70, 4, 4) }, down, 70 },
+        .{ .{ .number = 1, .after = .fromPixels(0, 120, 4, 4) }, down, 100 },
+        .{ .{ .number = 1, .after = .fromPixels(0, 50, 4, 10) }, down, 60 },
+        .{ .{ .number = 1, .after = .fromPixels(0, 140, 4, 4) }, down, 100 },
+        .{ .{ .number = 1, .after = .fromPixels(0, 50, 4, 9) }, down, null },
+        .{ .{ .number = 1, .after = .fromPixels(0, 141, 4, 4) }, down, null },
+        .{ .{ .number = 1, .before = .fromPixels(0, 70, 4, 4) }, down, null },
+        .{ .{ .number = 1, .before = .fromPixels(0, 70, 4, 4), .after = .fromPixels(0, 70, 4, 4) }, down, null },
+        .{ .{ .number = 1, .before = .fromPixels(0, 80, 4, 4) }, up, 80 },
+        .{ .{ .number = 1, .after = .fromPixels(0, 80, 4, 4) }, up, null },
+    };
+    for (cases) |case| {
+        const region, const move, const expected = case;
+        try std.testing.expectEqual(expected, wedgeTop(&.{region}, move));
+    }
 }
 
 test "a three-digit shift label leaves space at both gutter edges" {
