@@ -146,7 +146,7 @@ A line that is not a valid request gives `InvalidInput`: that includes a blank l
 
 Pass captures as files. `-` does not read stdin, and a capture cannot come through a pipe. A symlink at the sheet path is replaced by the PNG itself, unless it points to an input, which raises `SheetIsInput`.
 
-Connected changes smaller than four pixels are treated as noise, except in a very small capture, where a single changed pixel can be reported.
+Connected changes smaller than 4 pixels are treated as noise, except in a very small capture, where a single changed pixel can be reported.
 
 For the best results, freeze animations, carets and timers, and keep fonts, locale and device scale the same for both captures.
 

@@ -35,7 +35,8 @@ pub const opaqueLanes = image.opaqueLanes;
 pub const isOpaquePixel = image.isOpaquePixel;
 /// Reports whether both pixels have full alpha coverage.
 pub const bothOpaque = image.bothOpaque;
-/// Source dimensions in device pixels.
+/// Dimensions in whole pixels: a source image's in device pixels, a
+/// rendered sheet's in sheet pixels.
 pub const Size = geometry.Size;
 /// Rectangle in device pixels.
 pub const Box = geometry.Box;

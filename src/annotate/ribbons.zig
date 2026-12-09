@@ -101,21 +101,17 @@ pub fn earlierRibbonEnd(_: void, a: Ribbon, b: Ribbon) bool {
 
 /// Finds the source row where the insert or removal meets the ribbon: an
 /// insert on the after side for a move down, else a removal on the before side.
+/// The regions passed Region.check.
 pub fn wedgeTop(regions: []const Region, move: Move) ?usize {
     const side: value.Side = if (move.displacement() > 0) .after else .before;
     const low = @min(move.before.y, move.after.y);
     const high = @max(move.before.y, move.after.y);
     const reach_top = low -| move.shift();
-    // A box meets the rows reach_low through reach_high, both included.
-    const reach_low: f64 = @floatFromInt(reach_top);
-    const reach_high: f64 = @floatFromInt(high);
     for (regions) |region| {
         if (value.soleSide(region.kind()) != side) continue;
-        if (region.boxOn(side)) |box| {
-            if (box.y >= 0 and box.y <= reach_high and box.bottom() >= reach_low) {
-                return @max(reach_top, @min(low, @as(usize, @intFromFloat(box.y))));
-            }
-        }
+        const rect = geometry.sourceRect(region.boxOn(side)) orelse continue;
+        // A box that overlaps or touches the rows reach_top through high counts.
+        if (rect.y <= high and rect.bottom() >= reach_top) return @max(reach_top, @min(low, rect.y));
     }
     return null;
 }
@@ -135,9 +131,14 @@ pub fn placeLabels(ribbons: []Ribbon, pane_layout: PaneLayout, panes: geometry.S
     }
 }
 
-/// Composites alignment ribbons for one row between the panes.
-pub fn drawGutter(line: Line, y: usize, pane_layout: PaneLayout, panes: geometry.SideRects, ribbons: []const Ribbon) void {
-    const x = panes.get(.before).right();
+/// Composites alignment ribbons between the panes on the line's row, which
+/// must not be above the before pane.
+pub fn drawGutter(line: Line, pane_layout: PaneLayout, panes: geometry.SideRects, ribbons: []const Ribbon) void {
+    const before = panes.get(.before);
+    std.debug.assert(line.y >= before.y);
+    // Preview moves and wedge tops count rows from the before pane's top.
+    const y = line.y - before.y;
+    const x = before.right();
     const width = geometry.gutterWidth(panes);
     line.fill(x, x + width, stationary);
     for (ribbons[firstEndingAfter(ribbons, y)..]) |ribbon| {
@@ -157,11 +158,11 @@ pub fn drawGutter(line: Line, y: usize, pane_layout: PaneLayout, panes: geometry
         }
         if (ribbon.place) |place| {
             const rows = place.rows;
-            if (rows.containsRow(y)) line.text(x + place.column, panes.get(.before).y + rows.y, ribbon.label.bytes(), label_face, pane_layout.toSheet(label_size), blue);
+            if (rows.containsRow(y)) line.text(x + place.column, before.y + rows.y, ribbon.label.bytes(), label_face, pane_layout.toSheet(label_size), blue);
         }
         return;
     }
-    const before_height = panes.get(.before).height;
+    const before_height = before.height;
     const after_height = panes.get(.after).height;
     const overlap = @min(before_height, after_height);
     if (y >= overlap and before_height != after_height) {
@@ -287,6 +288,30 @@ fn testMove(before_y: usize, after_y: usize, height: usize) PreviewMove {
     return .{ .before = .{ .y = before_y, .height = height }, .after = .{ .y = after_y, .height = height } };
 }
 
+test "a wedge starts where an insert for a move down or a removal for a move up meets the ribbon" {
+    // Down 40 rows from row 100: inserts on the after side, rows 60 through 140.
+    const down: Move = .{ .before = .{ .y = 100, .height = 20 }, .after = .{ .y = 140, .height = 20 }, .columns = .{ .x = 0, .width = 10 } };
+    const up: Move = .{ .before = down.after, .after = down.before, .columns = down.columns };
+    const shallow: Move = .{ .before = .{ .y = 10, .height = 20 }, .after = .{ .y = 50, .height = 20 }, .columns = down.columns };
+    const cases = [_]struct { region: Region, move: Move, wedge_top: ?usize }{
+        .{ .region = .{ .number = 1, .after = .fromPixels(0, 70, 4, 4) }, .move = down, .wedge_top = 70 },
+        .{ .region = .{ .number = 1, .after = .fromPixels(0, 120, 4, 4) }, .move = down, .wedge_top = 100 },
+        .{ .region = .{ .number = 1, .after = .fromPixels(0, 50, 4, 10) }, .move = down, .wedge_top = 60 },
+        .{ .region = .{ .number = 1, .after = .fromPixels(0, 140, 4, 4) }, .move = down, .wedge_top = 100 },
+        .{ .region = .{ .number = 1, .after = .fromPixels(0, 50, 4, 9) }, .move = down, .wedge_top = null },
+        .{ .region = .{ .number = 1, .after = .fromPixels(0, 141, 4, 4) }, .move = down, .wedge_top = null },
+        .{ .region = .{ .number = 1, .before = .fromPixels(0, 70, 4, 4) }, .move = down, .wedge_top = null },
+        .{ .region = .{ .number = 1, .before = .fromPixels(0, 70, 4, 4), .after = .fromPixels(0, 70, 4, 4) }, .move = down, .wedge_top = null },
+        // Down 40 rows from row 10: the reach saturates at row 0.
+        .{ .region = .{ .number = 1, .after = .fromPixels(0, 0, 4, 4) }, .move = shallow, .wedge_top = 0 },
+        .{ .region = .{ .number = 1, .before = .fromPixels(0, 80, 4, 4) }, .move = up, .wedge_top = 80 },
+        .{ .region = .{ .number = 1, .after = .fromPixels(0, 80, 4, 4) }, .move = up, .wedge_top = null },
+    };
+    for (cases) |case| {
+        try std.testing.expectEqual(case.wedge_top, wedgeTop(&.{case.region}, case.move));
+    }
+}
+
 test "a three-digit shift label leaves space at both gutter edges" {
     const size = value.Size{ .width = 400, .height = 500 };
     const pane_layout = PaneLayout.init(size, size);
@@ -302,7 +327,7 @@ test "a three-digit shift label leaves space at both gutter edges" {
     var drawn = false;
     for (20..370) |y| {
         @memset(&pixels, stationary);
-        drawGutter(.{ .pixels = &pixels, .y = panes.get(.before).y + y }, y, pane_layout, panes, &ribbons);
+        drawGutter(.{ .pixels = &pixels, .y = panes.get(.before).y + y }, pane_layout, panes, &ribbons);
         for (pixels, 0..) |pixel, x| {
             if (!value.samePixel(pixel, blue)) continue;
             drawn = true;
@@ -327,7 +352,7 @@ test "a ribbon too short to hold its shift label still draws it" {
     var drawn = false;
     for (0..428) |y| {
         @memset(&pixels, stationary);
-        drawGutter(.{ .pixels = &pixels, .y = panes.get(.before).y + y }, y, pane_layout, panes, &ribbons);
+        drawGutter(.{ .pixels = &pixels, .y = panes.get(.before).y + y }, pane_layout, panes, &ribbons);
         for (pixels) |pixel| drawn = drawn or value.samePixel(pixel, blue);
     }
     try std.testing.expect(drawn);
