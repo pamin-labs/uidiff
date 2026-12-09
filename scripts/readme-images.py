@@ -8,7 +8,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 from urllib.parse import unquote, urlsplit
 
-from release.package import BUILT, ROOT, Target
+from release.package import BUILT, README, ROOT, Target
 
 IMAGES = ROOT / "docs/images"
 SHEETS = ("desktop", "phone-insert", "phone-list")
@@ -29,20 +29,20 @@ class ReadmeImages(HTMLParser):
 
 def check(root):
     root = root.resolve()
-    readme = (root / "README.md").read_text(encoding="utf-8")
+    readme = (root / README).read_text(encoding="utf-8")
     parsed = ReadmeImages()
     parsed.feed(readme)
     sources = parsed.sources + re.findall(r"!\[[^\]\n]*\]\(\s*<?([^\s)>]+)", readme)
     if not sources:
-        raise SystemExit("README.md: expected at least one image reference")
+        raise SystemExit(f"{README}: expected at least one image reference")
     for ref in sources:
         url = urlsplit(ref)
         path = Path(unquote(url.path))
         image = (root / path).resolve()
         if url.scheme or url.netloc or path.is_absolute() or not image.is_relative_to(root):
-            raise SystemExit("README.md: expected a relative image in the checkout")
+            raise SystemExit(f"{README}: expected a relative image in the checkout")
         if not image.is_file():
-            raise SystemExit(f"README.md: missing image {image.relative_to(root)}")
+            raise SystemExit(f"{README}: missing image {image.relative_to(root)}")
 
 
 def render(args):
