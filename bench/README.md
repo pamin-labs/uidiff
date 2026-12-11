@@ -29,7 +29,7 @@ change regions and, for 56 moved cases, their vertical offsets.
   rounds after one warm-up per command. The uidiff column was refreshed
   independently on the original pair, a real desktop chat capture in the
   light theme with one inserted message, at its recorded scale, alternating fresh ReleaseSafe processes from
-  the current source and v0.0.4. Each binary ran once to warm the file caches.
+  the current source and v0.0.5. Each binary ran once to warm the file caches.
   The competitor measurements and versions come from the original run.
   Elapsed time is measured around process launch and exit. CPU time is
   user plus system time and peak RSS is in MiB, both from child process

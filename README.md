@@ -10,7 +10,7 @@ Moved content is lined up, and every real edit is boxed, numbered and labelled a
 
 - **Changes, not pixels.** A pixel diff paints everything below an inserted row. uidiff aligns what only moved and reports it as one shift with its offset, so only real edits get a box.
 - **Catches what eyes miss.** A colour a few shades off or a single changed word is boxed and shown side by side in a close-up.
-- **One small native binary.** 569 KB, no runtime, 10.9 ms to report JSON for a 2560×1600 pair. PNG, JPEG and WebP in; a sheet and JSON out.
+- **One small native binary.** 531 KB, no runtime, 10.2 ms to report JSON for a 2560×1600 pair. PNG, JPEG and WebP in; a sheet and JSON out.
 
 ## Quick start
 
@@ -86,12 +86,12 @@ Boxes are in device pixels. A region has a box on each side where it exists. A m
 | Boxes on things that did not change | **0** | 46 | 147 | 131 |
 | Moved content found with its offset | **56 / 56** | 56 / 56 | n/a | n/a |
 | What you get | labelled regions, moves, a sheet | a mask | a mask | a mask |
-| CLI time, 2560×1600 pair | **10.9 ms** | 65 ms | 103 ms | 379 ms |
-| CPU time, same pair | **13.8 ms** | 80 ms | 127 ms | 419 ms |
-| Peak RSS | **35.2 MiB** | 70 MiB | 50 MiB | 147 MiB |
-| Install | **569 KB**, one file | 1.3 MB + Node | 2.4 MB | 0.76 MB + Node |
+| CLI time, 2560×1600 pair | **10.2 ms** | 65 ms | 103 ms | 379 ms |
+| CPU time, same pair | **12.4 ms** | 80 ms | 127 ms | 419 ms |
+| Peak RSS | **35.1 MiB** | 70 MiB | 50 MiB | 147 MiB |
+| Install | **531 KB**, one file | 1.3 MB + Node | 2.4 MB | 0.76 MB + Node |
 
-<sub>Timings are medians from 15 rotated rounds on Arm64 macOS. The uidiff column was refreshed independently on the original pair, alternating the current CLI with v0.0.4. Competitor figures are from the original run. Each comparison starts a new process. uidiff writes JSON, and Iris and pixelmatch include Node startup. See the <a href="bench/README.md">benchmark method</a>.</sub>
+<sub>Timings are medians from 15 rotated rounds on Arm64 macOS. The uidiff column was refreshed independently on the original pair, alternating the current CLI with v0.0.5. Competitor figures are from the original run. Each comparison starts a new process. uidiff writes JSON, and Iris and pixelmatch include Node startup. See the <a href="bench/README.md">benchmark method</a>.</sub>
 
 ## Usage
 
